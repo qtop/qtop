@@ -14,6 +14,7 @@ import threading
 from typing import TYPE_CHECKING, Any, Dict, Mapping, Optional, Tuple, Type, cast
 
 from qtop_py import core_process as process
+from qtop_py import core_warnings
 from qtop_py.core_cluster_state import validate_cluster_state
 from qtop_py.core_errors import OperationalError
 from qtop_py.core_process import DEFAULT_SCHEDULER_COMMAND_TIMEOUT
@@ -54,10 +55,12 @@ def command_lines(backend: Type[GenericBatchSystem], entries: Mapping[str, str],
     lines = {}
     for key, entry in entries.items():
         try:
-            path, command = entry.strip().split(", ", 1)
-            path = path % {"savepath": workdir, "pid": pid}
+            template, command = entry.strip().split(", ", 1)
+            path = template % {"savepath": workdir, "pid": pid}
         except (AttributeError, KeyError, TypeError, ValueError) as error:
             raise ValueError('%s: expected "output file, command" using only %%(savepath)s and %%(pid)s (%s: %s)' % (key, type(error).__name__, error)) from error
+        if pid and "%(pid)s" not in template and core_warnings.first_time("trace-without-pid", key):
+            logger.warning("%s: %s has no %%(pid)s, so qtop instances sharing savepath overwrite each other's trace", key, path)
         # Format codes stay copyable; accept legacy escaped percent signs.
         command = command.replace("%%", "%").replace("%(savepath)s", workdir)
         adjusted = backend.collection_command(key, command, options)

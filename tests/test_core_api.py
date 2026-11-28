@@ -179,3 +179,17 @@ def test_collect_state_reports_a_failing_required_command(tmp_path):
         core_api.collect_state(_TableBackend, str(tmp_path), env=os.environ)  # runs "false"
     with pytest.raises(ValueError, match="env="):
         core_api.collect_state(_TableBackend, str(tmp_path))
+
+
+def test_a_live_trace_name_without_pid_warns_once(caplog):
+    from qtop_py.plugins.demo import DemoBatchSystem
+
+    entries = {"demo_file": "%(savepath)s/demo.txt, echo 'Demo here'"}
+    for _ in range(2):
+        lines = core_api.command_lines(DemoBatchSystem, entries, "/work", SimpleNamespace(SOURCEDIR=None))
+    assert lines["demo_file"][0] == "/work/demo.txt"
+    assert caplog.text.count("demo_file: /work/demo.txt has no %(pid)s") == 1
+    caplog.clear()
+    core_api.command_lines(DemoBatchSystem, {"demo_file": "%(savepath)s/demo%(pid)s.txt, echo 'Demo here'"}, "/work", SimpleNamespace(SOURCEDIR=None))
+    core_api.command_lines(DemoBatchSystem, {"other": "%(savepath)s/demo.txt, echo 'Demo here'"}, "/work", SimpleNamespace(SOURCEDIR="/traces"))
+    assert "has no %(pid)s" not in caplog.text  # with the pid, or reading saved traces, nothing is shared

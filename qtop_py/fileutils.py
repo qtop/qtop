@@ -274,7 +274,10 @@ def init_sample_file(
     # clears any preexisting tar files
     with contextlib.ExitStack() as initialization:
         target = os.path.join(_savepath, SAMPLE_FILENAME)
-        partial = os.path.join(_savepath, "." + SAMPLE_FILENAME + ".part")
+        # A unique .part per capture: qtop instances sharing savepath may write the same archive name at once.
+        handle, partial = tempfile.mkstemp(prefix="." + SAMPLE_FILENAME + ".", suffix=".part", dir=_savepath)
+        os.close(handle)
+        initialization.callback(_remove_if_left, partial)  # runs last: after close() renamed it, nothing is left
         tar_out = initialization.enter_context(_SampleArchive.open(partial, mode="w"))
         tar_out.target = target
         initialization.callback(tar_out.close)  # Finalize even failed captures, as before using the archive's context manager.
@@ -307,6 +310,11 @@ def init_sample_file(
             tar_out.addfile(member, io.BytesIO(launcher))
         initialization.pop_all()
     return tar_out
+
+
+def _remove_if_left(path: str) -> None:
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(path)
 
 
 def _without_archive_owner(member: tarfile.TarInfo) -> tarfile.TarInfo:

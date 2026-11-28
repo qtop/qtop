@@ -134,7 +134,7 @@ def test_expanded_capture_closes_archive_if_initial_population_fails(tmp_path, m
 def test_interrupted_capture_leaves_no_archive_under_the_final_name(tmp_path):
     archive = fileutils.init_sample_file(SimpleNamespace(SAMPLE=1), str(tmp_path), "sample.tar", {}, "qtopconf.yaml", str(tmp_path))
     assert archive.target == str(tmp_path / "sample.tar")
-    assert not (tmp_path / "sample.tar").exists() and (tmp_path / ".sample.tar.part").exists()
+    assert not (tmp_path / "sample.tar").exists() and [path.name.startswith(".sample.tar.") for path in tmp_path.glob("*.part")] == [True]
     archive.close()
     archive.close()
     assert [path.name for path in tmp_path.iterdir()] == ["sample.tar"]
@@ -190,3 +190,27 @@ def test_failed_input_open_does_not_print_progress(tmp_path):
             pytest.fail("missing source opened")
     progress.finish()
     assert output.getvalue() == ""
+
+
+def test_concurrent_captures_of_one_name_each_write_their_own_part_file(tmp_path):
+    ## two qtop instances sharing savepath, both capturing sample.tar at once (overwrite_sample_file, or the same second)
+    first, second = (fileutils.init_sample_file(SimpleNamespace(SAMPLE=1), str(tmp_path), "sample.tar", {}, "qtopconf.yaml", str(tmp_path)) for _ in range(2))
+    assert first.name != second.name
+    for index, archive in enumerate((first, second)):
+        member = fileutils.tarfile.TarInfo("frame%d" % index)
+        archive.addfile(member, io.BytesIO())
+    first.close()
+    second.close()
+    with fileutils.tarfile.open(str(tmp_path / "sample.tar")) as archive:
+        assert archive.getnames() == ["frame1"]  # the last to finish wins, whole
+    assert [path.name for path in tmp_path.iterdir()] == ["sample.tar"]
+
+
+def test_a_capture_that_cannot_open_leaves_no_part_file(monkeypatch, tmp_path):
+    def refuse(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(fileutils._SampleArchive, "open", refuse)
+    with pytest.raises(OSError, match="disk full"):
+        fileutils.init_sample_file(SimpleNamespace(SAMPLE=1), str(tmp_path), "sample.tar", {}, "qtopconf.yaml", str(tmp_path))
+    assert list(tmp_path.iterdir()) == []

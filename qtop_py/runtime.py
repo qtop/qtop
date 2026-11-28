@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Generator, Iterable, Iter
 from qtop_py import core_sample as sample
 from qtop_py import fileutils
 from qtop_py.constants import QTOPCONF_YAML
+from qtop_py.core_warnings import first_time
 from qtop_py.input_parsing import get_date_obj_from_str
 from qtop_py.snapshot import Snapshot
 from qtop_py.ui.viewport import terminal_rows
@@ -211,6 +212,10 @@ def init_dirs(args: Any, _savepath: str) -> Any:
     return args
 
 
+## qtop_partview_<YYYYmmddTHHMMSS>_pid<PID>_<random>.out; frames from before 0.9.20261128 have no pid part.
+FRAME_NAME = re.compile(r"qtop_partview_([0-9]{8}T[0-9]{6})_(?:pid([0-9]+)_)?")
+
+
 def pick_frames_to_replay(_savepath: str, args: Any, config: Dict[str, Any]) -> Tuple[Iterator[str], Any]:
     """Return the saved frames in savepath that -R asks to replay."""
     if args.REPLAY[0] == 0:  # add default arg, if no replay start time is set in the cmdline
@@ -222,16 +227,30 @@ def pick_frames_to_replay(_savepath: str, args: Any, config: Dict[str, Any]) -> 
 
     time_delta = fileutils.get_timedelta(fileutils.parse_time_input(args.REPLAY[1]))
     watch_start_datetime_obj = get_date_obj_from_str(args.REPLAY[0], datetime.datetime.now())
-    REC_FP_ALL = _savepath + "/*_partview*.out"
-    rec_files = glob.iglob(REC_FP_ALL)
-    useful_frames: List[str] = []
+    frames: List[Tuple[datetime.datetime, str, str]] = []
+    for rec_file in glob.iglob(os.path.join(_savepath, "*_partview*.out")):
+        match = FRAME_NAME.match(os.path.basename(rec_file))
+        if match is None:
+            continue
+        recorded = datetime.datetime.strptime(match.group(1), "%Y%m%dT%H%M%S")
+        if datetime.timedelta(seconds=0) < recorded - watch_start_datetime_obj < time_delta:
+            frames.append((recorded, match.group(2) or "", rec_file))
+    frames.sort()  # glob order is the file system's, not time order
+    chosen = _replayed_instance(frames)
+    return iter([path for _, pid, path in frames if pid == chosen]), args.REPLAY
 
-    for rec_file in rec_files:
-        rec_file_last_modified_date = datetime.datetime.strptime(rec_file.rsplit("/", 1)[-1].split("_")[2], "%Y%m%dT%H%M%S")
-        if datetime.timedelta(seconds=0) < rec_file_last_modified_date - watch_start_datetime_obj < time_delta:
-            useful_frames.append(rec_file)
 
-    return iter(useful_frames[::-1]), args.REPLAY
+def _replayed_instance(frames: List[Tuple[datetime.datetime, str, str]]) -> str:
+    """Return the PID ("" for frames from before 0.9.20261128) whose frames -R shows: the one with most, then latest."""
+    counts: Dict[str, int] = {}
+    latest: Dict[str, datetime.datetime] = {}
+    for recorded, pid, _ in frames:
+        counts[pid] = counts.get(pid, 0) + 1
+        latest[pid] = recorded
+    chosen = max(counts, key=lambda pid: (counts[pid], latest[pid]), default="")
+    if len(counts) > 1 and first_time("replay-instances", tuple(sorted(counts))):
+        logger.warning("%d qtop instances recorded in this window; replaying the %d frames of %s", len(counts), counts[chosen], "process " + chosen if chosen else "the older qtop")
+    return chosen
 
 
 def MVU_export_snapshot(snapshot: Snapshot, args: Any, savepath: str, timestr: str, web: "Web") -> None:
