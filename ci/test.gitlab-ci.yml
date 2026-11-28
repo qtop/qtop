@@ -40,6 +40,22 @@ modern-python:
         coverage_format: cobertura
         path: artifacts/coverage/coverage.xml
 
+# Every committed sample's state must load in the last release and vice versa (docs/cluster-state-model.md, rule 6).
+state-compat:
+  image: python:3.12.3-bookworm
+  stage: test
+  variables:
+    GIT_DEPTH: "0"
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends make git
+    - export TARGET_BRANCH="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-${CI_EXTERNAL_PULL_REQUEST_TARGET_BRANCH_NAME:-develop}}"
+    - git fetch --tags origin "${TARGET_BRANCH}:refs/remotes/origin/${TARGET_BRANCH}"
+    - export FORTIFY_BASE_REF="origin/${TARGET_BRANCH}"
+    - export STATE_COMPAT_NOTE="${CI_MERGE_REQUEST_DESCRIPTION:-}"
+  script:
+    - make state-compat-ci PYTHON=python
+
 # The nightly-core debian:bookworm lane on every MR: root, the distro's Python and its toolchain.
 nightly-lane:
   image: debian:bookworm

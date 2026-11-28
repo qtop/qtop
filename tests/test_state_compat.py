@@ -2,9 +2,14 @@
 ## SPDX-License-Identifier: MIT
 """tools/state_compat.py: which cross-release results fail the check (the git worktree run is make state-compat)."""
 
+import os
+import shutil
+import subprocess  # nosec B404 - runs make on this repo, argv list
 import sys
+from pathlib import Path
 
 import pytest
+import yaml
 
 from tools import state_compat
 
@@ -35,3 +40,27 @@ def test_only_documented_or_allowed_forward_breaks_pass(monkeypatch, capsys, for
 def test_the_compatibility_table_documents_a_known_break():
     ## a fixed release: the current version has a row only if it breaks older readers
     assert state_compat.documented_break("0.9.20261127") and not state_compat.documented_break("0.0.0")
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_both_ci_providers_run_the_check():
+    github = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8"))["jobs"]["state-compat"]
+    gitlab = yaml.safe_load((ROOT / "ci/test.gitlab-ci.yml").read_text(encoding="utf-8"))["state-compat"]
+    assert github["steps"][-1]["run"] == "make state-compat-ci PYTHON=python" and github["steps"][0]["with"]["fetch-depth"] == 0
+    assert gitlab["script"] == ["make state-compat-ci PYTHON=python"] and gitlab["variables"]["GIT_DEPTH"] == "0"
+
+
+@pytest.mark.skipif(not (shutil.which("make") and shutil.which("git") and (ROOT / ".git").exists()), reason="needs make and a git checkout")
+def test_a_skip_note_bypasses_the_ci_check():
+    env = dict(os.environ, STATE_COMPAT_NOTE="Summary\n\nstate-compat: skipped (throwaway branch)")
+    result = subprocess.run(  # nosec B603 B607
+        ["make", "-s", "state-compat-ci", "FORTIFY_BASE_REF=HEAD", "PYTHON=false"],
+        cwd=str(ROOT),
+        env=env,
+        stdout=subprocess.PIPE,
+        universal_newlines=True,
+        check=True,
+    )
+    assert result.stdout.strip() == "state-compat: skipped, as the PR or one of its commits says"  # PYTHON=false: never ran

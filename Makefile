@@ -334,6 +334,14 @@ scorecard-scan:: ## Scan an exact GitHub commit with Scorecard (requires Docker 
 state-compat:: ## Check cluster states load across this checkout and the last release, both ways (STATE_COMPAT_BASE=tag)
 	$(PYTHON) tools/state_compat.py $(if $(STATE_COMPAT_BASE),--base "$(STATE_COMPAT_BASE)")
 
+state-compat-ci:: ## CI: run state-compat unless the PR text or a commit says "state-compat: skipped (<reason>)"
+	@set -eu; base=$$(git merge-base "$(FORTIFY_BASE_REF)" HEAD); \
+	if { printf '%s\n' "$${STATE_COMPAT_NOTE:-}"; git log --format=%B "$$base..HEAD"; } | grep -q 'state-compat: skipped ('; then \
+		echo "state-compat: skipped, as the PR or one of its commits says"; \
+	else \
+		$(MAKE) state-compat; \
+	fi
+
 schema-compat:: ## Check proposed CUE schema accepts all baseline values (optional Go tooling)
 	$(if $(strip $(PROPOSED_SCHEMA)),,$(error Set PROPOSED_SCHEMA to the candidate CUE file))
 	$(GO) -C tools/schema-compat run -mod=readonly . -base "$(abspath $(BASE_SCHEMA))" -proposed "$(abspath $(PROPOSED_SCHEMA))" -definition '$(SCHEMA_DEFINITION)'

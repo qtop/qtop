@@ -59,5 +59,7 @@ your own judgment.
 6. Report the two lines (samples passed per direction) in your summary and, for a
    PR, in its Validation section.
 
-The CI job that runs step 4 on every PR is a follow-up; until it exists, this
-skill is what runs it.
+CI runs step 4 on every PR too (the `state-compat` job, `make state-compat-ci`),
+so a missed step fails the PR; it passes when the PR description or one of its
+commits carries the `state-compat: skipped (<reason>)` note. Run it before
+pushing anyway: the job only reports, it does not fix the table or the upgrade.

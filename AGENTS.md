@@ -109,7 +109,8 @@ duplicate project validation logic in YAML.
 `docs/cluster-state-model.md`: update the schema, validator, compatibility table and
 CHANGELOG in the same PR, and run `make state-compat` (the `state-compat` skill in
 `.claude/skills/` walks through it). Skip it only when the maintainer says so, and
-write `state-compat: skipped (<reason>)` in the commit message or PR description.
+write `state-compat: skipped (<reason>)` in the commit message or PR description;
+the CI `state-compat` job honours that note and otherwise fails the PR.
 
 ## 3. Security and contribution responsibility
 
