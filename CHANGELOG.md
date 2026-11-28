@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261128
 
 - CI: a state-compat job checks states load across releases; a skip note in the PR bypasses it
+- Cleanup: registry.py's import of qtop_py/plugins modules says why it is no Codacy finding
 - Docs: AGENTS.md 2.6 and rule 6 say CI now runs the state-compat check and honours a skip note
 - Docs: skills/qtop-cluster-status absorbs the state-compat skill and names every backend
 - Tests: both CI providers run make state-compat-ci, and its skip note is honoured
