@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from qtop_py.core_api import SchedulerInputError
-from qtop_py.core_cluster_state import build_cluster_state, cluster_state_totals, validate_cluster_state
+from qtop_py.core_cluster_state import build_cluster_state, cluster_state_totals, salvage_cluster_state, validate_cluster_state
 from qtop_py.snapshot import Snapshot
 
 
@@ -83,6 +83,72 @@ def test_snapshot_round_trip_and_save_use_cluster_state(tmp_path):
 def test_cluster_state_rejects_invalid_shapes(invalid):
     with pytest.raises((TypeError, ValueError)):
         validate_cluster_state(invalid)
+
+
+def test_states_from_before_neutral_node_fields_load_as_current_ones():
+    """Exports and snapshots from before 0.9.20261127 named the accelerator fields slurm_gpu_* and the source slurm."""
+    state = sample_state()
+    gpu = {"type": None, "count": 1, "device_indices": [0], "mig_profile": None, "parent_gpu_uuid": None}
+    state["nodes"][0].update(slurm_gpu_configured=[gpu], slurm_gpu_used=[gpu], cpu_allocation_source="slurm")
+    node = validate_cluster_state(state)["nodes"][0]
+    assert node["gpu_configured"] == node["gpu_used"] == [gpu] and node["cpu_allocation_source"] == "scheduler"
+    assert not any(key.startswith("slurm_gpu_") for key in node)
+    state["nodes"][0]["slurm_gpu_used"] = [gpu]
+    with pytest.raises(SchedulerInputError, match="both slurm_gpu_used and gpu_used"):
+        validate_cluster_state(state)
+
+
+def newer_state():
+    """A state as a future qtop might write it: an unknown backend's counters, a new counter and placement source."""
+    state = sample_state()
+    state["nodes"][0]["cpu_allocation_source"] = "measured"
+    state["future_diagnostics"] = {"rows": 1}
+    state["slurm_diagnostics"] = {"rejected_squeue_rows": 2, "new_counter": 3}
+    return state
+
+
+def test_live_states_stay_strict_about_what_this_qtop_does_not_know():
+    with pytest.raises(SchedulerInputError):
+        validate_cluster_state(newer_state())
+
+
+def test_a_newer_qtop_state_loads_tolerantly_with_one_warning(caplog):
+    with caplog.at_level("WARNING"):
+        state = validate_cluster_state(newer_state(), tolerant=True)
+    assert "future_diagnostics" not in state and state["slurm_diagnostics"] == {"rejected_squeue_rows": 2}
+    assert state["nodes"][0]["cpu_allocation_source"] == "none"
+    (record,) = [record for record in caplog.records if "newer qtop" in record.getMessage()]
+    assert "future_diagnostics" in record.getMessage() and "slurm_diagnostics.new_counter" in record.getMessage()
+    assert "cpu_allocation_source measured" in record.getMessage()
+
+
+def test_best_effort_keeps_each_record_that_is_valid_on_its_own():
+    state = sample_state()
+    state["nodes"].append({"domainname": "node002", "state": "-", "np": "x", "qname": [], "core_job_map": {}})
+    state["queues"].append({"name": "broken"})
+    state["oar_diagnostics"] = "not counters"
+    state["future_relation"] = []
+    readable, dropped = salvage_cluster_state(state)
+    assert [node["domainname"] for node in readable["nodes"]] == ["node001"] and len(readable["queues"]) == 1
+    assert "oar_diagnostics" not in readable and "future_relation" not in readable and len(readable["jobs"]) == 1
+    assert [item.split(" ", 1)[0] for item in dropped] == ["future_relation", "oar_diagnostics", "nodes[1]", "queues[1]"]
+    assert state["nodes"][1]["np"] == "x"  # the input is left as it was
+
+
+def test_best_effort_drops_rules_across_records_last():
+    state = sample_state()
+    state["jobs"].append(dict(state["jobs"][0], id="43"))
+    state["jobs"][0]["accounting_state"] = "running"  # present on one job only: rejected as a whole
+    readable, dropped = salvage_cluster_state(state)
+    assert len(readable["jobs"]) == 2 and not any("accounting_state" in job for job in readable["jobs"])
+    assert dropped[-1].startswith("cross-record checks")
+
+
+def test_best_effort_cannot_read_an_unsupported_envelope():
+    state = sample_state()
+    state["schema_version"] = 99
+    with pytest.raises(ValueError, match="schema_version"):
+        salvage_cluster_state(state)
 
 
 @pytest.mark.parametrize("source", [[], {}, None, "physical"])

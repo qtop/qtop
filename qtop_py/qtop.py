@@ -65,7 +65,7 @@ from qtop_py.schedulers import collector as _collector
 from qtop_py.schedulers import registry as _registry
 from qtop_py.schedulers.collector import MVU_collect_snapshot as MVU_collect_snapshot
 from qtop_py.schedulers.collector import _collect_frame as _collect_frame
-from qtop_py.schedulers.registry import PLUGIN_BATCH_SYSTEMS
+from qtop_py.schedulers.registry import PLUGIN_BATCH_SYSTEMS, describe_backends
 from qtop_py.schedulers.registry import discover_qtop_batch_systems as discover_qtop_batch_systems
 from qtop_py.ui import effects as ui_effects
 from qtop_py.ui import terminal as terminal_io
@@ -238,6 +238,9 @@ def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
     if args.version:
         print("qtop current version: " + __version__)
         sys.exit(0)
+    if args.list_backends:
+        print("\n".join(describe_backends(discover_qtop_batch_systems())))
+        sys.exit(0)
     apply_strict(args)
     utils.init_logging(args)
     resources.logfile = fileutils.active_log_path()
@@ -246,11 +249,14 @@ def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
     require_experimental_opt_in(args)
     if (args.raw_companion or args.masked_traces) and not (args.SAMPLE and args.ANONYMIZE and args.EXPERIMENTAL):
         raise OperationalError("--raw-companion and --masked-traces require -L -A -e")
+    if args.BEST_EFFORT and not args.load_sample:
+        raise OperationalError("--best-effort applies to --load-sample")
     if args.load_sample:
         if args.BATCH_SYSTEM or args.SOURCEDIR or args.CONFFILE or args.SAMPLE or args.WATCH or args.REPLAY or args.ANONYMIZE:
             raise OperationalError("--load-sample cannot be combined with -b, -s, -f, -L, -w, -R or -A")
+        dropped: List[str] = []
         try:
-            args.sample_snapshot = sample.load_snapshot(args.load_sample)
+            args.sample_snapshot = sample.load_snapshot(args.load_sample, best_effort=args.BEST_EFFORT, dropped=dropped)
             if args.sample_snapshot["scheduler"] not in discover_qtop_batch_systems():
                 raise ValueError("unsupported snapshot scheduler")
             for key in sample.DISPLAY_OPTIONS:
@@ -258,7 +264,14 @@ def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
                     setattr(args, key, args.sample_snapshot["options"][key])
             args, dynamic_config["force_names"] = process_args(args)
         except (OSError, tarfile.TarError, ValueError, TypeError, KeyError) as error:
-            raise OperationalError("Cannot load support snapshot: %s" % error) from error
+            hint = "" if args.BEST_EFFORT or not isinstance(error, (ValueError, TypeError, KeyError)) else "; --best-effort shows what can still be read"
+            raise OperationalError("Cannot load support snapshot: %s%s" % (error, hint)) from error
+        if dropped:
+            logger.warning("Best-effort read of %s dropped: %s", args.load_sample, "; ".join(dropped))
+            sys.stderr.write(
+                "qtop: warning: best effort: %d unreadable parts of the snapshot dropped (%s%s)\n"
+                % (len(dropped), visible_text("; ".join(dropped[:3])), "; ..." if len(dropped) > 3 else "")
+            )
     return args, dynamic_config
 
 

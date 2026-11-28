@@ -14,7 +14,7 @@ dynamic = ["version"]
 description = "qtop: the fast text mode way to monitor your cluster's utilization and status; the time has come to take back control of your cluster's scheduling business"
 readme = {file = "README.md", content-type = "text/markdown"}
 license = "MIT"
-keywords = ["HPC", "monitoring", "PBS", "scheduler", "SGE", "Slurm"]
+keywords = ["Flux", "HPC", "HTCondor", "LSF", "monitoring", "OAR", "PBS", "scheduler", "SGE", "Slurm"]
 authors = [
     { name="Sotiris Fragkiskos", email="sfranky@gmail.com"},
     { name="Fotis Georgatos", email="kefalonia@gmail.com"},

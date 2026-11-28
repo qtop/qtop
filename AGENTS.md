@@ -104,6 +104,13 @@ permissions, and publishing may use native actions, templates, or entry points.
 Document their platform-specific requirements in `docs/ci-structure.md`; do not
 duplicate project validation logic in YAML.
 
+2.6 A change to what a cluster state holds or how it is validated (fields, values,
+`*_diagnostics`, `schema/cluster-state.cue`) follows "Compatibility rules" in
+`docs/cluster-state-model.md`: update the schema, validator, compatibility table and
+CHANGELOG in the same PR, and run `make state-compat` (the `state-compat` skill in
+`.claude/skills/` walks through it). Skip it only when the maintainer says so, and
+write `state-compat: skipped (<reason>)` in the commit message or PR description.
+
 ## 3. Security and contribution responsibility
 
 3.1 Do not expose secrets, introduce unsafe execution or dependencies, or change

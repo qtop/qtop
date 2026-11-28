@@ -139,7 +139,7 @@ def test_archive_source_selects_matching_pid_traces_with_cpu_details(tmp_path):
         result = run_cli(tmp_path / ("home_%s" % index), "-b", "slurm", "-s", str(location), "-E", "-O", "-o", "savepath=" + str(output))
         assert result.returncode == 0, result.stderr
         state = json.loads(next(output.glob("qtop_json_*.json")).read_text())
-        assert state["nodes"][0]["cpu_allocation_source"] == "slurm"
+        assert state["nodes"][0]["cpu_allocation_source"] == "scheduler"
         if expected is None:
             expected = state
         assert state == expected
@@ -398,6 +398,28 @@ def test_config_masking_translates_regexes_without_changing_control_strings():
     assert config["savepath"] == "/private/place"
 
 
+def test_a_support_snapshot_from_a_newer_qtop_still_opens(tmp_path, caplog):
+    """--load-sample reads tolerantly: what a newer release adds is ignored with a warning, not an error."""
+    archive = tmp_path / "newer.tar"
+    node = {"domainname": "n1", "state": "-", "np": 1, "qname": [], "core_job_map": {}, "cpu_allocation_source": "measured"}
+    with tarfile.open(str(archive), "w") as saved:
+        sample.add_json(
+            saved,
+            sample.SNAPSHOT_NAME,
+            {
+                "format_version": 1,
+                "scheduler": "slurm",
+                "state": {"jobs": [], "nodes": [node], "queues": [], "future_diagnostics": {"rows": 1}},
+                "config": {},
+                "options": {},
+            },
+        )
+    with caplog.at_level("WARNING"):
+        loaded = sample.load_snapshot(str(archive))
+    assert "future_diagnostics" not in loaded["state"] and loaded["state"]["nodes"][0]["cpu_allocation_source"] == "none"
+    assert "newer qtop" in caplog.text
+
+
 def test_loading_disables_lookup_commands_from_archive(tmp_path):
     archive = tmp_path / "sample.tar"
     with tarfile.open(str(archive), "w") as saved:
@@ -469,7 +491,7 @@ def test_slurm_cpu_details_and_resources_survive_snapshot_replay(tmp_path, anony
     captured = run_cli(tmp_path / "capture_home", "-b", "slurm", "-s", str(source), "-L", "-E", "-O", "-o", "savepath=" + str(output), *flags)
     assert captured.returncode == 0, captured.stderr
     expected = json.loads(next(output.glob("qtop_json_*.json")).read_text())
-    assert expected["nodes"][0]["cpu_allocation_source"] == "slurm"
+    assert expected["nodes"][0]["cpu_allocation_source"] == "scheduler"
     if sample_name == "cpu_allocations":
         assert any(queue["state"] == "drain" for queue in expected["queues"])
     assert ("slurm_tres_alloc" in expected["jobs"][0]) is not anonymous

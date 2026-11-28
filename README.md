@@ -9,7 +9,7 @@
 [![Security Insights metadata](https://img.shields.io/badge/Security_Insights-v2.2.0-blue)](security-insights.yml)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16179/badge)](https://www.bestpractices.dev/projects/16179)
 
-qtop is a scheduler-independent observability layer for HPC & AI clusters, with a fast terminal interface. It is a portable, dependency-light cluster observability and scheduler debugging tool for Slurm, PBS, SGE, OAR, LSF and HTCondor - and even more, with your contributed plugin effort.
+qtop is a scheduler-independent observability layer for HPC & AI clusters, with a fast terminal interface. It is a portable, dependency-light cluster observability and scheduler debugging tool for Slurm, PBS, SGE, OAR, LSF, HTCondor and Flux - and even more, with your contributed plugin effort.
 
 See your whole cluster in one terminal. Capture it. Replay it. Compare it.
 
@@ -20,7 +20,7 @@ See your whole cluster in one terminal. Capture it. Replay it. Compare it.
 Schedulers expose a great deal of information, but their native commands rarely provide one concise view of jobs, queues, nodes, states and core occupancy. qtop turns scheduler output into a consistent terminal dashboard that is useful during daily operations and incident analysis.
 
 - See cluster utilization, queues, users, node states and per-core job placement.
-- Use the same interface across Slurm, PBS/Torque, SGE and OAR.
+- Use the same interface across Slurm, PBS/Torque, SGE, OAR, LSF, HTCondor and Flux.
 - Filter, sort, highlight, transpose and navigate large worker-node matrices interactively.
 - Capture scheduler output for bug reports or offline investigation.
 - Replay recent frames to understand scheduling changes over time.
