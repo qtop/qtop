@@ -1135,6 +1135,18 @@ configuration and ``QTOP_SCHEDULER``; it cannot be combined with ``-b``, ``-s``,
 ``-f``, ``-L``, ``-A``, ``-w`` or ``-R``. Use the same qtop version for reliable
 rendering. The displayed wall-clock timestamp can differ.
 
+A snapshot from a newer qtop opens with a warning about what this version ignores.
+If a snapshot still does not load (damaged, or from a much newer qtop), qtop says so
+and suggests ``--best-effort``:
+
+```sh
+qtop --load-sample /path/to/qtop_sample_anonymous.tar --best-effort
+```
+
+It keeps each job, node, queue and diagnostics block that is valid on its own and
+drops the rest, warning how many parts it dropped (the log lists them), so you see
+part of the cluster instead of nothing. Counts then cover only what was kept.
+
 This reproduces the **parsed state and presentation**, including counts and
 job/core associations. It does not replay vendor output parsing. Raw scheduler
 traces are excluded by default. Local commands, paths, account-detail lookups
@@ -1189,7 +1201,8 @@ checkout.
 -  ``-s DIRECTORY`` / ``--SetSourceDir`` reads scheduler output files from
    ``DIRECTORY`` instead of running commands. Passing an existing output file
    selects its parent directory; qtop still needs all files for that backend.
--  ``--load-sample ARCHIVE`` reproduces a portable anonymized support snapshot.
+-  ``--load-sample ARCHIVE`` reproduces a portable anonymized support snapshot;
+   add ``--best-effort`` to see what can still be read from one that does not load.
 -  ``-f FILE`` uses a custom qtop configuration file.
 -  ``-o KEY=VALUE`` overrides a top-level option; repeat it for multiple values.
 

@@ -9,7 +9,7 @@ version = '0.9.20261127'
 homepage = 'https://github.com/qtop/qtop'
 description = """qtop is a text-mode monitor of batch-cluster utilization and job status.
   It shows a per-queue job summary, a worker-node by core occupancy matrix and the
-  per-user legend in one screen, for PBS/Torque, SGE, Slurm and OAR."""
+  per-user legend in one screen, for Slurm, PBS/Torque, SGE, OAR, LSF, HTCondor and Flux."""
 
 toolchain = {'name': 'GCCcore', 'version': '14.3.0'}
 

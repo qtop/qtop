@@ -8,7 +8,10 @@ Notable changes by version, newest first. See the
 - CI: scorecard.yml defaults to contents: read like the other workflows, not read-all (Sonar S8234)
 - Docs: sonar-review.md records the e880da9 scan: scorecard permissions fixed, 12 findings as before
 - Docs: documentation.md describes -b flux and the backend guide's steps; ROADMAP tracks Flux
+- Docs: README, qtop.1, the EasyBuild recipe, keywords and docstrings name every backend, Flux too
+- Docs: older qtop cannot load states from this release (gpu_*, scheduler); cluster-state-model.md
 - Docs: qtop.1 lists every backend under -b again; a test keeps it equal to the registered ones
+- Docs: cluster-state-model.md sets state compatibility rules; AGENTS.md and a skill apply them
 - Feature: Flux backend (-b flux) reads flux jobs/resource/queue output; traces from flux-core 0.91
 - Feature: qtop --list-backends prints each backend's commands, as a qtopconf.yaml layer to copy
 - Feature: Flux GPUs show in the node matrix and accelerator_map; a sample has GPUs and shared nodes

@@ -63,6 +63,53 @@ that might hold a name is dropped. A masked qid therefore
 still matches the masked job IDs in `core_job_map` and the other references.
 `kind` is kept. Original identifiers never reach an archive.
 
+### Compatibility across releases
+
+A newer qtop reads states that older releases wrote; an older qtop may not read
+newer ones. Version 1 is not versioned further, so a state's fields, not a number,
+show which release wrote it. Releases that changed what version 1 states carry:
+
+| Release | Change | Newer qtop reading older states | Older qtop reading newer states |
+|---|---|---|---|
+| 0.9.20261127 | `slurm_gpu_configured`, `slurm_gpu_used` and `slurm_gpu_bindings` became the neutral `gpu_configured`, `gpu_used` and `gpu_bindings`; `cpu_allocation_source` value `slurm` became `scheduler`; Flux adds `flux_diagnostics` | Renamed on load | Rejected (`cpu_allocation_source must be slurm, estimated or none`; unknown `flux_diagnostics`) |
+
+A support snapshot (`-L`) opens in the release that wrote it or a newer one. From
+0.9.20261127, `--load-sample` reads tolerantly: what a newer release adds that this
+one does not know (a `<name>_diagnostics` block or counter, a placement source) is
+ignored with one warning instead of failing. If it still does not load, qtop
+suggests `--best-effort` (`salvage_cluster_state()`), which keeps each record valid
+on its own and reports what it dropped. Live collection stays strict, so a
+backend's own mistakes still fail. Tools that read `-E` exports name the new fields
+after upgrading.
+
+### Compatibility rules
+
+1. **Classify each change.** Additive: a new optional job or node field that older
+   readers ignore. Breaking for older readers: a rename, a removed field, a new
+   value in a closed set (such as `cpu_allocation_source`), a new top-level key, or
+   a stricter check.
+2. **Read old, write new.** Keep an upgrade-on-read for every rename
+   (`schedulers/resources.py` `upgrade_node()`), at least until 1.0, and test it
+   with a state as the older release wrote it.
+3. **Be strict with scheduler input, tolerant with qtop's own saved states**
+   (`validate_cluster_state(..., tolerant=True)`), so older releases lose detail
+   instead of failing on what newer ones add; when even that fails, offer
+   `--best-effort` (`salvage_cluster_state()`), which keeps what is readable.
+4. **Neutral by default.** A field that more than one scheduler could fill gets an
+   unprefixed name defined in core; a backend prefix marks facts only one
+   scheduler has.
+5. **Change the contract in one PR:** `schema/cluster-state.cue`,
+   `tests/schema_cases.json`, the Python validator, this file's compatibility
+   table, and a CHANGELOG line that says what older qtop does with the new states.
+6. **Check both directions:** `make state-compat` collects every committed sample
+   here and in the last release (a temporary git worktree) and validates each side's
+   states with the other's code. Newer must always read older; older may fail to
+   read newer only when the table above has a row for this release, or with
+   `--allow-forward-break`.
+7. **Before 1.0**, breaking changes are allowed under rules 5 and 6. **From 1.0**,
+   version 1 field names and values are frozen; breaking changes take a new
+   `schema_version` (or a schema 3 beta).
+
 ## Logical relations
 
 These are logical relations, not tables. Each row says where the relation lives
