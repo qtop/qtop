@@ -107,8 +107,8 @@ duplicate project validation logic in YAML.
 2.6 A change to what a cluster state holds or how it is validated (fields, values,
 `*_diagnostics`, `schema/cluster-state.cue`) follows "Compatibility rules" in
 `docs/cluster-state-model.md`: update the schema, validator, compatibility table and
-CHANGELOG in the same PR, and run `make state-compat` (the `state-compat` skill in
-`.claude/skills/` walks through it). Skip it only when the maintainer says so, and
+CHANGELOG in the same PR, and run `make state-compat` (the contributors' section of
+`skills/qtop-cluster-status/SKILL.md` walks through it). Skip it only when the maintainer says so, and
 write `state-compat: skipped (<reason>)` in the commit message or PR description;
 the CI `state-compat` job honours that note and otherwise fails the PR.
 

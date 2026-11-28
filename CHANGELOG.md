@@ -6,7 +6,8 @@ Notable changes by version, newest first. See the
 ## 0.9.20261128
 
 - CI: a state-compat job checks states load across releases; a skip note in the PR bypasses it
-- Docs: the state-compat skill, AGENTS.md 2.6 and rule 6 say CI now runs the check and the skip
+- Docs: AGENTS.md 2.6 and rule 6 say CI now runs the state-compat check and honours a skip note
+- Docs: skills/qtop-cluster-status absorbs the state-compat skill and names every backend
 - Tests: both CI providers run make state-compat-ci, and its skip note is honoured
 - Tests: state-compat's table test checks the 0.9.20261127 row, not whichever version is current
 - Release: update version metadata to 0.9.20261128
