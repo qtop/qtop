@@ -19,6 +19,7 @@ qtop \- text-mode monitor of batch-cluster utilization and job status
 .br
 .B qtop \-\-load\-sample
 .I archive
+.RB [ \-\-best\-effort ]
 .SH DESCRIPTION
 .B qtop
 queries a batch scheduler (PBS/Torque, SGE, Slurm or OAR) and prints four
@@ -79,7 +80,15 @@ scheduler commands; a plain output file selects its parent directory.
 .BI \-\-load\-sample " archive"
 Reproduce an anonymized support snapshot (made with
 .BR "\-L \-A" )
-without scheduler commands.
+without scheduler commands. A snapshot from a newer qtop opens with a warning
+about what this one ignores.
+.TP
+.B \-\-best\-effort
+With
+.BR \-\-load\-sample :
+show what can still be read from a damaged or much newer snapshot, dropping
+each job, node, queue or diagnostics block that is unreadable on its own, and
+say how many were dropped. qtop suggests it when a snapshot does not load.
 .TP
 .B \-\-slurm-summary
 Collect only sinfo and squeue on each display cycle, with the legacy slurm

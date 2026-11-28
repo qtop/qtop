@@ -1,11 +1,13 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
+import json
 import os
 import re
 import shlex
 import stat
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 from xml.etree import ElementTree as etree
 
@@ -13,6 +15,7 @@ import pytest
 
 from qtop_py import configuration, runtime
 from qtop_py import core_process as process_io
+from qtop_py import core_sample as sample
 from qtop_py.schedulers import collector
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -248,6 +251,25 @@ def test_oar_unlisted_allocation_is_visible_in_matrix_export_and_replay(tmp_path
     assert replay.returncode == 0, replay.stderr
     assert "1 job IDs absent from oarstat" in replay.stdout
     assert json.loads(next(replay_output.glob("qtop_json_*.json")).read_text()) == state
+
+
+def test_a_snapshot_that_does_not_load_suggests_best_effort_which_shows_the_rest(tmp_path):
+    output = tmp_path / "output"
+    taken = run_cli(tmp_path, "qtop_py.qtop", "-b", "slurm", "-s", str(ROOT / "tests/plugins/slurm_samples/basic"), "-L", "-A", "-O", "-o", "savepath=%s" % output)
+    assert taken.returncode == 0, taken.stderr
+    with tarfile.open(str(next(output.glob("*.tar")))) as saved:
+        snapshot = json.load(saved.extractfile(sample.SNAPSHOT_NAME))
+    snapshot["state"]["nodes"][1]["np"] = "two"  # one damaged node of three
+    archive = tmp_path / "damaged.tar"
+    with tarfile.open(str(archive), "w") as damaged:
+        sample.add_json(damaged, sample.SNAPSHOT_NAME, snapshot)
+    strict = run_cli(tmp_path, "qtop_py.qtop", "--load-sample", str(archive), "-c", "OFF")
+    assert strict.returncode != 0 and "--best-effort shows what can still be read" in strict.stderr
+    shown = run_cli(tmp_path, "qtop_py.qtop", "--load-sample", str(archive), "--best-effort", "-c", "OFF")
+    assert shown.returncode == 0, shown.stderr
+    assert "best effort: 1 unreadable parts of the snapshot dropped (nodes[1]" in shown.stderr and "Total:2" in shown.stdout
+    lone = run_cli(tmp_path, "qtop_py.qtop", "--best-effort", "-b", "demo", "-c", "OFF")
+    assert lone.returncode != 0 and "--best-effort applies to --load-sample" in lone.stderr
 
 
 def test_no_scheduler_message_is_not_duplicated(tmp_path):

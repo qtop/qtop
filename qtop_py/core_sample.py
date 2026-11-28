@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from qtop_py.core_state_types import ClusterState, Config, IdentifierMaps, Options, SampleSnapshot
 
 from qtop_py import core_safety as safety
-from qtop_py.core_cluster_state import validate_cluster_state
+from qtop_py.core_cluster_state import salvage_cluster_state, validate_cluster_state
 from qtop_py.schedulers import resources
 from qtop_py.schedulers.metadata import job_identity, mask_job_extensions, mask_node_extensions
 
@@ -217,8 +217,22 @@ def save_snapshot(
     add_json(archive, "capture-log.json", {"status": "snapshot collected", "raw_log_omitted": True})
 
 
-def load_snapshot(path: str) -> "SampleSnapshot":
-    """Read and validate the snapshot from a support archive, within the archive member limit."""
+def _read_state(state: object, best_effort: bool, dropped: "Optional[List[str]]") -> "ClusterState":
+    """Validate a saved state tolerantly (it may come from a newer qtop), or salvage what is readable."""
+    if not best_effort:
+        return validate_cluster_state(state, tolerant=True)
+    readable, lost = salvage_cluster_state(state)
+    if dropped is not None:
+        dropped.extend(lost)
+    return readable
+
+
+def load_snapshot(path: str, best_effort: bool = False, dropped: "Optional[List[str]]" = None) -> "SampleSnapshot":
+    """Read and validate the snapshot from a support archive, within the archive member limit.
+
+    The state is read tolerantly (it may come from a newer qtop). best_effort also keeps whatever
+    records are valid on their own and appends what it drops to dropped (salvage_cluster_state).
+    """
     payload = missing = object()
     with safety.snapshot_archive(path) as archive:
         for index, member in enumerate(archive):
@@ -244,7 +258,7 @@ def load_snapshot(path: str) -> "SampleSnapshot":
         raise ValueError("unsupported snapshot format version")
     if not isinstance(snapshot.get("scheduler"), str):
         raise TypeError("snapshot scheduler must be a string")
-    snapshot["state"] = validate_cluster_state(snapshot["state"])
+    snapshot["state"] = _read_state(snapshot["state"], best_effort, dropped)
     if not isinstance(snapshot["config"], dict) or not isinstance(snapshot["options"], dict):
         raise ValueError("invalid snapshot configuration/options")
     for name, value in cast(Dict[str, object], snapshot["options"]).items():

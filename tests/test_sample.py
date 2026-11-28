@@ -398,6 +398,28 @@ def test_config_masking_translates_regexes_without_changing_control_strings():
     assert config["savepath"] == "/private/place"
 
 
+def test_a_support_snapshot_from_a_newer_qtop_still_opens(tmp_path, caplog):
+    """--load-sample reads tolerantly: what a newer release adds is ignored with a warning, not an error."""
+    archive = tmp_path / "newer.tar"
+    node = {"domainname": "n1", "state": "-", "np": 1, "qname": [], "core_job_map": {}, "cpu_allocation_source": "measured"}
+    with tarfile.open(str(archive), "w") as saved:
+        sample.add_json(
+            saved,
+            sample.SNAPSHOT_NAME,
+            {
+                "format_version": 1,
+                "scheduler": "slurm",
+                "state": {"jobs": [], "nodes": [node], "queues": [], "future_diagnostics": {"rows": 1}},
+                "config": {},
+                "options": {},
+            },
+        )
+    with caplog.at_level("WARNING"):
+        loaded = sample.load_snapshot(str(archive))
+    assert "future_diagnostics" not in loaded["state"] and loaded["state"]["nodes"][0]["cpu_allocation_source"] == "none"
+    assert "newer qtop" in caplog.text
+
+
 def test_loading_disables_lookup_commands_from_archive(tmp_path):
     archive = tmp_path / "sample.tar"
     with tarfile.open(str(archive), "w") as saved:

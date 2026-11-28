@@ -13,6 +13,8 @@ Notable changes by version, newest first. See the
 - Feature: qtop --list-backends prints each backend's commands, as a qtopconf.yaml layer to copy
 - Feature: Flux GPUs show in the node matrix and accelerator_map; a sample has GPUs and shared nodes
 - Feature: qtop_py.testing lets a backend in another package check qtop's contract on its traces
+- Feature: --load-sample opens a newer qtop's snapshot, ignoring with a warning what it lacks
+- Feature: --load-sample --best-effort shows the readable part of a snapshot that does not load
 - Refactor: each sample directory holds its sample-gate.json case; no central table to edit
 - Refactor: -b auto tries backends in qtopconf.yaml's detection_order; plugins carry no priority
 - Refactor: qtopconf.yaml keeps no copy of backend commands; of the docs, only qtop.1 lists backends

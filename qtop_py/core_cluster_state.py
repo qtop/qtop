@@ -6,8 +6,10 @@
 
 """Small, scheduler-neutral data transformations for cluster snapshots."""
 
+import copy
+import logging
 import re
-from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Set, cast
+from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Set, Tuple, cast
 
 if TYPE_CHECKING:
     from typing import Final
@@ -18,6 +20,8 @@ from qtop_py.core_errors import SchedulerInputError
 from qtop_py.core_safety import MAX_CORES_PER_NODE
 from qtop_py.schedulers import resources
 from qtop_py.schedulers.metadata import extensions, validate_diagnostics, validate_record_extensions
+
+logger = logging.getLogger(__name__)
 
 CLUSTER_STATE_KEYS: "Final" = ("jobs", "nodes", "queues")
 # Schema 1 is the bare jobs/nodes/queues state, with no envelope. Schema 2 adds the
@@ -191,13 +195,45 @@ def _validate_node(record: Dict[str, object]) -> None:
     _check_core_positions(record.get("domainname"), int(np), cast(Dict[object, object], cores))
 
 
-def validate_cluster_state(cluster_state: object) -> "ClusterState":
+def tolerate_newer_state(data: Dict[str, object]) -> None:
+    """Drop or neutralize, in place and with one warning, what a newer qtop may write that this one does not know.
+
+    Unknown <name>_diagnostics blocks and counters are dropped, and an unknown CPU placement source
+    reads as none. Only for states qtop saved itself (support snapshots), never for live collection.
+    """
+    known = extensions().diagnostics
+    ignored: List[str] = []
+    for key in sorted(data):
+        block = data[key]
+        if key.endswith("_diagnostics") and key not in known:
+            ignored.append(key)
+            del data[key]
+        elif key in known and isinstance(block, dict):
+            for counter in sorted(set(cast(Dict[str, object], block)) - set(known[key][1])):
+                ignored.append("%s.%s" % (key, counter))
+                del cast(Dict[str, object], block)[counter]
+    for node in cast(List[object], data.get("nodes") if isinstance(data.get("nodes"), list) else []):
+        if isinstance(node, dict):
+            record = cast(Dict[str, object], node)
+            resources.upgrade_node(record)
+            source = record.get("cpu_allocation_source")
+            if isinstance(source, str) and source not in resources.CPU_ALLOCATION_SOURCES:
+                ignored.append("cpu_allocation_source %s" % source)
+                record["cpu_allocation_source"] = "none"
+    if ignored:
+        logger.warning("State written by a newer qtop: ignoring %s; upgrade qtop to see them.", ", ".join(sorted(set(ignored))))
+
+
+def validate_cluster_state(cluster_state: object, tolerant: bool = False) -> "ClusterState":
     """Validate imported records before claiming the static snapshot contract.
 
     Node fields written before they were scheduler-neutral (slurm_gpu_*, placement source slurm)
-    are renamed in place, so old exports and snapshots load as current ones.
+    are renamed in place, so old exports and snapshots load as current ones. tolerant, for states
+    qtop saved itself, first drops what a newer qtop may have added (tolerate_newer_state).
     """
     data = _record(cluster_state, "cluster state")
+    if tolerant:
+        tolerate_newer_state(data)
     version = _schema_version(data)
     validate_diagnostics(data)
     qid_prefix = _qid_prefix(data, version)
@@ -230,6 +266,59 @@ def validate_cluster_state(cluster_state: object) -> "ClusterState":
     if any("accounting_state" in job for job in jobs) and not all("accounting_state" in job for job in jobs):
         raise SchedulerInputError("job accounting_state must be present for all jobs or none")
     return cast("ClusterState", data)
+
+
+def salvage_cluster_state(cluster_state: object) -> "Tuple[ClusterState, List[str]]":
+    """Best effort: keep each record and diagnostics block that is valid on its own; return the state and what was dropped.
+
+    For a saved state that validate_cluster_state(tolerant=True) rejects, e.g. a damaged file or one
+    from a much newer qtop: something to look at instead of nothing. Rules across records (mixed
+    accounting_state, duplicate qids, workload parents) are dropped last, if they still fail. The
+    envelope (schema_version, source) must be valid, or nothing can be read and the error stands.
+    """
+    data = copy.deepcopy(_record(cluster_state, "cluster state"))
+    tolerate_newer_state(data)
+    dropped: List[str] = []
+    known = extensions().diagnostics
+    for key in sorted(set(data) - set(CLUSTER_STATE_KEYS) - set(ENVELOPE_KEYS) - {"schema_revision"}):
+        try:
+            if key not in known:
+                raise SchedulerInputError("unknown key")
+            validate_diagnostics({key: data[key]})
+        except (TypeError, ValueError) as error:
+            dropped.append("%s (%s)" % (key, error))
+            del data[key]
+    envelope = {key: value for key, value in data.items() if key in ENVELOPE_KEYS or key == "schema_revision"}
+    for key in CLUSTER_STATE_KEYS:
+        entries = data.get(key)
+        kept: List[object] = []
+        for index, record in enumerate(cast(List[object], entries) if isinstance(entries, list) else []):
+            trial: Dict[str, object] = dict(envelope, jobs=[], nodes=[], queues=[])
+            trial[key] = [record]
+            try:
+                validate_cluster_state(trial)
+                kept.append(record)
+            except (TypeError, ValueError) as error:
+                dropped.append("%s[%d] (%s)" % (key, index, error))
+        if not isinstance(entries, list):
+            dropped.append("%s (not a list)" % key)
+        data[key] = kept
+    try:
+        return validate_cluster_state(data), dropped
+    except (TypeError, ValueError) as error:  # a rule across records
+        dropped.append("cross-record checks (%s): accounting_state, parent_qid and duplicate qids dropped" % error)
+    for job in cast(List[Dict[str, object]], data["jobs"]):
+        job.pop("accounting_state", None)
+        job.pop("parent_qid", None)
+    for key in CLUSTER_STATE_KEYS:
+        seen: Set[object] = set()
+        unique: List[Dict[str, object]] = []
+        for record in cast(List[Dict[str, object]], data[key]):
+            if record.get("qid") is None or record["qid"] not in seen:
+                seen.add(record.get("qid"))
+                unique.append(record)
+        data[key] = unique
+    return validate_cluster_state(data), dropped
 
 
 def cluster_state_totals(cluster_state: object) -> Dict[str, int]:

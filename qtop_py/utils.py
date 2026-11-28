@@ -279,6 +279,12 @@ def parse_qtop_cmdline_args() -> Namespace:
     parser.add_argument("--raw-companion", action="store_true", help="With -L -A -e, also save a separate PRIVATE archive of unmasked scheduler inputs before parsing")
     parser.add_argument("--masked-traces", action="store_true", help="With -L -A -e, add experimental masked scheduler-format traces; unsupported files are omitted")
     parser.add_argument("--load-sample", metavar="ARCHIVE", help="Reproduce an anonymized support snapshot without scheduler commands")
+    parser.add_argument(
+        "--best-effort",
+        dest="BEST_EFFORT",
+        action="store_true",
+        help="With --load-sample: show what can still be read from a damaged or much newer snapshot, dropping the rest",
+    )
     args = parser.parse_args()
     if args.EXPAND_QUEUES:
         args.NO_WRAP_QUEUES = False
