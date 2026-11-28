@@ -32,7 +32,6 @@ def test_only_documented_or_allowed_forward_breaks_pass(monkeypatch, capsys, for
     assert "v0.9.1 reads %s:" % here in out and "%s reads v0.9.1:" % here in out  # both sides named as tags
 
 
-def test_the_compatibility_table_documents_this_release():
-    from qtop_py import __version__
-
-    assert state_compat.documented_break(__version__) and not state_compat.documented_break("0.0.0")
+def test_the_compatibility_table_documents_a_known_break():
+    ## a fixed release: the current version has a row only if it breaks older readers
+    assert state_compat.documented_break("0.9.20261127") and not state_compat.documented_break("0.0.0")

@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261128
 
+- Tests: state-compat's table test checks the 0.9.20261127 row, not whichever version is current
 - Release: update version metadata to 0.9.20261128
 
 ## 0.9.20261127
