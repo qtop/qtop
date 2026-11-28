@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261128
+
+- Release: update version metadata to 0.9.20261128
+
 ## 0.9.20261127
 
 - CI: scorecard.yml defaults to contents: read like the other workflows, not read-all (Sonar S8234)
