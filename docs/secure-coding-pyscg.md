@@ -32,6 +32,8 @@ The [CI contract](ci-structure.md#the-makefile-contract) identifies the jobs and
 - [x] [CI] Enforce diff/source fortifications in shared CI and tracked-text
   critical findings in both primary PR lanes
   ([details](#7-source-text-and-terminal-data)).
+- [x] [CI] Reject mutating a collection while looping over it (`pyscg-0031`): `make lint`
+  runs ruff's preview rule B909 in its own pass.
 - [x] [CI] Run lint/format, type checks, coverage-floor, fixture and fuzz gates
   in their configured jobs ([validation](#validation-and-dependency-maintenance)).
 - [x] [CI] Bound XML/JSON/YAML inputs, snapshot archive scanning and command
@@ -51,6 +53,71 @@ The [CI contract](ci-structure.md#the-makefile-contract) identifies the jobs and
 - [x] Add source-backed [Security Insights](../security-insights.yml) and
   [OpenSSF readiness guidance](openssf-readiness.md); full Best Practices and
   Baseline assessments remain open.
+
+## Traffic-light report (v0.9.20261127)
+
+Source review of `qtop_py/` at tag v0.9.20261127 (e80d9c8) against the 50 rules of
+the Secure Coding Guide for Python at ossf/python-secure-coding-guide b740b57
+(2026-11-17), made on 2026-11-29. GREEN: the control is in place, with the test or
+CI gate named where there is one. AMBER: in place with a documented limit. RED: a
+gap. N/A: qtop does not use the construct. The legacy grid scripts in
+`qtop_py/inputs/` and `qtop_py/contrib/` are out of scope. Like the rest of this
+document, it is a source review, not a scanner run.
+
+Totals: 43 GREEN, 5 AMBER, 0 RED, 2 N/A.
+
+| Rule | Title | Status | Evidence or limit |
+|---|---|---|---|
+| 0040 | Process isolation for trust zones | AMBER | commands run with the operator's privileges; the web view shares the process (Remaining work) |
+| 0041 | Externalize configuration and secrets | GREEN | qtopconf.yaml, -o KEY=VALUE and the environment; qtop holds no secrets |
+| 0042 | Operator precedence | GREEN | fixed in 24c5770; tests/test_pyscg_hardening.py |
+| 0055 | Access on the server side | AMBER | the web view has no login by design; loopback default (Remaining work) |
+| 0043 | Explicit locale | GREEN | fixed in 24c5770; text I/O names its encoding |
+| 0044 | Canonicalize before validating | GREEN | private_save_directory resolves aliases and root-owned links before ownership checks |
+| 0045 | Consistent encoding | GREEN | fixed in 24c5770; stderr decoding replaces invalid bytes |
+| 0001 | Numeric precision | GREEN | counts are ints; floats only for timeouts, checked with isfinite |
+| 0002 | Fixed-width overflow | GREEN | Python ints; explicit bounds (HTCondor CPU cap, host and GPU expansion limits) |
+| 0003 | Arithmetic over bitwise | GREEN | bitwise operators only combine os.O_* and stat flags |
+| 0004 | Integer loop counters | GREEN | no float loop counters |
+| 0005 | Rounding in conversions | GREEN | reviewed: // on nonnegative ints, an explicit ceil, int() of indent width and time; no implicit rounding of input |
+| 0006 | Comparator for numbers | GREEN | no float equality; ruff F632 rejects `is` with literals |
+| 0007 | Decimal from strings | N/A | no decimal module |
+| 0047 | Allow lists over deny lists | GREEN | web asset allowlist; snapshots keep only approved fields and options |
+| 0008 | Format string injection | GREEN | no format_map or format(**) on input; lazy logging (ruff G001-G004) |
+| 0009 | OS command injection | GREEN | shlex-split argv, never a shell; ruff S602/S604 (section 2) |
+| 0010 | SQL injection | N/A | no database |
+| 0011 | Type confusion | GREEN | validate_cluster_state; mypy, pyright and ty in make type-check |
+| 0012 | Archives | GREEN | load_snapshot reads one member without extraction, with size and count caps (section 4) |
+| 0013 | Search paths | GREEN | the launcher runs python -I; python -m keeps normal imports (section 5) |
+| 0023 | Deserialization | GREEN | ast.literal_eval in the YAML parser; JSON size and depth checks (section 3) |
+| 0014 | Specific exception types | GREEN | SchedulerInputError and OperationalError; ruff BLE |
+| 0015 | Handle error conditions | GREEN | nonzero exits raise OperationalError |
+| 0016 | Propagate exceptions, keep context | GREEN | fixed in 24c5770; chains go to the log file handler |
+| 0018 | Validate numbers beyond type | GREEN | nonnegative counts, finite timeouts, cores within 0..np-1 |
+| 0028 | Exceptions in finally | GREEN | the one BLE exemption keeps cleanup from masking the primary error |
+| 0052 | Cleanup on exceptions | GREEN | temporary traces removed in finally; partial captures never replace good ones |
+| 0019 | Sensitive data in logs | AMBER | -L -A masks identifiers; ordinary logs keep them (section 4) |
+| 0020 | Informative event logging | GREEN | module loggers; ruff LOG015 |
+| 0021 | Developer tools in the product | GREEN | ruff T10 forbids debugger calls; tools/ is not packaged |
+| 0022 | Neutralize data in logs | GREEN | SafeLogFormatter escapes controls; tests/test_input_safety.py |
+| 0050 | Sanitize error output | GREEN | one escaped stderr line; a traceback only with debug |
+| 0024 | Interruptible pool tasks | GREEN | a cancel event stops commands and kills their process groups |
+| 0025 | Adequate resource pools | GREEN | one worker per trace file of the backend |
+| 0026 | Deadlocks | GREEN | bounded readers drain stdout and stderr; every wait has a deadline |
+| 0027 | Race conditions | AMBER | directory-relative no-follow opens; later path operations not proven race-free (section 5) |
+| 0029 | Reused thread objects | GREEN | a new Thread per collection and per pipe reader |
+| 0030 | Pool tasks fail loudly | GREEN | run_commands re-raises each future's exception |
+| 0031 | Copies when modifying iterables | GREEN | [CI] make lint runs ruff B909 from 0.9.20261128; v0.9.20261127 already passes it |
+| 0032 | Redefining builtins | GREEN | fixed in 24c5770; ruff A |
+| 0033 | Compare by value | GREEN | ruff F632 |
+| 0034 | None checks | GREEN | required XML fields raise explicit parse errors (section 1) |
+| 0035 | Complete resource cleanup | GREEN | context managers; ruff SIM115 |
+| 0036 | Check return values | GREEN | command exit codes checked (section 2) |
+| 0037 | Assertions in production | GREEN | no assert in qtop_py; tests/test_security.py runs under python -O |
+| 0051 | Release unused resources | GREEN | child processes reaped; files closed by context managers |
+| 0053 | Current, non-deprecated functions | AMBER | no deprecated modules; Python 3.6-3.8 support keeps EOL interpreters and unpinned build tools |
+| 0056 | Verify downloaded code | GREEN | qtop downloads nothing; CI actions pinned by commit SHA, tools pinned |
+| 0038 | Sufficient randomness | GREEN | random only for demo data and fuzzing (section 6) |
 
 ## Scope and evidence
 
@@ -195,7 +262,9 @@ Related PySCG guidance includes `pyscg-0043/0044/0045`.
 [repo_sanity.py](../tools/repo_sanity.py), checks added diff lines for
 non-ASCII/control characters. Generated/binary-looking paths require review.
 Ruff rejects `eval()` and wildcard imports, including explicit `noqa` attempts
-in the unsuppressible F403/S307 pass.
+in the unsuppressible F403/S307 pass. A separate pass runs ruff's preview rule
+B909, so a loop cannot mutate the collection it iterates (`pyscg-0031`) and no
+other preview behaviour is switched on.
 It does not enforce every rule in `AGENTS.md`.
 
 [repo_sanity.py](../tools/repo_sanity.py) audits Git-tracked UTF-8 text up to
