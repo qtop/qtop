@@ -25,6 +25,7 @@ Notable changes by version, newest first. See the
 - Refactor: node fields gpu_* and cpu_allocation_source are neutral; slurm_gpu_*/slurm still load
 - Refactor: the CUE schema accepts flux_diagnostics beside the Slurm and OAR counters
 - Tests: tests/plugins/test_flux.py, the plugin contract and the sample gate cover the Flux backend
+- Tools: make state-compat checks states load between this checkout and the last release, both ways
 - Release: update version metadata to 0.9.20261127
 
 ## 0.9.20261126
