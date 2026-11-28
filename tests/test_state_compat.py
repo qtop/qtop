@@ -52,9 +52,10 @@ def test_both_ci_providers_run_the_check():
     assert gitlab["script"] == ["make state-compat-ci PYTHON=python"] and gitlab["variables"]["GIT_DEPTH"] == "0"
 
 
-@pytest.mark.skipif(not (shutil.which("make") and shutil.which("git") and (ROOT / ".git").exists()), reason="needs make and a git checkout")
+@pytest.mark.skipif(not shutil.which("make"), reason="needs make")
 def test_a_skip_note_bypasses_the_ci_check():
-    env = dict(os.environ, STATE_COMPAT_NOTE="Summary\n\nstate-compat: skipped (throwaway branch)")
+    ## the PR text is read before git: the nightly lane's checkout is owned by another user
+    env = dict(os.environ, GIT_DIR=os.devnull, STATE_COMPAT_NOTE="Summary\n\nstate-compat: skipped (throwaway branch)")  # git unusable
     result = subprocess.run(  # nosec B603 B607
         ["make", "-s", "state-compat-ci", "FORTIFY_BASE_REF=HEAD", "PYTHON=false"],
         cwd=str(ROOT),

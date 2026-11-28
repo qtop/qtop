@@ -335,8 +335,9 @@ state-compat:: ## Check cluster states load across this checkout and the last re
 	$(PYTHON) tools/state_compat.py $(if $(STATE_COMPAT_BASE),--base "$(STATE_COMPAT_BASE)")
 
 state-compat-ci:: ## CI: run state-compat unless the PR text or a commit says "state-compat: skipped (<reason>)"
-	@set -eu; base=$$(git merge-base "$(FORTIFY_BASE_REF)" HEAD); \
-	if { printf '%s\n' "$${STATE_COMPAT_NOTE:-}"; git log --format=%B "$$base..HEAD"; } | grep -q 'state-compat: skipped ('; then \
+	@set -eu; note='state-compat: skipped ('; \
+	if printf '%s\n' "$${STATE_COMPAT_NOTE:-}" | grep -qF "$$note" || \
+		git log --format=%B "$$(git merge-base "$(FORTIFY_BASE_REF)" HEAD)..HEAD" | grep -qF "$$note"; then \
 		echo "state-compat: skipped, as the PR or one of its commits says"; \
 	else \
 		$(MAKE) state-compat; \
