@@ -67,7 +67,7 @@ review, not a scanner run.
 - :red_circle: RED: a gap.
 - :white_circle: N/A: qtop does not use the construct.
 
-Totals: :green_circle: 43 GREEN, :yellow_circle: 5 AMBER, :red_circle: 0 RED, :white_circle: 2 N/A.
+Totals: :green_circle: 42 GREEN, :yellow_circle: 6 AMBER, :red_circle: 0 RED, :white_circle: 2 N/A.
 
 | Rule | Title | Status | Evidence or limit |
 |---|---|---|---|
@@ -116,7 +116,7 @@ Totals: :green_circle: 43 GREEN, :yellow_circle: 5 AMBER, :red_circle: 0 RED, :w
 | 0034 | None checks | :green_circle: GREEN | required XML fields raise explicit parse errors (section 1) |
 | 0035 | Complete resource cleanup | :green_circle: GREEN | context managers; ruff SIM115 |
 | 0036 | Check return values | :green_circle: GREEN | command exit codes checked (section 2) |
-| 0037 | Assertions in production | :green_circle: GREEN | no assert in qtop_py; tests/test_security.py runs under python -O |
+| 0037 | Assertions in production | :yellow_circle: AMBER | qtop_py/testing.py checked with assert, skipped under python -O; raises AssertionError since 0.9.20261129 |
 | 0051 | Release unused resources | :green_circle: GREEN | child processes reaped; files closed by context managers |
 | 0053 | Current, non-deprecated functions | :yellow_circle: AMBER | no deprecated modules; Python 3.6-3.8 support keeps EOL interpreters and unpinned build tools |
 | 0056 | Verify downloaded code | :green_circle: GREEN | qtop downloads nothing; CI actions pinned by commit SHA, tools pinned |
