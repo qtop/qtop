@@ -230,6 +230,19 @@ def test_sort_worker_nodes_rejects_custom_python_sorting():
         cluster._sort_worker_nodes()
 
 
+def test_a_bug_while_sorting_worker_nodes_is_raised_not_logged_as_bad_input():
+    class Buggy(dict):
+        def __getitem__(self, key):
+            raise NameError("name 'undefined' is not defined")  # a typo in qtop, now that sorting has no eval
+
+    cluster = Cluster.__new__(Cluster)
+    cluster.MVU_model = explicit_model()
+    cluster.config = {"sorting": {"user_sort": ["sort by nr of cores"], "reverse": False}}
+    cluster.worker_nodes = [Buggy(), Buggy()]
+
+    with pytest.raises(NameError, match="undefined"):
+        cluster._sort_worker_nodes()
+
 def test_reset_sigpipe_is_noop_when_platform_has_no_sigpipe(monkeypatch):
     calls = []
 

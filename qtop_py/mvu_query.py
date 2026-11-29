@@ -912,8 +912,6 @@ class Cluster(object):
             raise
         except KeyError as e:
             logger.error("Worker Nodes don't contain '%s' as a key.", e)
-        except NameError as e:
-            logger.error("Wrong input '%s'. Please check the examples in qtopconf.yaml.", e)
 
         return self.worker_nodes
 
