@@ -63,6 +63,8 @@ lint.select = ["E", "F", "I", "W", "ERA", "C90", "D"] ##
 lint.extend-select = [
     "B", "PLE", "PGH", "PIE", "ISC", "RET", "T10", "RUF100",
     "S102", "S307", "S602", "S604", "LOG009", "RSE102", "PLC1802",
+    # No assert in the package: python -O strips it (PySCG pyscg-0037); tests and tools assert by design.
+    "S101",
     "PERF102", "RUF059", "A", "SIM115", "BLE",
     # Self-assignment, as CodeQL's py/redundant-assignment reports it.
     "PLW0127", "PLW0128",
@@ -74,7 +76,7 @@ lint.extend-select = [
 ]
 # The class docstring covers __init__ and dunders; tests document themselves through their names.
 lint.ignore = ["D105", "D107"]
-lint.per-file-ignores = { "tests/**" = ["D"] }
+lint.per-file-ignores = { "tests/**" = ["D", "S101"], "tools/**" = ["S101"] }
 lint.pydocstyle.convention = "google"
 # C90 (mccabe): the limit passes today; lower it as functions are split. 15 since 0.9.20261128;
 # FIXME: 10 (mccabe's default) needs 40 functions split.
