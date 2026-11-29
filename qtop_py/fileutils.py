@@ -84,17 +84,16 @@ def _path_parts(path: str) -> List[str]:
 
 def _expand_macos_aliases(path: str, private_root: str) -> Tuple[str, str]:
     """On macOS, return path and private_root under /private when they start at Apple's root-owned /tmp or /var link."""
-    if sys.platform != "darwin":
-        return path, private_root
-    for alias in ("/tmp", "/var"):  # nosec B108 - only compared, to resolve macOS root-owned aliases; nothing is created
-        if path == alias or path.startswith(alias + os.sep):
-            info = os.lstat(alias)
-            # Expand only Apple's root-owned aliases; validate every target component below.
-            if stat.S_ISLNK(info.st_mode) and info.st_uid == 0 and os.readlink(alias) in ("private" + alias, "/private" + alias):
-                path = "/private" + path
-                if private_root == alias or private_root.startswith(alias + os.sep):
-                    private_root = "/private" + private_root
-            break
+    if sys.platform == "darwin":  # a guard block, not an early return: mypy checks it on every platform
+        for alias in ("/tmp", "/var"):  # nosec B108 - only compared, to resolve macOS root-owned aliases; nothing is created
+            if path == alias or path.startswith(alias + os.sep):
+                info = os.lstat(alias)
+                # Expand only Apple's root-owned aliases; validate every target component below.
+                if stat.S_ISLNK(info.st_mode) and info.st_uid == 0 and os.readlink(alias) in ("private" + alias, "/private" + alias):
+                    path = "/private" + path
+                    if private_root == alias or private_root.startswith(alias + os.sep):
+                        private_root = "/private" + private_root
+                break
     return path, private_root
 
 
