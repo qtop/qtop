@@ -28,7 +28,10 @@ dependencies = [
     ('Python', '3.13.5'),
 ]
 
-postinstallcmds = ['install -D -m 0644 %(start_dir)s/docs/qtop.1 %(installdir)s/share/man/man1/qtop.1']
+## the distribution is qtop, the import package qtop_py: PythonPackage's sanity check imports this
+options = {'modulename': 'qtop_py'}
+
+postinstallcmds =['install -D -m 0644 %(start_dir)s/docs/qtop.1 %(installdir)s/share/man/man1/qtop.1']
 
 sanity_check_paths = {
     'files': ['bin/qtop', 'share/man/man1/qtop.1'],
