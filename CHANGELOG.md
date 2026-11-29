@@ -17,7 +17,7 @@ Notable changes by version, newest first. See the
 - Docs: documentation.md says how -R treats several instances and why trace names keep %(pid)s
 - Docs: architecture.md lists the qtop.py bindings removed and where to import them from
 - Docs: AGENTS.md 2.6 and rule 6 say CI now runs the state-compat check and honours a skip note
-- Docs: secure-coding-pyscg.md rates v0.9.20261127 on all 50 PySCG rules: 43 green, 5 amber
+- Docs: secure-coding-pyscg.md traffic-lights v0.9.20261127 on all 50 PySCG rules: 43 green, 5 amber
 - Docs: skills/qtop-cluster-status absorbs the state-compat skill and names every backend
 - Feature: a live trace name without %(pid)s warns once: instances sharing savepath would clash
 - Refactor: ruff's complexity limit drops from 19 to 15; 14 functions split into named helpers
