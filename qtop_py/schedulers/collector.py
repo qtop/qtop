@@ -121,12 +121,8 @@ def MVU_collect_snapshot(
         else:
             built = collected if collected is not None else core_api.collect(backend, args.workdir, args, config=config, files=trace_paths)
             cluster_state = built.state
-    except INPUT_ERRORS as error:
-        raise OperationalError("Cannot parse %s scheduler input in %s: %s" % (scheduler, args.workdir, error)) from error
-    except ValueError as error:  # not raised as an input error: possibly a qtop bug, so say so
-        raise OperationalError(
-            "Cannot parse %s scheduler input in %s: unexpected %s: %s (possibly a qtop bug; -d shows the traceback)" % (scheduler, args.workdir, type(error).__name__, error)
-        ) from error
+    except INPUT_ERRORS + (ValueError,) as error:  # ParseError is a SyntaxError, so INPUT_ERRORS is listed too
+        raise input_failure(scheduler, "input in %s" % args.workdir, error) from error
     if getattr(args, "ANONYMIZE", False) and not args.SAMPLE and not args.load_sample:  # -A: masked once, after the state is built
         cluster_state = sample.anonymize_state(cluster_state)[0]
     # core_api.collect() already validated the state (unless -A replaced it); --strict validates it again here.
@@ -134,6 +130,13 @@ def MVU_collect_snapshot(
     collection = None if collected is None else (max(0, time.monotonic() - collected.completed), collected.completed - collected.started, collection_error)
     snapshot = Snapshot.from_cluster_state(cluster_state, validated=prevalidated, display_state=getattr(backend, "display_job_state", None), collection=collection)
     return snapshot, config
+
+
+def input_failure(scheduler: str, source: str, error: Exception) -> OperationalError:
+    """Return the one-line error for scheduler input qtop cannot parse; other ValueErrors may be a qtop bug, so say so."""
+    if isinstance(error, INPUT_ERRORS):
+        return OperationalError("Cannot parse %s scheduler %s: %s" % (scheduler, source, error))
+    return OperationalError("Cannot parse %s scheduler %s: unexpected %s: %s (possibly a qtop bug; -d shows the traceback)" % (scheduler, source, type(error).__name__, error))
 
 
 def make_collector(args: Any, config: Dict[str, Any], backend: Any, scheduler: str) -> Callable[[str, threading.Event], Any]:
@@ -154,16 +157,21 @@ def make_collector(args: Any, config: Dict[str, Any], backend: Any, scheduler: s
             return core_api.collect(selected, directory, collection_args, config=collection_config, files=files)
 
         try:
-            built = attempt()
-        except (OperationalError, ValueError) as error:
-            fallback = getattr(selected, "fallback_backend", None)
-            if probed or fallback is None or not selected.capability_failure(error):
-                raise
-            logger.warning("%s collection capability unavailable: %s; falling back to %s. %s", scheduler, error, fallback.get_mnemonic(), getattr(selected, "fallback_note", ""))
-            selected = fallback
-            built = attempt()
-        finally:
-            probed = True
+            try:
+                built = attempt()
+            except (OperationalError, ValueError) as error:
+                fallback = getattr(selected, "fallback_backend", None)
+                if probed or fallback is None or not selected.capability_failure(error):
+                    raise
+                logger.warning(
+                    "%s collection capability unavailable: %s; falling back to %s. %s", scheduler, error, fallback.get_mnemonic(), getattr(selected, "fallback_note", "")
+                )
+                selected = fallback
+                built = attempt()
+            finally:
+                probed = True
+        except INPUT_ERRORS + (ValueError,) as error:  # live output qtop cannot parse: one line, not a traceback
+            raise input_failure(scheduler, "output", error) from error
         state, system, files = built.state, built.system, built.files
         return state, system, selected, files if capture_args.SAMPLE else {}
 

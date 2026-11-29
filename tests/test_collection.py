@@ -17,7 +17,7 @@ from qtop_py import configuration, fileutils, utils
 from qtop_py import core_inputs as inputs
 from qtop_py import core_process as process_io
 from qtop_py import core_yaml_parser as yaml_parser
-from qtop_py.core_errors import OperationalError
+from qtop_py.core_errors import OperationalError, SchedulerInputError
 from qtop_py.core_process import communicate_with_timeout
 from qtop_py.plugins.slurm import SlurmBatchSystem
 from qtop_py.plugins.slurm_json import SlurmJSONBatchSystem
@@ -227,6 +227,32 @@ def test_json_collection_is_ordered_and_cached_between_redraws(frame_context, mo
     resources.poller.deadline = 0
     resources.poller.refresh()
     assert sorted(calls) == sorted(["jobs_json", "nodes_json", "partitions_json"] * 2)
+
+
+@pytest.mark.parametrize(
+    "error, message",
+    [
+        (SchedulerInputError("Slurm per-node CPU allocation totals disagree"), r"^Cannot parse slurm_json scheduler output: Slurm per-node"),
+        (KeyError("cpus"), None),
+        (ValueError("bad"), r"unexpected ValueError: bad \(possibly a qtop bug"),
+    ],
+    ids=["input", "not-a-value-error", "other-value-error"],
+)
+def test_live_output_qtop_cannot_parse_is_one_line_not_a_traceback(frame_context, monkeypatch, error, message):
+    ## Slurm 26.11 JSON once escaped cli_main as a SchedulerInputError traceback from the first live collection
+    frame = frame_context[0]
+
+    def collect(*_args, **_kwargs):
+        raise error
+
+    monkeypatch.setattr(collector, "fetch_scheduler_files", lambda *_args: {})
+    monkeypatch.setattr(collector.core_api, "collect", collect)
+    if message is None:
+        with pytest.raises(KeyError):  # a qtop bug outside ValueError keeps its traceback
+            frame()
+    else:
+        with pytest.raises(OperationalError, match=message):
+            frame()
 
 
 def test_empty_jobs_falls_back_once_and_later_failure_retains_legacy_snapshot(frame_context, monkeypatch, caplog):
