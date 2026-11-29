@@ -429,6 +429,7 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
         allocations = self._layout.allocations(resources)
         if not isinstance(allocations, list):
             raise SchedulerInputError("missing Slurm per-node allocation list")
+        requested_cpus = job["CPUs"]  # the job's top-level cpus, as squeue's NumCPUs shows them
         total = self._layout.total_cpus(resources)
         if total:
             job["CPUs"] = total
@@ -448,7 +449,13 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
                 raise SchedulerInputError("Slurm per-node allocation exceeds capacity")
             details[host] = (cpus, count, bool(cpus) and count == len(cpus))
         self._layout.fit_to_job(details, job["CPUs"])
-        if set(details) != set(hosts) or sum(detail[1] for detail in details.values()) != job["CPUs"]:
+        counted = sum(detail[1] for detail in details.values())
+        if job["CPUs"] < counted == requested_cpus:
+            # job_resources.cpus counts the CPUs asked for; on SMT nodes under CR_Core Slurm allocates whole
+            # cores, so the nodes (and the job's top-level cpus) hold more: Slurm 26.11 reports 1 against 2.
+            # Only that direction: a total above what the nodes hold stays an error.
+            job["CPUs"] = counted
+        if set(details) != set(hosts) or counted != job["CPUs"]:
             raise SchedulerInputError("Slurm per-node CPU allocation totals disagree")
         self._allocations[job["JobId"]] = details
 

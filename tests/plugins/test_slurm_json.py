@@ -445,3 +445,17 @@ def test_undecodable_json_is_not_repaired_into_something_else(tmp_path):
     path.write_text('{"meta": ')
     with pytest.raises(ValueError, match="Expecting value"):
         read_response(str(path), "jobs")
+
+
+def test_whole_core_allocations_above_job_resources_cpus_are_the_cores_held(json_files):
+    ## Slurm 26.11 under CR_Core on two-thread cores: job_resources.cpus 1, node allocation and job cpus 2
+    expected = backend(json_files).get_cluster_state(SimpleNamespace(ANONYMIZE=False, SOURCEDIR=True))["nodes"]
+
+    def change(data):
+        resource = next(row for row in data["jobs"] if row["job_id"] == 81)["job_resources"]
+        if "cpus" in resource:  # v0.0.40 reports allocated_cpus/allocated_cores instead
+            resource["cpus"] -= 1
+
+    mutate(json_files, "jobs", change)
+    system = backend(json_files)
+    assert validate_cluster_state(system.get_cluster_state(system.options))["nodes"] == expected
