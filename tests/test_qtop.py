@@ -21,7 +21,7 @@ from unittest.mock import Mock
 import pytest
 from mvu_support import explicit_model
 
-from qtop_py import configuration, user_details
+from qtop_py import configuration, mvu_query, user_details
 from qtop_py import core_yaml_parser as yaml_parser
 from qtop_py import qtop as qtop_module
 from qtop_py import utils as qtop_utils
@@ -229,15 +229,15 @@ def test_sort_worker_nodes_rejects_custom_python_sorting():
         cluster._sort_worker_nodes()
 
 
-def test_a_bug_while_sorting_worker_nodes_is_raised_not_logged_as_bad_input():
-    class Buggy(dict):
-        def __getitem__(self, key):
-            raise NameError("name 'undefined' is not defined")  # a typo in qtop, now that sorting has no eval
+def test_a_bug_while_sorting_worker_nodes_is_raised_not_logged_as_bad_input(monkeypatch):
+    def typo(*_args):
+        raise NameError("name 'undefined' is not defined")  # a bug in qtop, now that sorting has no eval
 
+    monkeypatch.setattr(mvu_query, "re", SimpleNamespace(sub=typo))  # only mvu_query's view of re
     cluster = Cluster.__new__(Cluster)
     cluster.MVU_model = explicit_model()
-    cluster.config = {"sorting": {"user_sort": ["sort by nr of cores"], "reverse": False}}
-    cluster.worker_nodes = [Buggy(), Buggy()]
+    cluster.config = {"sorting": {"user_sort": ["sort by all numbers"], "reverse": False}}
+    cluster.worker_nodes = [{"domainname": "node2"}, {"domainname": "node10"}]
 
     with pytest.raises(NameError, match="undefined"):
         cluster._sort_worker_nodes()
