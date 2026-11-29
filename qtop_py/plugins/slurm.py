@@ -309,8 +309,10 @@ class SlurmStatExtractor(StatExtractor):
 
     @staticmethod
     def _map_node_state(state: str) -> str:
-        normalized = state.lower().strip()
-        normalized = normalized.rstrip("*+#~$@%!^-")
+        raw = state.lower().strip()
+        normalized = raw.rstrip("*+#~$@%!^-")
+        if "*" in raw[len(normalized) :]:  # sinfo's "not responding" suffix: down, as -b slurm_json's NOT_RESPONDING
+            return "d"
         state_map = {
             "idle": "-",
             "alloc": "b",

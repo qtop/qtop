@@ -133,7 +133,10 @@ def test_expand_nodelist(nodelist, expected):
     "raw_state, mapped",
     (
         ("idle", "-"),
-        ("alloc*", "b"),
+        ("alloc*", "d"),  # * = not responding: down, as -b slurm_json maps NOT_RESPONDING
+        ("unk*", "d"),
+        ("idle*", "d"),
+        ("unk", "?"),
         ("mix+", "b"),
         ("drain", "d"),
         ("down#", "d"),
@@ -646,9 +649,14 @@ def test_partition_availability_keeps_blocking_states_across_node_rows(tmp_path,
     assert system.get_queues_info()[2][0]["state"] == expected
 
 
-@pytest.mark.parametrize("suffix", ["*+#~$@%!^-" * 2000, "*" * 20000], ids=["mixed-flags", "repeated-flags"])
-def test_long_node_state_flags_keep_the_base_state(suffix):
-    assert SlurmStatExtractor._map_node_state("IDLE" + suffix) == "-"
+@pytest.mark.parametrize(
+    "suffix, mapped",
+    [("+#~$@%!^-" * 2000, "-"), ("*+#~$@%!^-" * 2000, "d"), ("*" * 20000, "d")],
+    ids=["mixed-flags", "mixed-flags-not-responding", "repeated-not-responding"],
+)
+def test_long_node_state_flags_keep_the_base_state(suffix, mapped):
+    ## any * (not responding) makes the node down; other flags keep the base state
+    assert SlurmStatExtractor._map_node_state("IDLE" + suffix) == mapped
     assert SlurmStatExtractor._map_node_state(suffix + "idle") == "?"
 
 

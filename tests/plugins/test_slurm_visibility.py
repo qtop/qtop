@@ -47,6 +47,7 @@ def test_clean_frames_have_no_diagnostics(trace):
 @pytest.mark.parametrize("suffix", list("*~#!%$@^-+") + ["", "~*"])
 def test_slurm_state_suffix_reaches_matrix_and_snapshot(trace, raw_state, normalized, suffix):
     slurm = trace("", "node1|batch|%s%s|8\n" % (raw_state, suffix))
+    normalized = "d" if "*" in suffix else normalized  # * = not responding: down, as -b slurm_json maps it
     state = slurm.get_cluster_state(slurm.options)
     assert state["nodes"][0]["state"] == normalized
     assert state["nodes"][0]["slurm_node_state"] == raw_state + suffix
