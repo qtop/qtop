@@ -12,6 +12,7 @@ Notable changes by version, newest first. See the
 - Bugfix: -b slurm shows a not-responding node (sinfo's * suffix) as down, as -b slurm_json does
 - Bugfix: qtop_py.testing's contract checks raise AssertionError, so they still run under python -O
 - Docs: PySCG 0037 is amber for v0.9.20261127 (42 green, 6 amber); ci-structure.md dates Bandit
+- Tests: real Slurm 26.11.0 text and JSON samples: arrays, het, GPU, held and suspended jobs
 - Tests: test_testing.py runs check_backend under python -O and expects it to fail a broken backend
 - Release: update version metadata to 0.9.20261129
 

@@ -1,0 +1,11 @@
+{
+  "meta": {"plugin": {"type": "", "name": "", "data_parser": "data_parser/v0.0.46", "accounting_storage": ""}, "client": {"source": "", "user": "root", "group": "root"}, "command": ["scontrol", "--json", "show", "nodes"], "slurm": {"version": {"major": "26", "micro": "0", "minor": "11"}, "release": "26.11.0", "cluster": "qtop"}},
+  "nodes": [
+    {"cores": 4, "cpus": 16, "gres": "gpu:a100:4", "gres_used": "gpu:a100:4(IDX:0-3)", "name": "g01", "state": ["MIXED"], "partitions": ["gpu"], "sockets": 2, "threads": 2},
+    {"cores": 4, "cpus": 8, "gres": "", "gres_used": "", "name": "n01", "state": ["ALLOCATED"], "partitions": ["batch", "debug"], "sockets": 1, "threads": 2},
+    {"cores": 4, "cpus": 8, "gres": "", "gres_used": "", "name": "n02", "state": ["ALLOCATED"], "partitions": ["batch", "debug"], "sockets": 1, "threads": 2},
+    {"cores": 4, "cpus": 8, "gres": "", "gres_used": "", "name": "n03", "state": ["IDLE", "DRAIN"], "partitions": ["batch", "inactive"], "sockets": 1, "threads": 2},
+    {"cores": 4, "cpus": 8, "gres": "", "gres_used": "", "name": "n04", "state": ["MIXED"], "partitions": ["batch", "long-name.with-dots"], "sockets": 1, "threads": 2},
+    {"cores": 1, "cpus": 4, "gres": "", "gres_used": "", "name": "x01", "state": ["UNKNOWN", "NOT_RESPONDING"], "partitions": ["long-name.with-dots", "empty"], "sockets": 4, "threads": 1}
+  ]
+}

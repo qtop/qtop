@@ -1,0 +1,11 @@
+{
+  "meta": {"plugin": {"type": "", "name": "", "data_parser": "data_parser/v0.0.46", "accounting_storage": ""}, "client": {"source": "", "user": "root", "group": "root"}, "command": ["scontrol", "--json", "show", "partitions"], "slurm": {"version": {"major": "26", "micro": "0", "minor": "11"}, "release": "26.11.0", "cluster": "qtop"}},
+  "partitions": [
+    {"partition": {"exclusive": "NO", "oversubscribe": "NO", "state": ["UP"]}, "name": "batch"},
+    {"partition": {"exclusive": "NO", "oversubscribe": "NO", "state": ["UP"]}, "name": "debug"},
+    {"partition": {"exclusive": "NO", "oversubscribe": "NO", "state": ["UP"]}, "name": "gpu"},
+    {"partition": {"exclusive": "NO", "oversubscribe": "NO", "state": ["UP"]}, "name": "long-name.with-dots"},
+    {"partition": {"exclusive": "NO", "oversubscribe": "NO", "state": ["INACTIVE"]}, "name": "inactive"},
+    {"partition": {"exclusive": "NO", "oversubscribe": "NO", "state": ["DRAIN"]}, "name": "empty"}
+  ]
+}

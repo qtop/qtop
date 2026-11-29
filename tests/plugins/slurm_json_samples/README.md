@@ -45,6 +45,35 @@ The v44-46 fixtures include unset/set integer wrappers, all socket/core rows
 GPU/MIG bindings. These independent on-disk responses use the same cluster
 scenario so normalized output can be compared directly. They are hand-built
 schema subsets, not full response-schema conformance or real RPC evidence.
-Version 46 is validated against a prerelease; revisit on the final release.
+Version 46 is also checked against a real Slurm 26.11.0 capture, below.
 The shared contract tests cover malformed/mixed versions, missing allocation
 information, overlap, SMT estimates, arrays, anonymization and replay.
+
+## Captured from Slurm 26.11.0 (v0.0.46_slurm_26_11_special)
+
+Unlike the synthetic families, this one is real `scontrol --json show partitions`,
+`nodes` and `jobs` output from Slurm 26.11.0 built from source
+(`slurm-26.11.0.tar.bz2`) in a Rocky Linux 9 container: one slurmctld and one slurmd per
+node, `SlurmdParameters=config_overrides` so four 8-CPU nodes (1 socket, 4 cores, 2
+threads), a 16-CPU node with four typed GPUs and a node that never registers fit on
+one host. `CR_Core` allocates whole cores, so `job_resources.cpus` is 1 for a one-task
+job while its node allocation and top-level `cpus` are 2. Jobs: throttled, stepped,
+single-task and held arrays; heterogeneous jobs across partitions, running and
+pending; typed, untyped and unsatisfiable GPU requests; held, dependent, begin-time,
+exclusive, multi-node, overcommitted and suspended jobs; a job named `a|b c=d`; a
+drained node and a partition pending in three partitions. Job 16 started on the
+CPUs of suspended job 28 (both report CPU_IDs 4-5 on n04): Slurm lends a suspended
+job's CPUs, and sinfo does not count them as allocated. Node x01 never registers
+(`UNKNOWN+NOT_RESPONDING`, sinfo `unk*`).
+
+Record keys qtop does not read were removed (a key stays when removing it changes
+qtop's cluster state) and each record is on one line, so the files are a subset of
+the response. `squeue --json --states=all` returned the same job records, so this set
+also stands for `--slurm-json-squeue`. The matching text traces are
+`tests/plugins/slurm_samples/slurm_26_11_special`; its `scontrol.txt` keeps only the
+lines qtop reads (the `JobId=` header, `UserId`, `JobState`, `Partition`, `NodeList`,
+`NumNodes` and per-node `Nodes=` lines), with the same cluster state as the full output. Slurm's own `squeue -r` lists 3,333
+rows for `--array=0-9999:3` (tasks 0-9996) and omits the last task, while `scontrol`
+and the JSON report `0-9999:3`; the held array here, `0-30:3`, shows the same in both
+samples (job `29_30` is in the JSON only).
+

@@ -726,3 +726,33 @@ def test_a_running_job_takes_the_cpus_of_a_suspended_one(tmp_path):
     node = state["nodes"][0]
     assert node["cpu_allocation_source"] == "scheduler"
     assert {int(core): job for core, job in node["core_job_map"].items()} == {4: "16", 5: "16"}
+
+
+def test_slurm_26_11_heterogeneous_components_are_named_once_from_scontrol():
+    ## squeue -O JobID prints a component's own ID (5, 6); scontrol names it 5+0, 5+1. Without scontrol's
+    ## names, 5+1 came in a second time as a GPU job squeue missed, and g01's CPU placement fell back to estimates.
+    files = dict(scheduler_files("slurm_26_11_special"))
+    files["scontrol_file"] = files["squeue_file"].replace("squeue.txt", "scontrol.txt")
+    system = SlurmBatchSystem(files, {}, Options())
+    state = system.get_cluster_state(system.options)
+    jobs = {job["id"]: job for job in state["jobs"]}
+    assert {"5+0", "5+1", "7+0", "7+1"} <= set(jobs) and not {"5", "6", "7", "8"} & set(jobs)
+    assert jobs["5+1"]["slurm_het_job_id"] == "5" and jobs["5+1"]["slurm_het_job_offset"] == "1"
+    nodes = {node["domainname"]: node for node in state["nodes"]}
+    assert nodes["g01"]["cpu_allocation_source"] == "scheduler"
+    assert {int(core): job for core, job in nodes["g01"]["core_job_map"].items()} == {8: "5+1", 9: "5+1", 10: "10", 11: "10", 12: "11", 13: "11"}
+    assert sum(1 for job in state["jobs"] if job["state"] == "R") == 14
+
+
+def test_slurm_26_11_running_job_takes_the_cpus_of_a_suspended_one():
+    ## Slurm started job 16 on CPUs 4-5 of suspended job 28; once that read as overlap and n04 fell back to estimates
+    files = dict(scheduler_files("slurm_26_11_special"))
+    files["scontrol_file"] = files["squeue_file"].replace("squeue.txt", "scontrol.txt")
+    system = SlurmBatchSystem(files, {}, Options())
+    state = system.get_cluster_state(system.options)
+    jobs = {job["id"]: job for job in state["jobs"]}
+    assert jobs["28"]["state"] == "S" and jobs["16"]["state"] == "R"
+    n04 = next(node for node in state["nodes"] if node["domainname"] == "n04")
+    assert n04["cpu_allocation_source"] == "scheduler"
+    assert {int(core): job for core, job in n04["core_job_map"].items()} == {0: "5+0", 1: "5+0", 2: "27", 3: "27", 4: "16", 5: "16"}
+    assert next(node for node in state["nodes"] if node["domainname"] == "x01")["state"] == "d"  # unk*: not responding
