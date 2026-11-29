@@ -336,41 +336,52 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
                 )
         return nodes
 
+    @staticmethod
+    def _job_identity(row: Dict[str, Any]) -> Tuple[str, List[str]]:
+        """Return a job row's ID (array task "A_T", het component "H+O" or plain) and its grouped array task IDs."""
+        job_id = str(integer(row["job_id"]))
+        task_ids: List[str] = []
+        array = integer(row.get("array_job_id"), 0)
+        task = integer(row.get("array_task_id"), 4294967294)
+        het = integer(row.get("het_job_id"), 0)
+        if array and task != 4294967294:
+            job_id = "%s_%s" % (array, task)
+        elif array and row.get("array_task_string"):
+            task_ids = SlurmStatExtractor.expand_job_id("%s_[%s]" % (array, row["array_task_string"]))
+        elif array:
+            raise SchedulerInputError("missing Slurm array task identity")
+        if het:
+            if array:
+                raise SchedulerInputError("conflicting array and heterogeneous identity")
+            job_id = "%s+%s" % (het, integer(row.get("het_job_offset")))
+        return job_id, task_ids
+
+    def _job_hosts(self, row: Dict[str, Any]) -> Tuple[str, List[str]]:
+        """Return a job row's node-list text and its expanded hosts; raise SchedulerInputError on a bad or repeated list."""
+        node_list = row.get("nodes")
+        node_list = "" if node_list is None else node_list
+        if not isinstance(node_list, str):
+            raise SchedulerInputError("invalid Slurm JSON node-list type")
+        hosts = self.expand_nodelist(node_list)
+        if len(set(hosts)) != len(hosts):
+            raise SchedulerInputError("duplicate Slurm JSON allocated hosts")
+        if row.get("nodes") and not hosts:
+            raise SchedulerInputError("invalid Slurm JSON node list")
+        return node_list, hosts
+
     def _parse_jobs(self, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         jobs = []
         seen = set()
         expanded_count = 0
         for row in rows:
-            job_id = str(integer(row["job_id"]))
-            task_ids = []
-            array = integer(row.get("array_job_id"), 0)
-            task = integer(row.get("array_task_id"), 4294967294)
-            het = integer(row.get("het_job_id"), 0)
-            if array and task != 4294967294:
-                job_id = "%s_%s" % (array, task)
-            elif array and row.get("array_task_string"):
-                task_ids = SlurmStatExtractor.expand_job_id("%s_[%s]" % (array, row["array_task_string"]))
-            elif array:
-                raise SchedulerInputError("missing Slurm array task identity")
-            if het:
-                if array:
-                    raise SchedulerInputError("conflicting array and heterogeneous identity")
-                job_id = "%s+%s" % (het, integer(row.get("het_job_offset")))
+            job_id, task_ids = self._job_identity(row)
             state = flags(row["job_state"])
             primary = self.display_job_state(state)
             partitions = list(dict.fromkeys(row["partition"].split(",")))
             user = row.get("user_name") or str(integer(row.get("user_id")))
             if not isinstance(user, str) or not user or any(not partition for partition in partitions):
                 raise SchedulerInputError("invalid Slurm job user or partition")
-            node_list = row.get("nodes")
-            node_list = "" if node_list is None else node_list
-            if not isinstance(node_list, str):
-                raise SchedulerInputError("invalid Slurm JSON node-list type")
-            hosts = self.expand_nodelist(node_list)
-            if len(set(hosts)) != len(hosts):
-                raise SchedulerInputError("duplicate Slurm JSON allocated hosts")
-            if row.get("nodes") and not hosts:
-                raise SchedulerInputError("invalid Slurm JSON node list")
+            node_list, hosts = self._job_hosts(row)
             job = {
                 "JobId": job_id,
                 "UnixAccount": user,

@@ -31,27 +31,8 @@ class HostlistParser:
             return []
 
         try:
-            groups = []
-            depth = 0
-            start = 0
-            for index, char in enumerate(nodelist):
-                if char == "[":
-                    if depth:
-                        raise SchedulerInputError("nested brackets")
-                    depth = 1
-                elif char == "]":
-                    if not depth:
-                        raise SchedulerInputError("unmatched closing bracket")
-                    depth = 0
-                elif char == "," and not depth:
-                    groups.append(nodelist[start:index])
-                    start = index + 1
-            if depth:
-                raise SchedulerInputError("unmatched opening bracket")
-            groups.append(nodelist[start:])
-
             expanded: List[str] = []
-            for group in groups:
+            for group in cls._split_groups(nodelist):
                 if not group or re.search(r"\s", group):
                     raise SchedulerInputError("empty or whitespace-containing host group")
                 pending = [group]
@@ -69,6 +50,29 @@ class HostlistParser:
         except ValueError as error:
             logger.warning("Ignoring invalid host list %r: %s", nodelist, error)
             return []
+
+    @staticmethod
+    def _split_groups(nodelist: str) -> List[str]:
+        """Split at the commas outside brackets; raise SchedulerInputError on unbalanced or nested brackets."""
+        groups = []
+        depth = 0
+        start = 0
+        for index, char in enumerate(nodelist):
+            if char == "[":
+                if depth:
+                    raise SchedulerInputError("nested brackets")
+                depth = 1
+            elif char == "]":
+                if not depth:
+                    raise SchedulerInputError("unmatched closing bracket")
+                depth = 0
+            elif char == "," and not depth:
+                groups.append(nodelist[start:index])
+                start = index + 1
+        if depth:
+            raise SchedulerInputError("unmatched opening bracket")
+        groups.append(nodelist[start:])
+        return groups
 
     @classmethod
     def _expand_first_range(cls, value: str) -> List[str]:

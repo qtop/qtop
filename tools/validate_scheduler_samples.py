@@ -327,8 +327,9 @@ def styled_rows(text, max_lines, max_columns):
         else:
             current_row.append((style_key, char))
 
-    for match in ANSI_SGR_RE.finditer(text):
-        segment = text[cursor : match.start()]
+    def place(segment):
+        # Text between SGR sequences: newlines open rows, tabs expand to 8 columns, both clipped to the screen.
+        nonlocal line_index, column
         for char in segment:
             if char == "\n":
                 line_index += 1
@@ -341,21 +342,12 @@ def styled_rows(text, max_lines, max_columns):
                     if column < max_columns:
                         append_character(expanded_char)
                         column += 1
+
+    for match in ANSI_SGR_RE.finditer(text):
+        place(text[cursor : match.start()])
         style = apply_sgr(style, sgr_parameters(match.group(1)))
         cursor = match.end()
-
-    for char in text[cursor:]:
-        if char == "\n":
-            line_index += 1
-            if line_index < max_lines:
-                rows.append([])
-            column = 0
-        elif line_index < max_lines and column < max_columns:
-            expanded = " " * (8 - column % 8) if char == "\t" else char
-            for expanded_char in expanded:
-                if column < max_columns:
-                    append_character(expanded_char)
-                    column += 1
+    place(text[cursor:])
 
     return rows[:max_lines]
 

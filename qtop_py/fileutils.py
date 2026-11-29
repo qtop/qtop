@@ -82,6 +82,35 @@ def _path_parts(path: str) -> List[str]:
     return parts
 
 
+def _expand_macos_aliases(path: str, private_root: str) -> Tuple[str, str]:
+    """On macOS, return path and private_root under /private when they start at Apple's root-owned /tmp or /var link."""
+    if sys.platform != "darwin":
+        return path, private_root
+    for alias in ("/tmp", "/var"):  # nosec B108 - only compared, to resolve macOS root-owned aliases; nothing is created
+        if path == alias or path.startswith(alias + os.sep):
+            info = os.lstat(alias)
+            # Expand only Apple's root-owned aliases; validate every target component below.
+            if stat.S_ISLNK(info.st_mode) and info.st_uid == 0 and os.readlink(alias) in ("private" + alias, "/private" + alias):
+                path = "/private" + path
+                if private_root == alias or private_root.startswith(alias + os.sep):
+                    private_root = "/private" + private_root
+            break
+    return path, private_root
+
+
+def _check_component(fd: int, private_directory: bool, uid: int, strict: bool, path: str, parent: str) -> None:
+    """Repair an owned output directory (or qtop's own tree) to 0700; refuse or note a parent others can write."""
+    info = os.fstat(fd)
+    if private_directory:
+        if info.st_uid != uid:
+            raise PermissionError(errno.EACCES, "Save directory must be owned by the current user", path)
+        os.fchmod(fd, 0o700)  # nosemgrep - owner-only: rwx for the current user, nothing for group or others
+    elif info.st_mode & (stat.S_IWGRP | stat.S_IWOTH) and not info.st_mode & stat.S_ISVTX:
+        if strict:
+            raise PermissionError(errno.EACCES, "Save directory has an untrusted parent (writable without sticky bit; --strict-parents)", parent)
+        logger.info("Save directory parent %s is writable by others without sticky bit; continuing (see --strict-parents)", parent)
+
+
 @contextlib.contextmanager
 def _private_directory(path: str, strict: bool = False) -> Generator[Tuple[str, int], None, None]:
     """Create or tighten an owned output directory without following symlinks.
@@ -94,17 +123,7 @@ def _private_directory(path: str, strict: bool = False) -> Generator[Tuple[str, 
     if os.name != "posix":
         raise OSError(errno.ENOTSUP, "Private save directories require POSIX ownership checks", path)
     path = os.path.abspath(os.path.expandvars(path))
-    private_root = os.path.abspath(os.path.expanduser("~/.local/qtop"))
-    if sys.platform == "darwin":
-        for alias in ("/tmp", "/var"):  # nosec B108 - only compared, to resolve macOS root-owned aliases; nothing is created
-            if path == alias or path.startswith(alias + os.sep):
-                info = os.lstat(alias)
-                # Expand only Apple's root-owned aliases; validate every target component below.
-                if stat.S_ISLNK(info.st_mode) and info.st_uid == 0 and os.readlink(alias) in ("private" + alias, "/private" + alias):
-                    path = "/private" + path
-                    if private_root == alias or private_root.startswith(alias + os.sep):
-                        private_root = "/private" + private_root
-                break
+    path, private_root = _expand_macos_aliases(path, os.path.abspath(os.path.expanduser("~/.local/qtop")))
     parts = _path_parts(path)
     uid = os.geteuid()
     flags = os.O_DIRECTORY | os.O_NOFOLLOW
@@ -145,17 +164,7 @@ def _private_directory(path: str, strict: bool = False) -> Generator[Tuple[str, 
             index += 1
             os.close(fd)
             fd = child_fd
-            info = os.fstat(fd)
-            writable_by_others = info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
-            # Repair owned output directories and qtop's own configuration/log tree.
-            if private_directory:
-                if info.st_uid != uid:
-                    raise PermissionError(errno.EACCES, "Save directory must be owned by the current user", path)
-                os.fchmod(fd, 0o700)  # nosemgrep - owner-only: rwx for the current user, nothing for group or others
-            elif writable_by_others and not info.st_mode & stat.S_ISVTX:
-                if strict:
-                    raise PermissionError(errno.EACCES, "Save directory has an untrusted parent (writable without sticky bit; --strict-parents)", parent)
-                logger.info("Save directory parent %s is writable by others without sticky bit; continuing (see --strict-parents)", parent)
+            _check_component(fd, private_directory, uid, strict, path, parent)
         yield path, fd
     finally:
         os.close(fd)

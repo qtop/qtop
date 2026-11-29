@@ -17,6 +17,7 @@ Notable changes by version, newest first. See the
 - Docs: secure-coding-pyscg.md rates v0.9.20261127 on all 50 PySCG rules: 43 green, 5 amber
 - Docs: skills/qtop-cluster-status absorbs the state-compat skill and names every backend
 - Feature: a live trace name without %(pid)s warns once: instances sharing savepath would clash
+- Refactor: ruff's complexity limit drops from 19 to 15; 14 functions split into named helpers
 - Refactor: qtop.py drops 21 helper bindings only qtop's tests used; import them from their modules
 - Tests: both CI providers run make state-compat-ci, and its skip note is honoured
 - Tests: state-compat's table test checks the 0.9.20261127 row, not whichever version is current

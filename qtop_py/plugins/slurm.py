@@ -161,6 +161,27 @@ class SlurmStatExtractor(StatExtractor):
             logger.warning("Line: %s rejected: %s", line, error)
             return None
 
+    @staticmethod
+    def _row_partitions(fields: List[str], cache: Dict[str, Optional[Tuple[str, ...]]]) -> Optional[Tuple[str, ...]]:
+        """Return a squeue row's partitions in order, or None when the row is malformed (cached per partition text)."""
+        if len(fields) not in (6, 9, 11) or not (fields[0] and fields[1] and fields[2]):
+            return None
+        partition = fields[3]
+        if partition not in cache:
+            names = [name.strip().rstrip("*") for name in partition.split(",")]
+            cache[partition] = tuple(OrderedDict.fromkeys(names)) if all(names) else None
+        return cache[partition]
+
+    @staticmethod
+    def _merge_pending_partitions(previous: Dict[str, Any], job: Dict[str, Any], partitions: Tuple[str, ...]) -> None:
+        """Add partitions to a pending job listed once per partition; raise SchedulerInputError on any other conflict."""
+        ignored = {"Queue", "slurm_partitions"}
+        comparable = {key: value for key, value in job.items() if key not in ignored}
+        if job["S"] in SLURM_QUEUED_STATES and {key: value for key, value in previous.items() if key not in ignored} == comparable:
+            previous["slurm_partitions"] = list(OrderedDict.fromkeys(previous["slurm_partitions"] + list(partitions)))
+            return
+        raise SchedulerInputError("Conflicting Slurm records for job %s; collect a fresh squeue trace with -r/--array." % job["JobId"])
+
     def extract_squeue(self, orig_file: str) -> List[Dict[str, Any]]:
         """Parse squeue output; live collection also passes --states=all.
 
@@ -185,19 +206,13 @@ class SlurmStatExtractor(StatExtractor):
                 if not line:
                     continue
                 fields = [field.strip() for field in line.split("|")]
-                partitions_seen = None
-                if len(fields) in (6, 9, 11):
-                    job_id, user, state, partition, cpus, nodes = fields[:6]
-                    if job_id and user and state:
-                        if partition not in partition_lists:
-                            names = [name.strip().rstrip("*") for name in partition.split(",")]
-                            partition_lists[partition] = tuple(OrderedDict.fromkeys(names)) if all(names) else None
-                        partitions_seen = partition_lists[partition]
+                partitions_seen = self._row_partitions(fields, partition_lists)
                 if partitions_seen is None:
                     self.rejected_squeue_rows += 1
                     logger.warning("Line: %s not properly parsed as Slurm squeue output.", line)
                     continue
 
+                job_id, user, state, _, cpus, nodes = fields[:6]
                 task_ids = self._row_task_ids(line, job_id, fields)
                 if task_ids is None:
                     continue
@@ -228,13 +243,8 @@ class SlurmStatExtractor(StatExtractor):
                     if len(fields) >= 9:
                         job["slurm_tres_alloc"], job["slurm_tres_per_node"], job["slurm_tres_per_task"] = fields[6:9]
                     if task_id in jobs and jobs[task_id] != job:
-                        previous = jobs[task_id]
-                        ignored = {"Queue", "slurm_partitions"}
-                        comparable = {key: value for key, value in job.items() if key not in ignored}
-                        if job["S"] in SLURM_QUEUED_STATES and {key: value for key, value in previous.items() if key not in ignored} == comparable:
-                            previous["slurm_partitions"] = list(OrderedDict.fromkeys(previous["slurm_partitions"] + list(partitions_seen)))
-                            continue
-                        raise SchedulerInputError("Conflicting Slurm records for job %s; collect a fresh squeue trace with -r/--array." % task_id)
+                        self._merge_pending_partitions(jobs[task_id], job, partitions_seen)
+                        continue
                     jobs[task_id] = job
         return list(jobs.values())
 
@@ -638,6 +648,41 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
             rows.append("%s=%s BlockIndex=%s%s BlockSize=%s" % (label, mask(block, "block"), index, nodes, size))
         return "\n".join(rows) + "\n"
 
+    def _mask_squeue_row(self, fields: List[str], mask: "TraceMasker") -> List[str]:
+        """Mask one squeue row's fields in place and return them."""
+        if len(fields) not in (6, 9, 11):
+            raise SchedulerInputError("unsupported job row")
+        fields[0], fields[1] = mask(fields[0], "job"), mask(fields[1], "user")
+        fields[2] = mask.public(fields[2], "(?:" + "|".join(SLURM_COMPACT_JOB_STATES) + ")")
+        fields[3] = ",".join(mask(part.rstrip("*"), "queue") + ("*" if part.endswith("*") else "") for part in fields[3].split(","))
+        fields[4] = mask.public(fields[4], r"[0-9]+")
+        fields[5] = ",".join(mask(host, "node") for host in self.expand_nodelist(fields[5])) if fields[5] not in ("", "(null)", "None", "N/A") else fields[5]
+        for index in range(6, min(9, len(fields))):
+            fields[index] = mask(fields[index])
+        if len(fields) == 11:
+            fields[9] = mask(fields[9], "job") if fields[9] not in ("", "N/A", "0") else fields[9]
+            fields[10] = mask.public(fields[10], r"(?:[0-9]+|N/A)?")
+        return fields
+
+    @staticmethod
+    def _mask_sinfo_row(fields: List[str], mask: "TraceMasker") -> List[str]:
+        """Mask one sinfo row's fields in place and return them."""
+        if len(fields) not in (4, 5, 6, 7):
+            raise SchedulerInputError("unsupported node row")
+        fields[0] = mask(fields[0], "node")
+        fields[1] = mask(fields[1].rstrip("*"), "queue") + ("*" if fields[1].endswith("*") else "")
+        fields[2] = mask.public(
+            fields[2],
+            r"(?:idle|alloc|allocated|mix|mixed|down|drain|drained|drng|comp|completing|fail|failg|maint|resv|reserved|"
+            r"planned|plnd|future|futr|unknown|unk)(?:[*+#~$@%!^\-])*",
+        )
+        fields[3] = mask.public(fields[3], r"[0-9]+")
+        if len(fields) >= 6:
+            fields[4:6] = [mask(value) for value in fields[4:6]]
+        if len(fields) in (5, 7):
+            fields[-1] = mask.public(fields[-1], r"(?:up|down|inactive|drain|unknown|\?)?")
+        return fields
+
     def mask_source_trace(self, key: str, text: str, mask: "TraceMasker") -> Tuple[str, str]:
         """Return the masked name and text of an squeue, sinfo, scontrol or topology trace."""
         if key == "topology_file":
@@ -667,35 +712,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
                 rows.append(line)
                 continue
             fields = [part.strip() for part in line.split("|")]
-            if key == "squeue_file":
-                if len(fields) not in (6, 9, 11):
-                    raise SchedulerInputError("unsupported job row")
-                fields[0], fields[1] = mask(fields[0], "job"), mask(fields[1], "user")
-                fields[2] = mask.public(fields[2], "(?:" + "|".join(SLURM_COMPACT_JOB_STATES) + ")")
-                fields[3] = ",".join(mask(part.rstrip("*"), "queue") + ("*" if part.endswith("*") else "") for part in fields[3].split(","))
-                fields[4] = mask.public(fields[4], r"[0-9]+")
-                fields[5] = ",".join(mask(host, "node") for host in self.expand_nodelist(fields[5])) if fields[5] not in ("", "(null)", "None", "N/A") else fields[5]
-                for index in range(6, min(9, len(fields))):
-                    fields[index] = mask(fields[index])
-                if len(fields) == 11:
-                    fields[9] = mask(fields[9], "job") if fields[9] not in ("", "N/A", "0") else fields[9]
-                    fields[10] = mask.public(fields[10], r"(?:[0-9]+|N/A)?")
-            else:
-                if len(fields) not in (4, 5, 6, 7):
-                    raise SchedulerInputError("unsupported node row")
-                fields[0] = mask(fields[0], "node")
-                fields[1] = mask(fields[1].rstrip("*"), "queue") + ("*" if fields[1].endswith("*") else "")
-                fields[2] = mask.public(
-                    fields[2],
-                    r"(?:idle|alloc|allocated|mix|mixed|down|drain|drained|drng|comp|completing|fail|failg|maint|resv|reserved|"
-                    r"planned|plnd|future|futr|unknown|unk)(?:[*+#~$@%!^\-])*",
-                )
-                fields[3] = mask.public(fields[3], r"[0-9]+")
-                if len(fields) >= 6:
-                    fields[4:6] = [mask(value) for value in fields[4:6]]
-                if len(fields) in (5, 7):
-                    fields[-1] = mask.public(fields[-1], r"(?:up|down|inactive|drain|unknown|\?)?")
-            rows.append("|".join(fields))
+            rows.append("|".join(self._mask_squeue_row(fields, mask) if key == "squeue_file" else self._mask_sinfo_row(fields, mask)))
         return ("squeue.txt" if key == "squeue_file" else "sinfo.txt"), "\n".join(rows) + "\n"
 
     ACTIVE_STATES = set(["R", "CG", "CF", "S", "ST", "RS", "SI", "SO"])

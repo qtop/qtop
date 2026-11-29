@@ -195,6 +195,53 @@ def MVU_queue_layout(model: "MVU_Model", queues: Optional[Mapping[str, Any]] = N
     return "compact"
 
 
+DISPLAY_TOGGLE_KEYS = ("t", "S", "Q", "m", "1", "2", "3", "4", "p", "P", "F", "?", "r")
+
+
+def _toggle_display(model: "MVU_Model", next_model: "MVU_Model", message: str) -> str:
+    """Apply one display toggle key to next_model's overrides; return its notice."""
+    if message == "t":
+        next_model.display_overrides["transpose_wn_matrices"] = not next_model.display_overrides.get("transpose_wn_matrices", next_model.config["transpose_wn_matrices"])
+        next_model.viewport.reset_display()
+        return "Transposing matrix..."
+    if message == "S":
+        stacked = not next_model.display_overrides.get("stack_jobs_per_node", next_model.config.get("stack_jobs_per_node", False))
+        next_model.display_overrides["stack_jobs_per_node"] = stacked
+        return "Stacking jobs per node" if stacked else "Showing jobs on their scheduler cores"
+    if message == "Q":
+        layouts = ("compact", "expanded", "clipped", "hidden")
+        layout = layouts[(layouts.index(MVU_queue_layout(model)) + 1) % len(layouts)]
+        next_model.display_overrides["queue_summary_layout"] = layout
+        return "Queueing layout: " + layout
+    if message == "m":
+        mapping = "queue_to_color" if next_model.display_overrides.get("core_coloring", "user_to_color") == "user_to_color" else "user_to_color"
+        next_model.display_overrides["core_coloring"] = mapping
+        return "Changing to " + ("queue" if mapping == "queue_to_color" else "user")
+    if message in ("1", "2", "3", "4"):  # as -1 through -4, toggle the four independent sections
+        key = "SHOW_ACCOUNT_TOTALS" if message == "4" else "sect_%s_off" % message
+        next_model.display_overrides[key] = not next_model.display_overrides.get(key, getattr(next_model.args, key, message == "4"))
+        return "Toggling section 4 (Account totals)" if message == "4" else "Toggling section " + message
+    if message in ("p", "P"):
+        order = MVU_palette_order(next_model)
+        current = next_model.display_overrides.get("palette", order[0])
+        next_model.display_overrides["palette"] = order[(order.index(current) + (1 if message == "p" else -1)) % len(order)] if current in order else order[0]
+        return "Palette: %s" % next_model.display_overrides["palette"]
+    if message == "F":
+        next_model.display_overrides["force_names"] = not next_model.display_overrides.get("force_names", False)
+        return "Toggling full-name/incremental nr WN labels"
+    if message == "?":
+        next_model.viewport.reset_display()
+        # UI state records only that help is shown; the runtime, which owns the files, opens help_file.
+        if next_model.display_overrides.pop("show_help", False) is False:
+            next_model.display_overrides["show_help"] = True
+        return "opening help..."
+    if message == "r":
+        mode = (next_model.display_overrides.get("rem_empty_corelines", next_model.config["rem_empty_corelines"]) + 1) % 3
+        next_model.display_overrides["rem_empty_corelines"] = mode
+        return ("Showing all corelines", 'Hiding not-really-there ("#") corelines', 'Hiding all unused ("#" and "_") corelines')[mode]
+    raise ValueError("not a display toggle key: %r" % message)
+
+
 def MVU_update(model: "MVU_Model", message: str, payload: Any = None) -> Tuple["MVU_Model", Tuple[Tuple[str, Optional[str]], ...]]:
     """Return the next model and effect requests without performing terminal or scheduler I/O."""
     keys = set(NAVIGATION_KEYS) | {"snapshot", "layout", "terminal", "t", "S", "Q", "m", "q", "F", "s", "f", "H", "?", "r", "p", "P", "1", "2", "3", "4", "/", ":"}
@@ -219,45 +266,8 @@ def MVU_update(model: "MVU_Model", message: str, payload: Any = None) -> Tuple["
         effects.append(("notice", text if not bounded or moved else "Staying put"))
     elif message in ("/", ":"):
         effects.append(("search" if message == "/" else "line", None))
-    elif message == "t":
-        next_model.display_overrides["transpose_wn_matrices"] = not next_model.display_overrides.get("transpose_wn_matrices", next_model.config["transpose_wn_matrices"])
-        next_model.viewport.reset_display()
-        effects.append(("notice", "Transposing matrix..."))
-    elif message == "S":
-        stacked = not next_model.display_overrides.get("stack_jobs_per_node", next_model.config.get("stack_jobs_per_node", False))
-        next_model.display_overrides["stack_jobs_per_node"] = stacked
-        effects.append(("notice", "Stacking jobs per node" if stacked else "Showing jobs on their scheduler cores"))
-    elif message == "Q":
-        layouts = ("compact", "expanded", "clipped", "hidden")
-        layout = layouts[(layouts.index(MVU_queue_layout(model)) + 1) % len(layouts)]
-        next_model.display_overrides["queue_summary_layout"] = layout
-        effects.append(("notice", "Queueing layout: " + layout))
-    elif message == "m":
-        mapping = "queue_to_color" if next_model.display_overrides.get("core_coloring", "user_to_color") == "user_to_color" else "user_to_color"
-        next_model.display_overrides["core_coloring"] = mapping
-        effects.append(("notice", "Changing to " + ("queue" if mapping == "queue_to_color" else "user")))
-    elif message in ("1", "2", "3", "4"):  # as -1 through -4, toggle the four independent sections
-        key = "SHOW_ACCOUNT_TOTALS" if message == "4" else "sect_%s_off" % message
-        next_model.display_overrides[key] = not next_model.display_overrides.get(key, getattr(next_model.args, key, message == "4"))
-        effects.append(("notice", "Toggling section 4 (Account totals)" if message == "4" else "Toggling section " + message))
-    elif message in ("p", "P"):
-        order = MVU_palette_order(next_model)
-        current = next_model.display_overrides.get("palette", order[0])
-        next_model.display_overrides["palette"] = order[(order.index(current) + (1 if message == "p" else -1)) % len(order)] if current in order else order[0]
-        effects.append(("notice", "Palette: " + next_model.display_overrides["palette"]))
-    elif message == "F":
-        next_model.display_overrides["force_names"] = not next_model.display_overrides.get("force_names", False)
-        effects.append(("notice", "Toggling full-name/incremental nr WN labels"))
-    elif message == "?":
-        next_model.viewport.reset_display()
-        # UI state records only that help is shown; the runtime, which owns the files, opens help_file.
-        if next_model.display_overrides.pop("show_help", False) is False:
-            next_model.display_overrides["show_help"] = True
-        effects.append(("notice", "opening help..."))
-    elif message == "r":
-        mode = (next_model.display_overrides.get("rem_empty_corelines", next_model.config["rem_empty_corelines"]) + 1) % 3
-        next_model.display_overrides["rem_empty_corelines"] = mode
-        effects.append(("notice", ("Showing all corelines", 'Hiding not-really-there ("#") corelines', 'Hiding all unused ("#" and "_") corelines')[mode]))
+    elif message in DISPLAY_TOGGLE_KEYS:
+        effects.append(("notice", _toggle_display(model, next_model, message)))
     else:
         effects.append(({"q": "quit", "s": "sort", "f": "filter", "H": "highlight"}[message], None))
     return next_model, tuple(effects)

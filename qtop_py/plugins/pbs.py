@@ -319,6 +319,26 @@ class PBSBatchSystem(GenericBatchSystem):
             records[name] = result
         return ("qstat.txt" if container == "Jobs" else "qstat_q.txt"), json.dumps({container: records}, indent=2) + "\n"
 
+    @staticmethod
+    def _mask_pbsnodes_attribute(line: str, mask: "TraceMasker") -> str:
+        """Return one masked "name = value" pbsnodes line: counts, states and job lists checked, other fields masked."""
+        name, value = [item.strip() for item in line.split("=", 1)]
+        if name in ("np", "pcpus", "resources_available.ncpus", "gpus"):
+            value = mask.public(value, r"[0-9]+")
+        elif name == "state":
+            value = mask.public(
+                value,
+                r"(?:free|busy|down|offline|unknown|job-busy|job-exclusive|reserve|time-shared)"
+                r"(?:,(?:free|busy|down|offline|unknown|job-busy|job-exclusive|reserve|time-shared))*",
+            )
+        elif name == "jobs":
+            # Sonar regex finding: linear here, since the lookbehind only lets a match start at the beginning of a run; see docs/sonar-review.md
+            value = re.sub(r"(?<![0-9,\-])([0-9,\-]+)/([0-9\[\]-]+)(?:\.[\w.*-]+)?", lambda match: match[1] + "/" + mask(match[2], "job") + ".server", value)
+            value = mask.public(value, r"(?:[0-9,\-]+/[0-9\[\]\-]+\.server(?:,?\s*)?)*")
+        else:
+            name, value = mask(name, "field"), mask(value)
+        return "     " + name + " = " + value
+
     def mask_source_trace(self, key: str, text: str, mask: "TraceMasker") -> Tuple[str, str]:
         """Return the masked name and text of a pbsnodes, qstat or qstat -q trace."""
         if key in ("qstat_file", "qstatq_file") and text.lstrip().startswith("{"):
@@ -366,22 +386,7 @@ class PBSBatchSystem(GenericBatchSystem):
                 if not line[0].isspace():
                     rows.append(mask(line.strip(), "node"))
                 elif "=" in line:
-                    name, value = [item.strip() for item in line.split("=", 1)]
-                    if name in ("np", "pcpus", "resources_available.ncpus", "gpus"):
-                        value = mask.public(value, r"[0-9]+")
-                    elif name == "state":
-                        value = mask.public(
-                            value,
-                            r"(?:free|busy|down|offline|unknown|job-busy|job-exclusive|reserve|time-shared)"
-                            r"(?:,(?:free|busy|down|offline|unknown|job-busy|job-exclusive|reserve|time-shared))*",
-                        )
-                    elif name == "jobs":
-                        # Sonar regex finding: linear here, since the lookbehind only lets a match start at the beginning of a run; see docs/sonar-review.md
-                        value = re.sub(r"(?<![0-9,\-])([0-9,\-]+)/([0-9\[\]-]+)(?:\.[\w.*-]+)?", lambda match: match[1] + "/" + mask(match[2], "job") + ".server", value)
-                        value = mask.public(value, r"(?:[0-9,\-]+/[0-9\[\]\-]+\.server(?:,?\s*)?)*")
-                    else:
-                        name, value = mask(name, "field"), mask(value)
-                    rows.append("     " + name + " = " + value)
+                    rows.append(self._mask_pbsnodes_attribute(line, mask))
                 else:
                     raise SchedulerInputError("unsupported continuation")
             else:
