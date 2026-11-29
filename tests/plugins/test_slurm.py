@@ -679,3 +679,34 @@ def test_summary_mode_ignores_existing_details_and_keeps_reported_gpu_inventory(
     assert all("gpu_bindings" not in node for node in state["nodes"])
     assert state["nodes"][0]["gpu_configured"][0]["count"] == 4
     assert state["nodes"][0]["gpu_used"][0]["device_indices"] == [1]
+
+
+def write_traces(tmp_path, squeue, sinfo, scontrol):
+    files = {"squeue_file": tmp_path / "squeue.txt", "sinfo_file": tmp_path / "sinfo.txt", "scontrol_file": tmp_path / "scontrol.txt"}
+    for key, text in (("squeue_file", squeue), ("sinfo_file", sinfo), ("scontrol_file", scontrol)):
+        files[key].write_text(text)
+    return {key: str(path) for key, path in files.items()}
+
+
+def detail(job, user, state, partition, node, cpus, cpu_ids, header="", gres=""):
+    return (
+        "JobId=%s%s JobName=wrap\n   UserId=%s(1000) GroupId=%s(1000)\n   JobState=%s Reason=None\n   Partition=%s AllocNode:Sid=h:1\n"
+        "   NodeList=%s\n   NumNodes=1 NumCPUs=%s NumTasks=1\n     Nodes=%s CPU_IDs=%s Mem=0 GRES=%s\n\n"
+    ) % (job, header, user, user, state, partition, node, cpus, node, cpu_ids, gres)
+
+
+def test_heterogeneous_components_listed_by_own_id_take_their_scontrol_names(tmp_path):
+    ## squeue -O JobID prints a component's own ID (Slurm 26.11: 5, 6); scontrol names it 5+0, 5+1
+    files = write_traces(
+        tmp_path,
+        "5|bob|R|batch|2|n1|cpu=2|N/A|N/A|5|N/A\n6|bob|R|gpu|2|n2|cpu=2|gres/gpu:1|N/A|6|N/A\n",
+        "n1|batch|mix|8|(null)|(null)|up\nn2|gpu|mix|8|gpu:1|gpu:1(IDX:0)|up\n",
+        detail(5, "bob", "RUNNING", "batch", "n1", 2, "0-1", " HetJobId=5 HetJobOffset=0")
+        + detail(6, "bob", "RUNNING", "gpu", "n2", 2, "4-5", " HetJobId=5 HetJobOffset=1", "gpu:1(IDX:0)"),
+    )
+    system = SlurmBatchSystem(files, {}, Options())
+    state = system.get_cluster_state(system.options)
+    assert sorted(job["id"] for job in state["jobs"]) == ["5+0", "5+1"]  # counted once each
+    n2 = next(node for node in state["nodes"] if node["domainname"] == "n2")
+    assert n2["cpu_allocation_source"] == "scheduler"
+    assert {int(core): job for core, job in n2["core_job_map"].items()} == {4: "5+1", 5: "5+1"}

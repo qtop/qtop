@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261129
 
 - Bugfix: live scheduler output qtop cannot parse ends in one qtop: error line, not a traceback
+- Bugfix: -b slurm names heterogeneous squeue rows H+O from scontrol, so none counts twice
 - Bugfix: -b slurm shows a not-responding node (sinfo's * suffix) as down, as -b slurm_json does
 - Bugfix: qtop_py.testing's contract checks raise AssertionError, so they still run under python -O
 - Docs: PySCG 0037 is amber for v0.9.20261127 (42 green, 6 amber); ci-structure.md dates Bandit

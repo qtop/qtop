@@ -1076,9 +1076,33 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
     def _get_jobs(self) -> List[Dict[str, Any]]:
         if not hasattr(self, "_jobs"):
             jobs = self.slurm_stat_maker.extract_squeue(self.squeue_file)
+            if self.scontrol_file:
+                self._name_het_components(jobs)
             self.jobs_from_scontrol = self._scontrol_only_jobs({job["JobId"] for job in jobs}) if self.scontrol_file else []
             self._jobs = jobs + self.jobs_from_scontrol
         return self._jobs
+
+    def _name_het_components(self, jobs: List[Dict[str, Any]]) -> None:
+        """Rename heterogeneous components that squeue lists by their own job ID to HetJobId+HetJobOffset.
+
+        squeue -O JobID prints a component's own ID (6) where scontrol names it 5+1, as the JSON backend
+        does; without this, scontrol's details of 5+1 match no squeue job and the component counts twice.
+        """
+        aliases: Dict[str, str] = {}
+        try:
+            with open_input(self.scontrol_file, "r", encoding="utf-8", errors="replace", options=self.options) as stream:
+                for line in stream:
+                    own = re.match(r"\s*JobId=([0-9]+)\s", line)
+                    identity = self._allocation_job_id(line) if own else None
+                    if own and identity and "+" in identity:
+                        aliases[own.group(1)] = identity
+        except (OSError, UnicodeError):
+            return  # _read_gpu_allocations warns about the same file
+        for job in jobs:
+            identity = aliases.get(job["JobId"])
+            if identity:
+                job["JobId"] = identity
+                job.update(self.slurm_stat_maker.identity_fields(identity))
 
     def _scontrol_only_jobs(self, listed: Set[str]) -> List[Dict[str, Any]]:
         """Running jobs that hold accelerators in the scontrol details but are absent from squeue, as squeue rows.
