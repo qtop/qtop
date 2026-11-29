@@ -11,7 +11,7 @@ qtop's contract with its own sample traces, without this repository:
         check_backend(MyBatchSystem)
         check_sample(MyBatchSystem, "tests/samples/basic", str(tmp_path))
 
-Each check raises AssertionError saying what to fix. Neither needs pytest.
+Each check raises AssertionError saying what to fix, also under python -O. Neither needs pytest.
 """
 
 import json
@@ -31,21 +31,27 @@ if TYPE_CHECKING:
 _ANONYMIZED_USER = re.compile(r".?_anon_user_[0-9]+")
 
 
+def _require(condition: object, message: str) -> None:
+    """Raise AssertionError(message) unless condition holds; unlike assert, this also runs under python -O."""
+    if not condition:
+        raise AssertionError(message)
+
+
 def check_backend(backend: Type[GenericBatchSystem]) -> None:
     """Assert backend declares what qtop needs: a name, its commands, a signature command and a consistent extension."""
     name = backend.get_mnemonic()
-    assert isinstance(name, str) and re.fullmatch(r"[a-z][a-z0-9_]*", name), "get_mnemonic() must return a lower-case name, not %r" % (name,)
-    assert backend.default_commands, "declare default_commands on %s: trace key -> 'output file, command'" % name
+    _require(isinstance(name, str) and re.fullmatch(r"[a-z][a-z0-9_]*", name), "get_mnemonic() must return a lower-case name, not %r" % (name,))
+    _require(backend.default_commands, "declare default_commands on %s: trace key -> 'output file, command'" % name)
     command_lines(backend, backend.default_commands, "/savepath", BackendOptions(SOURCEDIR="/traces"))  # raises ValueError naming a malformed entry
-    assert isinstance(backend.signature_command, str) and backend.signature_command.strip(), "declare a signature_command on %s for -b auto" % name
+    _require(isinstance(backend.signature_command, str) and backend.signature_command.strip(), "declare a signature_command on %s for -b auto" % name)
     spec = backend.extensions
     if spec is None:
-        assert backend.node_job_fields == (), "%s lists node_job_fields without an ExtensionSpec, so -A would not mask them" % name
+        _require(backend.node_job_fields == (), "%s lists node_job_fields without an ExtensionSpec, so -A would not mask them" % name)
         return
-    assert any(spec is known for known in metadata.extensions().specs), "register %s (a qtop_py/plugins module or the qtop.backends entry point)" % name
-    assert backend.node_job_fields == spec.node_job_fields, "take %s's node_job_fields from its ExtensionSpec" % name
+    _require(any(spec is known for known in metadata.extensions().specs), "register %s (a qtop_py/plugins module or the qtop.backends entry point)" % name)
+    _require(backend.node_job_fields == spec.node_job_fields, "take %s's node_job_fields from its ExtensionSpec" % name)
     if spec.diagnostics:
-        assert spec.diagnostics[0].endswith("_diagnostics"), "name %s's diagnostics key <name>_diagnostics" % name
+        _require(spec.diagnostics[0].endswith("_diagnostics"), "name %s's diagnostics key <name>_diagnostics" % name)
 
 
 def check_sample(backend: Type[GenericBatchSystem], trace_dir: str, workdir: str, config: Optional[Mapping[str, Any]] = None) -> "ClusterState":
@@ -55,10 +61,10 @@ def check_sample(backend: Type[GenericBatchSystem], trace_dir: str, workdir: str
     """
     config = configuration.with_backend_defaults(dict(config or {}))
     state = collect(backend, workdir, BackendOptions(SOURCEDIR=trace_dir), config=config).state
-    assert Snapshot.from_cluster_state(state).to_cluster_state() == state, "the %s state does not survive a snapshot round trip" % trace_dir
+    _require(Snapshot.from_cluster_state(state).to_cluster_state() == state, "the %s state does not survive a snapshot round trip" % trace_dir)
     masked = validate_cluster_state(anonymize_state(state)[0])
     text = json.dumps(masked)
     users: Set[str] = {job["user"] for job in state["jobs"] if not _ANONYMIZED_USER.fullmatch(job["user"])}
     leaked = sorted(user for user in users if json.dumps(user) in text)
-    assert not leaked, "-A left user names in the %s state: %s" % (trace_dir, leaked)
+    _require(not leaked, "-A left user names in the %s state: %s" % (trace_dir, leaked))
     return state

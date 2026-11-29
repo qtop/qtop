@@ -5,6 +5,8 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261129
 
+- Bugfix: qtop_py.testing's contract checks raise AssertionError, so they still run under python -O
+- Tests: test_testing.py runs check_backend under python -O and expects it to fail a broken backend
 - Release: update version metadata to 0.9.20261129
 
 ## 0.9.20261128

@@ -2,6 +2,8 @@
 ## SPDX-License-Identifier: MIT
 """qtop_py.testing: the contract checks a backend in another package runs, and what they report."""
 
+import subprocess  # nosec B404 - runs this interpreter with -O, argv list
+import sys
 from pathlib import Path
 
 import pytest
@@ -61,3 +63,21 @@ def test_a_sample_is_built_replayed_and_masked(tmp_path, monkeypatch):
     monkeypatch.setattr(testing, "anonymize_state", lambda state: (state, {}))  # a masker that leaks
     with pytest.raises(AssertionError, match=r"-A left user names .*\['fluxuser'\]"):
         testing.check_sample(FluxBatchSystem, FLUX_SAMPLE, str(tmp_path))
+
+
+def test_the_checks_still_fail_under_python_optimize():
+    ## python -O drops assert statements; a contract check that vanished there would pass every backend
+    probe = (
+        "from qtop_py import testing\n"
+        "from qtop_py.core_api import GenericBatchSystem\n"
+        "Toy = type('Toy', (GenericBatchSystem,), {'get_mnemonic': staticmethod(lambda: 'Toy-1')})\n"
+        "try:\n"
+        "    testing.check_backend(Toy)\n"
+        "except AssertionError as error:\n"
+        "    print('raised:', error)\n"
+    )
+    root = str(Path(__file__).resolve().parents[1])
+    result = subprocess.run(  # nosec B603
+        [sys.executable, "-O", "-c", probe], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, check=True
+    )
+    assert result.stdout.startswith("raised: get_mnemonic() must return a lower-case name"), result.stdout + result.stderr
