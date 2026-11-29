@@ -118,31 +118,30 @@ class OARBatchSystem(GenericBatchSystem):
             ]
         return []
 
+    def _mask_oarstat_row(self, index: int, line: str, mask: "TraceMasker") -> str:
+        """Return one masked oarstat line: a fixed two-line header, blank lines as they are, job rows masked."""
+        if index < 2:
+            return "Job id Name User Submission Date S Queue" if index == 0 else "---"
+        match = re.fullmatch(self.oar_stat_maker.user_q_search + r"\s*", line)
+        if not match:
+            if not line.strip():
+                return line
+            raise SchedulerInputError("unsupported job row")
+        return "%s %s %s 2000-01-01 00:00:00 %s %s" % (
+            mask(match["job_id"], "job"),
+            mask(match["name"] or "job"),
+            mask(match["user"], "user"),
+            mask.public(match["job_state"], "[RWHLFTES]"),
+            mask(match["queue"], "queue"),
+        )
+
     def mask_source_trace(self, key: str, text: str, mask: "TraceMasker") -> Tuple[str, str]:
         """Return the masked name and text of an oarstat or oarnodes trace."""
         rows = []
         jobs_list = False
         for index, line in enumerate(text.splitlines()):
             if key == "oarstat_file":
-                if index < 2:
-                    rows.append("Job id Name User Submission Date S Queue" if index == 0 else "---")
-                    continue
-                match = re.fullmatch(self.oar_stat_maker.user_q_search + r"\s*", line)
-                if not match:
-                    if not line.strip():
-                        rows.append(line)
-                        continue
-                    raise SchedulerInputError("unsupported job row")
-                rows.append(
-                    "%s %s %s 2000-01-01 00:00:00 %s %s"
-                    % (
-                        mask(match["job_id"], "job"),
-                        mask(match["name"] or "job"),
-                        mask(match["user"], "user"),
-                        mask.public(match["job_state"], "[RWHLFTES]"),
-                        mask(match["queue"], "queue"),
-                    )
-                )
+                rows.append(self._mask_oarstat_row(index, line, mask))
             elif key in ("oarnodes_s_file", "oarnodes_y_file"):
                 if not line.strip() or line.strip() in ("---", "..."):
                     rows.append(line)

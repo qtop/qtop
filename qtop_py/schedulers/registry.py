@@ -27,7 +27,8 @@ def _defined_in(module: Any) -> "List[Type[GenericBatchSystem]]":
 def _builtin_backends() -> "List[Type[GenericBatchSystem]]":
     """Every backend class defined in a qtop_py/plugins module: adding the module adds the backend."""
     names = sorted(info.name for info in pkgutil.iter_modules(plugins.__path__))
-    return [backend for name in names for backend in _defined_in(importlib.import_module(plugins.__name__ + "." + name))]
+    modules = [importlib.import_module(plugins.__name__ + "." + name) for name in names]  # nosemgrep - qtop_py/plugins modules, never user input
+    return [backend for module in modules for backend in _defined_in(module)]
 
 
 def _installed_backends() -> "List[Type[GenericBatchSystem]]":

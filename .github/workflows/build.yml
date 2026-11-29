@@ -98,6 +98,22 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: make schema-ci
 
+  # Every committed sample's state must load in the last release and vice versa (docs/cluster-state-model.md, rule 6).
+  state-compat:
+    runs-on: ubuntu-24.04
+    env:
+      FORTIFY_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/develop' }}
+      STATE_COMPAT_NOTE: ${{ github.event.pull_request.body }}  # env, not inlined: PR text never runs as shell code
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # brings the release tags the comparison starts from
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.3'
+      - run: make state-compat-ci PYTHON=python
+
   # The nightly-core debian:bookworm lane on every PR: root in a container, the distro's Python and
   # git owned by another user -- conditions behind most nightly failures (root-only permission
   # checks, git rev-parse, distro build tooling) that the jobs above never see.

@@ -55,6 +55,18 @@ def _kill_group_stragglers(command: "subprocess.Popen[bytes]", timeout: float = 
         time.sleep(0.01)
 
 
+def _join_readers(readers: List[threading.Thread], deadline: float, cancel: Optional[threading.Event]) -> None:
+    """Wait for the pipe readers until deadline; raise OperationalError if cancel is set meanwhile."""
+    for reader in readers:
+        if cancel is None:
+            reader.join(max(0, deadline - time.monotonic()))
+            continue
+        while reader.is_alive() and time.monotonic() < deadline:
+            if cancel.is_set():
+                raise OperationalError("Scheduler collection cancelled")
+            reader.join(min(0.1, max(0, deadline - time.monotonic())))
+
+
 def communicate_with_timeout(
     command: "subprocess.Popen[bytes]", timeout: float, stdout: Optional[IO[bytes]] = None, cancel: Optional[threading.Event] = None
 ) -> Tuple[Optional[bytes], bytes]:
@@ -93,14 +105,7 @@ def communicate_with_timeout(
             command.wait(timeout=timeout)
         else:
             _wait_for_command(command, timeout, deadline, cancel)
-        for reader in readers:
-            if cancel is None:
-                reader.join(max(0, deadline - time.monotonic()))
-            else:
-                while reader.is_alive() and time.monotonic() < deadline:
-                    if cancel.is_set():
-                        raise OperationalError("Scheduler collection cancelled")
-                    reader.join(min(0.1, max(0, deadline - time.monotonic())))
+        _join_readers(readers, deadline, cancel)
         if any(reader.is_alive() for reader in readers):
             raise subprocess.TimeoutExpired(command.args, timeout)  # nosemgrep - raises the timeout exception; runs nothing
         if failures:

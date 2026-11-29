@@ -9,12 +9,12 @@ import json
 import platform
 import re
 import tarfile
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, cast, overload
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple, cast, overload
 
 if TYPE_CHECKING:
     from typing import Final
 
-    from qtop_py.core_state_types import ClusterState, Config, IdentifierMaps, Options, SampleSnapshot
+    from qtop_py.core_state_types import ClusterState, Config, IdentifierMaps, Options, SampleSnapshot, Source
 
 from qtop_py import core_safety as safety
 from qtop_py.core_cluster_state import salvage_cluster_state, validate_cluster_state
@@ -107,19 +107,23 @@ def anonymize_state(state: object) -> "Tuple[ClusterState, IdentifierMaps]":
         resources.mask_node(original, cast("Dict[str, object]", node), job_id)
         mask_node_extensions(original, node, job_id, mask)
     if "source" in state:  # schema 2: qids are rebuilt from the masked cluster ID and masked native IDs
-        original_prefix = "%s:%s:" % (state["source"]["backend"], state["source"]["cluster_id"])
-        source = state["source"]
-        source["cluster_id"] = mask(source["cluster_id"], "cluster")
-        prefix = "%s:%s:" % (source["backend"], source["cluster_id"])
-        for native, originals, records in (("id", original_jobs, state["jobs"]), ("domainname", original_nodes, state["nodes"]), ("name", original_queues, state["queues"])):
-            for original_record, record in zip(cast("List[Dict[str, str]]", originals), cast("List[Dict[str, str]]", records)):
-                if "qid" in original_record:
-                    record["qid"] = prefix + record[native]
-                if "kind" in original_record:
-                    record["kind"] = original_record["kind"]
-                if native == "id" and "parent_qid" in original_record:
-                    record["parent_qid"] = prefix + job_id(original_record["parent_qid"][len(original_prefix) :])
+        _mask_qids(state, state["source"], (original_jobs, original_nodes, original_queues), mask, job_id)
     return state, mappings
+
+
+def _mask_qids(state: "ClusterState", source: "Source", originals: Tuple[object, object, object], mask: Callable[[str, str], str], job_id: Callable[[str], str]) -> None:
+    """Mask the schema 2 cluster ID and rebuild each record's qid (and a job's parent_qid) from masked IDs."""
+    original_prefix = "%s:%s:" % (source["backend"], source["cluster_id"])
+    source["cluster_id"] = mask(source["cluster_id"], "cluster")
+    prefix = "%s:%s:" % (source["backend"], source["cluster_id"])
+    for native, original_records, records in zip(("id", "domainname", "name"), originals, (state["jobs"], state["nodes"], state["queues"])):
+        for original_record, record in zip(cast("List[Dict[str, str]]", original_records), cast("List[Dict[str, str]]", records)):
+            if "qid" in original_record:
+                record["qid"] = prefix + record[native]
+            if "kind" in original_record:
+                record["kind"] = original_record["kind"]
+            if native == "id" and "parent_qid" in original_record:
+                record["parent_qid"] = prefix + job_id(original_record["parent_qid"][len(original_prefix) :])
 
 
 def sanitize_config(config: "Config", mappings: "IdentifierMaps") -> "Tuple[Config, List[str]]":
@@ -227,12 +231,8 @@ def _read_state(state: object, best_effort: bool, dropped: "Optional[List[str]]"
     return readable
 
 
-def load_snapshot(path: str, best_effort: bool = False, dropped: "Optional[List[str]]" = None) -> "SampleSnapshot":
-    """Read and validate the snapshot from a support archive, within the archive member limit.
-
-    The state is read tolerantly (it may come from a newer qtop). best_effort also keeps whatever
-    records are valid on their own and appends what it drops to dropped (salvage_cluster_state).
-    """
+def _read_snapshot_member(path: str) -> object:
+    """Return the decoded JSON of the archive's one snapshot member, checking member count, type and size."""
     payload = missing = object()
     with safety.snapshot_archive(path) as archive:
         for index, member in enumerate(archive):
@@ -251,6 +251,16 @@ def load_snapshot(path: str, best_effort: bool = False, dropped: "Optional[List[
                 payload = safety.load_json(stream, limit=64 * 1024 * 1024)
     if payload is missing:
         raise KeyError("snapshot data is missing")
+    return payload
+
+
+def load_snapshot(path: str, best_effort: bool = False, dropped: "Optional[List[str]]" = None) -> "SampleSnapshot":
+    """Read and validate the snapshot from a support archive, within the archive member limit.
+
+    The state is read tolerantly (it may come from a newer qtop). best_effort also keeps whatever
+    records are valid on their own and appends what it drops to dropped (salvage_cluster_state).
+    """
+    payload = _read_snapshot_member(path)
     if not isinstance(payload, dict):
         raise TypeError("snapshot must be an object")
     snapshot = cast("Config", payload)

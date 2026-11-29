@@ -105,7 +105,8 @@ after upgrading.
    here and in the last release (a temporary git worktree) and validates each side's
    states with the other's code. Newer must always read older; older may fail to
    read newer only when the table above has a row for this release, or with
-   `--allow-forward-break`.
+   `--allow-forward-break`. CI runs it on every PR (`make state-compat-ci`); a
+   `state-compat: skipped (<reason>)` note in the PR or a commit skips it.
 7. **Before 1.0**, breaking changes are allowed under rules 5 and 6. **From 1.0**,
    version 1 field names and values are frozen; breaking changes take a new
    `schema_version` (or a schema 3 beta).

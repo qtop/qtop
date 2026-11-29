@@ -171,6 +171,30 @@ def _extend_list(parent: Dict[str, Any], key: str, value: Any) -> None:
     values.extend([value] if isinstance(value, str) else value)
 
 
+def _add_or_extend(container: Dict[str, Any], key_value: Dict[str, Any], as_key: bool, list_key: Optional[str] = None) -> None:
+    """Set key_value's key in container when as_key, else extend container's list (at list_key, default that key)."""
+    k = next(iter(key_value))
+    if as_key:
+        container[k] = key_value[k]
+    else:
+        _extend_list(container, list_key or k, key_value[k])
+
+
+def _add_same_level(parent_container: Dict[str, Any], key_value: Dict[str, Any]) -> None:
+    """Put a same-level line's key-value into parent_container: as a key, into the open list item, or onto a list."""
+    k = next(iter(key_value))
+    if parent_container == {} or "-" not in parent_container:
+        parent_container[k] = key_value[k]
+    elif "-" not in key_value:
+        last_item = _list_container(parent_container, "-").pop()
+        if not isinstance(last_item, dict):
+            raise ValueError("YAML mapping continuation requires a mapping list item")
+        key_value.update(last_item)
+        _list_container(parent_container, "-").append(key_value)
+    else:
+        _extend_list(parent_container, k, key_value[k])
+
+
 def read_yaml_config_block(line: List[Any], fin: Iterable[str], get_lines: Iterator[List[Any]]) -> Tuple[Dict[str, Any], Any]:
     """Read one top-level block starting at line; return it and the next line."""
     block: Dict[str, Any] = dict()
@@ -189,28 +213,14 @@ def read_yaml_config_block(line: List[Any], fin: Iterable[str], get_lines: Itera
         # key_value used below belongs to previous line. It will work for first block line because of short circuit logic
         if line[0] == 0 or (line[0] == 1 and key_value and (next(iter(key_value)) == "-")) or (line[0] == -1 and line[1] == "-"):  # same level or entry level
             key_value, container = process_line(line, fin, get_lines, parent_container)
-            k = next(iter(key_value))
-            if parent_container == {} or "-" not in parent_container:
-                parent_container[k] = key_value[k]
-            elif "-" in parent_container and "-" not in key_value:
-                last_item = _list_container(parent_container, "-").pop()
-                if not isinstance(last_item, dict):
-                    raise ValueError("YAML mapping continuation requires a mapping list item")
-                key_value.update(last_item)
-                _list_container(parent_container, "-").append(key_value)
-            else:
-                _extend_list(parent_container, k, key_value[k])
+            _add_same_level(parent_container, key_value)
             if container == {}:
                 open_containers.append(container)
                 parent_container = open_containers[-1]  # point towards latest container (key_value's value)
 
         elif (line[0] == 1) or (line[0] > 1):  # go down one level
             key_value, container = process_line(line, fin, get_lines, parent_container)
-            k = next(iter(key_value))
-            if parent_container == {}:  # above it is a key waiting to be filled with values
-                parent_container[k] = key_value[k]
-            else:
-                _extend_list(parent_container, k, key_value[k])
+            _add_or_extend(parent_container, key_value, parent_container == {})  # {}: a key above waits for values
             if container == {}:
                 open_containers.append(container)
                 parent_container = open_containers[-1]  # point towards latest container (key_value's value)
@@ -219,11 +229,7 @@ def read_yaml_config_block(line: List[Any], fin: Iterable[str], get_lines: Itera
             key_value, container = process_line(line, fin, get_lines, parent_container)
             if len(open_containers) > 1:
                 open_containers.pop()
-            k = next(iter(key_value))
-            if open_containers[-1].get("-"):
-                _extend_list(open_containers[-1], "-", key_value[k])
-            else:
-                open_containers[-1][k] = key_value[k]
+            _add_or_extend(open_containers[-1], key_value, not open_containers[-1].get("-"), list_key="-")
             if container == {}:
                 open_containers.append(container)
                 parent_container = open_containers[-1]  # point towards latest container (key_value's value)

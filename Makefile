@@ -240,6 +240,7 @@ type-check:: type-contracts ## Check core contracts and production/tooling with 
 ruff-check:: ## Run ruff against the source tree
 	$(PYTHON) -m ruff check .
 	$(PYTHON) -m ruff check --select F403,S307 --ignore-noqa .
+	$(PYTHON) -m ruff check --preview --select B909 .  # preview-only rule; PySCG pyscg-0031
 
 lint:: ruff-check fortifications repo-sanity ## Run dependency-light source and diff health checks
 
@@ -333,6 +334,15 @@ scorecard-scan:: ## Scan an exact GitHub commit with Scorecard (requires Docker 
 
 state-compat:: ## Check cluster states load across this checkout and the last release, both ways (STATE_COMPAT_BASE=tag)
 	$(PYTHON) tools/state_compat.py $(if $(STATE_COMPAT_BASE),--base "$(STATE_COMPAT_BASE)")
+
+state-compat-ci:: ## CI: run state-compat unless the PR text or a commit says "state-compat: skipped (<reason>)"
+	@set -eu; note='state-compat: skipped ('; \
+	if printf '%s\n' "$${STATE_COMPAT_NOTE:-}" | grep -qF "$$note" || \
+		git log --format=%B "$$(git merge-base "$(FORTIFY_BASE_REF)" HEAD)..HEAD" | grep -qF "$$note"; then \
+		echo "state-compat: skipped, as the PR or one of its commits says"; \
+	else \
+		$(MAKE) state-compat; \
+	fi
 
 schema-compat:: ## Check proposed CUE schema accepts all baseline values (optional Go tooling)
 	$(if $(strip $(PROPOSED_SCHEMA)),,$(error Set PROPOSED_SCHEMA to the candidate CUE file))

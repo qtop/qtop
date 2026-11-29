@@ -1,8 +1,9 @@
 # Getting help with qtop
 
-qtop is maintained by volunteers ([MAINTAINERS.md](MAINTAINERS.md)). Support is
-best effort, through public GitHub issues; there is no paid or guaranteed
-response time.
+qtop is a volunteer project, looked after by the people in
+[MAINTAINERS.md](MAINTAINERS.md). We are glad to help: ask in a public GitHub
+issue and someone will reply as soon as they can. Everyone here gives their own
+time, so there is no paid support or guaranteed response time.
 
 ## Before asking
 
@@ -31,7 +32,8 @@ Questions, ideas and feature requests are welcome as issues too.
 ## What is supported
 
 - **Runtime:** CPython 3.6 or newer on Linux, with no third-party dependencies.
-- **Schedulers:** PBS/Torque and PBS Pro, Slurm, SGE and OAR, plus the demo.
+- **Schedulers:** Slurm, PBS/Torque and PBS Pro, SGE, OAR, LSF, HTCondor and
+  Flux, plus the demo; `qtop --list-backends` shows them.
 - **Versions:** fixes land on `develop` and ship with the next release; see the
   supported-versions table in [SECURITY.md](SECURITY.md).
 

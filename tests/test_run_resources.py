@@ -143,3 +143,30 @@ def test_successful_frame_propagates_cleanup_failure_inside_a_handled_exception(
                     resources.archive = archive
                     print("completed frame")
     archive.close.assert_called_once_with()
+
+
+def _frames(savepath, names):
+    for name in names:
+        (savepath / name).write_text(name)
+
+
+def test_replay_plays_frames_in_time_order_whatever_the_directory_order(tmp_path):
+    _frames(tmp_path, ["qtop_partview_20261118T182330_pid7_c.out", "qtop_partview_20261118T182310_pid7_a.out", "qtop_partview_20261118T182320_pid7_b.out"])
+    frames, _ = runtime.pick_frames_to_replay(str(tmp_path), SimpleNamespace(REPLAY=["20261118T182300", "1m"]), {})
+    assert [Path(path).name[23:] for path in frames] == ["182310_pid7_a.out", "182320_pid7_b.out", "182330_pid7_c.out"]
+
+
+def test_replay_shows_one_qtop_instance_when_several_recorded(tmp_path, caplog):
+    ## the instance with most frames wins; frames from before 0.9.20261128 (no pid) count as one instance
+    _frames(
+        tmp_path,
+        [
+            "qtop_partview_20261118T182310_pid7_a.out",
+            "qtop_partview_20261118T182312_pid9_a.out",
+            "qtop_partview_20261118T182320_pid7_b.out",
+            "qtop_partview_20261118T182325_x1.out",
+        ],
+    )
+    frames, _ = runtime.pick_frames_to_replay(str(tmp_path), SimpleNamespace(REPLAY=["20261118T182300", "1m"]), {})
+    assert [Path(path).name for path in frames] == ["qtop_partview_20261118T182310_pid7_a.out", "qtop_partview_20261118T182320_pid7_b.out"]
+    assert "3 qtop instances recorded in this window; replaying the 2 frames of process 7" in caplog.text

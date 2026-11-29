@@ -14,7 +14,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -49,6 +49,17 @@ def probe(directory: Path, duration: float, backend: str = "demo", source: Optio
         return _probe(master, slave, directory, duration, backend, source, shutdown)
 
 
+def _read_frames(master: int, transcript: bytearray, frame_times: List[float]) -> None:
+    """Append what the PTY has to transcript (16 MiB budget) and a time for each new screen clear."""
+    if select.select([master], [], [], 0.05)[0]:
+        transcript.extend(os.read(master, 65536))
+    if len(transcript) > 16 * 1024 * 1024:
+        raise AssertionError("terminal output exceeded 16 MiB budget")
+    frames = transcript.count(b"\x1b[2J")
+    while len(frame_times) < frames:
+        frame_times.append(time.monotonic())
+
+
 def _probe(master: int, slave: int, directory: Path, duration: float, backend: str, source: Optional[str], shutdown: str) -> Dict[str, Any]:
     """Exercise a watch process while the caller owns its terminal descriptors."""
     import fcntl
@@ -75,13 +86,7 @@ def _probe(master: int, slave: int, directory: Path, duration: float, backend: s
     deadline = started + 20
     try:
         while True:
-            if select.select([master], [], [], 0.05)[0]:
-                transcript.extend(os.read(master, 65536))
-            if len(transcript) > 16 * 1024 * 1024:
-                raise AssertionError("terminal output exceeded 16 MiB budget")
-            frames = transcript.count(b"\x1b[2J")
-            while len(frame_times) < frames:
-                frame_times.append(time.monotonic())
+            _read_frames(master, transcript, frame_times)
             if not key_sent and b"Job accounting summary" in transcript:
                 attrs = termios.tcgetattr(slave)
                 assert not attrs[3] & (termios.ECHO | termios.ICANON), "watch terminal is not in cbreak mode"

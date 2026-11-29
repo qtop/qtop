@@ -474,6 +474,10 @@ A default duration of ``2m`` is used, if no value is given.
 was displayed at that particular moment. If the User was navigating up
 and down while using filters, this is what is going to be displayed.
 
+Frames play in the order they were recorded. If several qtop instances
+recorded into the same savepath in that window, replay shows the one with
+the most frames and says so in a warning.
+
 Customisation
 -------------
 
@@ -507,6 +511,10 @@ schedulers:
   slurm:
     sinfo_file: %(savepath)s/sinfo%(pid)s.txt, sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0'
 ```
+
+Keep ``%(pid)s`` in the output file name: qtop instances that share a savepath
+would otherwise overwrite each other's traces, and qtop warns once about such
+an entry.
 
 ``-o`` accepts top-level keys, not dotted paths. Values are parsed as Python
 literals where possible (for example ``True``, ``1``, or a list); other values

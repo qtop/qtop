@@ -29,8 +29,9 @@ TABLE = ROOT / "docs" / "cluster-state-model.md"
 
 ## Runs inside either tree (cwd = that tree): export the samples' states, or validate states.
 HELPER = r"""
-import json, sys, tempfile
+import json, logging, sys, tempfile
 sys.path.insert(0, "tools")
+logging.disable(logging.WARNING)  # the samples' own parser warnings are not this check's result
 mode, out = sys.argv[1], sys.argv[2]
 if mode == "export":
     from qtop_py import configuration, core_api
