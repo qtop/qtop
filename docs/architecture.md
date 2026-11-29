@@ -192,8 +192,11 @@ The pre-MVU entry points `MVU_legacy_model()`, `colorize()`, `control_qtop()`, t
 `MVU_Model.MVU_colorize`. Tests do the same through `tests/mvu_support.explicit_model()`.
 `main()` sets no module globals; `tests/test_runtime.py` fails if a run brings any back.
 
-The CLI re-exports extracted public helpers so existing imports and exception
-handlers keep working; these pure re-exports were not part of the retirement.
+The CLI re-exports the exceptions and the few extracted helpers that callers
+still import from it, so those imports and exception handlers keep working. In
+0.9.20261128, 21 bindings that only qtop's own tests used were removed (for example
+`fetch_scheduler_files`, `execute_shell_batch_commands`, `navigate_prompt`,
+`get_primary_group_names`); import those from their owning modules.
 Menu effects pass the model's colour callback explicitly. Implementation
 tests patch the owning module rather than the entry point. No owner imports
 `qtop.py`; `RunPaths` lives with `RunResources`, and shared configuration errors

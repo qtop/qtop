@@ -28,18 +28,17 @@ from qtop_py import utils as qtop_utils
 from qtop_py.colormap import color_to_code
 from qtop_py.constants import SYMBOL_LONG_TAIL_USER, SYMBOL_UNKNOWN_NODE_STATE
 from qtop_py.core_errors import JobNotFound
-from qtop_py.input_parsing import extract_regex_detail
-from qtop_py.mvu import MVU_Model
+from qtop_py.input_parsing import extract_regex_detail, get_date_obj_from_str
+from qtop_py.mvu import MVU_compress_colored_line, MVU_keep_queue_initials_only_and_colorize, MVU_Model
 from qtop_py.mvu_query import Cluster, WNFilter, WNOccupancy
 from qtop_py.qtop import (
     NoSchedulerFound,
     SchedulerNotSpecified,
-    decide_batch_system,
-    get_date_obj_from_str,
     get_output_size,
     init_dirs,
 )
 from qtop_py.schedulers import registry
+from qtop_py.schedulers.registry import decide_batch_system
 from qtop_py.ui import mvu_view
 from qtop_py.ui import terminal as terminal_io
 from qtop_py.ui.viewport import Viewport
@@ -243,6 +242,7 @@ def test_a_bug_while_sorting_worker_nodes_is_raised_not_logged_as_bad_input():
     with pytest.raises(NameError, match="undefined"):
         cluster._sort_worker_nodes()
 
+
 def test_reset_sigpipe_is_noop_when_platform_has_no_sigpipe(monkeypatch):
     calls = []
 
@@ -332,7 +332,7 @@ def test_queue_colorization_returns_new_nodes_without_mutating_input():
         }
     ]
 
-    result = qtop_module.keep_queue_initials_only_and_colorize(
+    result = MVU_keep_queue_initials_only_and_colorize(
         worker_nodes,
         {"batch": "green", "urgent": "red"},
     )
@@ -780,9 +780,9 @@ def test_compress_colored_line_groups_adjacent_colors_and_accepts_empty_input():
     blue = "\x1b[34m"
     reset = "\x1b[0;m"
 
-    assert qtop_module.compress_colored_line("") == ""
-    assert qtop_module.compress_colored_line("dn0foo|0350__####|-|tu |") == "dn0foo|0350__####|-|tu |"
-    assert qtop_module.compress_colored_line(red + "A" + reset + red + "B" + reset + blue + "C" + reset) == red + "AB" + reset + blue + "C" + reset
+    assert MVU_compress_colored_line("") == ""
+    assert MVU_compress_colored_line("dn0foo|0350__####|-|tu |") == "dn0foo|0350__####|-|tu |"
+    assert MVU_compress_colored_line(red + "A" + reset + red + "B" + reset + blue + "C" + reset) == red + "AB" + reset + blue + "C" + reset
 
 
 def test_normalize_config_returns_a_runtime_copy():

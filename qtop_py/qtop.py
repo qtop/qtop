@@ -26,10 +26,7 @@ import traceback
 from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Mapping, Optional, Set, Tuple, Type
 
 from qtop_py import __version__, configuration, fileutils, utils
-from qtop_py import core_process as _process
 from qtop_py import core_sample as sample
-from qtop_py import input_parsing as _input_parsing
-from qtop_py import user_details as _user_details
 from qtop_py.colormap import queue_to_color as colormap_queue_to_color
 from qtop_py.configuration import CONFIG_ERRORS as CONFIG_ERRORS
 from qtop_py.constants import (
@@ -48,9 +45,6 @@ from qtop_py.core_safety import visible_text
 from qtop_py.core_serialiser import GenericBatchSystem
 from qtop_py.mvu import (
     MVU_colorize_nodestate,
-    MVU_compress_colored_line,
-    MVU_gauge_core_vectors,
-    MVU_keep_queue_initials_only_and_colorize,
     MVU_Model,
     MVU_update,
 )
@@ -61,13 +55,10 @@ from qtop_py.runtime import RunResources
 from qtop_py.runtime import get_output_size as get_output_size
 from qtop_py.runtime import init_dirs as init_dirs
 from qtop_py.runtime import pick_frames_to_replay as pick_frames_to_replay
-from qtop_py.schedulers import collector as _collector
-from qtop_py.schedulers import registry as _registry
 from qtop_py.schedulers.collector import MVU_collect_snapshot as MVU_collect_snapshot
 from qtop_py.schedulers.collector import _collect_frame as _collect_frame
 from qtop_py.schedulers.registry import PLUGIN_BATCH_SYSTEMS, describe_backends
 from qtop_py.schedulers.registry import discover_qtop_batch_systems as discover_qtop_batch_systems
-from qtop_py.ui import effects as ui_effects
 from qtop_py.ui import terminal as terminal_io
 from qtop_py.ui.controls import KeyboardInput
 from qtop_py.ui.effects import MVU_effects as MVU_effects
@@ -85,37 +76,13 @@ colorize_nodestate = MVU_colorize_nodestate
 
 queue_to_color = colormap_queue_to_color  # re-exported; tools/validate_trace_export.py reads qtop.queue_to_color
 
-compress_colored_line = MVU_compress_colored_line
-
-gauge_core_vectors = MVU_gauge_core_vectors
-
-keep_queue_initials_only_and_colorize = MVU_keep_queue_initials_only_and_colorize
-
 
 # Explicit compatibility bindings preserve old imports after implementation moves.
-extract_regex_detail = _input_parsing.extract_regex_detail
-get_date_obj_from_str = _input_parsing.get_date_obj_from_str
-execute_shell_batch_commands = _process.execute_shell_batch_commands
-scheduler_env = _process.scheduler_env
-fetch_scheduler_files = _collector.fetch_scheduler_files
-finalize_filepaths_schedulercommands = _collector.finalize_filepaths_schedulercommands
-get_input_filenames = _collector.get_input_filenames
-auto_get_avail_batch_system = _registry.auto_get_avail_batch_system
-decide_batch_system = _registry.decide_batch_system
-navigate_prompt = ui_effects.navigate_prompt
-write_notice = ui_effects.write_notice
 SIGPIPE: "Final" = terminal_io.SIGPIPE
 SIGWINCH: "Final" = terminal_io.SIGWINCH
-TerminalResized = terminal_io.TerminalResized
 calculate_term_size = terminal_io.calculate_term_size
-menu_terminal = terminal_io.menu_terminal
 raw_mode = terminal_io.raw_mode
-reset_sigpipe = terminal_io.reset_sigpipe
-termios = terminal_io.termios
 wait_for_keypress_or_autorefresh = terminal_io.wait_for_keypress_or_autorefresh
-get_detail_of_name = _user_details.get_detail_of_name
-get_primary_group_name = _user_details.get_primary_group_name
-get_primary_group_names = _user_details.get_primary_group_names
 
 
 def scheduler_backend(name: Optional[str]) -> Type[GenericBatchSystem]:

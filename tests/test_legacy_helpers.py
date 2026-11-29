@@ -80,18 +80,24 @@ class RuntimeImportCompatibility(unittest.TestCase):
         from qtop_py import qtop
 
         owners = (
-            ("qtop_py.ui.terminal", "reset_sigpipe raw_mode calculate_term_size menu_terminal wait_for_keypress_or_autorefresh TerminalResized"),
-            ("qtop_py.user_details", "MVU_resolve_user_details get_detail_of_name get_primary_group_name get_primary_group_names"),
-            ("qtop_py.ui.effects", "MVU_effects write_notice navigate_prompt"),
-            ("qtop_py.schedulers.registry", "auto_get_avail_batch_system decide_batch_system discover_qtop_batch_systems"),
-            ("qtop_py.schedulers.collector", "finalize_filepaths_schedulercommands get_input_filenames fetch_scheduler_files MVU_collect_snapshot"),
-            ("qtop_py.core_process", "execute_shell_batch_commands scheduler_env"),
+            ("qtop_py.ui.terminal", "raw_mode calculate_term_size wait_for_keypress_or_autorefresh"),
+            ("qtop_py.user_details", "MVU_resolve_user_details"),
+            ("qtop_py.ui.effects", "MVU_effects"),
+            ("qtop_py.schedulers.registry", "discover_qtop_batch_systems"),
+            ("qtop_py.schedulers.collector", "MVU_collect_snapshot"),
             ("qtop_py.runtime", "RunPaths get_output_size init_dirs pick_frames_to_replay MVU_export_snapshot"),
             ("qtop_py.core_errors", "NoSchedulerFound SchedulerNotSpecified InvalidScheduler"),
-            ("qtop_py.input_parsing", "get_date_obj_from_str extract_regex_detail"),
         )
         for path, names in owners:
             owner = importlib.import_module(path)
             for name in names.split():
                 with self.subTest(helper=name):
                     self.assertIs(getattr(qtop, name), getattr(owner, name))
+
+    def test_qtop_no_longer_binds_helpers_only_its_tests_used(self):
+        from qtop_py import qtop
+
+        ## removed in 0.9.20261128; import them from their owning modules
+        for name in ("fetch_scheduler_files", "execute_shell_batch_commands", "navigate_prompt", "get_primary_group_names", "termios"):
+            with self.subTest(helper=name):
+                self.assertFalse(hasattr(qtop, name))

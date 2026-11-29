@@ -12,10 +12,12 @@ Notable changes by version, newest first. See the
 - CI: make lint also runs ruff's preview B909: no loop mutates what it iterates (PySCG 0031)
 - Cleanup: registry.py's import of qtop_py/plugins modules says why it is no Codacy finding
 - Docs: documentation.md says how -R treats several instances and why trace names keep %(pid)s
+- Docs: architecture.md lists the qtop.py bindings removed and where to import them from
 - Docs: AGENTS.md 2.6 and rule 6 say CI now runs the state-compat check and honours a skip note
 - Docs: secure-coding-pyscg.md rates v0.9.20261127 on all 50 PySCG rules: 43 green, 5 amber
 - Docs: skills/qtop-cluster-status absorbs the state-compat skill and names every backend
 - Feature: a live trace name without %(pid)s warns once: instances sharing savepath would clash
+- Refactor: qtop.py drops 21 helper bindings only qtop's tests used; import them from their modules
 - Tests: both CI providers run make state-compat-ci, and its skip note is honoured
 - Tests: state-compat's table test checks the 0.9.20261127 row, not whichever version is current
 - Release: update version metadata to 0.9.20261128
