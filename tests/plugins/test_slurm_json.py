@@ -459,3 +459,18 @@ def test_whole_core_allocations_above_job_resources_cpus_are_the_cores_held(json
     mutate(json_files, "jobs", change)
     system = backend(json_files)
     assert validate_cluster_state(system.get_cluster_state(system.options))["nodes"] == expected
+
+
+def test_a_suspended_job_lends_its_cpus_to_a_running_one(json_files):
+    ## both report the same CPUs; Slurm counts only the running job as allocated
+    def change(data):
+        lent = copy.deepcopy(next(row for row in data["jobs"] if row["job_id"] == 80))
+        lent.update(job_id=99, job_state=["SUSPENDED"], het_job_id=None, het_job_offset=None)
+        data["jobs"].insert(0, lent)
+
+    mutate(json_files, "jobs", change)
+    system = backend(json_files)
+    state = validate_cluster_state(system.get_cluster_state(system.options))
+    assert {job["id"]: job["state"] for job in state["jobs"]}["99"] == "S"
+    node01 = next(node for node in state["nodes"] if node["domainname"] == "node01")
+    assert "99" not in node01["core_job_map"].values() and "80+0" in node01["core_job_map"].values()

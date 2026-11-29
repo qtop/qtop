@@ -1047,7 +1047,8 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         details = self._read_cpu_allocations()
         exact: Dict[str, Dict[str, Any]] = {name: {} for name in worker_nodes}
         estimated = set()
-        for job in self._get_jobs():
+        # Running jobs first: Slurm lends a suspended job's CPUs to others (sinfo does not count them as allocated).
+        for job in sorted(self._get_jobs(), key=lambda job: job["S"] == "S"):
             if job["S"] not in self.ACTIVE_STATES:
                 continue
             hosts = job_hosts(job) if job_hosts else self.expand_nodelist(job["Nodes"])
@@ -1061,6 +1062,8 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
                     logger.warning("Incomplete or inconsistent Slurm CPU details for job %s; using estimates.", job["JobId"])
                 continue
             for host, cpus in allocation.items():
+                if job["S"] == "S" and any(cpu in exact[host] for cpu in cpus):
+                    continue  # its CPUs run another job now: it stays a job, off this node's core map
                 for cpu in cpus:
                     if cpu in exact[host] and exact[host][cpu] != job["JobId"]:
                         estimated.add(host)

@@ -710,3 +710,19 @@ def test_heterogeneous_components_listed_by_own_id_take_their_scontrol_names(tmp
     n2 = next(node for node in state["nodes"] if node["domainname"] == "n2")
     assert n2["cpu_allocation_source"] == "scheduler"
     assert {int(core): job for core, job in n2["core_job_map"].items()} == {4: "5+1", 5: "5+1"}
+
+
+def test_a_running_job_takes_the_cpus_of_a_suspended_one(tmp_path):
+    ## Slurm lends a suspended job's CPUs: both jobs report CPU_IDs 4-5; the running one holds them
+    files = write_traces(
+        tmp_path,
+        "16|bob|R|batch|2|n1|cpu=2|N/A|N/A|16|N/A\n28|bob|S|batch|2|n1|cpu=2|N/A|N/A|28|N/A\n",
+        "n1|batch|mix|8|(null)|(null)|up\n",
+        detail(28, "bob", "SUSPENDED", "batch", "n1", 2, "4-5") + detail(16, "bob", "RUNNING", "batch", "n1", 2, "4-5"),
+    )
+    system = SlurmBatchSystem(files, {}, Options())
+    state = system.get_cluster_state(system.options)
+    assert sorted(job["id"] for job in state["jobs"]) == ["16", "28"]
+    node = state["nodes"][0]
+    assert node["cpu_allocation_source"] == "scheduler"
+    assert {int(core): job for core, job in node["core_job_map"].items()} == {4: "16", 5: "16"}

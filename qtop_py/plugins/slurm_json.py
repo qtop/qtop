@@ -500,17 +500,20 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
                     continue
                 count = estimates[host].get(job["JobId"], 0) if job["CPUs"] else 0
                 cpus, count, exact = details[host] if details else ([], count, False)
-                assignments.append((cpus, count, exact, host, job["JobId"]))
-        # Unknown placement must never consume a CPU reported exactly for another job.
-        for cpus, count, exact, host, job_id in sorted(assignments, key=lambda item: not item[2]):
+                assignments.append((job["S"] == "S", not exact, cpus, count, host, job["JobId"]))
+        # Unknown placement must never consume a CPU reported exactly for another job; among exact ones, running
+        # jobs come first, since Slurm lends a suspended job's CPUs to others (sinfo does not count them as allocated).
+        for suspended, estimated, cpus, count, host, job_id in sorted(assignments, key=lambda item: (item[1], item[0])):
             node = worker_nodes[host]
             mapping = node["core_job_map"]
-            if not exact:
+            if estimated:
                 cpus = [cpu for cpu in (cpus or range(int(node["np"]))) if cpu not in mapping][:count]
             if len(cpus) != count or any(cpu in mapping for cpu in cpus):
+                if suspended:
+                    continue  # its CPUs run another job now: it stays a job, off this node's core map
                 raise SchedulerInputError("Slurm CPU allocations overlap or exceed representable capacity")
             mapping.update((cpu, job_id) for cpu in cpus)
-            node["cpu_allocation_source"] = "estimated" if not exact or node["cpu_allocation_source"] == "estimated" else "scheduler"
+            node["cpu_allocation_source"] = "estimated" if estimated or node["cpu_allocation_source"] == "estimated" else "scheduler"
 
     def _apply_gpu_allocations(self, worker_nodes: Dict[str, Dict[str, Any]], job_hosts: Any = None) -> None:
         for host, node in worker_nodes.items():
