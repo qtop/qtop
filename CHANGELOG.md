@@ -9,9 +9,11 @@ Notable changes by version, newest first. See the
 - Bugfix: -R plays frames in time order and shows one qtop instance when several shared savepath
 - Bugfix: a NameError while sorting nodes is raised, not reported as bad sorting input
 - Bugfix: the EasyBuild recipe's sanity check imports qtop_py, the real package, not qtop
+- Bugfix: the non-watch hint suggests qtop -s ... -w, not a qtop.py path that may not exist
 - CI: a state-compat job checks states load across releases; a skip note in the PR bypasses it
 - CI: make lint also runs ruff's preview B909: no loop mutates what it iterates (PySCG 0031)
 - Cleanup: registry.py's import of qtop_py/plugins modules says why it is no Codacy finding
+- Docs: SUPPORT.md welcomes questions in friendlier words and names every backend
 - Docs: documentation.md says how -R treats several instances and why trace names keep %(pid)s
 - Docs: architecture.md lists the qtop.py bindings removed and where to import them from
 - Docs: AGENTS.md 2.6 and rule 6 say CI now runs the state-compat check and honours a skip note

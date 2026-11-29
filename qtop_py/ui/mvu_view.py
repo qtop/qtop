@@ -198,8 +198,7 @@ class TextDisplay(object):
             print(self.MVU_model.MVU_colorize(msg, "Blue_L"))
 
         if not self.args.WATCH:
-            command = "qtop" if self.args.ANONYMIZE else "%s/qtop.py" % self.MVU_model.package_path
-            print("Please try it with watch: %s -s <SOURCEDIR> -w [<every_nr_of_sec>]" % command)
+            print("Please try it with watch: qtop -s <SOURCEDIR> -w [<every_nr_of_sec>]")  # the command, not a file path
         if self.args.WATCH:  # any scheduler, not just the demo
             print(self.watch_keys_line())
         print(
