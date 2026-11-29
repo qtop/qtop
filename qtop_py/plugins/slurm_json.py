@@ -348,8 +348,9 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
             job_id = "%s_%s" % (array, task)
         elif array and row.get("array_task_string"):
             task_ids = SlurmStatExtractor.expand_job_id("%s_[%s]" % (array, row["array_task_string"]))
-        elif array:
+        elif array and "PENDING" in flags(row["job_state"]).split("+"):
             raise SchedulerInputError("missing Slurm array task identity")
+        # else: an array cancelled or finished before any task split off; Slurm keeps its record, squeue lists it plainly
         if het:
             if array:
                 raise SchedulerInputError("conflicting array and heterogeneous identity")

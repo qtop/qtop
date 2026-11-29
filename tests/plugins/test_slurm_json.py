@@ -536,3 +536,21 @@ def test_running_jobs_sharing_cpus_are_still_rejected(tmp_path):
     system = backend(paths)
     with pytest.raises(SchedulerInputError, match="overlap"):
         system.get_cluster_state(system.options)
+
+
+@pytest.mark.parametrize("state, loads", [(["CANCELLED"], True), (["PENDING"], False)])
+def test_an_array_record_without_tasks_is_its_plain_job_unless_pending(json_files, state, loads):
+    ## Slurm 26.11 keeps a held array cancelled before any task split off: array_job_id set, no task, empty string
+    def change(data):
+        record = copy.deepcopy(next(row for row in data["jobs"] if row["job_id"] == 90))
+        record.update(job_id=44, array_job_id=44, array_task_id=None, array_task_string="", job_state=state)
+        data["jobs"].append(record)
+
+    mutate(json_files, "jobs", change)
+    if not loads:
+        with pytest.raises(SchedulerInputError, match="missing Slurm array task identity"):
+            backend(json_files)
+        return
+    system = backend(json_files)
+    jobs = {job["id"]: job for job in validate_cluster_state(system.get_cluster_state(system.options))["jobs"]}
+    assert "44" in jobs
