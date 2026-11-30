@@ -23,6 +23,7 @@ Notable changes by version, newest first. See the
 - CI: ruff S101 rejects assert in qtop_py/, where python -O strips it (pyscg-0037)
 - Docs: documentation.md notes Slurm's squeue -r array bug, which -b slurm inherits (slurm#253)
 - Docs: qtop_py/contrib/slurm-pr253-squeue-array-step.cast records it and the fix, in asciinema
+- Docs: documentation.md and qtopconf.yaml give a colour-blind summary_colours (magenta Q)
 - Docs: the PySCG report rates 0.9.20261129: 0037 green again (43 green, 5 amber); dates Bandit
 - Feature: Slurm 26.11's degraded flag (sinfo ?) shows g; an INFO line explains the marks on screen
 - Feature: common queues (urgent, interactive, debug, gpu*, batch*, transfer) get built-in colours

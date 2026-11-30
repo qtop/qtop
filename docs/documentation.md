@@ -318,6 +318,16 @@ differ slightly from the scheduler's own totals.
 Total, R, Q, Other; a shorter list is reused in turn. Per-user Total, R and Q
 counts and compact queue R/Q counts use the same backgrounds. The independent
 Account totals section paints all its state counts like the Summary.
+With red-green colour blindness, green R and orange or red Q are hard to tell
+apart; ``BlackOnPink`` (magenta) for Q keeps them distinct on any terminal:
+
+```yaml
+summary_colours:
+  - WhiteOnBlue
+  - BlackOnGreen
+  - BlackOnPink
+  - BlackOnGold
+```
 
 On PBS the default Summary R and Q are ``qstat -q``'s queue totals, while the
 accounts table counts ``qstat``'s job list, so the two can differ by a few jobs:

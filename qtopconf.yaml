@@ -283,6 +283,7 @@ core_coloring: user_to_color
 ## BlackOnBlue, WhiteOnBlue, BlackOnGreen, BlackOnGold, WhiteOnRed, BlackOnOrange256 (needs a 256-colour terminal).
 ## Unset (default): blue, green, orange (red without 256 colours) and yellow backgrounds.
 ## Compact queue R/Q and per-user Total/R/Q counts use these colours too.
+## Red-green colour blindness: green R and orange/red Q look alike; BlackOnPink (magenta) for Q keeps them apart.
 # summary_colours:
 #   - WhiteOnBlue
 #   - BlackOnGreen
