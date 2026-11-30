@@ -28,12 +28,15 @@ def MVU_reserved_pattern_mappings(config: Mapping[str, Any]) -> Dict[str, str]:
     }
 
 
+ANSI_RUN_RE = re.compile(r"((?:\x1b\[[0-9;]*m)*)([^\x1b]*)")
+
+
 def MVU_compress_colored_line(value: str) -> str:
-    """Coalesce adjacent characters that use the same ANSI color code."""
+    """Coalesce adjacent text that uses the same ANSI color code; uncoloured text gets no reset."""
     if "\x1b[" not in value:  # uncoloured (-c OFF): nothing to coalesce, add no reset
         return value
-    color_char_pairs = [item for item in re.split(r"\x1b\[0;m", value) if item]
-    return "".join(color + "".join(item[-1] for item in items) + "\x1b[0;m" for color, items in groupby(color_char_pairs, key=lambda item: item[:-1]))
+    runs = [(color, text) for item in re.split(r"\x1b\[0;m", value) for color, text in ANSI_RUN_RE.findall(item) if color or text]
+    return "".join(color + "".join(text for _, text in group) + ("\x1b[0;m" if color else "") for color, group in groupby(runs, key=lambda run: run[0]))
 
 
 def MVU_gauge_core_vectors(
