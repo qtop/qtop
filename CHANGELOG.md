@@ -15,6 +15,8 @@ Notable changes by version, newest first. See the
 - Bugfix: qtop_py.testing's contract checks raise AssertionError, so they still run under python -O
 - CI: the release SBOM tool installs wheels only; a dependency uploaded mid-release can't break it
 - CI: ruff S101 rejects assert in qtop_py/, where python -O strips it (pyscg-0037)
+- Docs: documentation.md notes Slurm's squeue -r array bug, which -b slurm inherits (slurm#253)
+- Docs: qtop_py/contrib/slurm-pr253-squeue-array-step.cast records it and the fix, in asciinema
 - Docs: the PySCG report rates 0.9.20261129: 0037 green again (43 green, 5 amber); dates Bandit
 - Tests: real Slurm 26.11.0 text and JSON samples: arrays, het, GPU, held and suspended jobs
 - Tests: test_testing.py runs check_backend under python -O and expects it to fail a broken backend

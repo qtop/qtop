@@ -665,6 +665,13 @@ copying the commands above. A saved trace whose array range was cut still
 loads: that row is skipped and reported as a rejected job row, so the
 pending tasks it held are missing from the counts (qtop/qtop#606).
 
+Slurm's own `squeue -r` leaves out the last pending task of a job array whose
+remaining task IDs are evenly spaced (more than 5 tasks spanning more than 10, such
+as `--array=0-30:3`), in every release since 16.05; `-b slurm` counts one task fewer
+there than `-b slurm_json`, which reads `scontrol --json`. The fix is proposed as
+SchedMD/slurm#253; `qtop_py/contrib/slurm-pr253-squeue-array-step.cast` records the
+effect and the fix (play it with `asciinema play`).
+
 The bundled `squeue` command explicitly selects all states still retained by
 the controller, including suspended jobs. This is not historical accounting;
 recently finished jobs may also appear in user totals while Slurm retains them.
