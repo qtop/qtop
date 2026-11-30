@@ -96,6 +96,15 @@ SLURM_NODE_FLAGS: "Final" = (
     ("+", "COMPLETING", "+", "jobs completing"),
 )
 SLURM_NODE_SUFFIXES: "Final" = "".join(suffix for suffix, _, _, _ in SLURM_NODE_FLAGS)
+# Compact (and long) state names sinfo gives an idle node with one of these flags instead of a suffix.
+SLURM_FLAG_ONLY_STATES: "Final" = {
+    "maint": ("$", "maintenance reservation"),
+    "boot": ("@", "reboot pending"),
+    "reboot": ("@", "reboot pending"),
+    "plnd": ("p", "planned for a higher-priority job"),
+    "planned": ("p", "planned for a higher-priority job"),
+    "cloud": ("~", "powered off"),
+}
 
 
 def slurm_json_node_state(state: str) -> str:
@@ -119,8 +128,8 @@ def slurm_node_flag(state: str) -> Optional[Tuple[str, str]]:
     for suffix, word, mark, meaning in SLURM_NODE_FLAGS:
         if suffix in tail or word in words:
             return mark, meaning
-    # sinfo names an idle node in maintenance or rebooting by the flag alone: MAINT, REBOOT (then REBOOT^).
-    return {"maint": ("$", "maintenance reservation"), "reboot": ("@", "reboot pending")}.get(base.lower())
+    # sinfo's compact form names some idle nodes by the flag alone: MAINT, BOOT (then BOOT^), PLND, CLOUD.
+    return SLURM_FLAG_ONLY_STATES.get(base.lower())
 
 
 INCOMPLETE_SNAPSHOT_COUNTERS: "Final" = ("rejected_squeue_rows", "rejected_sinfo_rows", "jobs_with_missing_nodes", "jobs_with_invalid_nodelists")
@@ -380,7 +389,9 @@ class SlurmStatExtractor(StatExtractor):
             "failing": "d",
             "maint": "d",
             "maintenance": "d",
-            "reboot": "d",  # sinfo's REBOOT, REBOOT^: an idle node rebooting, unavailable as -b slurm_json reads it
+            "reboot": "d",  # sinfo's BOOT, BOOT^ (long REBOOT): an idle node rebooting, unavailable as -b slurm_json reads it
+            "boot": "d",
+            "cloud": "-",  # a powered-down cloud node: Slurm powers it up on demand, as idle~
             "inval": "d",  # invalid registration
             "resv": "r",
             "reserved": "r",

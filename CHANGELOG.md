@@ -14,6 +14,7 @@ Notable changes by version, newest first. See the
 - Bugfix: a Slurm node not responding is state ?, never counted Up, in both Slurm backends
 - Bugfix: Slurm node flags show one mark per flag in both backends; * shows ?, - (planned) p
 - Bugfix: maintenance, rebooting and powered-off Slurm nodes get one state in both Slurm backends
+- Bugfix: idle Slurm nodes sinfo names by a flag (MAINT, BOOT, PLND, CLOUD) read as JSON does
 - Bugfix: qtop_py.testing's contract checks raise AssertionError, so they still run under python -O
 - CI: the release SBOM tool installs wheels only; a dependency uploaded mid-release can't break it
 - CI: ruff S101 rejects assert in qtop_py/, where python -O strips it (pyscg-0037)

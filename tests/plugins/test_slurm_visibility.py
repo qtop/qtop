@@ -179,6 +179,10 @@ def test_the_flag_legend_names_each_mark_on_screen(trace):
         ("alloc$", "ALLOCATED+MAINTENANCE", "b", "$"),
         ("reboot^", "IDLE+REBOOT_ISSUED", "d", "^"),
         ("reboot", "IDLE+REBOOT_REQUESTED", "d", "@"),
+        ("boot", "IDLE+REBOOT_REQUESTED", "d", "@"),  # sinfo's compact name; reboot is the long one
+        ("boot^", "IDLE+REBOOT_ISSUED", "d", "^"),
+        ("plnd", "IDLE+PLANNED", "-", "p"),  # an idle planned node: sinfo gives no - suffix
+        ("cloud", "IDLE+CLOUD+POWERED_DOWN", "-", "~"),
         ("mix@", "MIXED+REBOOT_REQUESTED", "b", "@"),
         ("idle~", "IDLE+POWERED_DOWN", "-", "~"),
         ("idle#", "IDLE+POWERING_UP", "-", "#"),
