@@ -689,7 +689,7 @@ node lists, qtop displays `WARNING: Slurm snapshot incomplete` with counts and
 an `INFO:` next step for each case: `--all` for missing nodes (they may be in
 hidden partitions), a starting/completing job or a cut `NodeList` field for
 invalid node lists, and the command formats in `qtopconf.yaml` for rejected rows.
-Scheduler messages appear together at the end of each frame, even when display
+The `qtop notes:` block at the end of each frame gathers them, even when display
 sections are disabled. `INFO:` labels accounting and CPU-ID explanations;
 `WARNING:` labels incomplete snapshots, estimated placement and omitted CPU
 assignments. Valid jobs
@@ -809,7 +809,7 @@ and `sinfo.txt`; qtop discovers it automatically. The file is optional.
 Missing, failed, malformed or inconsistent details use the existing estimated
 placement. Each node exports the scheduler-neutral `cpu_allocation_source` (`scheduler`,
 `estimated`, or `none`; older exports say `slurm` for `scheduler`); a shared note in
-the scheduler messages block identifies estimates, for every backend that sets it. Valid detail records use
+the qtop notes block identifies estimates, for every backend that sets it. Valid detail records use
 Slurm abstract CPU IDs, which are not Linux CPU IDs or task affinity masks.
 Overlapping allocations also use estimates because the current core map can
 represent only one job per CPU. Estimated placement fills available capacity
@@ -1529,7 +1529,7 @@ INFO: npu007: npu0-7=idle
 ```
 
 Consecutive devices with the same jobs share a label, so 8 or 64 devices stay one
-line. When the node matrix is hidden (`-2`), these lines join the scheduler messages.
+line. When the node matrix is hidden (`-2`), these lines join the qtop notes.
 
 # Experimental topology blocks: NVLink domains (Slurm)
 
@@ -1655,7 +1655,7 @@ independently of keypresses, redraws or the `-w` display interval. Slow collecti
 skip missed slots and never overlap. Each command uses
 `scheduler_command_timeout` (180 seconds by default); shutdown cancels and reaps
 in-flight clients. Failed refreshes retain the previous complete observation.
-Scheduler messages show its age since successful completion and the collection span.
+The qtop notes show its age since successful completion and the collection span.
 Freshness/failed-refresh messages are transient UI information; exported state
 keeps its existing schema. These responses **are not globally atomic**: a job can
 change between the partition, node and job queries. The in-process publication

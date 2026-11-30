@@ -17,6 +17,7 @@ Notable changes by version, newest first. See the
 - Bugfix: idle Slurm nodes sinfo names by a flag (MAINT, BOOT, PLND, CLOUD) read as JSON does
 - Bugfix: qtop_py.testing's contract checks raise AssertionError, so they still run under python -O
 - Bugfix: a watch -L stopped mid-write no longer renames a truncated support archive into place
+- Bugfix: end-of-frame notes are headed qtop notes:, not Scheduler messages: (not from Slurm)
 - CI: the release SBOM tool installs wheels only; a dependency uploaded mid-release can't break it
 - CI: ruff S101 rejects assert in qtop_py/, where python -O strips it (pyscg-0037)
 - Docs: documentation.md notes Slurm's squeue -r array bug, which -b slurm inherits (slurm#253)

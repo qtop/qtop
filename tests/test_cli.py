@@ -725,8 +725,8 @@ def test_partial_slurm_snapshot_has_visible_warning_and_exported_diagnostics(tmp
     output = tmp_path / "output"
     result = run_cli(tmp_path, "qtop_py.qtop", "-b", "slurm", "-s", str(tmp_path), "-F", "-E", "-o", "savepath=%s" % output, *sections)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.count("Scheduler messages:") == 1
-    messages = result.stdout.split("Scheduler messages:\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    assert result.stdout.count("qtop notes:") == 1
+    messages = result.stdout.split("qtop notes:\n", 1)[1].split("\n\n", 1)[0].splitlines()
     assert messages[0].startswith("WARNING: Slurm snapshot incomplete: 1 rejected job rows; 1 rejected node rows;")
     assert "INFO: Slurm job counts include individual array tasks and heterogeneous components." in messages
     assert all(line.startswith(("INFO: ", "WARNING: ")) for line in messages)

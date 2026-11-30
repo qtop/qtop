@@ -67,7 +67,7 @@ def test_plugin_controls_collection_optional_inputs_and_queue_policy(monkeypatch
     display = mvu_view.TextDisplay(None, config, None, None, SimpleNamespace(worker_nodes=[]), options, MVU_model=model)
     display.display_backend_messages()
     assert capsys.readouterr().out.splitlines() == [
-        "Scheduler messages:",
+        "qtop notes:",
         "INFO: custom snapshot",
         "INFO: custom accounting",
         "INFO: custom placement",

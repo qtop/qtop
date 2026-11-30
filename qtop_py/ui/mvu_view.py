@@ -113,7 +113,7 @@ def accelerator_lines(display: Any) -> List[str]:
 
 
 class TextDisplay(object):
-    """Render a frame's four numbered sections and scheduler messages."""
+    """Render a frame's four numbered sections and qtop notes."""
 
     def __init__(self, snapshot: Any, config: "Config", viewport: Any, wns_occupancy: Any, cluster: Any, args: Any, MVU_model: Any) -> None:
         self.MVU_model = MVU_model
@@ -302,7 +302,7 @@ class TextDisplay(object):
             print("\n".join(lines))
 
     def display_backend_messages(self) -> None:
-        """Print the scheduler's notes, if any, under Scheduler messages."""
+        """Print the backend's and qtop's notes, if any, under qtop notes."""
         backend = self.MVU_model.backend
         nodes = getattr(self.cluster, "worker_nodes", [])
         sections = ("snapshot", "accounting", "placement", "resources")
@@ -318,7 +318,7 @@ class TextDisplay(object):
             if self.snapshot._collection_error:
                 lines.insert(0, "WARNING: Collection failed; displaying stale data. " + visible_text(self.snapshot._collection_error))
         if lines:
-            print("Scheduler messages:")
+            print("qtop notes:")
             print("\n".join(lines))
             print()
 

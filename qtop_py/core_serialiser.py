@@ -100,7 +100,7 @@ class GenericBatchSystem(object):
     def display_messages(section: str, snapshot: object, nodes: "List[Node]", config: "Config") -> "List[str]":
         """Return severity-prefixed display lines for a section of notes.
 
-        Sections: snapshot, accounting, placement and resources go to the scheduler messages block;
+        Sections: snapshot, accounting, placement and resources go to the qtop notes block;
         accelerators (job IDs by device) go before or after the node matrix if accelerator_map asks.
         """
         return []
