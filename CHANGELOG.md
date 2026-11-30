@@ -25,6 +25,7 @@ Notable changes by version, newest first. See the
 - Docs: qtop_py/contrib/slurm-pr253-squeue-array-step.cast records it and the fix, in asciinema
 - Docs: the PySCG report rates 0.9.20261129: 0037 green again (43 green, 5 amber); dates Bandit
 - Feature: Slurm 26.11's degraded flag (sinfo ?) shows g; an INFO line explains the marks on screen
+- Feature: common queues (urgent, interactive, debug, gpu*, batch*, transfer) get built-in colours
 - Refactor: ? means "qtop cannot vouch for this node" in every backend and no longer counts as Up
 - Tests: real Slurm 26.11.0 text and JSON samples: arrays, het, GPU, held and suspended jobs
 - Tests: test_testing.py runs check_backend under python -O and expects it to fail a broken backend

@@ -987,7 +987,7 @@ because file overrides replace the complete top-level mapping.
      - patls021: Cyan_L
 
     queue_color_mappings:
-      - alice: Red_L
+      - gpu.*: Green_L
       - dteam\w+: Cyan_L
 
     nodestate_color_mappings:
@@ -1009,8 +1009,12 @@ expressions on the bottom.
 
 A queue pattern must match the whole queue name: `gpu.*` colours `gpu` and
 `gpu-low`, but not `my-gpu`. Queues no pattern matches keep the colours of the
-`queue_to_color` table in `colormap.py`, matched by exact name; others stay
-uncoloured. An invalid queue pattern is reported as a configuration error.
+`queue_to_color` table in `colormap.py`, matched by exact name: `urgent` red,
+`interactive` cyan, `debug` purple, `gpu` green, `batch` blue and `transfer`
+yellow, with `gpu-low` and `batch-low` in the same hue but not bold. Other queues
+stay uncoloured. A rule overrides these defaults; a layer's list replaces the
+previous layer's list. An invalid pattern or an unknown colour name is reported
+as a configuration error.
 
 Colors with backgrounds can also be used: for all the color combinations
 available, check ``color_to_code`` dictionary in ``colormap.py``.

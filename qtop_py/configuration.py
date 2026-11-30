@@ -280,8 +280,9 @@ def _validate_colors(config: Any) -> None:
             _mapping(entry, key)
             _require(all(isinstance(pattern, str) and isinstance(color, str) for pattern, color in entry.items()), key, "text patterns and color names")
             if key == "queue_color_mappings":  # compiled when the display starts, so a bad pattern is a config error here
-                for pattern in entry:
+                for pattern, color in entry.items():
                     _require(_compiles(pattern), key, "valid regular expressions, not %r" % pattern)
+                    _require(color in color_to_code, key, "colour names from colormap.py, not %r" % color)
     colours = config.get("summary_colours")
     _require(not colours or (isinstance(colours, list) and all(colour in color_to_code for colour in colours)), "summary_colours", "a list of colormap color names")
 
