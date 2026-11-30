@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261130
 
 - CI: nightly workflows run make nightly-soak, 10 min on a Slurm fixture with a 1,500-file budget
+- Feature: --state-bg colours node state backgrounds by availability: free, partial, full, down
 - Tests: test_cli.py imports json once, closing CodeQL py/repeated-import alerts #108-#122
 - Release: update version metadata to 0.9.20261130
 

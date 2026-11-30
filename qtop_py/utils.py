@@ -225,6 +225,14 @@ def parse_qtop_cmdline_args() -> Namespace:
         action="store_true",
         help="Do a check on the quality of the scheduler output by comparing the reported total running jobs against the actual ones found/displayed in qtop",
     )
+    parser.add_argument(
+        "--state-bg",
+        dest="STATE_BG",
+        action="store_true",
+        default=False,
+        help="Colour the background of each node state by availability: green free, orange partly used, red full, "
+        "blue reserved, gray unavailable (down, offline, unknown, maintenance, rebooting, powered off)",
+    )
     parser.add_argument("-T", "--Transpose", dest="TRANSPOSE", action="store_true", default=False, help="Rotate matrices' positioning by 90 degrees")
     parser.add_argument(
         "-B",

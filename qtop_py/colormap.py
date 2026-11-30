@@ -465,6 +465,17 @@ queue_to_color = OrderedDict(
     ]
 )
 
+# --state-bg: node state cell background per availability tier (qtopconf.yaml nodestate_backgrounds overrides).
+nodestate_background_default = OrderedDict(
+    [
+        ("free", "BlackOnGreen"),
+        ("partial", "BlackOnOrange256"),
+        ("full", "WhiteOnRed"),
+        ("reserved", "WhiteOnBlue"),
+        ("unavailable", "BlackOnGray"),
+    ]
+)
+
 nodestate_to_color_default = OrderedDict(
     [
         ("hqw", "PurpleOnGrayBG"),

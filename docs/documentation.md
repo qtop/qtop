@@ -229,6 +229,31 @@ for example:
 
 The symbol "**-**" is used when the node is free.
 
+#### Node state backgrounds
+
+``--state-bg`` colours the background of each node state cell by how much
+work the node can still take, in every backend:
+
+| Background | Tier | Node |
+|---|---|---|
+| green | `free` | no core in use |
+| orange | `partial` | some cores in use, some free |
+| red | `full` | every core in use (or state `j` when the backend reports no cores) |
+| blue | `reserved` | state `r`, or Slurm's PLANNED flag (`p`) |
+| gray | `unavailable` | down, offline or unknown (`d`, `o`, `?`; SGE `u`, `E`, `s`, `S`, `D`, `C`), or a Slurm flag that takes it out of service: not responding, reboot, maintenance, powering up or down, powered off |
+
+Degraded (`g`) and completing (`+`) Slurm nodes keep the tier of their cores.
+Accelerators do not count: a node with idle cores and busy GPUs shows orange.
+The default orange is a 256-colour code; on a 16-colour terminal set
+`partial: BlackOnOrange`, which shows yellow. Each tier's colour can be changed
+in ``qtopconf.yaml``; unset tiers keep the defaults:
+
+```yaml
+nodestate_backgrounds:
+  full: BlackOnPink
+  unavailable: Red_LOnGrayBG
+```
+
 Queue names
 
 ![Queue name](images/queue_name.png)
@@ -1280,6 +1305,8 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
    retain every queue. The blocked-queue legend stays on its own line in clipped
    mode, so it is visible even when queue names overflow.
 -  ``-T`` transposes the worker-node matrix.
+-  ``--state-bg`` colours the background of each node state by availability; see
+   [Node state backgrounds](#node-state-backgrounds).
 -  ``-l`` lets the matrix overflow horizontally, which is useful with
    ``less -RS``.
 -  ``-m`` disables masking of early empty worker nodes.

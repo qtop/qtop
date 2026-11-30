@@ -179,6 +179,15 @@ also remove rows of free cores
 .BR \-T ", " \-\-Transpose
 Rotate the matrix by 90 degrees.
 .TP
+.B \-\-state\-bg
+Colour the background of each node state by availability:
+green free, orange partly used, red full, blue reserved,
+gray unavailable (down, offline, unknown, maintenance, rebooting, powered off).
+.B nodestate_backgrounds
+in
+.B qtopconf.yaml
+changes the colours.
+.TP
 .BR \-l ", " \-\-less
 Let the matrix overflow the terminal width, for piping into
 .BR "less \-RS" .

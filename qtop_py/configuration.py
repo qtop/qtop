@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 from qtop_py import core_yaml_parser as yaml_parser
 from qtop_py import fileutils
-from qtop_py.colormap import color_to_code, nodestate_to_color_default, user_to_color_default
+from qtop_py.colormap import color_to_code, nodestate_background_default, nodestate_to_color_default, user_to_color_default
 from qtop_py.constants import (
     MAX_USER_ACCOUNTS_HEADER_LEN,
     PALETTES_YAML,
@@ -283,6 +283,12 @@ def _validate_colors(config: Any) -> None:
                 for pattern, color in entry.items():
                     _require(_compiles(pattern), key, "valid regular expressions, not %r" % pattern)
                     _require(color in color_to_code, key, "colour names from colormap.py, not %r" % color)
+    backgrounds = config.get("nodestate_backgrounds")
+    _require(
+        not backgrounds or (isinstance(backgrounds, dict) and all(tier in nodestate_background_default and colour in color_to_code for tier, colour in backgrounds.items())),
+        "nodestate_backgrounds",
+        "a mapping of free, partial, full, reserved or unavailable to colormap color names",
+    )
     colours = config.get("summary_colours")
     _require(not colours or (isinstance(colours, list) and all(colour in color_to_code for colour in colours)), "summary_colours", "a list of colormap color names")
 
