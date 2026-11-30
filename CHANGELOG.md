@@ -25,6 +25,9 @@ Notable changes by version, newest first. See the
 - Refactor: ? means "qtop cannot vouch for this node" in every backend and no longer counts as Up
 - Tests: real Slurm 26.11.0 text and JSON samples: arrays, het, GPU, held and suspended jobs
 - Tests: test_testing.py runs check_backend under python -O and expects it to fail a broken backend
+- Tests: Slurm samples rack_draining and rack_node_fail; the tool regenerates both byte for byte
+- Tools: gen_rack_trace.py simulates rack-scale GPU systems as Slurm traces, same args, same files
+- Tools: gen_rack_trace.py --partitions tiered: common queue names, preemption, CPU-only jobs
 - Release: update version metadata to 0.9.20261129
 
 ## 0.9.20261128

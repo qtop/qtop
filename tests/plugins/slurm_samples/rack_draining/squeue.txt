@@ -1,0 +1,11 @@
+481310|alice|R|gpu|1152|gpu[001-004,013,015-017]|cpu=1152,mem=6912G,node=8,billing=1152,gres/gpu=32|gres/gpu:4|N/A|481310|N/A
+481318|alice|R|gpu|1152|gpu[005-012]|cpu=1152,mem=6912G,node=8,billing=1152,gres/gpu=32|gres/gpu:4|N/A|481318|N/A
+481358|erin|R|gpu|288|gpu[014,018]|cpu=288,mem=1728G,node=2,billing=288,gres/gpu=8|gres/gpu:4|N/A|481358|N/A
+481314|erin|PD|gpu|576|(Resources)|cpu=576,mem=3456G,node=4,billing=576,gres/gpu=16|gres/gpu:4|N/A|481314|N/A
+481364|bob|PD|gpu|144|(Priority)|cpu=144,mem=864G,node=1,billing=144,gres/gpu=4|gres/gpu:4|N/A|481364|N/A
+481381|alice|PD|gpu|1152|(Dependency)|cpu=1152,mem=6912G,node=8,billing=1152,gres/gpu=32|gres/gpu:4|N/A|481381|N/A
+481384|erin|PD|gpu|288|(Priority)|cpu=288,mem=1728G,node=2,billing=288,gres/gpu=8|gres/gpu:4|N/A|481384|N/A
+481385|grace|PD|debug|36|(Priority)|cpu=36,mem=216G,node=1,billing=36,gres/gpu=1|gres/gpu:1|N/A|481385|N/A
+481386|dave|PD|gpu|144|(Priority)|cpu=144,mem=864G,node=1,billing=144,gres/gpu=4|gres/gpu:4|N/A|481386|N/A
+481387|heidi|PD|gpu|72|(Priority)|cpu=72,mem=432G,node=1,billing=72,gres/gpu=2|gres/gpu:2|N/A|481387|N/A
+481388|ivan|PD|debug|36|(Priority)|cpu=36,mem=216G,node=1,billing=36,gres/gpu=1|gres/gpu:1|N/A|481388|N/A

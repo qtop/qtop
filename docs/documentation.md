@@ -1573,6 +1573,31 @@ experimental_nvlink_blocks: true
 The trace is collected either way, so support archives and replays carry the
 blocks; enabling the lines later shows them for saved input too.
 
+`tools/gen_rack_trace.py` simulates such a system, since no public Slurm trace
+of one exists. Each rack is one block of 18 nodes with 4 GPUs each. Jobs request
+`--segment`, a training campaign runs as a chain of dependent jobs, and there are
+array throttles, one GPU node failure and one maintenance drain. The script
+writes a capture every `--interval` seconds into `snapshots/<time>/`, plus
+`sacct.txt`; the same arguments always give the same files. View a capture with
+`qtop -b slurm -s <out>/snapshots/<time>`. The `rack_draining` and
+`rack_node_fail` samples are two of its captures:
+
+```console
+python3 tools/gen_rack_trace.py --racks 1 --hours 24 --interval 300 --out rack-trace
+```
+
+`--partitions tiered` replaces the default `gpu` and `debug` partitions with
+common queue names, ordered by `PriorityTier`: `urgent`, `interactive`, `debug`,
+`gpu`, `batch`, `transfer`, `gpu-low` and `batch-low` (after the
+[HPCBIOS_05-05](https://hpcbios.readthedocs.io/en/latest/HPCBIOS_05-05.html)
+naming policy). Interactive jobs get at most 4 nodes and 2 hours, debug jobs 30
+minutes, and batch jobs half the nodes and 24 hours. Higher tiers requeue running
+`gpu-low` and `batch-low` jobs (`PreemptMode=REQUEUE`). One urgent job arrives in
+the afternoon; it may also requeue `gpu`, `batch` and `transfer` jobs. CPU-only
+`batch` and `transfer` jobs take host cores, so a node can be fully allocated
+while its GPUs are idle. `events.log` lists the failures, drains and
+preemptions, and `sacct.txt` has a `PREEMPTED` row for each requeued run.
+
 # Experimental configured GPU pairs (Slurm)
 
 Add this optional mapping to your user `qtopconf.yaml` to display job ownership

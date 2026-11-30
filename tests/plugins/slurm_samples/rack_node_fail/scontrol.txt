@@ -1,0 +1,309 @@
+JobId=481381 JobName=pretrain-70b
+   UserId=alice(20001) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=03:28:21 TimeLimit=12:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T01:02:38 EligibleTime=2026-11-23T01:02:38
+   StartTime=2026-11-23T13:01:38 EndTime=2026-11-24T01:01:38 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41381
+   NodeList=gpu[005-012]
+   NumNodes=8 NumCPUs=1152 NumTasks=32 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=1152,mem=6912G,node=8,billing=1152,gres/gpu=32
+   AllocTRES=cpu=1152,mem=6912G,node=8,billing=1152,gres/gpu=32
+   Segment=8
+     Nodes=gpu[005-012] CPU_IDs=0-143 Mem=884736 GRES=gpu:4(IDX:0-3)
+   TresPerNode=gres/gpu:4
+
+JobId=481392 JobName=lora-70b
+   UserId=dave(20004) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=06:20:46 TimeLimit=08:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T08:56:58 EligibleTime=2026-11-23T08:56:58
+   StartTime=2026-11-23T10:09:13 EndTime=2026-11-23T18:09:13 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41392
+   NodeList=gpu003
+   NumNodes=1 NumCPUs=144 NumTasks=4 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=144,mem=864G,node=1,billing=144,gres/gpu=4
+   AllocTRES=cpu=144,mem=864G,node=1,billing=144,gres/gpu=4
+     Nodes=gpu003 CPU_IDs=0-143 Mem=884736 GRES=gpu:4(IDX:0-3)
+   TresPerNode=gres/gpu:4
+
+JobId=481439 JobName=sft-70b
+   UserId=bob(20002) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=03:46:52 TimeLimit=12:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T12:06:29 EligibleTime=2026-11-23T12:06:29
+   StartTime=2026-11-23T12:43:07 EndTime=2026-11-24T00:43:07 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41439
+   NodeList=gpu[004,015]
+   NumNodes=2 NumCPUs=288 NumTasks=8 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=288,mem=1728G,node=2,billing=288,gres/gpu=8
+   AllocTRES=cpu=288,mem=1728G,node=2,billing=288,gres/gpu=8
+   Segment=2
+     Nodes=gpu[004,015] CPU_IDs=0-143 Mem=884736 GRES=gpu:4(IDX:0-3)
+   TresPerNode=gres/gpu:4
+
+JobId=481471 ArrayJobId=481447 ArrayTaskId=24 ArrayTaskThrottle=8 JobName=eval-sweep
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=01:00:02 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T13:23:19 EligibleTime=2026-11-23T13:23:19
+   StartTime=2026-11-23T15:29:57 EndTime=2026-11-23T17:29:57 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41471
+   NodeList=gpu016
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu016 CPU_IDs=0-35 Mem=221184 GRES=gpu:1(IDX:0)
+   TresPerNode=gres/gpu:1
+
+JobId=481479 ArrayJobId=481474 ArrayTaskId=5 ArrayTaskThrottle=8 JobName=eval-mmlu
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:48:18 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T13:48:36 EligibleTime=2026-11-23T13:48:36
+   StartTime=2026-11-23T15:41:41 EndTime=2026-11-23T17:41:41 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41479
+   NodeList=gpu017
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu017 CPU_IDs=0-35 Mem=221184 GRES=gpu:1(IDX:0)
+   TresPerNode=gres/gpu:1
+
+JobId=481480 ArrayJobId=481474 ArrayTaskId=6 ArrayTaskThrottle=8 JobName=eval-mmlu
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:47:43 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T13:48:36 EligibleTime=2026-11-23T13:48:36
+   StartTime=2026-11-23T15:42:16 EndTime=2026-11-23T17:42:16 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41480
+   NodeList=gpu016
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu016 CPU_IDs=72-107 Mem=221184 GRES=gpu:1(IDX:2)
+   TresPerNode=gres/gpu:1
+
+JobId=481487 ArrayJobId=481474 ArrayTaskId=13 ArrayTaskThrottle=8 JobName=eval-mmlu
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:18:52 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T13:48:36 EligibleTime=2026-11-23T13:48:36
+   StartTime=2026-11-23T16:11:07 EndTime=2026-11-23T18:11:07 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41487
+   NodeList=gpu017
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu017 CPU_IDs=72-107 Mem=221184 GRES=gpu:1(IDX:2)
+   TresPerNode=gres/gpu:1
+
+JobId=481488 ArrayJobId=481474 ArrayTaskId=14 ArrayTaskThrottle=8 JobName=eval-mmlu
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:15:56 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T13:48:36 EligibleTime=2026-11-23T13:48:36
+   StartTime=2026-11-23T16:14:03 EndTime=2026-11-23T18:14:03 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41488
+   NodeList=gpu013
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu013 CPU_IDs=0-35 Mem=221184 GRES=gpu:1(IDX:0)
+   TresPerNode=gres/gpu:1
+
+JobId=481489 ArrayJobId=481474 ArrayTaskId=15 ArrayTaskThrottle=8 JobName=eval-mmlu
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:15:56 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T13:48:36 EligibleTime=2026-11-23T13:48:36
+   StartTime=2026-11-23T16:14:03 EndTime=2026-11-23T18:14:03 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41489
+   NodeList=gpu013
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu013 CPU_IDs=36-71 Mem=221184 GRES=gpu:1(IDX:1)
+   TresPerNode=gres/gpu:1
+
+JobId=481490 ArrayJobId=481474 ArrayTaskId=16 ArrayTaskThrottle=8 JobName=eval-mmlu
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:15:56 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T13:48:36 EligibleTime=2026-11-23T13:48:36
+   StartTime=2026-11-23T16:14:03 EndTime=2026-11-23T18:14:03 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41490
+   NodeList=gpu013
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu013 CPU_IDs=72-107 Mem=221184 GRES=gpu:1(IDX:2)
+   TresPerNode=gres/gpu:1
+
+JobId=481491 ArrayJobId=481474 ArrayTaskId=17 ArrayTaskThrottle=8 JobName=eval-mmlu
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:08:38 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T13:48:36 EligibleTime=2026-11-23T13:48:36
+   StartTime=2026-11-23T16:21:21 EndTime=2026-11-23T18:21:21 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41491
+   NodeList=gpu017
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu017 CPU_IDs=108-143 Mem=221184 GRES=gpu:1(IDX:3)
+   TresPerNode=gres/gpu:1
+
+JobId=481492 ArrayJobId=481474 ArrayTaskId=18 ArrayTaskThrottle=8 JobName=eval-mmlu
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:04:48 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T13:48:36 EligibleTime=2026-11-23T13:48:36
+   StartTime=2026-11-23T16:25:11 EndTime=2026-11-23T18:25:11 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41492
+   NodeList=gpu017
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu017 CPU_IDs=36-71 Mem=221184 GRES=gpu:1(IDX:1)
+   TresPerNode=gres/gpu:1
+
+JobId=481505 ArrayJobId=481504 ArrayTaskId=1 ArrayTaskThrottle=8 JobName=eval-humaneval
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:06:11 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T15:14:57 EligibleTime=2026-11-23T15:14:57
+   StartTime=2026-11-23T16:23:48 EndTime=2026-11-23T18:23:48 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41505
+   NodeList=gpu016
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu016 CPU_IDs=36-71 Mem=221184 GRES=gpu:1(IDX:1)
+   TresPerNode=gres/gpu:1
+
+JobId=481506 ArrayJobId=481504 ArrayTaskId=2 ArrayTaskThrottle=8 JobName=eval-humaneval
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:02:53 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T15:14:57 EligibleTime=2026-11-23T15:14:57
+   StartTime=2026-11-23T16:27:06 EndTime=2026-11-23T18:27:06 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41506
+   NodeList=gpu001
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu001 CPU_IDs=0-35 Mem=221184 GRES=gpu:1(IDX:0)
+   TresPerNode=gres/gpu:1
+
+JobId=481507 ArrayJobId=481504 ArrayTaskId=3 ArrayTaskThrottle=8 JobName=eval-humaneval
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:02:53 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T15:14:57 EligibleTime=2026-11-23T15:14:57
+   StartTime=2026-11-23T16:27:06 EndTime=2026-11-23T18:27:06 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41507
+   NodeList=gpu001
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu001 CPU_IDs=36-71 Mem=221184 GRES=gpu:1(IDX:1)
+   TresPerNode=gres/gpu:1
+
+JobId=481508 ArrayJobId=481504 ArrayTaskId=4 ArrayTaskThrottle=8 JobName=eval-humaneval
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:02:53 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T15:14:57 EligibleTime=2026-11-23T15:14:57
+   StartTime=2026-11-23T16:27:06 EndTime=2026-11-23T18:27:06 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41508
+   NodeList=gpu001
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu001 CPU_IDs=72-107 Mem=221184 GRES=gpu:1(IDX:2)
+   TresPerNode=gres/gpu:1
+
+JobId=481509 ArrayJobId=481504 ArrayTaskId=5 ArrayTaskThrottle=8 JobName=eval-humaneval
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:02:53 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T15:14:57 EligibleTime=2026-11-23T15:14:57
+   StartTime=2026-11-23T16:27:06 EndTime=2026-11-23T18:27:06 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41509
+   NodeList=gpu001
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu001 CPU_IDs=108-143 Mem=221184 GRES=gpu:1(IDX:3)
+   TresPerNode=gres/gpu:1
+
+JobId=481510 ArrayJobId=481504 ArrayTaskId=6 ArrayTaskThrottle=8 JobName=eval-humaneval
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:02:53 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T15:14:57 EligibleTime=2026-11-23T15:14:57
+   StartTime=2026-11-23T16:27:06 EndTime=2026-11-23T18:27:06 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41510
+   NodeList=gpu014
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu014 CPU_IDs=0-35 Mem=221184 GRES=gpu:1(IDX:0)
+   TresPerNode=gres/gpu:1
+
+JobId=481511 ArrayJobId=481504 ArrayTaskId=7 ArrayTaskThrottle=8 JobName=eval-humaneval
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:02:53 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T15:14:57 EligibleTime=2026-11-23T15:14:57
+   StartTime=2026-11-23T16:27:06 EndTime=2026-11-23T18:27:06 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41511
+   NodeList=gpu014
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu014 CPU_IDs=36-71 Mem=221184 GRES=gpu:1(IDX:1)
+   TresPerNode=gres/gpu:1
+
+JobId=481512 ArrayJobId=481504 ArrayTaskId=8 ArrayTaskThrottle=8 JobName=eval-humaneval
+   UserId=carol(20003) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:00:23 TimeLimit=02:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T15:14:57 EligibleTime=2026-11-23T15:14:57
+   StartTime=2026-11-23T16:29:36 EndTime=2026-11-23T18:29:36 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41512
+   NodeList=gpu013
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu013 CPU_IDs=108-143 Mem=221184 GRES=gpu:1(IDX:3)
+   TresPerNode=gres/gpu:1
+
+JobId=481527 JobName=debug
+   UserId=heidi(20008) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:15:03 TimeLimit=01:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T15:42:44 EligibleTime=2026-11-23T15:42:44
+   StartTime=2026-11-23T16:14:56 EndTime=2026-11-23T17:14:56 Deadline=N/A
+   Partition=debug AllocNode:Sid=login01:41527
+   NodeList=gpu016
+   NumNodes=1 NumCPUs=36 NumTasks=1 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+   AllocTRES=cpu=36,mem=216G,node=1,billing=36,gres/gpu=1
+     Nodes=gpu016 CPU_IDs=108-143 Mem=221184 GRES=gpu:1(IDX:3)
+   TresPerNode=gres/gpu:1
+
+JobId=481528 JobName=dpo-8b
+   UserId=bob(20002) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=00:02:53 TimeLimit=12:00:00 TimeMin=N/A
+   SubmitTime=2026-11-23T16:03:57 EligibleTime=2026-11-23T16:03:57
+   StartTime=2026-11-23T16:27:06 EndTime=2026-11-24T04:27:06 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41528
+   NodeList=gpu018
+   NumNodes=1 NumCPUs=144 NumTasks=4 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=144,mem=864G,node=1,billing=144,gres/gpu=4
+   AllocTRES=cpu=144,mem=864G,node=1,billing=144,gres/gpu=4
+     Nodes=gpu018 CPU_IDs=0-143 Mem=884736 GRES=gpu:4(IDX:0-3)
+   TresPerNode=gres/gpu:4

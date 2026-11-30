@@ -1,0 +1,44 @@
+JobId=481310 JobName=train-30b
+   UserId=alice(20001) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=07:03:35 TimeLimit=2-00:00:00 TimeMin=N/A
+   SubmitTime=2026-11-22T09:38:20 EligibleTime=2026-11-22T09:38:20
+   StartTime=2026-11-22T20:56:24 EndTime=2026-11-24T20:56:24 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41310
+   NodeList=gpu[001-004,013,015-017]
+   NumNodes=8 NumCPUs=1152 NumTasks=32 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=1152,mem=6912G,node=8,billing=1152,gres/gpu=32
+   AllocTRES=cpu=1152,mem=6912G,node=8,billing=1152,gres/gpu=32
+   Segment=8
+     Nodes=gpu[001-004,013,015-017] CPU_IDs=0-143 Mem=884736 GRES=gpu:4(IDX:0-3)
+   TresPerNode=gres/gpu:4
+
+JobId=481318 JobName=pretrain-70b
+   UserId=alice(20001) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=02:58:21 TimeLimit=12:00:00 TimeMin=N/A
+   SubmitTime=2026-11-22T13:02:38 EligibleTime=2026-11-22T13:02:38
+   StartTime=2026-11-23T01:01:38 EndTime=2026-11-23T13:01:38 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41318
+   NodeList=gpu[005-012]
+   NumNodes=8 NumCPUs=1152 NumTasks=32 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=1152,mem=6912G,node=8,billing=1152,gres/gpu=32
+   AllocTRES=cpu=1152,mem=6912G,node=8,billing=1152,gres/gpu=32
+   Segment=8
+     Nodes=gpu[005-012] CPU_IDs=0-143 Mem=884736 GRES=gpu:4(IDX:0-3)
+   TresPerNode=gres/gpu:4
+
+JobId=481358 JobName=dpo-70b
+   UserId=erin(20005) GroupId=ml(2000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   RunTime=01:21:48 TimeLimit=08:00:00 TimeMin=N/A
+   SubmitTime=2026-11-22T18:27:17 EligibleTime=2026-11-22T18:27:17
+   StartTime=2026-11-23T02:38:11 EndTime=2026-11-23T10:38:11 Deadline=N/A
+   Partition=gpu AllocNode:Sid=login01:41358
+   NodeList=gpu[014,018]
+   NumNodes=2 NumCPUs=288 NumTasks=8 CPUs/Task=36 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=288,mem=1728G,node=2,billing=288,gres/gpu=8
+   AllocTRES=cpu=288,mem=1728G,node=2,billing=288,gres/gpu=8
+   Segment=2
+     Nodes=gpu[014,018] CPU_IDs=0-143 Mem=884736 GRES=gpu:4(IDX:0-3)
+   TresPerNode=gres/gpu:4
