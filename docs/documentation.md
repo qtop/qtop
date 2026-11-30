@@ -1603,6 +1603,17 @@ the afternoon; it may also requeue `gpu`, `batch` and `transfer` jobs. CPU-only
 while its GPUs are idle. `events.log` lists the failures, drains and
 preemptions, and `sacct.txt` has a `PREEMPTED` row for each requeued run.
 
+`qtop_py/contrib/gpu_rack_cast.py` turns such a trace into an asciinema cast.
+It runs `tools/gen_rack_trace.py` (so it needs a source checkout) and renders
+every snapshot with qtop itself. A banner above each frame shows the simulated
+time, busy GPUs and the scheduler events since the previous frame. It takes the
+generator's `--partitions`, `--racks`, `--hours`, `--interval` and `--seed`, and
+`--play` plays the cast with `asciinema` when it is written:
+
+```console
+python3 qtop_py/contrib/gpu_rack_cast.py --out gpu-rack.cast --play
+```
+
 # Experimental configured GPU pairs (Slurm)
 
 Add this optional mapping to your user `qtopconf.yaml` to display job ownership

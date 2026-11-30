@@ -31,6 +31,7 @@ Notable changes by version, newest first. See the
 - Tests: Slurm samples rack_draining and rack_node_fail; the tool regenerates both byte for byte
 - Tools: gen_rack_trace.py simulates rack-scale GPU systems as Slurm traces, same args, same files
 - Tools: gen_rack_trace.py --partitions tiered: common queue names, preemption, CPU-only jobs
+- Tools: qtop_py/contrib/gpu_rack_cast.py records qtop replaying a gen_rack_trace.py day, asciinema
 - Release: update version metadata to 0.9.20261129
 
 ## 0.9.20261128
