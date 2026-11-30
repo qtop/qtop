@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261130
 
+- Tests: test_cli.py imports json once, closing CodeQL py/repeated-import alerts #108-#122
 - Release: update version metadata to 0.9.20261130
 
 ## 0.9.20261129
