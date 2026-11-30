@@ -21,7 +21,7 @@ def test_rules_match_whole_queue_names_and_the_last_rule_wins():
     assert colors["urgent"] == queue_to_color["urgent"] and "urgent" in colors  # the built-in table still applies
     assert colors.get("scratch", "") == "" and "scratch" not in colors
     with pytest.raises(KeyError):
-        colors["scratch"]
+        colors.__getitem__("scratch")
     assert set(colors) >= set(queue_to_color) | {"gpu", "gpu-low"} and len(colors) == len(set(colors))
 
 
