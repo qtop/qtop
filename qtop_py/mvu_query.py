@@ -1033,10 +1033,11 @@ def MVU_query(model: Any) -> MVU_ViewData:
     # The transforms build new per-node dicts; nested node values are only read downstream
     # (checked by test_MVU_query_and_view_need_no_runtime_globals_or_mutable_snapshot), so no deep copy.
     nodes = MVU_keep_queue_initials_only_and_colorize(model.snapshot.worker_nodes, model.queue_to_color)
-    if getattr(model.args, "STATE_BG", False):
+    scheme = getattr(model.args, "STATE_BG", None)
+    if scheme:
         backend = model.backend
         marker = backend.node_state_marker if backend is not None else (lambda node: "")
-        nodes = MVU_colorize_nodestate(nodes, model.nodestate_to_color, MVU_state_backgrounds(model.config), marker)
+        nodes = MVU_colorize_nodestate(nodes, model.nodestate_to_color, MVU_state_backgrounds(model.config, scheme), marker)
     else:
         nodes = MVU_colorize_nodestate(nodes, model.nodestate_to_color)
     cluster = Cluster(model.snapshot, nodes, WNFilter, model.config, render_model.args, MVU_model=render_model)

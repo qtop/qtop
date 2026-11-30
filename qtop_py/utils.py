@@ -17,6 +17,7 @@ from argparse import ArgumentParser, Namespace
 from typing import Any, Callable, Dict, Iterator, List, Optional
 
 from qtop_py import fileutils
+from qtop_py.colormap import nodestate_backgrounds_default
 from qtop_py.constants import QTOP_LOGFILE
 from qtop_py.core_safety import SafeLogFormatter, visible_text
 
@@ -228,10 +229,14 @@ def parse_qtop_cmdline_args() -> Namespace:
     parser.add_argument(
         "--state-bg",
         dest="STATE_BG",
-        action="store_true",
-        default=False,
-        help="Colour the background of each node state by availability: green free, orange partly used, red full, "
-        "blue reserved, gray unavailable (down, offline, unknown, maintenance, rebooting, powered off)",
+        nargs="?",
+        const="availability",
+        default=None,
+        choices=tuple(nodestate_backgrounds_default),
+        metavar="SCHEME",
+        help="Colour the background of each node state by its tier. SCHEME availability (the default): green free, "
+        "orange partly used, red full, blue reserved, gray unavailable (down, offline, unknown, maintenance, rebooting, "
+        "powered off). SCHEME health: green free, cyan partly used, blue full, magenta reserved, red unavailable",
     )
     parser.add_argument("-T", "--Transpose", dest="TRANSPOSE", action="store_true", default=False, help="Rotate matrices' positioning by 90 degrees")
     parser.add_argument(

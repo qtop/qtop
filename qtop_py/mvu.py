@@ -10,7 +10,7 @@ from itertools import groupby
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Set, Tuple
 
 from qtop_py import utils
-from qtop_py.colormap import color_to_code, nodestate_background_default, queue_to_color
+from qtop_py.colormap import color_to_code, nodestate_backgrounds_default, queue_to_color
 from qtop_py.constants import SYMBOL_LONG_TAIL_USER
 from qtop_py.schedulers.metadata import extensions
 from qtop_py.ui.controls import NAVIGATION_KEYS
@@ -109,9 +109,10 @@ def MVU_colorize_nodestate(
     return nodes
 
 
-def MVU_state_backgrounds(config: Optional[Mapping[str, Any]]) -> Dict[str, str]:
-    """Return the --state-bg tier colours: colormap's defaults updated by qtopconf.yaml nodestate_backgrounds."""
-    return dict(nodestate_background_default, **((config or {}).get("nodestate_backgrounds") or {}))
+def MVU_state_backgrounds(config: Optional[Mapping[str, Any]], scheme: str = "availability") -> Dict[str, str]:
+    """Return the tier colours of a --state-bg scheme: colormap's defaults updated by qtopconf.yaml nodestate_backgrounds."""
+    overrides = ((config or {}).get("nodestate_backgrounds") or {}).get(scheme) or {}
+    return dict(nodestate_backgrounds_default[scheme], **overrides)
 
 
 def MVU_palette_order(model: "MVU_Model") -> List[str]:

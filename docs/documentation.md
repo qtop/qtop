@@ -231,27 +231,37 @@ The symbol "**-**" is used when the node is free.
 
 #### Node state backgrounds
 
-``--state-bg`` colours the background of each node state cell by how much
-work the node can still take, in every backend:
+``--state-bg [SCHEME]`` colours the background of each node state cell by the
+node's tier, in every backend. Two schemes colour the same five tiers:
+``availability`` (the default) reads as a traffic light of the room left for
+work, so a full node is red; ``health`` keeps red for nodes that are down, and
+shows busy-full nodes blue.
 
-| Background | Tier | Node |
-|---|---|---|
-| green | `free` | no core in use |
-| orange | `partial` | some cores in use, some free |
-| red | `full` | every core in use (or state `j` when the backend reports no cores) |
-| blue | `reserved` | state `r`, or Slurm's PLANNED flag (`p`) |
-| gray | `unavailable` | down, offline or unknown (`d`, `o`, `?`; SGE `u`, `E`, `s`, `S`, `D`, `C`), or a Slurm flag that takes it out of service: not responding, reboot, maintenance, powering up or down, powered off |
+| Tier | Node | `availability` | `health` |
+|---|---|---|---|
+| `free` | no core in use | green | green |
+| `partial` | some cores in use, some free | orange | cyan |
+| `full` | every core in use (or state `j` when the backend reports no cores) | red | blue |
+| `reserved` | state `r`, or Slurm's PLANNED flag (`p`) | blue | magenta |
+| `unavailable` | down, offline or unknown (`d`, `o`, `?`; SGE `u`, `E`, `s`, `S`, `D`, `C`), or a Slurm flag that takes it out of service: not responding, reboot, maintenance, powering up or down, powered off | gray | red |
+
+```sh
+qtop --state-bg            # availability
+qtop --state-bg health
+```
 
 Degraded (`g`) and completing (`+`) Slurm nodes keep the tier of their cores.
-Accelerators do not count: a node with idle cores and busy GPUs shows orange.
-The default orange is a 256-colour code; on a 16-colour terminal set
-`partial: BlackOnOrange`, which shows yellow. Each tier's colour can be changed
-in ``qtopconf.yaml``; unset tiers keep the defaults:
+Accelerators do not count: a node with idle cores and busy GPUs is `partial`.
+The default `availability` orange is a 256-colour code; on a 16-colour terminal
+set `partial: BlackOnOrange`, which shows yellow. Each tier's colour can be
+changed per scheme in ``qtopconf.yaml``; unset tiers keep the defaults:
 
 ```yaml
 nodestate_backgrounds:
-  full: BlackOnPink
-  unavailable: Red_LOnGrayBG
+  availability:
+    partial: BlackOnOrange
+  health:
+    unavailable: Red_LOnGrayBG
 ```
 
 Queue names
@@ -1305,8 +1315,9 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
    retain every queue. The blocked-queue legend stays on its own line in clipped
    mode, so it is visible even when queue names overflow.
 -  ``-T`` transposes the worker-node matrix.
--  ``--state-bg`` colours the background of each node state by availability; see
-   [Node state backgrounds](#node-state-backgrounds).
+-  ``--state-bg [SCHEME]`` colours the background of each node state by its tier,
+   as a traffic light (``availability``, the default) or with red for down nodes
+   and blue for full ones (``health``); see [Node state backgrounds](#node-state-backgrounds).
 -  ``-l`` lets the matrix overflow horizontally, which is useful with
    ``less -RS``.
 -  ``-m`` disables masking of early empty worker nodes.

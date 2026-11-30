@@ -111,13 +111,20 @@ nodestate_color_mappings:
  - au: BlackOnRed
  - d: Red_LOnGrayBG
 
-## --state-bg: node state background per availability tier; unset tiers keep colormap.py's defaults
+## --state-bg [availability|health]: node state background per tier; unset tiers keep colormap.py's defaults
 # nodestate_backgrounds:
-#   free: BlackOnGreen
-#   partial: BlackOnOrange256  # BlackOnOrange (43) for 16-colour terminals, where it shows yellow
-#   full: WhiteOnRed
-#   reserved: WhiteOnBlue
-#   unavailable: BlackOnGray
+#   availability:
+#     free: BlackOnGreen
+#     partial: BlackOnOrange256  # BlackOnOrange (43) for 16-colour terminals, where it shows yellow
+#     full: WhiteOnRed
+#     reserved: WhiteOnBlue
+#     unavailable: BlackOnGray
+#   health:
+#     free: BlackOnGreen
+#     partial: BlackOnCyan
+#     full: WhiteOnBlue
+#     reserved: BlackOnPink
+#     unavailable: WhiteOnRed
 
 ## if cluster numbering should start on a number # above this, do automatic blind remapping
 exotic_starting_wn_nr: 9000

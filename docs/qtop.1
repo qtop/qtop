@@ -179,10 +179,15 @@ also remove rows of free cores
 .BR \-T ", " \-\-Transpose
 Rotate the matrix by 90 degrees.
 .TP
-.B \-\-state\-bg
-Colour the background of each node state by availability:
-green free, orange partly used, red full, blue reserved,
+.BR \-\-state\-bg " [\fIscheme\fP]"
+Colour the background of each node state by its tier.
+.I scheme
+.B availability
+(the default): green free, orange partly used, red full, blue reserved,
 gray unavailable (down, offline, unknown, maintenance, rebooting, powered off).
+.I scheme
+.BR health :
+green free, cyan partly used, blue full, magenta reserved, red unavailable.
 .B nodestate_backgrounds
 in
 .B qtopconf.yaml
