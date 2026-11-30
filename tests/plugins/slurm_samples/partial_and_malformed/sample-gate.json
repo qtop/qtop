@@ -3,7 +3,7 @@
     "-F"
   ],
   "markers": [
-    "Summary : Total:3 Up:3 Free:0 Nodes",
+    "Summary : Total:3 Up:2 Free:0 Nodes",
     "5/12 cpus",
     "6=4+1+1 jobs",
     "Worker Nodes occupancy",

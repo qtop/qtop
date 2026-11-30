@@ -36,7 +36,8 @@ Codacy analyses `qtop_py/` and the CI configuration; `.codacy.yml` excludes
 `tests/` and `tools/`, harnesses that run subprocesses and use fixture paths by
 design and are covered by ruff, CodeQL and the gates above. Runtime findings left
 by design carry `# nosec <rule> - reason` (and `nosemgrep` where Semgrep also
-matches) at the line; Bandit reports none in `qtop_py/`. Two kinds of Codacy
+matches) at the line; Bandit reports none in `qtop_py/` (Bandit 1.9.4, since 0.9.20261129,
+when `qtop_py/testing.py` stopped using `assert`). Two kinds of Codacy
 finding stay by design and are marked in Codacy rather than changed:
 `defusedxml` for the SGE parser, which rejects every DTD and keeps qtop free of
 runtime dependencies, and `id-token: write` in `release.yml` and `scorecard.yml`,

@@ -185,9 +185,11 @@ osps-audit:: ## Report-only OSPS Baseline audit with pinned Darnit (needs gh aut
 	$(PYTHON) tools/osps_report.py build/osps-darnit.json --output-dir "$(OSPS_DIR)"
 
 # The generator lives in its own venv, so neither scanned environment lists it.
+# Wheels only: a dependency's sdist is never compiled here. lxml 6.2.1 once reached PyPI as an sdist minutes
+# before its wheels, mid-release; pip then tried to build it and failed. Now it takes the newest wheel.
 sbom-tool::
 	$(PYTHON) -m venv "$(SBOM_TOOL_VENV)"
-	"$(SBOM_TOOL_VENV)/bin/python" -m pip install --disable-pip-version-check -q $(CYCLONEDX_BOM)
+	"$(SBOM_TOOL_VENV)/bin/python" -m pip install --disable-pip-version-check -q --only-binary=:all: $(CYCLONEDX_BOM)
 
 # The release SBOM inventories the built wheel installed alone, as users get it.
 # --no-index with --find-links keeps local paths out and yields the pkg:pypi purl.

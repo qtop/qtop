@@ -77,6 +77,61 @@ SLURM_COMPACT_JOB_STATES: "Final" = set(SLURM_JOB_STATES.values())
 # topology_block.c). Aggregated blocks print AggregatedBlock= and are not domains; topology/tree prints SwitchName=.
 TOPOLOGY_BLOCK_RE: "Final" = re.compile(r"(BlockName|AggregatedBlock)=(\S+) BlockIndex=([0-9]+)(?: Nodes=(\S+))? BlockSize=([0-9]+)")
 SLURM_QUEUED_STATES: "Final" = {"PD", "RD", "RF", "RH", "RQ", "SE"}
+
+# Slurm node-state flags: sinfo's compact suffix, the JSON state flag, the mark qtop shows in the node-state
+# cell, and its meaning (sinfo(1), NODE STATE CODES). Slurm prints one suffix per node; the first flag here
+# wins. Two are remapped so no mark collides with qtop's own: * (not responding) shows ?, qtop's "cannot
+# vouch for this node", and - (planned) shows p, since - is qtop's free; Slurm 26.11's ? (degraded) shows g.
+SLURM_NODE_FLAGS: "Final" = (
+    ("*", "NOT_RESPONDING", "?", "not responding"),
+    ("^", "REBOOT_ISSUED", "^", "reboot issued"),
+    ("@", "REBOOT_REQUESTED", "@", "reboot pending"),
+    ("$", "MAINTENANCE", "$", "maintenance reservation"),
+    ("#", "POWERING_UP", "#", "powering up"),
+    ("%", "POWERING_DOWN", "%", "powering down"),
+    ("~", "POWERED_DOWN", "~", "powered off"),
+    ("!", "POWER_DOWN", "!", "power down pending"),
+    ("-", "PLANNED", "p", "planned for a higher-priority job"),
+    ("?", "DEGRADED", "g", "degraded"),
+    ("+", "COMPLETING", "+", "jobs completing"),
+)
+SLURM_NODE_SUFFIXES: "Final" = "".join(suffix for suffix, _, _, _ in SLURM_NODE_FLAGS)
+# Compact (and long) state names sinfo gives an idle node with one of these flags instead of a suffix.
+SLURM_FLAG_ONLY_STATES: "Final" = {
+    "maint": ("$", "maintenance reservation"),
+    "boot": ("@", "reboot pending"),
+    "reboot": ("@", "reboot pending"),
+    "plnd": ("p", "planned for a higher-priority job"),
+    "planned": ("p", "planned for a higher-priority job"),
+    "cloud": ("~", "powered off"),
+}
+
+
+def slurm_json_node_state(state: str) -> str:
+    """Return qtop's state for a JSON node state (BASE+FLAG...), as -b slurm reads sinfo's compact form of it."""
+    words = state.upper().split("+")
+    base, flags = words[0], set(words[1:])
+    if flags & {"NOT_RESPONDING", "NO_RESPOND"}:
+        return "?"  # qtop cannot vouch for it, as sinfo's * suffix
+    if base in ("DOWN", "FAIL") or flags & {"DRAIN", "FAIL", "INVALID_REG"}:
+        return "d"
+    if base not in ("ALLOCATED", "MIXED") and flags & {"MAINTENANCE", "REBOOT_REQUESTED", "REBOOT_ISSUED"}:
+        return "d"  # sinfo shows only MAINT or REBOOT for these: unavailable
+    return SlurmStatExtractor._map_node_state(base)  # power flags keep the base state: Slurm powers such nodes up on demand
+
+
+def slurm_node_flag(state: str) -> Optional[Tuple[str, str]]:
+    """Return the (mark, meaning) of a Slurm node state's flag, compact (idle*) or JSON (IDLE+NOT_RESPONDING), or None."""
+    base = state.rstrip(SLURM_NODE_SUFFIXES)
+    tail = state[len(base) :]
+    words = state.upper().split("+")[1:]
+    for suffix, word, mark, meaning in SLURM_NODE_FLAGS:
+        if suffix in tail or word in words:
+            return mark, meaning
+    # sinfo's compact form names some idle nodes by the flag alone: MAINT, BOOT (then BOOT^), PLND, CLOUD.
+    return SLURM_FLAG_ONLY_STATES.get(base.lower())
+
+
 INCOMPLETE_SNAPSHOT_COUNTERS: "Final" = ("rejected_squeue_rows", "rejected_sinfo_rows", "jobs_with_missing_nodes", "jobs_with_invalid_nodelists")
 
 
@@ -309,8 +364,10 @@ class SlurmStatExtractor(StatExtractor):
 
     @staticmethod
     def _map_node_state(state: str) -> str:
-        normalized = state.lower().strip()
-        normalized = normalized.rstrip("*+#~$@%!^-")
+        raw = state.lower().strip()
+        normalized = raw.rstrip(SLURM_NODE_SUFFIXES)
+        if "*" in raw[len(normalized) :]:  # sinfo's "not responding": qtop cannot vouch for it, as -b slurm_json's NOT_RESPONDING
+            return "?"
         state_map = {
             "idle": "-",
             "alloc": "b",
@@ -332,6 +389,10 @@ class SlurmStatExtractor(StatExtractor):
             "failing": "d",
             "maint": "d",
             "maintenance": "d",
+            "reboot": "d",  # sinfo's BOOT, BOOT^ (long REBOOT): an idle node rebooting, unavailable as -b slurm_json reads it
+            "boot": "d",
+            "cloud": "-",  # a powered-down cloud node: Slurm powers it up on demand, as idle~
+            "inval": "d",  # invalid registration
             "resv": "r",
             "reserved": "r",
             "planned": "-",
@@ -451,9 +512,9 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
 
     @staticmethod
     def node_state_marker(node: "Node") -> str:
-        """Return the Slurm node-state suffix (*, +, #, ~, ...) shown in the matrix."""
-        state = slurm_nodes([node])[0].get("slurm_node_state", "")
-        return state[-1] if state and state[-1] in "*+#~$@%!^-" else ""
+        """Return the mark of the node's Slurm flag shown in the matrix (SLURM_NODE_FLAGS), or "" for none."""
+        flag = slurm_node_flag(slurm_nodes([node])[0].get("slurm_node_state", ""))
+        return flag[0] if flag else ""
 
     @staticmethod
     def display_messages(section: str, snapshot: object, nodes: "List[Node]", config: "Config") -> List[str]:
@@ -560,9 +621,23 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         return lines
 
     @staticmethod
+    def _flag_messages(nodes: "List[Node]") -> List[str]:
+        """Explain the flag marks in the node-state cells, with the nodes showing each (three names, then a count)."""
+        flagged: Dict[Tuple[str, str], List[str]] = OrderedDict()
+        for node in slurm_nodes(nodes):
+            flag = slurm_node_flag(node.get("slurm_node_state", ""))
+            if flag:
+                flagged.setdefault(flag, []).append(str(node.get("domainname", "?")))
+        parts = []
+        for (mark, meaning), names in flagged.items():
+            shown = ", ".join(names[:3]) + (" +%d more" % (len(names) - 3) if len(names) > 3 else "")
+            parts.append("%s %s (%s)" % (mark, meaning, shown))
+        return ["INFO: Node flags: " + "; ".join(parts)] if parts else []
+
+    @staticmethod
     def _placement_messages(nodes: "List[Node]") -> List[str]:
         """Say what the Slurm CPU matrix omits; the CPU placement source is a shared note (schedulers/resources.py)."""
-        lines = []
+        lines = SlurmBatchSystem._flag_messages(nodes)
         omitted = sum(node.get("slurm_unmapped_cpus", 0) for node in slurm_nodes(nodes))
         if omitted:
             lines.append("WARNING: Slurm CPU matrix omits %s shared/excess CPU assignments; job/node membership is retained." % omitted)
@@ -717,7 +792,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
 
     ACTIVE_STATES = set(["R", "CG", "CF", "S", "ST", "RS", "SI", "SO"])
     QUEUED_STATES = SLURM_QUEUED_STATES
-    STATE_PRIORITY = {"d": 5, "b": 4, "c": 2, "r": 1, "-": 0, "?": -1}
+    STATE_PRIORITY = {"d": 6, "?": 5, "b": 4, "c": 2, "r": 1, "-": 0}  # ? (cannot vouch) outranks healthy states
     PARTITION_STATE_PRIORITY = {"?": -1, "up": 0, "drain": 1, "down": 2, "inact": 3, "inactive": 3}
 
     @staticmethod
@@ -786,7 +861,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         total_running_jobs = 0
         total_queued_jobs = 0
 
-        for node in self._get_nodes():
+        for node in self._node_rows_in_order():
             queue = queue_counts.setdefault(node["qname"], {"run": 0, "queued": 0, "lm": "--", "state": "?"})
             state = node.get("partition_state", "?")
             if queue["state"] == "?" or self.PARTITION_STATE_PRIORITY.get(state, -1) > self.PARTITION_STATE_PRIORITY.get(queue["state"], -1):
@@ -824,7 +899,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         """Return the nodes from sinfo, merged across partitions, with their jobs, CPUs and GPUs."""
         worker_nodes_by_name: Dict[str, Dict[str, Any]] = OrderedDict()
 
-        for node in self._get_nodes():
+        for node in self._node_rows_in_order():
             raw_name = node["raw_domainname"]
             worker_node = worker_nodes_by_name.setdefault(
                 raw_name,
@@ -1045,7 +1120,8 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         details = self._read_cpu_allocations()
         exact: Dict[str, Dict[str, Any]] = {name: {} for name in worker_nodes}
         estimated = set()
-        for job in self._get_jobs():
+        # Running jobs first: Slurm lends a suspended job's CPUs to others (sinfo does not count them as allocated).
+        for job in sorted(self._get_jobs(), key=lambda job: job["S"] == "S"):
             if job["S"] not in self.ACTIVE_STATES:
                 continue
             hosts = job_hosts(job) if job_hosts else self.expand_nodelist(job["Nodes"])
@@ -1059,6 +1135,8 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
                     logger.warning("Incomplete or inconsistent Slurm CPU details for job %s; using estimates.", job["JobId"])
                 continue
             for host, cpus in allocation.items():
+                if job["S"] == "S" and any(cpu in exact[host] for cpu in cpus):
+                    continue  # its CPUs run another job now: it stays a job, off this node's core map
                 for cpu in cpus:
                     if cpu in exact[host] and exact[host][cpu] != job["JobId"]:
                         estimated.add(host)
@@ -1074,9 +1152,33 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
     def _get_jobs(self) -> List[Dict[str, Any]]:
         if not hasattr(self, "_jobs"):
             jobs = self.slurm_stat_maker.extract_squeue(self.squeue_file)
+            if self.scontrol_file:
+                self._name_het_components(jobs)
             self.jobs_from_scontrol = self._scontrol_only_jobs({job["JobId"] for job in jobs}) if self.scontrol_file else []
             self._jobs = jobs + self.jobs_from_scontrol
         return self._jobs
+
+    def _name_het_components(self, jobs: List[Dict[str, Any]]) -> None:
+        """Rename heterogeneous components that squeue lists by their own job ID to HetJobId+HetJobOffset.
+
+        squeue -O JobID prints a component's own ID (6) where scontrol names it 5+1, as the JSON backend
+        does; without this, scontrol's details of 5+1 match no squeue job and the component counts twice.
+        """
+        aliases: Dict[str, str] = {}
+        try:
+            with open_input(self.scontrol_file, "r", encoding="utf-8", errors="replace", options=self.options) as stream:
+                for line in stream:
+                    own = re.match(r"\s*JobId=([0-9]+)\s", line)
+                    identity = self._allocation_job_id(line) if own else None
+                    if own and identity and "+" in identity:
+                        aliases[own.group(1)] = identity
+        except (OSError, UnicodeError):
+            return  # _read_gpu_allocations warns about the same file
+        for job in jobs:
+            identity = aliases.get(job["JobId"])
+            if identity:
+                job["JobId"] = identity
+                job.update(self.slurm_stat_maker.identity_fields(identity))
 
     def _scontrol_only_jobs(self, listed: Set[str]) -> List[Dict[str, Any]]:
         """Running jobs that hold accelerators in the scontrol details but are absent from squeue, as squeue rows.
@@ -1123,6 +1225,19 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
             jobs.append(job)
             listed.add(job_id)
         return jobs
+
+    def _node_rows_in_order(self) -> List[Dict[str, Any]]:
+        """Return the node rows with each node's partitions in name order, nodes as listed.
+
+        sinfo -N lists a node's partitions in no stable order (batch before debug in one call, after it in
+        the next), so the Queueing line and node queue columns would change between refreshes and differ
+        from -b slurm_json.
+        """
+        rows = self._get_nodes()
+        first: Dict[str, int] = {}
+        for index, row in enumerate(rows):
+            first.setdefault(row["domainname"], index)
+        return sorted(rows, key=lambda row: (first[row["domainname"]], row["qname"]))
 
     def _get_nodes(self) -> List[Dict[str, Any]]:
         if not hasattr(self, "_nodes"):

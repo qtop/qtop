@@ -257,12 +257,26 @@ class _SampleArchive(tarfile.TarFile):
     """A support archive written under a hidden .part name and renamed into place on close.
 
     A watch stopped mid-capture (SIGTERM raises SystemExit anywhere) leaves only the .part file,
-    never an empty or truncated archive under the final name.
+    never an empty or truncated archive under the final name. That includes a stop inside a member's
+    write: closing then would add the end-of-archive blocks after a partial member and rename it.
     """
 
     target = ""
+    writing = False  # a member's header or data is being written
+    abandoned = False  # closed mid-member: the .part stays as it is
+
+    def addfile(self, tarinfo: tarfile.TarInfo, fileobj: Any = None) -> None:
+        """Add one member, marking the archive unfinishable if the write is interrupted."""
+        self.writing = True
+        super().addfile(tarinfo, fileobj)
+        self.writing = False
 
     def close(self) -> None:
+        if self.writing or self.abandoned:  # interrupted mid-member: never finalize or rename it
+            if not self.abandoned:
+                self.abandoned, self.target = True, ""
+                self.fileobj.close()  # opened by name in init_sample_file, so the archive owns it
+            return
         super().close()
         target, self.target = self.target, ""  # rename once; close() may be called again
         if target and self.name:

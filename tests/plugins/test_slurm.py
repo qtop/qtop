@@ -133,7 +133,11 @@ def test_expand_nodelist(nodelist, expected):
     "raw_state, mapped",
     (
         ("idle", "-"),
-        ("alloc*", "b"),
+        ("alloc*", "?"),  # * = not responding: ?, as -b slurm_json maps NOT_RESPONDING
+        ("unk*", "?"),
+        ("idle*", "?"),
+        ("idle?", "-"),  # Slurm 26.11 ? = degraded, still schedulable
+        ("unk", "?"),
         ("mix+", "b"),
         ("drain", "d"),
         ("down#", "d"),
@@ -157,7 +161,7 @@ def test_map_all_documented_slurm_job_states(long_state, compact_state):
         ("allocated", "b"),
         ("blocked", "d"),
         ("completing", "c"),
-        ("down*", "d"),
+        ("down*", "?"),
         ("drained", "d"),
         ("draining@", "d"),
         ("fail", "d"),
@@ -646,9 +650,14 @@ def test_partition_availability_keeps_blocking_states_across_node_rows(tmp_path,
     assert system.get_queues_info()[2][0]["state"] == expected
 
 
-@pytest.mark.parametrize("suffix", ["*+#~$@%!^-" * 2000, "*" * 20000], ids=["mixed-flags", "repeated-flags"])
-def test_long_node_state_flags_keep_the_base_state(suffix):
-    assert SlurmStatExtractor._map_node_state("IDLE" + suffix) == "-"
+@pytest.mark.parametrize(
+    "suffix, mapped",
+    [("+#~$@%!^-" * 2000, "-"), ("*+#~$@%!^-" * 2000, "?"), ("*" * 20000, "?")],
+    ids=["mixed-flags", "mixed-flags-not-responding", "repeated-not-responding"],
+)
+def test_long_node_state_flags_keep_the_base_state(suffix, mapped):
+    ## any * (not responding) makes the node ?; other flags keep the base state
+    assert SlurmStatExtractor._map_node_state("IDLE" + suffix) == mapped
     assert SlurmStatExtractor._map_node_state(suffix + "idle") == "?"
 
 
@@ -671,3 +680,80 @@ def test_summary_mode_ignores_existing_details_and_keeps_reported_gpu_inventory(
     assert all("gpu_bindings" not in node for node in state["nodes"])
     assert state["nodes"][0]["gpu_configured"][0]["count"] == 4
     assert state["nodes"][0]["gpu_used"][0]["device_indices"] == [1]
+
+
+def write_traces(tmp_path, squeue, sinfo, scontrol):
+    files = {"squeue_file": tmp_path / "squeue.txt", "sinfo_file": tmp_path / "sinfo.txt", "scontrol_file": tmp_path / "scontrol.txt"}
+    for key, text in (("squeue_file", squeue), ("sinfo_file", sinfo), ("scontrol_file", scontrol)):
+        files[key].write_text(text)
+    return {key: str(path) for key, path in files.items()}
+
+
+def detail(job, user, state, partition, node, cpus, cpu_ids, header="", gres=""):
+    return (
+        "JobId=%s%s JobName=wrap\n   UserId=%s(1000) GroupId=%s(1000)\n   JobState=%s Reason=None\n   Partition=%s AllocNode:Sid=h:1\n"
+        "   NodeList=%s\n   NumNodes=1 NumCPUs=%s NumTasks=1\n     Nodes=%s CPU_IDs=%s Mem=0 GRES=%s\n\n"
+    ) % (job, header, user, user, state, partition, node, cpus, node, cpu_ids, gres)
+
+
+def test_heterogeneous_components_listed_by_own_id_take_their_scontrol_names(tmp_path):
+    ## squeue -O JobID prints a component's own ID (Slurm 26.11: 5, 6); scontrol names it 5+0, 5+1
+    files = write_traces(
+        tmp_path,
+        "5|bob|R|batch|2|n1|cpu=2|N/A|N/A|5|N/A\n6|bob|R|gpu|2|n2|cpu=2|gres/gpu:1|N/A|6|N/A\n",
+        "n1|batch|mix|8|(null)|(null)|up\nn2|gpu|mix|8|gpu:1|gpu:1(IDX:0)|up\n",
+        detail(5, "bob", "RUNNING", "batch", "n1", 2, "0-1", " HetJobId=5 HetJobOffset=0")
+        + detail(6, "bob", "RUNNING", "gpu", "n2", 2, "4-5", " HetJobId=5 HetJobOffset=1", "gpu:1(IDX:0)"),
+    )
+    system = SlurmBatchSystem(files, {}, Options())
+    state = system.get_cluster_state(system.options)
+    assert sorted(job["id"] for job in state["jobs"]) == ["5+0", "5+1"]  # counted once each
+    n2 = next(node for node in state["nodes"] if node["domainname"] == "n2")
+    assert n2["cpu_allocation_source"] == "scheduler"
+    assert {int(core): job for core, job in n2["core_job_map"].items()} == {4: "5+1", 5: "5+1"}
+
+
+def test_a_running_job_takes_the_cpus_of_a_suspended_one(tmp_path):
+    ## Slurm lends a suspended job's CPUs: both jobs report CPU_IDs 4-5; the running one holds them
+    files = write_traces(
+        tmp_path,
+        "16|bob|R|batch|2|n1|cpu=2|N/A|N/A|16|N/A\n28|bob|S|batch|2|n1|cpu=2|N/A|N/A|28|N/A\n",
+        "n1|batch|mix|8|(null)|(null)|up\n",
+        detail(28, "bob", "SUSPENDED", "batch", "n1", 2, "4-5") + detail(16, "bob", "RUNNING", "batch", "n1", 2, "4-5"),
+    )
+    system = SlurmBatchSystem(files, {}, Options())
+    state = system.get_cluster_state(system.options)
+    assert sorted(job["id"] for job in state["jobs"]) == ["16", "28"]
+    node = state["nodes"][0]
+    assert node["cpu_allocation_source"] == "scheduler"
+    assert {int(core): job for core, job in node["core_job_map"].items()} == {4: "16", 5: "16"}
+
+
+def test_slurm_26_11_heterogeneous_components_are_named_once_from_scontrol():
+    ## squeue -O JobID prints a component's own ID (5, 6); scontrol names it 5+0, 5+1. Without scontrol's
+    ## names, 5+1 came in a second time as a GPU job squeue missed, and g01's CPU placement fell back to estimates.
+    files = dict(scheduler_files("slurm_26_11_special"))
+    files["scontrol_file"] = files["squeue_file"].replace("squeue.txt", "scontrol.txt")
+    system = SlurmBatchSystem(files, {}, Options())
+    state = system.get_cluster_state(system.options)
+    jobs = {job["id"]: job for job in state["jobs"]}
+    assert {"5+0", "5+1", "7+0", "7+1"} <= set(jobs) and not {"5", "6", "7", "8"} & set(jobs)
+    assert jobs["5+1"]["slurm_het_job_id"] == "5" and jobs["5+1"]["slurm_het_job_offset"] == "1"
+    nodes = {node["domainname"]: node for node in state["nodes"]}
+    assert nodes["g01"]["cpu_allocation_source"] == "scheduler"
+    assert {int(core): job for core, job in nodes["g01"]["core_job_map"].items()} == {8: "5+1", 9: "5+1", 10: "10", 11: "10", 12: "11", 13: "11"}
+    assert sum(1 for job in state["jobs"] if job["state"] == "R") == 14
+
+
+def test_slurm_26_11_running_job_takes_the_cpus_of_a_suspended_one():
+    ## Slurm started job 16 on CPUs 4-5 of suspended job 28; once that read as overlap and n04 fell back to estimates
+    files = dict(scheduler_files("slurm_26_11_special"))
+    files["scontrol_file"] = files["squeue_file"].replace("squeue.txt", "scontrol.txt")
+    system = SlurmBatchSystem(files, {}, Options())
+    state = system.get_cluster_state(system.options)
+    jobs = {job["id"]: job for job in state["jobs"]}
+    assert jobs["28"]["state"] == "S" and jobs["16"]["state"] == "R"
+    n04 = next(node for node in state["nodes"] if node["domainname"] == "n04")
+    assert n04["cpu_allocation_source"] == "scheduler"
+    assert {int(core): job for core, job in n04["core_job_map"].items()} == {0: "5+0", 1: "5+0", 2: "27", 3: "27", 4: "16", 5: "16"}
+    assert next(node for node in state["nodes"] if node["domainname"] == "x01")["state"] == "?"  # unk*: not responding

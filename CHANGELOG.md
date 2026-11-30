@@ -3,6 +3,39 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261129
+
+- Bugfix: live scheduler output qtop cannot parse ends in one qtop: error line, not a traceback
+- Bugfix: -b slurm names heterogeneous squeue rows H+O from scontrol, so none counts twice
+- Bugfix: -b slurm_json reads Slurm 26.11 whole-core SMT allocations (job_resources.cpus < cores)
+- Bugfix: -b slurm_json reads an array cancelled before any task split off, as its plain job ID
+- Bugfix: Slurm partitions keep one order across refreshes and backends; sinfo -N's order varies
+- Bugfix: a running Slurm job may take a suspended job's CPUs, as Slurm lends them; not an overlap
+- Bugfix: a Slurm node not responding is state ?, never counted Up, in both Slurm backends
+- Bugfix: Slurm node flags show one mark per flag in both backends; * shows ?, - (planned) p
+- Bugfix: maintenance, rebooting and powered-off Slurm nodes get one state in both Slurm backends
+- Bugfix: idle Slurm nodes sinfo names by a flag (MAINT, BOOT, PLND, CLOUD) read as JSON does
+- Bugfix: qtop_py.testing's contract checks raise AssertionError, so they still run under python -O
+- Bugfix: a watch -L stopped mid-write no longer renames a truncated support archive into place
+- Bugfix: end-of-frame notes are headed qtop notes:, not Scheduler messages: (not from Slurm)
+- Bugfix: qtopconf.yaml queue_color_mappings colour queues (whole-name regexes); they were ignored
+- CI: the release SBOM tool installs wheels only; a dependency uploaded mid-release can't break it
+- CI: ruff S101 rejects assert in qtop_py/, where python -O strips it (pyscg-0037)
+- Docs: documentation.md notes Slurm's squeue -r array bug, which -b slurm inherits (slurm#253)
+- Docs: qtop_py/contrib/slurm-pr253-squeue-array-step.cast records it and the fix, in asciinema
+- Docs: documentation.md and qtopconf.yaml give a colour-blind summary_colours (magenta Q)
+- Docs: the PySCG report rates 0.9.20261129: 0037 green again (43 green, 5 amber); dates Bandit
+- Feature: Slurm 26.11's degraded flag (sinfo ?) shows g; an INFO line explains the marks on screen
+- Feature: common queues (urgent, interactive, debug, gpu*, batch*, transfer) get built-in colours
+- Refactor: ? means "qtop cannot vouch for this node" in every backend and no longer counts as Up
+- Tests: real Slurm 26.11.0 text and JSON samples: arrays, het, GPU, held and suspended jobs
+- Tests: test_testing.py runs check_backend under python -O and expects it to fail a broken backend
+- Tests: Slurm samples rack_draining and rack_node_fail; the tool regenerates both byte for byte
+- Tools: gen_rack_trace.py simulates rack-scale GPU systems as Slurm traces, same args, same files
+- Tools: gen_rack_trace.py --partitions tiered: common queue names, preemption, CPU-only jobs
+- Tools: qtop_py/contrib/gpu_rack_cast.py records qtop replaying a gen_rack_trace.py day, asciinema
+- Release: update version metadata to 0.9.20261129
+
 ## 0.9.20261128
 
 - Bugfix: concurrent -L captures of one archive name write separate .part files, not one torn one

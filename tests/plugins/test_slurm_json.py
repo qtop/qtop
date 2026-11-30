@@ -9,11 +9,13 @@ import pytest
 
 from qtop_py.core_api import BackendOptions
 from qtop_py.core_cluster_state import validate_cluster_state
+from qtop_py.core_errors import SchedulerInputError
 from qtop_py.core_sample import anonymize_state
 from qtop_py.plugins.slurm import SlurmBatchSystem
 from qtop_py.plugins.slurm_json import SUPPORTED_PARSERS, SlurmJSONBatchSystem, UnsupportedSlurmJSON
 
 SAMPLES = Path(__file__).parent / "slurm_json_samples"
+REAL_2611 = SAMPLES / "v0.0.46_slurm_26_11_special"  # captured from Slurm 26.11.0, see README
 
 
 @pytest.fixture(params=SUPPORTED_PARSERS, ids=SUPPORTED_PARSERS)
@@ -56,7 +58,7 @@ def test_versions_preserve_inventory_identities_allocations_and_gpu(json_files, 
     assert len(nodes) == 3 and nodes["node03"]["state"] == "d"
     assert nodes["node03"]["qname"] == []
     assert nodes["node01"]["np"] == "8"
-    assert nodes["node01"]["qname"] == ["debug", "batch"]
+    assert nodes["node01"]["qname"] == ["batch", "debug"]  # a node's partitions in name order, as -b slurm
     assert nodes["node01"]["core_job_map"] == {4: "80+1", 5: "80+1", 0: "80+0", 1: "80+0"}
     assert nodes["node02"]["core_job_map"] == {index: "80+1" for index in range(4)}
     assert nodes["node01"]["cpu_allocation_source"] == nodes["node02"]["cpu_allocation_source"] == "scheduler"
@@ -317,7 +319,7 @@ def test_squeue_override_keeps_a_configured_parser_version():
 def test_nonresponding_nodes_are_not_displayed_as_healthy(json_files):
     mutate(json_files, "nodes", lambda data: data["nodes"][2].__setitem__("state", ["IDLE", "NOT_RESPONDING"]))
     system = backend(json_files)
-    assert system.get_cluster_state(system.options)["nodes"][2]["state"] == "d"
+    assert system.get_cluster_state(system.options)["nodes"][2]["state"] == "?"  # cannot vouch for it; never counted up
 
 
 def test_exact_cpu_assignments_take_priority_over_estimates(json_files):
@@ -445,3 +447,110 @@ def test_undecodable_json_is_not_repaired_into_something_else(tmp_path):
     path.write_text('{"meta": ')
     with pytest.raises(ValueError, match="Expecting value"):
         read_response(str(path), "jobs")
+
+
+def test_whole_core_allocations_above_job_resources_cpus_are_the_cores_held(json_files):
+    ## Slurm 26.11 under CR_Core on two-thread cores: job_resources.cpus 1, node allocation and job cpus 2
+    expected = backend(json_files).get_cluster_state(SimpleNamespace(ANONYMIZE=False, SOURCEDIR=True))["nodes"]
+
+    def change(data):
+        resource = next(row for row in data["jobs"] if row["job_id"] == 81)["job_resources"]
+        if "cpus" in resource:  # v0.0.40 reports allocated_cpus/allocated_cores instead
+            resource["cpus"] -= 1
+
+    mutate(json_files, "jobs", change)
+    system = backend(json_files)
+    assert validate_cluster_state(system.get_cluster_state(system.options))["nodes"] == expected
+
+
+def test_a_suspended_job_lends_its_cpus_to_a_running_one(json_files):
+    ## both report the same CPUs; Slurm counts only the running job as allocated
+    def change(data):
+        lent = copy.deepcopy(next(row for row in data["jobs"] if row["job_id"] == 80))
+        lent.update(job_id=99, job_state=["SUSPENDED"], het_job_id=None, het_job_offset=None)
+        data["jobs"].insert(0, lent)
+
+    mutate(json_files, "jobs", change)
+    system = backend(json_files)
+    state = validate_cluster_state(system.get_cluster_state(system.options))
+    assert {job["id"]: job["state"] for job in state["jobs"]}["99"] == "S"
+    node01 = next(node for node in state["nodes"] if node["domainname"] == "node01")
+    assert "99" not in node01["core_job_map"].values() and "80+0" in node01["core_job_map"].values()
+
+
+def real_2611_files(tmp_path):
+    paths = {}
+    for key in ("jobs", "nodes", "partitions"):
+        path = tmp_path / ("slurm_" + key + ".json")
+        path.write_text((REAL_2611 / path.name).read_text())
+        paths[key + "_json"] = str(path)
+    return paths
+
+
+def test_slurm_26_11_whole_core_allocations_count_the_cores_held(tmp_path):
+    ## CR_Core on two-thread cores: job_resources.cpus is 1 for a one-task job, while its node allocation and
+    ## top-level cpus are 2 (squeue's NumCPUs). This real response was once rejected: "totals disagree".
+    paths = real_2611_files(tmp_path)
+    raw = {row["job_id"]: row for row in json.loads(Path(paths["jobs_json"]).read_text())["jobs"]}
+    assert raw[18]["job_resources"]["cpus"] == 1 and raw[18]["cpus"]["number"] == 2
+    system = backend(paths)
+    state = validate_cluster_state(system.get_cluster_state(system.options))
+    nodes = {node["domainname"]: node for node in state["nodes"]}
+    assert nodes["g01"]["core_job_map"] == {8: "5+1", 9: "5+1", 10: "10", 11: "10", 12: "11", 13: "11"}
+    assert nodes["n01"]["core_job_map"] == {index: "1_%d" % (index // 2 + 1) for index in range(8)}
+
+
+def test_per_node_cpus_matching_neither_job_total_are_still_rejected(tmp_path):
+    paths = real_2611_files(tmp_path)
+
+    def change(data):
+        for row in data["jobs"]:
+            if row["job_id"] == 18:
+                row["cpus"]["number"] = 3
+
+    mutate(paths, "jobs", change)
+    with pytest.raises(SchedulerInputError, match="totals disagree"):
+        backend(paths)
+
+
+def test_slurm_26_11_running_job_takes_the_cpus_of_a_suspended_one(tmp_path):
+    ## both report CPU_IDs 4-5 on n04; this response was once rejected as overlapping allocations
+    system = backend(real_2611_files(tmp_path))
+    state = validate_cluster_state(system.get_cluster_state(system.options))
+    jobs = {job["id"]: job for job in state["jobs"]}
+    assert jobs["28"]["state"] == "S" and jobs["16"]["state"] == "R"
+    nodes = {node["domainname"]: node for node in state["nodes"]}
+    assert nodes["n04"]["core_job_map"] == {0: "5+0", 1: "5+0", 2: "27", 3: "27", 4: "16", 5: "16"}
+    assert nodes["x01"]["state"] == "?"
+
+
+def test_running_jobs_sharing_cpus_are_still_rejected(tmp_path):
+    paths = real_2611_files(tmp_path)
+
+    def change(data):
+        for row in data["jobs"]:
+            if row["job_id"] == 28:
+                row["job_state"] = ["RUNNING"]
+
+    mutate(paths, "jobs", change)
+    system = backend(paths)
+    with pytest.raises(SchedulerInputError, match="overlap"):
+        system.get_cluster_state(system.options)
+
+
+@pytest.mark.parametrize("state, loads", [(["CANCELLED"], True), (["PENDING"], False)])
+def test_an_array_record_without_tasks_is_its_plain_job_unless_pending(json_files, state, loads):
+    ## Slurm 26.11 keeps a held array cancelled before any task split off: array_job_id set, no task, empty string
+    def change(data):
+        record = copy.deepcopy(next(row for row in data["jobs"] if row["job_id"] == 90))
+        record.update(job_id=44, array_job_id=44, array_task_id=None, array_task_string="", job_state=state)
+        data["jobs"].append(record)
+
+    mutate(json_files, "jobs", change)
+    if not loads:
+        with pytest.raises(SchedulerInputError, match="missing Slurm array task identity"):
+            backend(json_files)
+        return
+    system = backend(json_files)
+    jobs = {job["id"]: job for job in validate_cluster_state(system.get_cluster_state(system.options))["jobs"]}
+    assert "44" in jobs

@@ -1,0 +1,1 @@
+BlockName=rack01 BlockIndex=0 Nodes=gpu[001-018] BlockSize=18

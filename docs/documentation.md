@@ -318,6 +318,16 @@ differ slightly from the scheduler's own totals.
 Total, R, Q, Other; a shorter list is reused in turn. Per-user Total, R and Q
 counts and compact queue R/Q counts use the same backgrounds. The independent
 Account totals section paints all its state counts like the Summary.
+With red-green colour blindness, green R and orange or red Q are hard to tell
+apart; ``BlackOnPink`` (magenta) for Q keeps them distinct on any terminal:
+
+```yaml
+summary_colours:
+  - WhiteOnBlue
+  - BlackOnGreen
+  - BlackOnPink
+  - BlackOnGold
+```
 
 On PBS the default Summary R and Q are ``qstat -q``'s queue totals, while the
 accounts table counts ``qstat``'s job list, so the two can differ by a few jobs:
@@ -665,6 +675,13 @@ copying the commands above. A saved trace whose array range was cut still
 loads: that row is skipped and reported as a rejected job row, so the
 pending tasks it held are missing from the counts (qtop/qtop#606).
 
+Slurm's own `squeue -r` leaves out the last pending task of a job array whose
+remaining task IDs are evenly spaced (more than 5 tasks spanning more than 10, such
+as `--array=0-30:3`), in every release since 16.05; `-b slurm` counts one task fewer
+there than `-b slurm_json`, which reads `scontrol --json`. The fix is proposed as
+SchedMD/slurm#253; `qtop_py/contrib/slurm-pr253-squeue-array-step.cast` records the
+effect and the fix (play it with `asciinema play`).
+
 The bundled `squeue` command explicitly selects all states still retained by
 the controller, including suspended jobs. This is not historical accounting;
 recently finished jobs may also appear in user totals while Slurm retains them.
@@ -682,7 +699,7 @@ node lists, qtop displays `WARNING: Slurm snapshot incomplete` with counts and
 an `INFO:` next step for each case: `--all` for missing nodes (they may be in
 hidden partitions), a starting/completing job or a cut `NodeList` field for
 invalid node lists, and the command formats in `qtopconf.yaml` for rejected rows.
-Scheduler messages appear together at the end of each frame, even when display
+The `qtop notes:` block at the end of each frame gathers them, even when display
 sections are disabled. `INFO:` labels accounting and CPU-ID explanations;
 `WARNING:` labels incomplete snapshots, estimated placement and omitted CPU
 assignments. Valid jobs
@@ -706,10 +723,26 @@ marker. If rows disagree, blocking states take precedence over `up` or unknown.
 The raw partition state is exported in each queue's `state` field and survives
 capture/replay, including anonymized snapshots.
 
-Slurm nodes also retain their original compact state in `slurm_node_state`,
-including suffix flags. The node-state matrix shows the final suffix character
-when present (for example `idle*` shows `*`, `idle~` shows `~`, and `idle#`
-shows `#`). Unflagged nodes keep the existing normalized state symbol.
+Slurm nodes also retain their original state in `slurm_node_state`: the compact
+form with its suffix flag (`idle~`) from `sinfo`, the flag list (`IDLE+POWERED_DOWN`)
+from JSON. A node with a flag shows the flag's mark in the node-state matrix
+instead of its state letter, the same in both backends, and an `INFO: Node flags:`
+line under the matrix names each mark on screen with its nodes:
+
+| Slurm flag (`sinfo` / JSON) | Mark | Meaning |
+|---|---|---|
+| `*` / `NOT_RESPONDING` | `?` | not responding; the node's state is `?` |
+| `^` / `REBOOT_ISSUED`, `@` / `REBOOT_REQUESTED` | `^`, `@` | reboot issued, pending |
+| `$` / `MAINTENANCE` | `$` | maintenance reservation |
+| `#` / `POWERING_UP`, `%` / `POWERING_DOWN` | `#`, `%` | powering up, down |
+| `~` / `POWERED_DOWN`, `!` / `POWER_DOWN` | `~`, `!` | powered off, power down pending |
+| `-` / `PLANNED` | `p` | planned by backfill for a higher-priority job |
+| `?` / `DEGRADED` (Slurm 26.11) | `g` | some resources drained; the rest still schedulable |
+| `+` / `COMPLETING` | `+` | jobs completing |
+
+Two flags are remapped so no mark collides with qtop's own: `-` is qtop's free and
+`?` its "cannot vouch for this node". A node in state `?` (not responding, or a state
+qtop does not know) is never counted in `Up:`, in any backend.
 The normalized `state` remains available for accounting and filtering; the raw
 Slurm state survives JSON export and capture/replay, including anonymization.
 
@@ -786,7 +819,7 @@ and `sinfo.txt`; qtop discovers it automatically. The file is optional.
 Missing, failed, malformed or inconsistent details use the existing estimated
 placement. Each node exports the scheduler-neutral `cpu_allocation_source` (`scheduler`,
 `estimated`, or `none`; older exports say `slurm` for `scheduler`); a shared note in
-the scheduler messages block identifies estimates, for every backend that sets it. Valid detail records use
+the qtop notes block identifies estimates, for every backend that sets it. Valid detail records use
 Slurm abstract CPU IDs, which are not Linux CPU IDs or task affinity masks.
 Overlapping allocations also use estimates because the current core map can
 represent only one job per CPU. Estimated placement fills available capacity
@@ -964,7 +997,7 @@ because file overrides replace the complete top-level mapping.
      - patls021: Cyan_L
 
     queue_color_mappings:
-      - alice: Red_L
+      - gpu.*: Green_L
       - dteam\w+: Cyan_L
 
     nodestate_color_mappings:
@@ -983,6 +1016,15 @@ Color mappings can be described using [regular expressions](https://docs.python.
 Python regular-expression module ``re`` is used for parsing. Order here
 matters, so the expressions on the top of the list get overwritten by
 expressions on the bottom.
+
+A queue pattern must match the whole queue name: `gpu.*` colours `gpu` and
+`gpu-low`, but not `my-gpu`. Queues no pattern matches keep the colours of the
+`queue_to_color` table in `colormap.py`, matched by exact name: `urgent` red,
+`interactive` cyan, `debug` purple, `gpu` green, `batch` blue and `transfer`
+yellow, with `gpu-low` and `batch-low` in the same hue but not bold. Other queues
+stay uncoloured. A rule overrides these defaults; a layer's list replaces the
+previous layer's list. An invalid pattern or an unknown colour name is reported
+as a configuration error.
 
 Colors with backgrounds can also be used: for all the color combinations
 available, check ``color_to_code`` dictionary in ``colormap.py``.
@@ -1506,7 +1548,7 @@ INFO: npu007: npu0-7=idle
 ```
 
 Consecutive devices with the same jobs share a label, so 8 or 64 devices stay one
-line. When the node matrix is hidden (`-2`), these lines join the scheduler messages.
+line. When the node matrix is hidden (`-2`), these lines join the qtop notes.
 
 # Experimental topology blocks: NVLink domains (Slurm)
 
@@ -1549,6 +1591,42 @@ experimental_nvlink_blocks: true
 
 The trace is collected either way, so support archives and replays carry the
 blocks; enabling the lines later shows them for saved input too.
+
+`tools/gen_rack_trace.py` simulates such a system, since no public Slurm trace
+of one exists. Each rack is one block of 18 nodes with 4 GPUs each. Jobs request
+`--segment`, a training campaign runs as a chain of dependent jobs, and there are
+array throttles, one GPU node failure and one maintenance drain. The script
+writes a capture every `--interval` seconds into `snapshots/<time>/`, plus
+`sacct.txt`; the same arguments always give the same files. View a capture with
+`qtop -b slurm -s <out>/snapshots/<time>`. The `rack_draining` and
+`rack_node_fail` samples are two of its captures:
+
+```console
+python3 tools/gen_rack_trace.py --racks 1 --hours 24 --interval 300 --out rack-trace
+```
+
+`--partitions tiered` replaces the default `gpu` and `debug` partitions with
+common queue names, ordered by `PriorityTier`: `urgent`, `interactive`, `debug`,
+`gpu`, `batch`, `transfer`, `gpu-low` and `batch-low` (after the
+[HPCBIOS_05-05](https://hpcbios.readthedocs.io/en/latest/HPCBIOS_05-05.html)
+naming policy). Interactive jobs get at most 4 nodes and 2 hours, debug jobs 30
+minutes, and batch jobs half the nodes and 24 hours. Higher tiers requeue running
+`gpu-low` and `batch-low` jobs (`PreemptMode=REQUEUE`). One urgent job arrives in
+the afternoon; it may also requeue `gpu`, `batch` and `transfer` jobs. CPU-only
+`batch` and `transfer` jobs take host cores, so a node can be fully allocated
+while its GPUs are idle. `events.log` lists the failures, drains and
+preemptions, and `sacct.txt` has a `PREEMPTED` row for each requeued run.
+
+`qtop_py/contrib/gpu_rack_cast.py` turns such a trace into an asciinema cast.
+It runs `tools/gen_rack_trace.py` (so it needs a source checkout) and renders
+every snapshot with qtop itself. A banner above each frame shows the simulated
+time, busy GPUs and the scheduler events since the previous frame. It takes the
+generator's `--partitions`, `--racks`, `--hours`, `--interval` and `--seed`, and
+`--play` plays the cast with `asciinema` when it is written:
+
+```console
+python3 qtop_py/contrib/gpu_rack_cast.py --out gpu-rack.cast --play
+```
 
 # Experimental configured GPU pairs (Slurm)
 
@@ -1607,7 +1685,7 @@ independently of keypresses, redraws or the `-w` display interval. Slow collecti
 skip missed slots and never overlap. Each command uses
 `scheduler_command_timeout` (180 seconds by default); shutdown cancels and reaps
 in-flight clients. Failed refreshes retain the previous complete observation.
-Scheduler messages show its age since successful completion and the collection span.
+The qtop notes show its age since successful completion and the collection span.
 Freshness/failed-refresh messages are transient UI information; exported state
 keeps its existing schema. These responses **are not globally atomic**: a job can
 change between the partition, node and job queries. The in-process publication

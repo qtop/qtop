@@ -34,6 +34,8 @@ The [CI contract](ci-structure.md#the-makefile-contract) identifies the jobs and
   ([details](#7-source-text-and-terminal-data)).
 - [x] [CI] Reject mutating a collection while looping over it (`pyscg-0031`): `make lint`
   runs ruff's preview rule B909 in its own pass.
+- [x] [CI] Keep `assert` out of `qtop_py/` (`pyscg-0037`): ruff S101 in `make lint`;
+  `tests/` and `tools/` keep theirs.
 - [x] [CI] Run lint/format, type checks, coverage-floor, fixture and fuzz gates
   in their configured jobs ([validation](#validation-and-dependency-maintenance)).
 - [x] [CI] Bound XML/JSON/YAML inputs, snapshot archive scanning and command
@@ -54,11 +56,13 @@ The [CI contract](ci-structure.md#the-makefile-contract) identifies the jobs and
   [OpenSSF readiness guidance](openssf-readiness.md); full Best Practices and
   Baseline assessments remain open.
 
-## Traffic-light report (v0.9.20261127)
+## Traffic-light report (0.9.20261129)
 
-Source review of `qtop_py/` at tag v0.9.20261127 (e80d9c8) against the 50 rules of
-the Secure Coding Guide for Python at ossf/python-secure-coding-guide b740b57
-(2026-11-17), made on 2026-11-29. The legacy grid scripts in `qtop_py/inputs/` and
+Source review of `qtop_py/` for release 0.9.20261129 against the 50 rules of the
+Secure Coding Guide for Python at ossf/python-secure-coding-guide b740b57
+(2026-11-17), made on 2026-11-29. Its first edition rated tag v0.9.20261127
+(e80d9c8), where 0037 was amber: `qtop_py/testing.py` checked with `assert`. The
+legacy grid scripts in `qtop_py/inputs/` and
 `qtop_py/contrib/` are out of scope. Like the rest of this document, it is a source
 review, not a scanner run.
 
@@ -110,13 +114,13 @@ Totals: :green_circle: 43 GREEN, :yellow_circle: 5 AMBER, :red_circle: 0 RED, :w
 | 0027 | Race conditions | :yellow_circle: AMBER | directory-relative no-follow opens; later path operations not proven race-free (section 5) |
 | 0029 | Reused thread objects | :green_circle: GREEN | a new Thread per collection and per pipe reader |
 | 0030 | Pool tasks fail loudly | :green_circle: GREEN | run_commands re-raises each future's exception |
-| 0031 | Copies when modifying iterables | :green_circle: GREEN | [CI] make lint runs ruff B909 from 0.9.20261128; v0.9.20261127 already passes it |
+| 0031 | Copies when modifying iterables | :green_circle: GREEN | [CI] make lint runs ruff's preview rule B909 in its own pass |
 | 0032 | Redefining builtins | :green_circle: GREEN | fixed in 24c5770; ruff A |
 | 0033 | Compare by value | :green_circle: GREEN | ruff F632 |
 | 0034 | None checks | :green_circle: GREEN | required XML fields raise explicit parse errors (section 1) |
 | 0035 | Complete resource cleanup | :green_circle: GREEN | context managers; ruff SIM115 |
 | 0036 | Check return values | :green_circle: GREEN | command exit codes checked (section 2) |
-| 0037 | Assertions in production | :green_circle: GREEN | no assert in qtop_py; tests/test_security.py runs under python -O |
+| 0037 | Assertions in production | :green_circle: GREEN | [CI] ruff S101 rejects assert in qtop_py/; qtop_py/testing.py raises AssertionError, tested under python -O |
 | 0051 | Release unused resources | :green_circle: GREEN | child processes reaped; files closed by context managers |
 | 0053 | Current, non-deprecated functions | :yellow_circle: AMBER | no deprecated modules; Python 3.6-3.8 support keeps EOL interpreters and unpinned build tools |
 | 0056 | Verify downloaded code | :green_circle: GREEN | qtop downloads nothing; CI actions pinned by commit SHA, tools pinned |
@@ -186,7 +190,9 @@ checks bracket depth and a 100,000-AST-node budget. JSON loading checks size,
 Shared limits live in [core_safety.py](../qtop_py/core_safety.py). [validate_cluster_state](../qtop_py/core_cluster_state.py) checks imported
 record shapes, required text, nonnegative counts and supported resource metadata.
 Runtime checks raise exceptions and survive `python -O` (`pyscg-0037`);
-[security tests](../tests/test_security.py) verify that boundary.
+[security tests](../tests/test_security.py) verify that boundary, ruff S101 rejects
+any `assert` in `qtop_py/`, and the contract checks in `qtop_py/testing.py` raise
+`AssertionError` themselves ([test under `python -O`](../tests/test_testing.py)).
 
 [Slurm host/task expansion](../qtop_py/plugins/slurm.py) and
 [GPU index parsing](../qtop_py/schedulers/gpu.py) have explicit expansion bounds.

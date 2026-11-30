@@ -1,0 +1,15 @@
+{
+  "args": [
+    "-F",
+    "-o",
+    "experimental_nvlink_blocks=true"
+  ],
+  "markers": [
+    "Summary : Total:18 Up:17 Free:0 Nodes",
+    "2592/2592 cpus",
+    "11=3+8+0 jobs",
+    "rack01: 18 nodes (0 free, 18 busy), gpu 0/72 idle",
+    "Worker Nodes occupancy",
+    "User accounts and pool mappings"
+  ]
+}

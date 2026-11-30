@@ -1,0 +1,11 @@
+g01|gpu|mix|16|gpu:a100:4|gpu:a100:4(IDX:0-3)|up
+n01|batch*|alloc|8|(null)|(null)|up
+n01|debug|alloc|8|(null)|(null)|up
+n02|batch*|alloc|8|(null)|(null)|up
+n02|debug|alloc|8|(null)|(null)|up
+n03|batch*|drain|8|(null)|(null)|up
+n03|inactive|drain|8|(null)|(null)|inactive
+n04|batch*|mix|8|(null)|(null)|up
+n04|long-name.with-dots|mix|8|(null)|(null)|up
+x01|long-name.with-dots|unk*|4|(null)|(null)|up
+x01|empty|unk*|4|(null)|(null)|drain

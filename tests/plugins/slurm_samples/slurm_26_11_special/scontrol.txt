@@ -1,0 +1,210 @@
+JobId=18 ArrayJobId=1 ArrayTaskId=1 ArrayTaskThrottle=4 JobName=wrap
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=n01
+   NumNodes=1 NumCPUs=2 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=n01 CPU_IDs=0-1 Mem=0 GRES=
+
+JobId=22 ArrayJobId=2 ArrayTaskId=0 JobName=wrap
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=n02
+   NumNodes=1 NumCPUs=2 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=n02 CPU_IDs=0-1 Mem=0 GRES=
+
+JobId=4 ArrayJobId=4 ArrayTaskId=7 JobName=wrap
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=PENDING Reason=Resources Dependency=(null)
+   Partition=debug AllocNode:Sid=slurmhost:156
+   NodeList=
+   NumNodes=1-1 NumCPUs=1 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+
+JobId=5 HetJobId=5 HetJobOffset=0 JobName=wrap
+   UserId=bob(1001) GroupId=bob(1001) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=n04
+   NumNodes=1 NumCPUs=2 NumTasks=2 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=n04 CPU_IDs=0-1 Mem=0 GRES=
+
+JobId=6 HetJobId=5 HetJobOffset=1 JobName=wrap
+   UserId=bob(1001) GroupId=bob(1001) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   Partition=gpu AllocNode:Sid=slurmhost:156
+   NodeList=g01
+   NumNodes=1 NumCPUs=2 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=g01 CPU_IDs=8-9 Mem=0 GRES=gpu:a100:1(IDX:0)
+
+JobId=7 HetJobId=7 HetJobOffset=0 JobName=wrap
+   UserId=bob(1001) GroupId=bob(1001) MCS_label=N/A
+   JobState=PENDING Reason=PartitionCpuLimit Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=
+   NumNodes=8-8 NumCPUs=64 NumTasks=64 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+
+JobId=8 HetJobId=7 HetJobOffset=1 JobName=wrap
+   UserId=bob(1001) GroupId=bob(1001) MCS_label=N/A
+   JobState=PENDING Reason=Resources Dependency=(null)
+   Partition=debug AllocNode:Sid=slurmhost:156
+   NodeList=
+   NumNodes=1-1 NumCPUs=1 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+
+JobId=9 JobName=wrap
+   UserId=bob(1001) GroupId=bob(1001) MCS_label=N/A
+   JobState=PENDING Reason=PartitionCpuLimit Dependency=(null)
+   Partition=batch,debug,long-name.with-dots AllocNode:Sid=slurmhost:156
+   NodeList=
+   NumNodes=3-3 NumCPUs=24 NumTasks=24 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+
+JobId=10 JobName=wrap
+   UserId=user.with.dots(1002) GroupId=user.with.dots(1002) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   Partition=gpu AllocNode:Sid=slurmhost:156
+   NodeList=g01
+   NumNodes=1 NumCPUs=2 NumTasks=2 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=g01 CPU_IDs=10-11 Mem=0 GRES=gpu:a100:2(IDX:1-2)
+
+JobId=11 JobName=wrap
+   UserId=user.with.dots(1002) GroupId=user.with.dots(1002) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   Partition=gpu AllocNode:Sid=slurmhost:156
+   NodeList=g01
+   NumNodes=1 NumCPUs=2 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=g01 CPU_IDs=12-13 Mem=0 GRES=gpu:a100:1(IDX:3)
+
+JobId=12 JobName=wrap
+   UserId=user.with.dots(1002) GroupId=user.with.dots(1002) MCS_label=N/A
+   JobState=PENDING Reason=Resources Dependency=(null)
+   Partition=gpu AllocNode:Sid=slurmhost:156
+   NodeList=
+   NumNodes=1-1 NumCPUs=1 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+
+JobId=13 JobName=wrap
+   UserId=bob(1001) GroupId=bob(1001) MCS_label=N/A
+   JobState=PENDING Reason=JobHeldUser Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=
+   NumNodes=1-1 NumCPUs=1 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+
+JobId=14 JobName=wrap
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=PENDING Reason=Priority Dependency=(null)
+   Partition=debug AllocNode:Sid=slurmhost:156
+   NodeList=
+   NumNodes=1-1 NumCPUs=1 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+
+JobId=15 JobName=wrap
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=PENDING Reason=Dependency Dependency=afterok:14(unfulfilled)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=
+   NumNodes=1-1 NumCPUs=1 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+
+JobId=16 JobName=wrap
+   UserId=bob(1001) GroupId=bob(1001) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=n04
+   NumNodes=1 NumCPUs=2 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=n04 CPU_IDs=4-5 Mem=0 GRES=
+
+JobId=17 JobName=wrap
+   UserId=bob(1001) GroupId=bob(1001) MCS_label=N/A
+   JobState=PENDING Reason=Priority Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=
+   NumNodes=1-1 NumCPUs=1 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+
+JobId=19 ArrayJobId=1 ArrayTaskId=2 ArrayTaskThrottle=4 JobName=wrap
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=n01
+   NumNodes=1 NumCPUs=2 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=n01 CPU_IDs=2-3 Mem=0 GRES=
+
+JobId=20 ArrayJobId=1 ArrayTaskId=3 ArrayTaskThrottle=4 JobName=wrap
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=n01
+   NumNodes=1 NumCPUs=2 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=n01 CPU_IDs=4-5 Mem=0 GRES=
+
+JobId=21 ArrayJobId=1 ArrayTaskId=4 ArrayTaskThrottle=4 JobName=wrap
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=n01
+   NumNodes=1 NumCPUs=2 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=n01 CPU_IDs=6-7 Mem=0 GRES=
+
+JobId=1 ArrayJobId=1 ArrayTaskId=5-20%4 ArrayTaskThrottle=4 JobName=wrap
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=PENDING Reason=JobArrayTaskLimit Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=
+   NumNodes=1-1 NumCPUs=1 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+
+JobId=23 ArrayJobId=2 ArrayTaskId=10 JobName=wrap
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=n02
+   NumNodes=1 NumCPUs=2 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=n02 CPU_IDs=2-3 Mem=0 GRES=
+
+JobId=24 ArrayJobId=2 ArrayTaskId=20 JobName=wrap
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=n02
+   NumNodes=1 NumCPUs=2 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=n02 CPU_IDs=4-5 Mem=0 GRES=
+
+JobId=2 ArrayJobId=2 ArrayTaskId=30 JobName=wrap
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=n02
+   NumNodes=1 NumCPUs=2 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=n02 CPU_IDs=6-7 Mem=0 GRES=
+
+JobId=25 JobName=wrap
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=PENDING Reason=Priority Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=
+   NumNodes=2-2 NumCPUs=4 NumTasks=4 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+
+JobId=26 JobName=wrap
+   UserId=bob(1001) GroupId=bob(1001) MCS_label=N/A
+   JobState=PENDING Reason=Priority Dependency=(null)
+   Partition=debug AllocNode:Sid=slurmhost:156
+   NodeList=
+   NumNodes=1-1 NumCPUs=1 NumTasks=16 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+
+JobId=27 JobName=a|b c=d
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=RUNNING Reason=None Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=n04
+   NumNodes=1 NumCPUs=2 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=n04 CPU_IDs=2-3 Mem=0 GRES=
+
+JobId=28 JobName=wrap
+   UserId=bob(1001) GroupId=bob(1001) MCS_label=N/A
+   JobState=SUSPENDED Reason=None Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:156
+   NodeList=n04
+   NumNodes=1 NumCPUs=2 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*
+     Nodes=n04 CPU_IDs=4-5 Mem=0 GRES=
+
+JobId=29 ArrayJobId=29 ArrayTaskId=0-30:3 JobName=wrap
+   UserId=alice(1000) GroupId=alice(1000) MCS_label=N/A
+   JobState=PENDING Reason=JobHeldUser Dependency=(null)
+   Partition=batch AllocNode:Sid=slurmhost:851
+   NodeList=
+   NumNodes=1-1 NumCPUs=1 NumTasks=1 CPUs/Task=1 ReqB:S:C:T=0:0:*:*

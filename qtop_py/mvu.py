@@ -122,6 +122,33 @@ def MVU_colorize(
         return text
 
 
+class QueueColors(Mapping[str, str]):
+    """Queue name to colour: qtopconf queue_color_mappings first, then colormap's built-in queue_to_color.
+
+    A mapping rule is a regular expression that must match the whole queue name (gpu.* covers gpu
+    and gpu-low); the last matching rule wins, as for user_color_mappings. Built-in names match
+    exactly. Each name is resolved once, on first lookup; get() returns its default for a queue no
+    rule or built-in name colours.
+    """
+
+    def __init__(self, rules: Iterable[Mapping[str, str]], defaults: Mapping[str, str]) -> None:
+        self._rules = [(re.compile(pattern), color) for rule in rules for pattern, color in rule.items()][::-1]
+        self._defaults = defaults
+        self._resolved: Dict[str, str] = {}
+
+    def __getitem__(self, name: str) -> str:
+        if name not in self._resolved:
+            color = next((color for rx, color in self._rules if isinstance(name, str) and rx.fullmatch(name)), None)
+            self._resolved[name] = self._defaults[name] if color is None else color  # KeyError: an uncoloured queue
+        return self._resolved[name]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(dict(self._defaults, **self._resolved))
+
+    def __len__(self) -> int:
+        return len(dict(self._defaults, **self._resolved))
+
+
 class MVU_Model(object):
     """Everything one qtop frame needs: configuration, options, viewport, scheduler backend, snapshot and colour maps."""
 
@@ -143,7 +170,7 @@ class MVU_Model(object):
         self.display_overrides = {} if display_overrides is None else display_overrides
         self.snapshot, self.user_to_color = snapshot, {} if user_to_color is None else user_to_color
         self.nodestate_to_color = {} if nodestate_to_color is None else nodestate_to_color
-        self.queue_to_color = queue_to_color
+        self.queue_to_color = QueueColors((config or {}).get("queue_color_mappings") or [], queue_to_color)
         self.package_path, self.help_file = package_path, help_file
         self.transposed_sections: List[str] = []
         self.user_details: Dict[str, Any] = {}

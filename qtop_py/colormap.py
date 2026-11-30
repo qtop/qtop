@@ -455,6 +455,13 @@ queue_to_color = OrderedDict(
         ("grid4000M", "Yellow"),
         ("transfer", "Yellow"),
         ("urgent", "Red"),
+        # Common queue names, one hue per kind of work; a -low (best-effort) queue keeps its hue, not bold.
+        ("interactive", "Cyan_L"),
+        ("debug", "Purple"),
+        ("gpu", "Green_L"),
+        ("gpu-low", "Green"),
+        ("batch", "Blue_L"),
+        ("batch-low", "Blue"),
     ]
 )
 

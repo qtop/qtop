@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from qtop_py import core_safety as safety
 from qtop_py.core_api import SchedulerInputError, open_input
 from qtop_py.core_warnings import first_time
-from qtop_py.plugins.slurm import SlurmBatchSystem, SlurmStatExtractor, slurm_accounting_state
+from qtop_py.plugins.slurm import SlurmBatchSystem, SlurmStatExtractor, slurm_accounting_state, slurm_json_node_state
 from qtop_py.schedulers.gpu import parse_accelerator_gres
 
 if TYPE_CHECKING:
@@ -310,11 +310,7 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
             if not isinstance(partitions, list) or any(not isinstance(partition, str) or not partition for partition in partitions):
                 raise SchedulerInputError("invalid Slurm node partitions")
             state = flags(row["state"])
-            marker = (
-                "d"
-                if any(flag in state.upper() for flag in ("DOWN", "DRAIN", "FAIL", "NO_RESPOND", "NOT_RESPOND", "INVALID_REG", "POWERED_DOWN"))
-                else SlurmStatExtractor._map_node_state(state.split("+")[0])
-            )
+            marker = slurm_json_node_state(state)
             self._gpu_inventory[name] = {}
             for source, target in (("gres", "gpu_configured"), ("gres_used", "gpu_used")):
                 gres = row.get(source)
@@ -348,8 +344,9 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
             job_id = "%s_%s" % (array, task)
         elif array and row.get("array_task_string"):
             task_ids = SlurmStatExtractor.expand_job_id("%s_[%s]" % (array, row["array_task_string"]))
-        elif array:
+        elif array and "PENDING" in flags(row["job_state"]).split("+"):
             raise SchedulerInputError("missing Slurm array task identity")
+        # else: an array cancelled or finished before any task split off; Slurm keeps its record, squeue lists it plainly
         if het:
             if array:
                 raise SchedulerInputError("conflicting array and heterogeneous identity")
@@ -429,6 +426,7 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
         allocations = self._layout.allocations(resources)
         if not isinstance(allocations, list):
             raise SchedulerInputError("missing Slurm per-node allocation list")
+        requested_cpus = job["CPUs"]  # the job's top-level cpus, as squeue's NumCPUs shows them
         total = self._layout.total_cpus(resources)
         if total:
             job["CPUs"] = total
@@ -448,7 +446,13 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
                 raise SchedulerInputError("Slurm per-node allocation exceeds capacity")
             details[host] = (cpus, count, bool(cpus) and count == len(cpus))
         self._layout.fit_to_job(details, job["CPUs"])
-        if set(details) != set(hosts) or sum(detail[1] for detail in details.values()) != job["CPUs"]:
+        counted = sum(detail[1] for detail in details.values())
+        if job["CPUs"] < counted == requested_cpus:
+            # job_resources.cpus counts the CPUs asked for; on SMT nodes under CR_Core Slurm allocates whole
+            # cores, so the nodes (and the job's top-level cpus) hold more: Slurm 26.11 reports 1 against 2.
+            # Only that direction: a total above what the nodes hold stays an error.
+            job["CPUs"] = counted
+        if set(details) != set(hosts) or counted != job["CPUs"]:
             raise SchedulerInputError("Slurm per-node CPU allocation totals disagree")
         self._allocations[job["JobId"]] = details
 
@@ -493,17 +497,20 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
                     continue
                 count = estimates[host].get(job["JobId"], 0) if job["CPUs"] else 0
                 cpus, count, exact = details[host] if details else ([], count, False)
-                assignments.append((cpus, count, exact, host, job["JobId"]))
-        # Unknown placement must never consume a CPU reported exactly for another job.
-        for cpus, count, exact, host, job_id in sorted(assignments, key=lambda item: not item[2]):
+                assignments.append((job["S"] == "S", not exact, cpus, count, host, job["JobId"]))
+        # Unknown placement must never consume a CPU reported exactly for another job; among exact ones, running
+        # jobs come first, since Slurm lends a suspended job's CPUs to others (sinfo does not count them as allocated).
+        for suspended, estimated, cpus, count, host, job_id in sorted(assignments, key=lambda item: (item[1], item[0])):
             node = worker_nodes[host]
             mapping = node["core_job_map"]
-            if not exact:
+            if estimated:
                 cpus = [cpu for cpu in (cpus or range(int(node["np"]))) if cpu not in mapping][:count]
             if len(cpus) != count or any(cpu in mapping for cpu in cpus):
+                if suspended:
+                    continue  # its CPUs run another job now: it stays a job, off this node's core map
                 raise SchedulerInputError("Slurm CPU allocations overlap or exceed representable capacity")
             mapping.update((cpu, job_id) for cpu in cpus)
-            node["cpu_allocation_source"] = "estimated" if not exact or node["cpu_allocation_source"] == "estimated" else "scheduler"
+            node["cpu_allocation_source"] = "estimated" if estimated or node["cpu_allocation_source"] == "estimated" else "scheduler"
 
     def _apply_gpu_allocations(self, worker_nodes: Dict[str, Dict[str, Any]], job_hosts: Any = None) -> None:
         for host, node in worker_nodes.items():

@@ -1,0 +1,15 @@
+{
+  "args": [
+    "-F"
+  ],
+  "markers": [
+    "Summary : Total:6 Up:4 Free:0 Nodes",
+    "52=14+37+1 jobs",
+    "28/52 cpus",
+    "gpu: 3 + 1",
+    "g01|1222|________112222__|b|g",
+    "n04|####|110011__########|b|bl|",
+    "omits 2 shared/excess CPU assignments",
+    "scheduler CPU IDs"
+  ]
+}

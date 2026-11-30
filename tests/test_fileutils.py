@@ -214,3 +214,27 @@ def test_a_capture_that_cannot_open_leaves_no_part_file(monkeypatch, tmp_path):
     with pytest.raises(OSError, match="disk full"):
         fileutils.init_sample_file(SimpleNamespace(SAMPLE=1), str(tmp_path), "sample.tar", {}, "qtopconf.yaml", str(tmp_path))
     assert list(tmp_path.iterdir()) == []
+
+
+def test_capture_interrupted_inside_a_member_is_never_finalized(tmp_path):
+    """SIGINT/SIGTERM mid-member (watch -L, qtop/qtop#626 CI) must not rename a truncated archive into place."""
+
+    class Interrupting(io.BytesIO):
+        def read(self, *args):  # the member header is already written when its data is read
+            raise KeyboardInterrupt
+
+    archive = fileutils.init_sample_file(SimpleNamespace(SAMPLE=1), str(tmp_path), "sample.tar", {}, "qtopconf.yaml", str(tmp_path))
+    member = fileutils.tarfile.TarInfo("frame.out")
+    member.size = 4096
+    with pytest.raises(KeyboardInterrupt):
+        archive.addfile(member, Interrupting(b"x" * 4096))
+    archive.close()  # the cleanup that runs during shutdown
+    archive.close()
+    assert not (tmp_path / "sample.tar").exists()
+    assert [path.name.startswith(".sample.tar.") for path in tmp_path.glob("*.part")] == [True]
+
+    complete = fileutils.init_sample_file(SimpleNamespace(SAMPLE=1), str(tmp_path), "sample.tar", {}, "qtopconf.yaml", str(tmp_path))
+    complete.addfile(member, io.BytesIO(b"x" * 4096))
+    complete.close()
+    with fileutils.tarfile.open(str(tmp_path / "sample.tar")) as saved:
+        assert saved.extractfile("frame.out").read() == b"x" * 4096
