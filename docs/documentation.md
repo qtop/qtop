@@ -1007,6 +1007,11 @@ Python regular-expression module ``re`` is used for parsing. Order here
 matters, so the expressions on the top of the list get overwritten by
 expressions on the bottom.
 
+A queue pattern must match the whole queue name: `gpu.*` colours `gpu` and
+`gpu-low`, but not `my-gpu`. Queues no pattern matches keep the colours of the
+`queue_to_color` table in `colormap.py`, matched by exact name; others stay
+uncoloured. An invalid queue pattern is reported as a configuration error.
+
 Colors with backgrounds can also be used: for all the color combinations
 available, check ``color_to_code`` dictionary in ``colormap.py``.
 
