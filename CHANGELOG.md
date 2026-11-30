@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261130
+
+- Release: update version metadata to 0.9.20261130
+
 ## 0.9.20261129
 
 - Bugfix: live scheduler output qtop cannot parse ends in one qtop: error line, not a traceback
