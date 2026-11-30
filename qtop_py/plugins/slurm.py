@@ -788,7 +788,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         total_running_jobs = 0
         total_queued_jobs = 0
 
-        for node in self._get_nodes():
+        for node in self._node_rows_in_order():
             queue = queue_counts.setdefault(node["qname"], {"run": 0, "queued": 0, "lm": "--", "state": "?"})
             state = node.get("partition_state", "?")
             if queue["state"] == "?" or self.PARTITION_STATE_PRIORITY.get(state, -1) > self.PARTITION_STATE_PRIORITY.get(queue["state"], -1):
@@ -826,7 +826,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         """Return the nodes from sinfo, merged across partitions, with their jobs, CPUs and GPUs."""
         worker_nodes_by_name: Dict[str, Dict[str, Any]] = OrderedDict()
 
-        for node in self._get_nodes():
+        for node in self._node_rows_in_order():
             raw_name = node["raw_domainname"]
             worker_node = worker_nodes_by_name.setdefault(
                 raw_name,
@@ -1152,6 +1152,19 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
             jobs.append(job)
             listed.add(job_id)
         return jobs
+
+    def _node_rows_in_order(self) -> List[Dict[str, Any]]:
+        """Return the node rows with each node's partitions in name order, nodes as listed.
+
+        sinfo -N lists a node's partitions in no stable order (batch before debug in one call, after it in
+        the next), so the Queueing line and node queue columns would change between refreshes and differ
+        from -b slurm_json.
+        """
+        rows = self._get_nodes()
+        first: Dict[str, int] = {}
+        for index, row in enumerate(rows):
+            first.setdefault(row["domainname"], index)
+        return sorted(rows, key=lambda row: (first[row["domainname"]], row["qname"]))
 
     def _get_nodes(self) -> List[Dict[str, Any]]:
         if not hasattr(self, "_nodes"):

@@ -128,3 +128,12 @@ def test_pending_partition_memberships_do_not_inflate_global_totals(trace, jobs)
     masked, mappings = anonymize_state(state)
     assert masked["jobs"][0]["slurm_partitions"] == [mappings["queue"][name] for name in ("batch", "gpu")]
     assert cluster_state_totals(masked) == cluster_state_totals(state)
+
+
+@pytest.mark.parametrize("rows", [("batch*", "debug"), ("debug", "batch*")], ids=["batch-first", "debug-first"])
+def test_partition_order_does_not_follow_sinfo_row_order(trace, rows):
+    ## sinfo -N lists a node's partitions in no stable order; qtop's Queueing line and node queues must not flip
+    slurm = trace("1|alice|PD|debug|1||cpu=1|N/A|N/A|1|N/A\n", "".join("node1|%s|idle|8\n" % row for row in rows) + "node2|gpu|idle|8\n")
+    state = slurm.get_cluster_state(slurm.options)
+    assert [queue["name"] for queue in state["queues"]] == ["batch", "debug", "gpu"]
+    assert state["nodes"][0]["qname"] == ["batch", "debug"]

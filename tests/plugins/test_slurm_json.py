@@ -58,7 +58,7 @@ def test_versions_preserve_inventory_identities_allocations_and_gpu(json_files, 
     assert len(nodes) == 3 and nodes["node03"]["state"] == "d"
     assert nodes["node03"]["qname"] == []
     assert nodes["node01"]["np"] == "8"
-    assert nodes["node01"]["qname"] == ["debug", "batch"]
+    assert nodes["node01"]["qname"] == ["batch", "debug"]  # a node's partitions in name order, as -b slurm
     assert nodes["node01"]["core_job_map"] == {4: "80+1", 5: "80+1", 0: "80+0", 1: "80+0"}
     assert nodes["node02"]["core_job_map"] == {index: "80+1" for index in range(4)}
     assert nodes["node01"]["cpu_allocation_source"] == nodes["node02"]["cpu_allocation_source"] == "scheduler"

@@ -9,6 +9,7 @@ Notable changes by version, newest first. See the
 - Bugfix: -b slurm names heterogeneous squeue rows H+O from scontrol, so none counts twice
 - Bugfix: -b slurm_json reads Slurm 26.11 whole-core SMT allocations (job_resources.cpus < cores)
 - Bugfix: -b slurm_json reads an array cancelled before any task split off, as its plain job ID
+- Bugfix: Slurm partitions keep one order across refreshes and backends; sinfo -N's order varies
 - Bugfix: a running Slurm job may take a suspended job's CPUs, as Slurm lends them; not an overlap
 - Bugfix: -b slurm shows a not-responding node (sinfo's * suffix) as down, as -b slurm_json does
 - Bugfix: qtop_py.testing's contract checks raise AssertionError, so they still run under python -O
