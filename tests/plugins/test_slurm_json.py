@@ -319,7 +319,7 @@ def test_squeue_override_keeps_a_configured_parser_version():
 def test_nonresponding_nodes_are_not_displayed_as_healthy(json_files):
     mutate(json_files, "nodes", lambda data: data["nodes"][2].__setitem__("state", ["IDLE", "NOT_RESPONDING"]))
     system = backend(json_files)
-    assert system.get_cluster_state(system.options)["nodes"][2]["state"] == "d"
+    assert system.get_cluster_state(system.options)["nodes"][2]["state"] == "?"  # cannot vouch for it; never counted up
 
 
 def test_exact_cpu_assignments_take_priority_over_estimates(json_files):
@@ -521,7 +521,7 @@ def test_slurm_26_11_running_job_takes_the_cpus_of_a_suspended_one(tmp_path):
     assert jobs["28"]["state"] == "S" and jobs["16"]["state"] == "R"
     nodes = {node["domainname"]: node for node in state["nodes"]}
     assert nodes["n04"]["core_job_map"] == {0: "5+0", 1: "5+0", 2: "27", 3: "27", 4: "16", 5: "16"}
-    assert nodes["x01"]["state"] == "d"
+    assert nodes["x01"]["state"] == "?"
 
 
 def test_running_jobs_sharing_cpus_are_still_rejected(tmp_path):

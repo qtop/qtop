@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from qtop_py import core_safety as safety
 from qtop_py.core_api import SchedulerInputError, open_input
 from qtop_py.core_warnings import first_time
-from qtop_py.plugins.slurm import SlurmBatchSystem, SlurmStatExtractor, slurm_accounting_state
+from qtop_py.plugins.slurm import SlurmBatchSystem, SlurmStatExtractor, slurm_accounting_state, slurm_json_node_state
 from qtop_py.schedulers.gpu import parse_accelerator_gres
 
 if TYPE_CHECKING:
@@ -310,11 +310,7 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
             if not isinstance(partitions, list) or any(not isinstance(partition, str) or not partition for partition in partitions):
                 raise SchedulerInputError("invalid Slurm node partitions")
             state = flags(row["state"])
-            marker = (
-                "d"
-                if any(flag in state.upper() for flag in ("DOWN", "DRAIN", "FAIL", "NO_RESPOND", "NOT_RESPOND", "INVALID_REG", "POWERED_DOWN"))
-                else SlurmStatExtractor._map_node_state(state.split("+")[0])
-            )
+            marker = slurm_json_node_state(state)
             self._gpu_inventory[name] = {}
             for source, target in (("gres", "gpu_configured"), ("gres_used", "gpu_used")):
                 gres = row.get(source)

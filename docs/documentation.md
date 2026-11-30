@@ -713,10 +713,26 @@ marker. If rows disagree, blocking states take precedence over `up` or unknown.
 The raw partition state is exported in each queue's `state` field and survives
 capture/replay, including anonymized snapshots.
 
-Slurm nodes also retain their original compact state in `slurm_node_state`,
-including suffix flags. The node-state matrix shows the final suffix character
-when present (for example `idle*` shows `*`, `idle~` shows `~`, and `idle#`
-shows `#`). Unflagged nodes keep the existing normalized state symbol.
+Slurm nodes also retain their original state in `slurm_node_state`: the compact
+form with its suffix flag (`idle~`) from `sinfo`, the flag list (`IDLE+POWERED_DOWN`)
+from JSON. A node with a flag shows the flag's mark in the node-state matrix
+instead of its state letter, the same in both backends, and an `INFO: Node flags:`
+line under the matrix names each mark on screen with its nodes:
+
+| Slurm flag (`sinfo` / JSON) | Mark | Meaning |
+|---|---|---|
+| `*` / `NOT_RESPONDING` | `?` | not responding; the node's state is `?` |
+| `^` / `REBOOT_ISSUED`, `@` / `REBOOT_REQUESTED` | `^`, `@` | reboot issued, pending |
+| `$` / `MAINTENANCE` | `$` | maintenance reservation |
+| `#` / `POWERING_UP`, `%` / `POWERING_DOWN` | `#`, `%` | powering up, down |
+| `~` / `POWERED_DOWN`, `!` / `POWER_DOWN` | `~`, `!` | powered off, power down pending |
+| `-` / `PLANNED` | `p` | planned by backfill for a higher-priority job |
+| `?` / `DEGRADED` (Slurm 26.11) | `g` | some resources drained; the rest still schedulable |
+| `+` / `COMPLETING` | `+` | jobs completing |
+
+Two flags are remapped so no mark collides with qtop's own: `-` is qtop's free and
+`?` its "cannot vouch for this node". A node in state `?` (not responding, or a state
+qtop does not know) is never counted in `Up:`, in any backend.
 The normalized `state` remains available for accounting and filtering; the raw
 Slurm state survives JSON export and capture/replay, including anonymization.
 

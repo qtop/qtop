@@ -133,9 +133,10 @@ def test_expand_nodelist(nodelist, expected):
     "raw_state, mapped",
     (
         ("idle", "-"),
-        ("alloc*", "d"),  # * = not responding: down, as -b slurm_json maps NOT_RESPONDING
-        ("unk*", "d"),
-        ("idle*", "d"),
+        ("alloc*", "?"),  # * = not responding: ?, as -b slurm_json maps NOT_RESPONDING
+        ("unk*", "?"),
+        ("idle*", "?"),
+        ("idle?", "-"),  # Slurm 26.11 ? = degraded, still schedulable
         ("unk", "?"),
         ("mix+", "b"),
         ("drain", "d"),
@@ -160,7 +161,7 @@ def test_map_all_documented_slurm_job_states(long_state, compact_state):
         ("allocated", "b"),
         ("blocked", "d"),
         ("completing", "c"),
-        ("down*", "d"),
+        ("down*", "?"),
         ("drained", "d"),
         ("draining@", "d"),
         ("fail", "d"),
@@ -651,11 +652,11 @@ def test_partition_availability_keeps_blocking_states_across_node_rows(tmp_path,
 
 @pytest.mark.parametrize(
     "suffix, mapped",
-    [("+#~$@%!^-" * 2000, "-"), ("*+#~$@%!^-" * 2000, "d"), ("*" * 20000, "d")],
+    [("+#~$@%!^-" * 2000, "-"), ("*+#~$@%!^-" * 2000, "?"), ("*" * 20000, "?")],
     ids=["mixed-flags", "mixed-flags-not-responding", "repeated-not-responding"],
 )
 def test_long_node_state_flags_keep_the_base_state(suffix, mapped):
-    ## any * (not responding) makes the node down; other flags keep the base state
+    ## any * (not responding) makes the node ?; other flags keep the base state
     assert SlurmStatExtractor._map_node_state("IDLE" + suffix) == mapped
     assert SlurmStatExtractor._map_node_state(suffix + "idle") == "?"
 
@@ -755,4 +756,4 @@ def test_slurm_26_11_running_job_takes_the_cpus_of_a_suspended_one():
     n04 = next(node for node in state["nodes"] if node["domainname"] == "n04")
     assert n04["cpu_allocation_source"] == "scheduler"
     assert {int(core): job for core, job in n04["core_job_map"].items()} == {0: "5+0", 1: "5+0", 2: "27", 3: "27", 4: "16", 5: "16"}
-    assert next(node for node in state["nodes"] if node["domainname"] == "x01")["state"] == "d"  # unk*: not responding
+    assert next(node for node in state["nodes"] if node["domainname"] == "x01")["state"] == "?"  # unk*: not responding

@@ -752,7 +752,7 @@ class Cluster(object):
 
             self.total_cores += int(node.get("np"))  # for stats only
             max_np = max(max_np, int(node["np"]))
-            self.offdown_nodes += 1 if "".join(([n.str for n in node["state"]])) in "do" else 0
+            self.offdown_nodes += 1 if "".join(([n.str for n in node["state"]])) in "do?" else 0  # ?: unknown, not up
             self.working_cores += len(node.get("core_job_map", dict()))
 
             _cur_node_nr: Union[int, str]
@@ -1005,7 +1005,7 @@ class WNFilter(object):
             nodes = list(keep(nodes, rule, final_pass=True))
             if nodes:
                 self.worker_nodes = list(dict((v["domainname"], v) for v in nodes).values())
-                offdown_nodes = sum([1 if "".join(([n.str for n in node["state"]])) in "do" else 0 for node in self.worker_nodes])
+                offdown_nodes = sum([1 if "".join(([n.str for n in node["state"]])) in "do?" else 0 for node in self.worker_nodes])
                 avail_nodes = self.available_wn = sum([len(node["state"]) for node in self.worker_nodes if str(node["state"][0]) == "-"])
                 working_cores = sum(len(node.get("core_job_map", dict())) for node in self.worker_nodes)
                 total_cores = sum(int(node.get("np")) for node in self.worker_nodes)
