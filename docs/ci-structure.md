@@ -264,6 +264,10 @@ backend, observed frame intervals, peak Linux RSS, output-file high water, and
 capture counts to `artifacts/soak/report.json`, with an ANSI transcript beside it.
 Default budgets are 256 MiB RSS, 1,000 files and 10 seconds between frames.
 Reports and raw captures may contain identities; review before sharing.
+Both nightly workflows also run `make nightly-soak`: 10 minutes on the Slurm
+`basic` fixture with a 1,500-file budget. Watch mode leaves about 2 files per
+frame in `savepath` until `auto_delete_old_output_files_after` (24h) prunes them,
+so a 600-second run peaks near 1,200 files; the report artifact records it.
 
 ```sh
 make soak SOAK_ARGS='--duration 300 --backend slurm --source tests/plugins/slurm_samples/basic'

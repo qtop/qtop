@@ -102,7 +102,7 @@ below include local use in addition to the named automatic callers.
 | authors-lines, authors, version | Local attribution/version; packaging prints version |
 | scorecard-scan | Local and GitHub branch Scorecard job |
 | schema-compat, schema-compat-test, schema-ci | Both schema jobs; structural subsumption and negative contracts |
-| soak | Local real terminal/capture/refresh probe |
+| soak, nightly-soak | Local real terminal/capture/refresh probe; nightly 10-minute fixture soak |
 | ci-matrix-check | Focused pytest invocation for matrix configuration changes |
 
 `all` no longer invokes ci-entrypoints after coverage or rerenders identical
