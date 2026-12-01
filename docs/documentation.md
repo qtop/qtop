@@ -1193,15 +1193,57 @@ qtop_accelerator_allocated
   dcgm-exporter's NVML index when ``gres.conf`` uses ``AutoDetect=nvml``;
   compare one node's ``scontrol show node -d`` with ``nvidia-smi -L`` before
   relying on it.
-- Where the Slurm prolog writes dcgm-exporter's HPC job mapping
-  (``--hpc-job-mapping-dir``), join on ``(Hostname, hpc_job)`` with
-  ``qtop_job_accelerators`` instead; no device index is involved.
+- Where the Slurm prolog writes dcgm-exporter's HPC job mapping, join on
+  ``(Hostname, hpc_job)`` with ``qtop_job_accelerators`` instead. qtop ships
+  that prolog: [contrib/slurm/dcgm-job-map](../contrib/slurm/dcgm-job-map),
+  set up below.
 - ``Hostname`` is the scheduler's node name. If dcgm-exporter reports fully
   qualified names, align them with ``label_replace``.
 - Kubernetes pods (``-b kubernetes``) carry ``namespace`` and ``pod``, which
   dcgm-exporter adds to the GPUs of pods on Kubernetes; the device plugins do
   not report indices, so join ``qtop_job_accelerators`` on
   ``(Hostname, namespace, pod)``.
+
+**Slurm prolog for dcgm-exporter's job mapping.** dcgm-exporter labels each
+GPU's metrics with ``hpc_job`` when ``--hpc-job-mapping-dir`` (environment
+``DCGM_HPC_JOB_MAPPING_DIR``) names a directory holding one file per GPU,
+named by its GPU ID, with one job ID per line.
+[contrib/slurm/dcgm-job-map](../contrib/slurm/dcgm-job-map) maintains it, as
+both the prolog and the epilog:
+
+```sh
+install -m 0755 contrib/slurm/dcgm-job-map /etc/slurm/dcgm-job-map
+# slurm.conf (on every GPU node; reconfigure afterwards):
+#   Prolog=/etc/slurm/dcgm-job-map
+#   Epilog=/etc/slurm/dcgm-job-map
+# dcgm-exporter (a container mounts the same host path):
+dcgm-exporter --hpc-job-mapping-dir /run/dcgm-exporter/job-mapping
+```
+
+- The prolog adds ``SLURM_JOB_ID`` to the file of each GPU in
+  ``SLURM_JOB_GPUS``; the epilog removes the job from every file, so it does
+  not need the GPU list. Shared GPUs (sharding) list several jobs, which
+  dcgm-exporter reports as one series per job.
+- The mode is the first argument, else Slurm's ``SLURM_SCRIPT_CONTEXT``, else
+  ``epilog`` in the file name, so copies in ``prolog.d/`` and ``epilog.d/``
+  work too. ``DCGM_HPC_JOB_MAPPING_DIR`` overrides the default
+  ``/run/dcgm-exporter/job-mapping`` (tmpfs: emptied on reboot).
+- A failing prolog drains the node, so the script logs problems to syslog
+  (tag ``qtop-dcgm-job-map``) and always exits 0. It refuses a directory that
+  is a symbolic link, writable by group or others, or not its own; writes each
+  file under a temporary name and renames it; and serializes concurrent jobs
+  with a lock that it breaks after about 10 seconds.
+- MIG instances (``<gpu>.<instance>`` files) are not written: Slurm does not
+  tell the prolog which GPU instance a job received.
+- ``SLURM_JOB_GPUS`` holds Slurm's GRES indices, the same caveat as the
+  ``gpu`` label above.
+
+Allocated GPUs that have been idle for 30 minutes, by job, without device indices:
+
+```promql
+max by (Hostname, hpc_job) (max_over_time(DCGM_FI_DEV_GPU_UTIL{hpc_job!=""}[30m])) < 5
+  and on (Hostname, hpc_job) qtop_job_accelerators
+```
 
 [docs/grafana/qtop-dcgm.json](grafana/qtop-dcgm.json) is a Grafana dashboard
 with these panels: nodes by tier, CPU and GPU allocation, queue backlog, and
