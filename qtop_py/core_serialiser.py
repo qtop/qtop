@@ -50,6 +50,9 @@ class GenericBatchSystem(object):
     optional_trace_warning = "Optional scheduler details unavailable."
     optional_trace_warnings: Dict[str, str] = {}  # trace key -> its own warning, instead of optional_trace_warning
     is_simulated = False
+    # False keeps scheduler auto from picking this backend because its signature command exists
+    # (kubectl is on many machines that are no cluster's client); -b and configuration still select it.
+    auto_detect = True
     # Each backend declares its own defaults; schedulers.registry reads only what a class declares
     # itself, and the configuration layers override them per key (qtopconf.yaml schedulers: etc.).
     signature_command: Optional[str] = None  # a command whose presence means this scheduler (-b auto)

@@ -117,3 +117,19 @@ def test_the_sample_meets_the_library_contract(tmp_path):
     testing.check_backend(KubernetesBatchSystem)
     state = testing.check_sample(KubernetesBatchSystem, str(SAMPLE), str(tmp_path))
     assert {job["accounting_state"] for job in state["jobs"]} == {"running", "queued"}
+
+
+def test_scheduler_auto_never_picks_kubernetes_for_kubectl_alone(monkeypatch):
+    from qtop_py.core_errors import SchedulerNotSpecified
+    from qtop_py.plugins.slurm import SlurmBatchSystem
+    from qtop_py.schedulers import registry
+
+    config = {"signature_commands": {"slurm": "sinfo", "kubernetes": "kubectl"}, "detection_order": ["kubernetes", "slurm"]}
+    backends = {"slurm": SlurmBatchSystem, "kubernetes": KubernetesBatchSystem}
+    installed = {"kubectl"}
+    monkeypatch.setattr(registry.shutil, "which", lambda command: "/usr/bin/" + command if command in installed else None)
+    with pytest.raises(SchedulerNotSpecified):  # a CI runner or laptop with kubectl and no scheduler
+        registry.auto_get_avail_batch_system(config, backends)
+    installed.add("sinfo")
+    assert registry.auto_get_avail_batch_system(config, backends) == "slurm"
+    assert registry.decide_batch_system("kubernetes", None, "auto", {"slurm": {}, "kubernetes": {}}, backends, config) == "kubernetes"

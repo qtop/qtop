@@ -18,7 +18,7 @@ import logging
 import math
 import re
 from collections import OrderedDict
-from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Tuple, cast
 
 from qtop_py.core_api import GenericBatchSystem, SchedulerInputError, open_input
 from qtop_py.core_safety import MAX_CORES_PER_NODE
@@ -84,7 +84,7 @@ def _resource(kind: str, gpu_type: Optional[str], profile: Optional[str], count:
         record["kind"] = kind
     if job_id is not None:
         record["job_id"] = job_id
-    return record  # type: ignore[return-value]
+    return cast("GPUResource", record)
 
 
 def _containers_request(spec: Mapping[str, Any]) -> Dict[str, Any]:
@@ -115,6 +115,7 @@ class KubernetesBatchSystem(GenericBatchSystem):
     """Kubernetes backend: nodes, pods as jobs, namespaces as users, Kueue LocalQueues as queues."""
 
     signature_command = "kubectl"
+    auto_detect = False  # kubectl on the PATH (CI runners, laptops) does not mean this is the cluster to show
     default_commands = {
         "nodes_json": "%(savepath)s/kubectl_nodes%(pid)s.json, kubectl get nodes -o json --request-timeout=30s",
         "pods_json": (

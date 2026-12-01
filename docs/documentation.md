@@ -2057,8 +2057,10 @@ instance.
 
 `-b kubernetes` reads `kubectl get -o json` output, with the user's own
 kubeconfig, context and RBAC; qtop installs nothing in the cluster.
-Autodetection selects it when `kubectl` is on the `PATH` and no batch
-scheduler's command is, as `detection_order` lists it after them. Each frame
+Autodetection never selects it, since `kubectl` is installed on many machines
+that are no cluster's client (CI runners, laptops); choose it with
+`-b kubernetes`, `QTOP_SCHEDULER=kubernetes` or `scheduler: kubernetes` in
+`qtopconf.yaml`. Each frame
 runs three commands (see `default_commands` in
 [kubernetes.py](../qtop_py/plugins/kubernetes.py)):
 

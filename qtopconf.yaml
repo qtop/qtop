@@ -12,10 +12,10 @@ scheduler: auto
 
 ## With auto, the first backend here whose signature command is on the PATH wins; backends
 ## not listed come after them. Slurm precedes PBS, as Slurm's torque wrappers also install
-## pbsnodes and qstat, and slurm_json, which shares its commands. Kubernetes (kubectl) comes
-## after every batch scheduler, so a login node that also has kubectl stays on its scheduler;
-## Flux is last, as the FluxCD Kubernetes tool is also called flux. A configuration layer
-## replaces the whole list.
+## pbsnodes and qstat, and slurm_json, which shares its commands; Flux is last, as the FluxCD
+## Kubernetes tool is also called flux. A configuration layer replaces the whole list.
+## Kubernetes is never auto-detected (kubectl is on many machines); select it with -b kubernetes,
+## QTOP_SCHEDULER=kubernetes or scheduler: kubernetes.
 detection_order:
  - slurm
  - slurm_json
@@ -24,7 +24,6 @@ detection_order:
  - sge
  - lsf
  - htcondor
- - kubernetes
  - flux
 
 ## GPUs/TPUs/NPUs are matrix cells with user IDs, as cores are. For job IDs too, add lines
