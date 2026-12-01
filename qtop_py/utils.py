@@ -17,6 +17,7 @@ from argparse import ArgumentParser, Namespace
 from typing import Any, Callable, Dict, Iterator, List, Optional
 
 from qtop_py import fileutils
+from qtop_py.colormap import nodestate_backgrounds_default
 from qtop_py.constants import QTOP_LOGFILE
 from qtop_py.core_safety import SafeLogFormatter, visible_text
 
@@ -132,6 +133,16 @@ def parse_qtop_cmdline_args() -> Namespace:
     parser.add_argument("-C", "--classic", action="store_true", dest="CLASSIC", default=False, help="tries to mimic legacy qtop display as much as possible")
     parser.add_argument("-d", "--debug", action="store_true", dest="DEBUG", default=False, help="print debug messages and operational-error tracebacks to stderr and the log file.")
     parser.add_argument("-E", "--export", action="store_true", dest="EXPORT", default=False, help="export cluster data to json")
+    parser.add_argument(
+        "--metrics-out",
+        dest="METRICS_OUT",
+        type=os.path.abspath,
+        default=None,
+        metavar="FILE",
+        help="after each poll, write Prometheus metrics to FILE atomically, e.g. into node_exporter's textfile collector "
+        "directory (labels follow dcgm-exporter: Hostname, gpu, hpc_job); qtop opens no port",
+    )
+    parser.add_argument("--metrics-users", action="store_true", dest="METRICS_USERS", default=False, help="add user names to --metrics-out (left out by default)")
     parser.add_argument("--queue-nodes", action="store_true", dest="SHOW_QUEUE_NODES", help="Show experimental queue idle/total node counts (requires -e)")
     parser.add_argument(
         "-e",
@@ -224,6 +235,18 @@ def parse_qtop_cmdline_args() -> Namespace:
         dest="STRICTCHECK",
         action="store_true",
         help="Do a check on the quality of the scheduler output by comparing the reported total running jobs against the actual ones found/displayed in qtop",
+    )
+    parser.add_argument(
+        "--state-bg",
+        dest="STATE_BG",
+        nargs="?",
+        const="availability",
+        default=None,
+        choices=tuple(nodestate_backgrounds_default),
+        metavar="SCHEME",
+        help="Colour the background of each node state by its tier. SCHEME availability (the default): green free, "
+        "orange partly used, red full, blue reserved, gray unavailable (down, offline, unknown, maintenance, rebooting, "
+        "powered off). SCHEME health: green free, cyan partly used, blue full, magenta reserved, red unavailable",
     )
     parser.add_argument("-T", "--Transpose", dest="TRANSPOSE", action="store_true", default=False, help="Rotate matrices' positioning by 90 degrees")
     parser.add_argument(

@@ -229,6 +229,41 @@ for example:
 
 The symbol "**-**" is used when the node is free.
 
+#### Node state backgrounds
+
+``--state-bg [SCHEME]`` colours the background of each node state cell by the
+node's tier, in every backend. Two schemes colour the same five tiers:
+``availability`` (the default) reads as a traffic light of the room left for
+work, so a full node is red; ``health`` keeps red for nodes that are down, and
+shows busy-full nodes blue.
+
+| Tier | Node | `availability` | `health` |
+|---|---|---|---|
+| `free` | no core in use | green | green |
+| `partial` | some cores in use, some free | orange | cyan |
+| `full` | every core in use (or state `j` when the backend reports no cores) | red | blue |
+| `reserved` | state `r`, or Slurm's PLANNED flag (`p`) | blue | magenta |
+| `unavailable` | down, offline or unknown (`d`, `o`, `?`; SGE `u`, `E`, `s`, `S`, `D`, `C`), or a Slurm flag that takes it out of service: not responding, reboot, maintenance, powering up or down, powered off | gray | red |
+
+```sh
+qtop --state-bg            # availability
+qtop --state-bg health
+```
+
+Degraded (`g`) and completing (`+`) Slurm nodes keep the tier of their cores.
+Accelerators do not count: a node with idle cores and busy GPUs is `partial`.
+The default `availability` orange is a 256-colour code; on a 16-colour terminal
+set `partial: BlackOnOrange`, which shows yellow. Each tier's colour can be
+changed per scheme in ``qtopconf.yaml``; unset tiers keep the defaults:
+
+```yaml
+nodestate_backgrounds:
+  availability:
+    partial: BlackOnOrange
+  health:
+    unavailable: Red_LOnGrayBG
+```
+
 Queue names
 
 ![Queue name](images/queue_name.png)
@@ -1104,6 +1139,153 @@ Excerpt from the basic synthetic Slurm export (first record of each array):
 }
 ```
 
+### Prometheus metrics
+
+``--metrics-out FILE`` writes the cluster state in the Prometheus text format
+after each poll. qtop opens no port and runs no daemon: the file is written
+under a temporary name and renamed into place (mode 0644), and an existing
+exporter serves it. The usual reader is node_exporter's
+[textfile collector](https://github.com/prometheus/node_exporter#textfile-collector):
+
+```sh
+# a systemd timer or cron job, once a minute, as an unprivileged user that can run the scheduler commands
+qtop -b slurm -O --metrics-out /var/lib/node_exporter/textfile_collector/qtop.prom
+```
+
+For a Pushgateway, push the same file:
+``curl --data-binary @qtop.prom http://pushgateway:9091/metrics/job/qtop``.
+An ``-E`` export converts offline, which is also how to test a dashboard
+against a support snapshot or a replayed trace:
+
+```sh
+python3 -m qtop_py.metrics qtop_json_20261201T120000_x1y2.json -b slurm
+```
+
+| Metric | Labels | Value |
+| --- | --- | --- |
+| ``qtop_info`` | ``scheduler``, ``version`` | 1 |
+| ``qtop_last_collection_timestamp_seconds`` | | Unix time of the poll |
+| ``qtop_nodes`` | ``tier`` | nodes per [``--state-bg``](#node-state-backgrounds) tier: free, partial, full, reserved, unavailable |
+| ``qtop_node_tier`` | ``Hostname``, ``tier``, ``state`` | 1 |
+| ``qtop_node_cpus``, ``qtop_node_cpus_allocated`` | ``Hostname`` | cores |
+| ``qtop_node_accelerators``, ``qtop_node_accelerators_allocated`` | ``Hostname``, ``kind``, ``type``, ``mig_profile`` | devices configured, and in use |
+| ``qtop_job_accelerators`` | ``Hostname``, ``hpc_job``, ``namespace``, ``pod``, ``user``, ``kind``, ``type``, ``mig_profile`` | devices bound to the job on the node |
+| ``qtop_accelerator_allocated`` | ``Hostname``, ``gpu``, ``hpc_job``, ``namespace``, ``pod``, ``user``, ``kind`` | 1 per whole device index bound to a job |
+| ``qtop_queue_jobs`` | ``queue``, ``state`` (running, queued) | jobs |
+| ``qtop_user_jobs`` | ``user``, ``state`` | jobs; only with ``--metrics-users`` |
+
+User names are left out unless ``--metrics-users`` is given; job IDs appear
+only on accelerator series. With ``-A`` every name is masked first. Empty
+labels are omitted, as Prometheus treats them as absent.
+
+**GPU telemetry.** The label names are those of NVIDIA
+[dcgm-exporter](https://github.com/NVIDIA/dcgm-exporter), so scheduler
+allocations join device telemetry without relabelling. Allocated GPUs that
+have been idle for 30 minutes, by job:
+
+```promql
+qtop_accelerator_allocated
+  * on (Hostname, gpu) group_left ()
+    (max_over_time(DCGM_FI_DEV_GPU_UTIL[30m]) < 5)
+```
+
+- ``gpu`` is the scheduler's device index (Slurm's GRES ``IDX``). It matches
+  dcgm-exporter's NVML index when ``gres.conf`` uses ``AutoDetect=nvml``;
+  compare one node's ``scontrol show node -d`` with ``nvidia-smi -L`` before
+  relying on it.
+- Where the Slurm prolog writes dcgm-exporter's HPC job mapping, join on
+  ``(Hostname, hpc_job)`` with ``qtop_job_accelerators`` instead. qtop ships
+  that prolog: [contrib/slurm/dcgm-job-map](../contrib/slurm/dcgm-job-map),
+  set up below.
+- ``Hostname`` is the scheduler's node name. If dcgm-exporter reports fully
+  qualified names, align them with ``label_replace``.
+- Kubernetes pods (``-b kubernetes``) carry ``namespace`` and ``pod``, which
+  dcgm-exporter adds to the GPUs of pods on Kubernetes; the device plugins do
+  not report indices, so join ``qtop_job_accelerators`` on
+  ``(Hostname, namespace, pod)``.
+
+**Slurm prolog for dcgm-exporter's job mapping.** dcgm-exporter labels each
+GPU's metrics with ``hpc_job`` when ``--hpc-job-mapping-dir`` (environment
+``DCGM_HPC_JOB_MAPPING_DIR``) names a directory holding one file per GPU,
+named by its GPU ID, with one job ID per line.
+[contrib/slurm/dcgm-job-map](../contrib/slurm/dcgm-job-map) maintains it, as
+both the prolog and the epilog:
+
+```sh
+install -m 0755 contrib/slurm/dcgm-job-map /etc/slurm/dcgm-job-map
+# slurm.conf (on every GPU node; reconfigure afterwards):
+#   Prolog=/etc/slurm/dcgm-job-map
+#   Epilog=/etc/slurm/dcgm-job-map
+# dcgm-exporter (a container mounts the same host path):
+dcgm-exporter --hpc-job-mapping-dir /run/dcgm-exporter/job-mapping
+```
+
+- The prolog adds ``SLURM_JOB_ID`` to the file of each GPU in
+  ``SLURM_JOB_GPUS``; the epilog removes the job from every file, so it does
+  not need the GPU list. Shared GPUs (sharding) list several jobs, which
+  dcgm-exporter reports as one series per job.
+- The mode is the first argument, else Slurm's ``SLURM_SCRIPT_CONTEXT``, else
+  ``epilog`` in the file name, so copies in ``prolog.d/`` and ``epilog.d/``
+  work too. ``DCGM_HPC_JOB_MAPPING_DIR`` overrides the default
+  ``/run/dcgm-exporter/job-mapping`` (tmpfs: emptied on reboot).
+- A failing prolog drains the node, so the script logs problems to syslog
+  (tag ``qtop-dcgm-job-map``) and always exits 0. It refuses a directory that
+  is a symbolic link, writable by group or others, or not its own; writes each
+  file under a temporary name and renames it; and serializes concurrent jobs
+  with a lock that it breaks after about 10 seconds.
+- MIG instances (``<gpu>.<instance>`` files) are not written: Slurm does not
+  tell the prolog which GPU instance a job received.
+- ``SLURM_JOB_GPUS`` holds Slurm's GRES indices, the same caveat as the
+  ``gpu`` label above.
+
+Allocated GPUs that have been idle for 30 minutes, by job, without device indices:
+
+```promql
+max by (Hostname, hpc_job) (max_over_time(DCGM_FI_DEV_GPU_UTIL{hpc_job!=""}[30m])) < 5
+  and on (Hostname, hpc_job) qtop_job_accelerators
+```
+
+[docs/grafana/qtop-dcgm.json](grafana/qtop-dcgm.json) is a Grafana dashboard
+with these panels: nodes by tier, CPU and GPU allocation, queue backlog, and
+the idle-allocated GPU table.
+
+### AI assistants (MCP)
+
+Setup for each client, SSH to a login node, examples and troubleshooting:
+[mcp.md](mcp.md), written as questions and answers.
+
+``python -m qtop_py.mcp`` is a read-only
+[Model Context Protocol](https://modelcontextprotocol.io) server over stdio.
+The assistant starts it as a child process and it exits with the session: it
+opens no port and needs no daemon. Arguments after ``--`` go to qtop and are
+fixed for the session; each refresh runs ``qtop ARGS -E -O`` in a subprocess,
+at most once per ``--max-age`` seconds (default 30). Tool calls only select
+and filter records of the latest state; nothing a tool call sends reaches a
+command line. Add ``-A`` to mask user, job and node names before they reach
+a model.
+
+```sh
+claude mcp add qtop -- python3 -m qtop_py.mcp -- -b slurm -A    # Claude Code
+python3 -m qtop_py.mcp --state qtop_json_20261201T120000_x1y2.json  # a saved export, no scheduler access
+```
+
+Other clients take the same command in their server configuration, e.g.
+``{"mcpServers": {"qtop": {"command": "python3", "args": ["-m", "qtop_py.mcp", "--", "-b", "slurm"]}}}``.
+
+| Tool | Arguments | Returns |
+| --- | --- | --- |
+| ``cluster_summary`` | | nodes per ``--state-bg`` tier, CPU and accelerator allocation, job and queue totals |
+| ``list_nodes`` | ``tier``, ``queue``, ``name_prefix``, ``limit`` | state, tier, cores, accelerators and job IDs per node |
+| ``list_jobs`` | ``user``, ``queue``, ``state``, ``limit`` | user, state, queue and nodes per job |
+| ``job_status`` | ``job_id`` | the job, its nodes, cores and device indices, or, while it waits, its position in its queue's listing |
+
+Every result carries ``collected_at`` and ``max_age_seconds``. A waiting job's
+position is the order in which the scheduler lists the queue's unplaced jobs,
+not its priority. The server uses only the standard library, so it runs on
+every Python that qtop supports. Arguments are checked against each tool's
+schema (names, types, 1-256 printable characters, ``limit`` 1-1000); protocol
+messages over 1 MiB are refused.
+
 ### Support archives
 
 ``-L`` writes ``qtop_sample_${USER}.tar`` in ``savepath`` by default. A normal
@@ -1280,6 +1462,9 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
    retain every queue. The blocked-queue legend stays on its own line in clipped
    mode, so it is visible even when queue names overflow.
 -  ``-T`` transposes the worker-node matrix.
+-  ``--state-bg [SCHEME]`` colours the background of each node state by its tier,
+   as a traffic light (``availability``, the default) or with red for down nodes
+   and blue for full ones (``health``); see [Node state backgrounds](#node-state-backgrounds).
 -  ``-l`` lets the matrix overflow horizontally, which is useful with
    ``less -RS``.
 -  ``-m`` disables masking of early empty worker nodes.
@@ -1294,6 +1479,8 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
 -  ``-R WHEN`` replays saved qtop output from a point in time.
 -  ``-E`` writes gathered cluster data to a JSON file in ``savepath``; see
    [JSON export](#json-export). It does not write JSON to stdout.
+-  ``--metrics-out FILE`` writes Prometheus metrics after each poll; see
+   [Prometheus metrics](#prometheus-metrics). ``--metrics-users`` adds user names.
 -  ``-O`` saves output without printing the rendered view to stdout.
 -  ``-B`` enables the experimental web interface at `127.0.0.1:8080` by
    default and requires ``-e``/``--experimental``. See the configuration below.
@@ -1865,6 +2052,53 @@ as omitted; `-A` exports are anonymized. The samples in `tests/plugins/flux_samp
 (`basic`, and `gpu_shared` with GPUs and shared nodes) were captured from flux-core
 0.91 test instances; they have not yet been checked against a multi-user system
 instance.
+
+### Kubernetes backend
+
+`-b kubernetes` reads `kubectl get -o json` output, with the user's own
+kubeconfig, context and RBAC; qtop installs nothing in the cluster.
+Autodetection never selects it, since `kubectl` is installed on many machines
+that are no cluster's client (CI runners, laptops); choose it with
+`-b kubernetes`, `QTOP_SCHEDULER=kubernetes` or `scheduler: kubernetes` in
+`qtopconf.yaml`. Each frame
+runs three commands (see `default_commands` in
+[kubernetes.py](../qtop_py/plugins/kubernetes.py)):
+
+- `kubectl get nodes -o json`
+- `kubectl get pods --all-namespaces -o json`, without Succeeded and Failed pods
+- `kubectl get workloads.kueue.x-k8s.io --all-namespaces -o json`, optional:
+  without Kueue (or the right to list its Workloads) qtop warns once and
+  shows pods only
+
+```sh
+./qtop -b kubernetes -s tests/plugins/kubernetes_samples/basic -F
+```
+
+| qtop | Kubernetes |
+| --- | --- |
+| job | pod, as `namespace/pod`; a Kueue Workload not yet admitted, as `namespace/workload` |
+| user | namespace |
+| queue | Kueue LocalQueue (`kueue.x-k8s.io/queue-name` label, Workload `spec.queueName`), else `default` |
+| cores | node `allocatable.cpu`; each pod takes its CPU request rounded up, in pod order (estimated placement) |
+| accelerators | `nvidia.com/gpu`, `nvidia.com/mig-<profile>`, `amd.com/gpu`, `gpu.intel.com/i915`/`xe`, `google.com/tpu` |
+| node state | `-` free, `b` busy, `o` cordoned, `d` not Ready |
+
+Job states: `Q` waits for a node or for Kueue admission, `P` is bound to a
+node and starting, `R` runs, `E` terminates, `U` is the Unknown phase. `P`,
+`R` and `E` hold resources, so they count as running. A pod's CPU request is
+the sum over its containers, or its largest init container if that is more;
+a container with only a limit is requested at its limit, as Kubernetes
+defaults it. Pods without a CPU request take no cores in the matrix.
+
+The GPU type is the NVIDIA GPU Feature Discovery label
+`nvidia.com/gpu.product` (`amd.com/gpu.product-name` for AMD, and
+`cloud.google.com/gke-tpu-accelerator` for TPUs). The device plugins do not say
+which device a pod holds, so the matrix shows whole GPUs as `?` and counts them
+per pod; [`--metrics-out`](#prometheus-metrics) joins dcgm-exporter's
+per-device telemetry on `(Hostname, namespace, pod)` instead. Jobs Kueue has
+admitted run as pods; its ClusterQueue quotas are not shown yet. The samples
+in `tests/plugins/kubernetes_samples/` are synthetic and have not yet been
+checked against a production cluster.
 
 ## Using qtop as a library
 

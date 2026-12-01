@@ -80,13 +80,15 @@ def describe_backends(backends: Mapping[str, Any]) -> List[str]:
 def auto_get_avail_batch_system(config: Dict[str, Any], backends: Mapping[str, Any]) -> str:
     """Return the first scheduler whose signature command exists, for scheduler auto.
 
-    Backends are tried in config["detection_order"], then the unlisted ones in configuration order.
+    Backends are tried in config["detection_order"], then the unlisted ones in configuration order;
+    simulated backends and those with auto_detect = False are never picked.
     """
     signature_commands: Dict[str, str] = config["signature_commands"]
     rank = {name: index for index, name in enumerate(config.get("detection_order", []))}
     prioritized_commands = sorted(signature_commands.items(), key=lambda item: rank.get(item[0], len(rank)))
     for system, batch_command in prioritized_commands:
-        if system not in backends or backends[system].is_simulated or not shutil.which(batch_command):
+        backend = backends.get(system)
+        if backend is None or backend.is_simulated or not getattr(backend, "auto_detect", True) or not shutil.which(batch_command):
             continue
         logger.debug("Auto-detected scheduler: %s", system)
         return system

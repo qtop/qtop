@@ -71,7 +71,6 @@ def test_packaging_entry_points_use_cli_wrapper():
 
 @pytest.mark.parametrize("queue_row", ["", "workq -- -- -- -- 0 0 -- E R\n"])
 def test_empty_pbs_named_cluster_without_queue_totals_renders(tmp_path, queue_row):
-    import json
 
     (tmp_path / "pbsnodes_a.txt").write_text("")
     (tmp_path / "qstat.txt").write_text('{"Jobs": {}}')
@@ -86,7 +85,6 @@ def test_empty_pbs_named_cluster_without_queue_totals_renders(tmp_path, queue_ro
 
 
 def test_pbs_mixed_hostnames_preserve_nodes_jobs_and_allocations(tmp_path):
-    import json
 
     blocks = []
     for host, state, first_job in [("wn001", "free", 0), ("trueno_ita00", "job-exclusive", 1001), ("wn003", "job-exclusive", 1005), ("wn004", "down", 0)]:
@@ -137,7 +135,6 @@ def test_pbs_matrix_columns_follow_node_numbers_and_masking(tmp_path, runtime, f
 
 @pytest.mark.parametrize("job_format", ["json", "text"])
 def test_pbs_array_tasks_and_legacy_queue_limits_preserve_activity(tmp_path, job_format):
-    import json
 
     (tmp_path / "pbsnodes_a.txt").write_text(
         "\nnode1\n    state = job-exclusive\n    np = 3\n    jobs = 0/101[7].server,\n        1-2/101[8].server\n\n\nnode2\n    state = free\n    np = 3\n"
@@ -196,7 +193,6 @@ def test_vertical_separators_render_in_every_matrix_line(runtime, labels, colour
 
 
 def test_oar_job_summary_counts_jobs_instead_of_resource_slots(tmp_path):
-    import json
 
     (tmp_path / "oarstat.txt").write_text(
         "Job id Name User Submission Date S Queue\n------ ---- ---- --------------- - -----\n101 job alice 2026-10-29 10:00:00 R default\n102 job bob 2026-10-29 10:00:00 W debug\n"
@@ -233,7 +229,6 @@ def test_oar_job_summary_counts_jobs_instead_of_resource_slots(tmp_path):
 
 
 def test_oar_unlisted_allocation_is_visible_in_matrix_export_and_replay(tmp_path):
-    import json
 
     (tmp_path / "oarstat.txt").write_text("Job id Name User Submission Date S Queue\n------ ---- ---- --------------- - -----\n")
     (tmp_path / "oarnodes_s_Y.txt").write_text("---\nnode1:\n    1: Alive\n")
@@ -543,7 +538,6 @@ raise SystemExit(qtop.cli_main())
 
 
 def test_logged_trace_collection_command_can_be_pasted_into_shell(tmp_path, monkeypatch, caplog):
-    import json
 
     script = tmp_path / "command with spaces.py"
     script.write_text("import json, sys\nprint(json.dumps(sys.argv[1:]))\n", encoding="utf-8")
@@ -616,7 +610,6 @@ def test_unreadable_optional_config_is_not_ignored(tmp_path, monkeypatch):
     ),
 )
 def test_slurm_config_command_matches_shell_execution(tmp_path, monkeypatch, scheduler_file, expected, all_partitions):
-    import json
 
     from qtop_py import core_yaml_parser as yaml_parser
     from qtop_py import qtop
@@ -664,7 +657,6 @@ def test_all_partitions_does_not_change_saved_traces_or_other_backends(tmp_path,
 @pytest.mark.parametrize("all_partitions", (False, True))
 @pytest.mark.parametrize("summary", (False, True), ids=("detailed", "summary"))
 def test_live_slurm_collects_suspended_jobs_and_optional_hidden_partitions(tmp_path, all_partitions, summary):
-    import json
 
     scripts = {
         "squeue": ("if '--states=all' in sys.argv:\n    print('101|alice|S|batch|2|node1')\n    if '--all' in sys.argv:\n        print('102|bob|R|hidden|2|node2')\n"),
@@ -718,7 +710,6 @@ def test_malformed_scheduler_command_quotes_are_actionable(tmp_path):
 @pytest.mark.parametrize("all_rejected", (False, True))
 @pytest.mark.parametrize("sections", ((), ("-1", "-2", "-3")))
 def test_partial_slurm_snapshot_has_visible_warning_and_exported_diagnostics(tmp_path, all_rejected, sections):
-    import json
 
     (tmp_path / "squeue.txt").write_text("bad-job\n" + ("" if all_rejected else "101|alice|R|batch|2|node2\n"))
     (tmp_path / "sinfo.txt").write_text("bad-node\n" + ("" if all_rejected else "node1|batch|idle|4\n"))
@@ -742,7 +733,6 @@ def test_partial_slurm_snapshot_has_visible_warning_and_exported_diagnostics(tmp
 
 @pytest.mark.parametrize("flags, include_sources, include_raw", ((["-L"], False, True), (["-LL"], True, True), (["-L", "-A", "-e"], False, False)))
 def test_documented_capture_and_export_modes(tmp_path, flags, include_sources, include_raw):
-    import json
     import tarfile
 
     output = tmp_path / "capture"
@@ -931,7 +921,6 @@ def test_sge_filters_work_without_blind_remapping(tmp_path, rule, cores):
 
 @pytest.mark.parametrize("details", [False, True])
 def test_slurm_cpu_placement_legend_and_resource_export(tmp_path, details):
-    import json
     import shutil
 
     source = tmp_path / "trace"
@@ -952,7 +941,6 @@ def test_slurm_cpu_placement_legend_and_resource_export(tmp_path, details):
 
 @pytest.mark.parametrize("available", [False, True])
 def test_default_live_slurm_details_command_failure_keeps_monitoring(tmp_path, available):
-    import json
     import shlex
 
     source = ROOT / "tests/plugins/slurm_samples/cpu_allocations"
@@ -984,7 +972,6 @@ def test_default_live_slurm_details_command_failure_keeps_monitoring(tmp_path, a
 
 
 def test_slurm_array_tasks_and_heterogeneous_components_render_consistently(tmp_path):
-    import json
 
     source = ROOT / "tests/plugins/slurm_samples/arrays_and_het"
     output = tmp_path / "results"
@@ -1008,7 +995,6 @@ def test_slurm_array_tasks_and_heterogeneous_components_render_consistently(tmp_
 
 def test_truncated_slurm_array_row_is_reported_not_fatal(tmp_path):
     """qtop/qtop#606: a cut array range costs that row, flagged as rejected, not the whole run."""
-    import json
 
     (tmp_path / "squeue.txt").write_text("101_[1-...]|alice|PD|compute|1|(Priority)\n102|bob|R|compute|1|node001\n")
     (tmp_path / "sinfo.txt").write_text("node001|compute|alloc|8\n")
@@ -1024,7 +1010,6 @@ def test_truncated_slurm_array_row_is_reported_not_fatal(tmp_path):
 @pytest.mark.parametrize("availability", ["up", "down", "drain", "inact"])
 @pytest.mark.parametrize("expanded", [False, True])
 def test_slurm_queueing_line_marks_blocked_partitions(tmp_path, runtime, availability, expanded):
-    import json
     import shutil
 
     source = tmp_path / "trace"

@@ -1,6 +1,6 @@
 .\" Copyright (c) 2026 qtop contributors
 .\" SPDX-License-Identifier: MIT
-.TH QTOP 1 "2026-11-29" "qtop 0.9.20261129" "User Commands"
+.TH QTOP 1 "2026-11-30" "qtop 0.9.20261130" "User Commands"
 .nh
 .SH NAME
 qtop \- text-mode monitor of batch-cluster utilization and job status
@@ -22,7 +22,7 @@ qtop \- text-mode monitor of batch-cluster utilization and job status
 .RB [ \-\-best\-effort ]
 .SH DESCRIPTION
 .B qtop
-queries a batch scheduler (Slurm, PBS/Torque, SGE, OAR, LSF, HTCondor or Flux)
+queries a batch scheduler (Slurm, PBS/Torque, SGE, OAR, LSF, HTCondor, Flux or Kubernetes)
 and prints four
 numbered sections on one screen:
 .TP
@@ -59,6 +59,7 @@ Scheduler to query:
 .BR demo72 ,
 .BR flux ,
 .BR htcondor ,
+.BR kubernetes ,
 .BR lsf ,
 .BR oar ,
 .BR pbs ,
@@ -179,6 +180,20 @@ also remove rows of free cores
 .BR \-T ", " \-\-Transpose
 Rotate the matrix by 90 degrees.
 .TP
+.BR \-\-state\-bg " [\fIscheme\fP]"
+Colour the background of each node state by its tier.
+.I scheme
+.B availability
+(the default): green free, orange partly used, red full, blue reserved,
+gray unavailable (down, offline, unknown, maintenance, rebooting, powered off).
+.I scheme
+.BR health :
+green free, cyan partly used, blue full, magenta reserved, red unavailable.
+.B nodestate_backgrounds
+in
+.B qtopconf.yaml
+changes the colours.
+.TP
 .BR \-l ", " \-\-less
 Let the matrix overflow the terminal width, for piping into
 .BR "less \-RS" .
@@ -215,6 +230,17 @@ Save results without printing them.
 .TP
 .BR \-E ", " \-\-export
 Export cluster data as JSON.
+.TP
+.BR \-\-metrics\-out " \fIfile\fP"
+After each poll, write Prometheus metrics to
+.I file
+atomically, e.g. into the node_exporter textfile collector directory.
+Labels follow dcgm\-exporter (Hostname, gpu, hpc_job). qtop opens no port.
+.TP
+.B \-\-metrics\-users
+Add user names to the
+.B \-\-metrics\-out
+metrics; they are left out by default.
 .TP
 .BR \-L ", " \-\-sample
 Create a support archive with the log, the scheduler output and the qtop

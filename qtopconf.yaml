@@ -14,6 +14,8 @@ scheduler: auto
 ## not listed come after them. Slurm precedes PBS, as Slurm's torque wrappers also install
 ## pbsnodes and qstat, and slurm_json, which shares its commands; Flux is last, as the FluxCD
 ## Kubernetes tool is also called flux. A configuration layer replaces the whole list.
+## Kubernetes is never auto-detected (kubectl is on many machines); select it with -b kubernetes,
+## QTOP_SCHEDULER=kubernetes or scheduler: kubernetes.
 detection_order:
  - slurm
  - slurm_json
@@ -110,6 +112,21 @@ queue_color_mappings:
 nodestate_color_mappings:  
  - au: BlackOnRed
  - d: Red_LOnGrayBG
+
+## --state-bg [availability|health]: node state background per tier; unset tiers keep colormap.py's defaults
+# nodestate_backgrounds:
+#   availability:
+#     free: BlackOnGreen
+#     partial: BlackOnOrange256  # BlackOnOrange (43) for 16-colour terminals, where it shows yellow
+#     full: WhiteOnRed
+#     reserved: WhiteOnBlue
+#     unavailable: BlackOnGray
+#   health:
+#     free: BlackOnGreen
+#     partial: BlackOnCyan
+#     full: WhiteOnBlue
+#     reserved: BlackOnPink
+#     unavailable: WhiteOnRed
 
 ## if cluster numbering should start on a number # above this, do automatic blind remapping
 exotic_starting_wn_nr: 9000

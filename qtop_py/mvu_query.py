@@ -15,7 +15,7 @@ from qtop_py import core_yaml_parser as yaml_parser
 from qtop_py.constants import DEFAULT_USER_ID_RANKING, QTOPCONF_YAML, SYMBOL_LONG_TAIL_USER
 from qtop_py.core_errors import JobNotFound, OperationalError
 from qtop_py.core_serialiser import resolve_job_id
-from qtop_py.mvu import MVU_colorize_nodestate, MVU_keep_queue_initials_only_and_colorize
+from qtop_py.mvu import MVU_colorize_nodestate, MVU_keep_queue_initials_only_and_colorize, MVU_state_backgrounds
 from qtop_py.mvu import MVU_gauge_core_vectors as gauge_core_vectors
 from qtop_py.mvu import MVU_node_job_ids as node_job_ids
 from qtop_py.mvu import MVU_reserved_pattern_mappings as _reserved_pattern_mappings
@@ -1033,7 +1033,13 @@ def MVU_query(model: Any) -> MVU_ViewData:
     # The transforms build new per-node dicts; nested node values are only read downstream
     # (checked by test_MVU_query_and_view_need_no_runtime_globals_or_mutable_snapshot), so no deep copy.
     nodes = MVU_keep_queue_initials_only_and_colorize(model.snapshot.worker_nodes, model.queue_to_color)
-    nodes = MVU_colorize_nodestate(nodes, model.nodestate_to_color)
+    scheme = getattr(model.args, "STATE_BG", None)
+    if scheme:
+        backend = model.backend
+        marker = backend.node_state_marker if backend is not None else (lambda node: "")
+        nodes = MVU_colorize_nodestate(nodes, model.nodestate_to_color, MVU_state_backgrounds(model.config, scheme), marker)
+    else:
+        nodes = MVU_colorize_nodestate(nodes, model.nodestate_to_color)
     cluster = Cluster(model.snapshot, nodes, WNFilter, model.config, render_model.args, MVU_model=render_model)
     occupancy = WNOccupancy(cluster, model.config, model.snapshot, model.user_to_color, MVU_model=render_model)
     return MVU_ViewData(render_model, cluster, occupancy)

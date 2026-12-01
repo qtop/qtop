@@ -3,6 +3,19 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261130
+
+- Bugfix: -T matrix lines no longer end in a stray ANSI reset after the uncoloured =Cpu0 label
+- CI: nightly workflows run make nightly-soak, 10 min on a Slurm fixture with a 1,500-file budget
+- Docs: docs/mcp.md answers MCP setup, SSH, privacy and troubleshooting questions with examples
+- Feature: contrib/slurm/dcgm-job-map, a Slurm prolog/epilog that writes dcgm-exporter hpc_job files
+- Feature: -b kubernetes reads kubectl nodes, pods and Kueue workloads; GPUs, MIG and TPUs
+- Feature: python -m qtop_py.mcp is a read-only MCP server over stdio; tool input never reaches argv
+- Feature: --metrics-out writes Prometheus textfile metrics, labelled as dcgm-exporter; no port
+- Feature: --state-bg [availability|health] colours each node state background by its tier
+- Tests: test_cli.py imports json once, closing CodeQL py/repeated-import alerts #108-#122
+- Release: update version metadata to 0.9.20261130
+
 ## 0.9.20261129
 
 - Bugfix: live scheduler output qtop cannot parse ends in one qtop: error line, not a traceback

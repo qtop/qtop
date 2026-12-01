@@ -10,7 +10,7 @@ from itertools import groupby
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Set, Tuple
 
 from qtop_py import utils
-from qtop_py.colormap import color_to_code, queue_to_color
+from qtop_py.colormap import color_to_code, nodestate_backgrounds_default, queue_to_color
 from qtop_py.constants import SYMBOL_LONG_TAIL_USER
 from qtop_py.schedulers.metadata import extensions
 from qtop_py.ui.controls import NAVIGATION_KEYS
@@ -28,12 +28,15 @@ def MVU_reserved_pattern_mappings(config: Mapping[str, Any]) -> Dict[str, str]:
     }
 
 
+ANSI_RUN_RE = re.compile(r"((?:\x1b\[[0-9;]*m)*)([^\x1b]*)")
+
+
 def MVU_compress_colored_line(value: str) -> str:
-    """Coalesce adjacent characters that use the same ANSI color code."""
+    """Coalesce adjacent text that uses the same ANSI color code; uncoloured text gets no reset."""
     if "\x1b[" not in value:  # uncoloured (-c OFF): nothing to coalesce, add no reset
         return value
-    color_char_pairs = [item for item in re.split(r"\x1b\[0;m", value) if item]
-    return "".join(color + "".join(item[-1] for item in items) + "\x1b[0;m" for color, items in groupby(color_char_pairs, key=lambda item: item[:-1]))
+    runs = [(color, text) for item in re.split(r"\x1b\[0;m", value) for color, text in ANSI_RUN_RE.findall(item) if color or text]
+    return "".join(color + "".join(text for _, text in group) + ("\x1b[0;m" if color else "") for color, group in groupby(runs, key=lambda run: run[0]))
 
 
 def MVU_gauge_core_vectors(
@@ -58,15 +61,61 @@ def MVU_keep_queue_initials_only_and_colorize(worker_nodes: Iterable[Mapping[str
     ]
 
 
-def MVU_colorize_nodestate(worker_nodes: Iterable[Mapping[str, Any]], nodestate_to_color: Mapping[str, str]) -> List[Dict[str, Any]]:
-    """Return copies of the worker nodes with their state coloured by nodestate_to_color."""
-    return [
-        dict(
-            worker_node,
-            state=[utils.ColorStr(nodestate, color=nodestate_to_color.get(worker_node["state"], "")) for nodestate in worker_node["state"]],
-        )
-        for worker_node in worker_nodes
-    ]
+# --state-bg tiers. Node state letters across backends that mean no new work can start there: down, offline,
+# unknown, and SGE's unknown/error/suspended/disabled states; OAR's s is "Suspected".
+UNAVAILABLE_STATE_CHARS = frozenset("dou?ESsDC")
+# Backend flag marks (Slurm, SLURM_NODE_FLAGS) that take a node out of service, or hold it for other jobs.
+UNAVAILABLE_FLAG_MARKS = frozenset("?^@$#%~!")
+RESERVED_STATE_CHARS = frozenset("r")
+RESERVED_FLAG_MARKS = frozenset("p")
+
+
+def MVU_node_availability(worker_node: Mapping[str, Any], marker: str = "") -> str:
+    """Return the --state-bg tier of a node: free, partial, full, reserved or unavailable.
+
+    The state letters and the backend's flag mark decide unavailable and reserved; otherwise the used
+    share of the node's cores does, or the state letter when the backend reports no core count.
+    """
+    state = str(worker_node.get("state") or "?")
+    if marker in UNAVAILABLE_FLAG_MARKS or UNAVAILABLE_STATE_CHARS & set(state):
+        return "unavailable"
+    if marker in RESERVED_FLAG_MARKS or RESERVED_STATE_CHARS & set(state):
+        return "reserved"
+    try:
+        cores = int(worker_node.get("np") or 0)
+    except (TypeError, ValueError):
+        cores = 0
+    used = len(worker_node.get("core_job_map") or {})
+    if cores > 0:
+        return "free" if not used else "partial" if used < cores else "full"
+    return "free" if state == "-" and not used else "full" if state == "j" else "partial"
+
+
+def MVU_colorize_nodestate(
+    worker_nodes: Iterable[Mapping[str, Any]],
+    nodestate_to_color: Mapping[str, str],
+    backgrounds: Optional[Mapping[str, str]] = None,
+    marker: Callable[[Mapping[str, Any]], str] = lambda node: "",
+) -> List[Dict[str, Any]]:
+    """Return copies of the worker nodes with their state coloured by nodestate_to_color.
+
+    With backgrounds (--state-bg), the colour comes from the node's availability tier instead;
+    marker returns the backend's flag mark for a node.
+    """
+    nodes = []
+    for worker_node in worker_nodes:
+        if backgrounds:
+            color = backgrounds.get(MVU_node_availability(worker_node, marker(worker_node)), "")
+        else:
+            color = nodestate_to_color.get(worker_node["state"], "")
+        nodes.append(dict(worker_node, state=[utils.ColorStr(nodestate, color=color) for nodestate in worker_node["state"]]))
+    return nodes
+
+
+def MVU_state_backgrounds(config: Optional[Mapping[str, Any]], scheme: str = "availability") -> Dict[str, str]:
+    """Return the tier colours of a --state-bg scheme: colormap's defaults updated by qtopconf.yaml nodestate_backgrounds."""
+    overrides = ((config or {}).get("nodestate_backgrounds") or {}).get(scheme) or {}
+    return dict(nodestate_backgrounds_default[scheme], **overrides)
 
 
 def MVU_palette_order(model: "MVU_Model") -> List[str]:

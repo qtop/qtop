@@ -1,6 +1,6 @@
 ---
 name: qtop-cluster-status
-description: Inspect the live, saved or historical state of an HPC batch cluster (Slurm, PBS/Torque, SGE, OAR, LSF, HTCondor, Flux) with qtop. Use when someone asks how busy the cluster is, why jobs are pending, which nodes are down or idle, who is using which queue, or what the cluster looked like earlier. Also use when changing qtop itself in a way that alters the cluster state it writes or accepts (a job, node, queue or top-level field, a *_diagnostics block, schedulers/resources.py, core_cluster_state.py, core_state_types.py, core_sample.py anonymization, schema/cluster-state.cue), and before opening or updating a PR that does; skip that part only when the user says so.
+description: Inspect the live, saved or historical state of an HPC batch cluster (Slurm, PBS/Torque, SGE, OAR, LSF, HTCondor, Flux) or Kubernetes cluster with qtop. Use when someone asks how busy the cluster is, why jobs are pending, which nodes are down or idle, who is using which queue, or what the cluster looked like earlier. Also use when changing qtop itself in a way that alters the cluster state it writes or accepts (a job, node, queue or top-level field, a *_diagnostics block, schedulers/resources.py, core_cluster_state.py, core_state_types.py, core_sample.py anonymization, schema/cluster-state.cue), and before opening or updating a PR that does; skip that part only when the user says so.
 ---
 
 # qtop cluster status
@@ -24,6 +24,8 @@ query commands and writes its outputs, exports and logs to `savepath`
    qtop -b demo -c OFF                # sanity check, no cluster needed
    ```
 
+   - If a `qtop` MCP server is connected (`python -m qtop_py.mcp`), prefer its
+     `cluster_summary`, `list_nodes`, `list_jobs` and `job_status` tools.
    - `-c OFF` keeps ANSI colour codes out of captured output.
    - `-F` shows full node names instead of numbers.
    - `-E` writes `qtop_json_<timestamp>_<random>.json` into `savepath`; `-O`

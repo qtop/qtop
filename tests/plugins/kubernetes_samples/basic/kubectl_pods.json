@@ -1,0 +1,341 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "metadata": {
+    "resourceVersion": ""
+  },
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "namespace": "ml-team",
+        "name": "llm-train-0",
+        "labels": {
+          "kueue.x-k8s.io/queue-name": "team-a"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "main",
+            "image": "registry.example/app:1",
+            "resources": {
+              "requests": {
+                "cpu": "48",
+                "memory": "400Gi"
+              },
+              "limits": {
+                "nvidia.com/gpu": "4"
+              }
+            }
+          }
+        ],
+        "nodeName": "gpu-h100-1"
+      },
+      "status": {
+        "phase": "Running"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "namespace": "ml-team",
+        "name": "llm-train-1",
+        "labels": {
+          "kueue.x-k8s.io/queue-name": "team-a"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "main",
+            "image": "registry.example/app:1",
+            "resources": {
+              "requests": {
+                "cpu": "24",
+                "nvidia.com/gpu": "2"
+              },
+              "limits": {
+                "nvidia.com/gpu": "2"
+              }
+            }
+          }
+        ],
+        "nodeName": "gpu-h100-1"
+      },
+      "status": {
+        "phase": "Running"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "namespace": "ml-team",
+        "name": "stuck-eval",
+        "labels": {},
+        "deletionTimestamp": "2026-12-01T09:59:00Z"
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "main",
+            "image": "registry.example/app:1",
+            "resources": {
+              "requests": {
+                "cpu": "8",
+                "nvidia.com/gpu": "1"
+              },
+              "limits": {
+                "nvidia.com/gpu": "1"
+              }
+            }
+          }
+        ],
+        "nodeName": "gpu-h100-1"
+      },
+      "status": {
+        "phase": "Running"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "namespace": "research",
+        "name": "notebook-x",
+        "labels": {}
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "main",
+            "image": "registry.example/app:1",
+            "resources": {
+              "requests": {
+                "cpu": "2500m",
+                "nvidia.com/mig-1g.10gb": "1"
+              },
+              "limits": {
+                "nvidia.com/mig-1g.10gb": "1"
+              }
+            }
+          }
+        ],
+        "nodeName": "gpu-a100-mig-1"
+      },
+      "status": {
+        "phase": "Running"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "namespace": "research",
+        "name": "eval-7",
+        "labels": {
+          "kueue.x-k8s.io/queue-name": "research"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "main",
+            "image": "registry.example/app:1",
+            "resources": {
+              "requests": {
+                "cpu": "4",
+                "nvidia.com/mig-3g.40gb": "1"
+              },
+              "limits": {
+                "nvidia.com/mig-3g.40gb": "1"
+              }
+            }
+          }
+        ],
+        "nodeName": "gpu-a100-mig-1"
+      },
+      "status": {
+        "phase": "Pending"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "namespace": "web",
+        "name": "frontend-7f9c",
+        "labels": {}
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "main",
+            "image": "registry.example/app:1",
+            "resources": {
+              "requests": {
+                "cpu": "500m"
+              }
+            }
+          }
+        ],
+        "nodeName": "cpu-a1"
+      },
+      "status": {
+        "phase": "Running"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "namespace": "kube-system",
+        "name": "coredns-5d78",
+        "labels": {}
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "main",
+            "image": "registry.example/app:1",
+            "resources": {
+              "requests": {
+                "cpu": "100m"
+              }
+            }
+          }
+        ],
+        "initContainers": [
+          {
+            "name": "init",
+            "image": "registry.example/init:1",
+            "resources": {
+              "requests": {
+                "cpu": "1"
+              }
+            }
+          }
+        ],
+        "nodeName": "cpu-a1"
+      },
+      "status": {
+        "phase": "Running"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "namespace": "web",
+        "name": "batch-etl",
+        "labels": {}
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "main",
+            "image": "registry.example/app:1",
+            "resources": {
+              "requests": {
+                "cpu": "8"
+              }
+            }
+          }
+        ],
+        "nodeName": "cpu-a2"
+      },
+      "status": {
+        "phase": "Running"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "namespace": "ml-team",
+        "name": "llm-train-2",
+        "labels": {
+          "kueue.x-k8s.io/queue-name": "team-a"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "main",
+            "image": "registry.example/app:1",
+            "resources": {
+              "requests": {
+                "cpu": "48"
+              },
+              "limits": {
+                "nvidia.com/gpu": "8"
+              }
+            }
+          }
+        ]
+      },
+      "status": {
+        "phase": "Pending"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "namespace": "tpu-team",
+        "name": "jax-0",
+        "labels": {}
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "main",
+            "image": "registry.example/app:1",
+            "resources": {
+              "requests": {
+                "cpu": "20",
+                "google.com/tpu": "4"
+              },
+              "limits": {
+                "google.com/tpu": "4"
+              }
+            }
+          }
+        ],
+        "nodeName": "tpu-v5e-1"
+      },
+      "status": {
+        "phase": "Running"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "namespace": "research",
+        "name": "old-job",
+        "labels": {}
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "main",
+            "image": "registry.example/app:1",
+            "resources": {
+              "requests": {
+                "cpu": "4"
+              }
+            }
+          }
+        ],
+        "nodeName": "cpu-a1"
+      },
+      "status": {
+        "phase": "Succeeded"
+      }
+    }
+  ]
+}

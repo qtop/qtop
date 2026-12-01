@@ -13,6 +13,7 @@ import datetime
 import logging
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -783,6 +784,26 @@ def test_compress_colored_line_groups_adjacent_colors_and_accepts_empty_input():
     assert MVU_compress_colored_line("") == ""
     assert MVU_compress_colored_line("dn0foo|0350__####|-|tu |") == "dn0foo|0350__####|-|tu |"
     assert MVU_compress_colored_line(red + "A" + reset + red + "B" + reset + blue + "C" + reset) == red + "AB" + reset + blue + "C" + reset
+
+
+def test_compress_colored_line_resets_only_coloured_runs():
+    """-T core lines end in an uncoloured =Cpu0 label, which once got a reset of its own."""
+    red, reset = "\x1b[1;31m", "\x1b[0;m"
+    assert MVU_compress_colored_line(red + "2" + reset + red + "2" + reset + "=Cpu0") == red + "22" + reset + "=Cpu0"
+    assert MVU_compress_colored_line("label: " + red + "301" + reset + red + "4" + reset + " tail") == "label: " + red + "3014" + reset + " tail"
+
+
+def test_transposed_matrix_output_closes_only_the_colours_it_opens(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    env = dict(os.environ, HOME=str(tmp_path), COLUMNS="160")
+    env.pop("QTOP_SCHEDULER", None)
+    sample = root / "tests/plugins/slurm_samples/rack_draining"
+    command = [sys.executable, "-m", "qtop_py.qtop", "-b", "slurm", "-s", str(sample), "-T", "-c", "ON", "-o", "savepath=" + str(tmp_path / "out")]
+    result = subprocess.run(command, cwd=str(root), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+    assert result.returncode == 0, result.stderr
+    assert "=Cpu0" in result.stdout and "=Cpu0\x1b[0;m" not in result.stdout
+    codes = re.findall(r"\x1b\[([0-9;]*)m", result.stdout)
+    assert codes.count("0;") == len(codes) - codes.count("0;")  # every reset closes one opened colour
 
 
 def test_normalize_config_returns_a_runtime_copy():

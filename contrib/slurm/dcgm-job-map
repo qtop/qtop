@@ -1,0 +1,133 @@
+#!/bin/sh
+## Copyright (c) 2026 qtop contributors
+## SPDX-License-Identifier: MIT
+##
+## Slurm prolog/epilog: maintain NVIDIA dcgm-exporter's HPC job mapping, so every DCGM metric
+## of a GPU carries hpc_job="<Slurm job ID>" and joins qtop --metrics-out on (Hostname, hpc_job).
+##
+##   slurm.conf:          Prolog=/etc/slurm/dcgm-job-map   Epilog=/etc/slurm/dcgm-job-map
+##                        (or a copy in each of your prolog.d/ and epilog.d/ directories)
+##   dcgm-exporter:       --hpc-job-mapping-dir /run/dcgm-exporter/job-mapping
+##                        (DCGM_HPC_JOB_MAPPING_DIR; mount the directory into its container)
+##
+## dcgm-exporter reads one file per GPU, named by its GPU ID, with one job ID per line. The prolog
+## adds the job to the files of the GPUs in SLURM_JOB_GPUS; the epilog removes the job from every
+## file, so a lost epilog environment cannot leave a stale job behind. Shared GPUs (sharding) list
+## several jobs, as dcgm-exporter expects. MIG instances (files named <gpu>.<instance>) are not
+## written: Slurm does not tell the prolog which GPU instance a job received.
+##
+## SLURM_JOB_GPUS holds Slurm's GRES indices. They match dcgm-exporter's GPU IDs when gres.conf
+## uses AutoDetect=nvml; check one node (scontrol show node -d vs nvidia-smi -L) before relying on it.
+##
+## The mode is the first argument (prolog or epilog), else Slurm's SLURM_SCRIPT_CONTEXT, else
+## "epilog" in this file's name. A Slurm prolog that fails drains the node, so this script logs
+## problems to syslog and always exits 0.
+
+set -u
+umask 022
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+DIR=${DCGM_HPC_JOB_MAPPING_DIR:-/run/dcgm-exporter/job-mapping}
+TAG=qtop-dcgm-job-map
+
+log() {
+    logger -t "$TAG" -- "$*" 2>/dev/null || printf '%s: %s\n' "$TAG" "$*" >&2
+}
+
+case "${1:-${SLURM_SCRIPT_CONTEXT:-}}" in
+    prolog | prolog_slurmd) mode=prolog ;;
+    epilog | epilog_slurmd) mode=epilog ;;
+    *) case "${0##*/}" in *epilog*) mode=epilog ;; *) mode=prolog ;; esac ;;
+esac
+
+job=${SLURM_JOB_ID:-}
+case "$job" in
+    '' | *[!0-9]*)
+        log "$mode: SLURM_JOB_ID is not a job number; nothing done"
+        exit 0
+        ;;
+esac
+gpus=${SLURM_JOB_GPUS:-}
+if [ "$mode" = prolog ] && [ -z "$gpus" ]; then
+    exit 0  # a job without GPUs
+fi
+
+## The directory must be a real directory that only its owner can write: dcgm-exporter trusts
+## its contents, and this script replaces files in it as root.
+if [ -L "$DIR" ]; then
+    log "$DIR is a symbolic link; refusing to use it"
+    exit 0
+fi
+if ! mkdir -p "$DIR" 2>/dev/null || [ ! -d "$DIR" ]; then
+    log "cannot create $DIR"
+    exit 0
+fi
+if [ -n "$(find "$DIR" -maxdepth 0 \( -perm -0002 -o -perm -0020 \) 2>/dev/null)" ] || [ -z "$(find "$DIR" -maxdepth 0 -user "$(id -u)" 2>/dev/null)" ]; then
+    log "$DIR is writable by others or not owned by $(id -un); refusing to use it"
+    exit 0
+fi
+
+## Jobs start and end concurrently on one node: mkdir is the atomic lock, broken after ~10 s.
+LOCK=$DIR/.lock
+tries=0
+until mkdir "$LOCK" 2>/dev/null; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 50 ]; then
+        log "breaking a stale lock $LOCK"
+        rmdir "$LOCK" 2>/dev/null
+        tries=0
+    fi
+    sleep 0.2
+done
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+trap 'exit 0' HUP INT TERM
+
+## Write a GPU's file from stdin: a temporary file in the same directory, renamed into place.
+replace() {
+    tmp=$DIR/.$1.$$
+    cat >"$tmp" && if [ -s "$tmp" ]; then mv -f "$tmp" "$DIR/$1"; else rm -f "$tmp" "$DIR/$1"; fi
+}
+
+decimal() {
+    value=${1#"${1%%[!0]*}"}
+    printf '%s' "${value:-0}"
+}
+
+without_job() {
+    [ -f "$DIR/$1" ] && grep -vx -- "$job" "$DIR/$1"
+    return 0
+}
+
+if [ "$mode" = epilog ]; then
+    for file in "$DIR"/*; do
+        gpu=${file##*/}
+        case "$gpu" in '' | *[!0-9.]*) continue ;; esac
+        if [ -f "$file" ] && grep -qx -- "$job" "$file"; then
+            without_job "$gpu" | replace "$gpu" || log "epilog: cannot update $file"
+        fi
+    done
+    exit 0
+fi
+
+## SLURM_JOB_GPUS is a comma-separated list of indices; accept ranges (0-3) as well.
+for item in $(printf '%s' "$gpus" | tr ',' ' '); do
+    case "$item" in
+        *[!0-9-]* | -* | *- | *-*-*)
+            log "prolog: ignoring GPU '$item' in SLURM_JOB_GPUS=$gpus"
+            continue
+            ;;
+        *-*) first=${item%-*} last=${item#*-} ;;
+        *) first=$item last=$item ;;
+    esac
+    first=$(decimal "$first") last=$(decimal "$last")  # 07 -> 7, the GPU ID dcgm-exporter uses
+    if [ "$last" -lt "$first" ] || [ $((last - first)) -ge 1024 ]; then
+        log "prolog: ignoring GPU range '$item' in SLURM_JOB_GPUS=$gpus"
+        continue
+    fi
+    gpu=$first
+    while [ "$gpu" -le "$last" ]; do
+        { without_job "$gpu"; echo "$job"; } | replace "$gpu" || log "prolog: cannot write $DIR/$gpu"
+        gpu=$((gpu + 1))
+    done
+done
+exit 0
