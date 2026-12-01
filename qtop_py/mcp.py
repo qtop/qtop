@@ -146,7 +146,7 @@ def node_view(node: Mapping[str, Any], backend: Any) -> Dict[str, Any]:
             ("state", node.get("state", "")),
             ("tier", node_tier(node, backend)),
             ("queues", list(node.get("qname") or [])),
-            ("cpus", node.get("np", 0)),
+            ("cpus", int(node.get("np", 0))),
             ("cpus_allocated", len(node.get("core_job_map", {}))),
             ("accelerators", _accelerators(node.get("gpu_configured") or [])),
             ("accelerators_allocated", _accelerators(node.get("gpu_used") or [])),

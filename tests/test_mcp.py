@@ -74,6 +74,7 @@ def test_cluster_summary_counts_tiers_cores_gpus_and_queues(server):
 def test_nodes_and_jobs_filter_and_truncate(server):
     down = tool(server, "list_nodes", tier="unavailable")
     assert down["matched"] == 1 and down["nodes"][0]["name"] == "gpu013" and down["nodes"][0]["state"] == "d"
+    assert down["nodes"][0]["cpus"] == 144  # an integer, though Slurm exports np as text
     assert tool(server, "list_nodes", name_prefix="gpu01", limit=3)["truncated"] is True
     pending = tool(server, "list_jobs", state="PD", queue="gpu")
     assert pending["matched"] == 6 and all(job["nodes"] == [] for job in pending["jobs"])

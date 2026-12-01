@@ -1251,6 +1251,9 @@ the idle-allocated GPU table.
 
 ### AI assistants (MCP)
 
+Setup for each client, SSH to a login node, examples and troubleshooting:
+[mcp.md](mcp.md), written as questions and answers.
+
 ``python -m qtop_py.mcp`` is a read-only
 [Model Context Protocol](https://modelcontextprotocol.io) server over stdio.
 The assistant starts it as a child process and it exits with the session: it
