@@ -61,7 +61,7 @@ time the server collects:
 
 ```sh
 python3 -m qtop_py.mcp --max-age 60 --timeout 90 -- -b slurm -A
-#                      └──────── server ────────┘    └ qtop ─┘
+#                      |------- server -------|    |- qtop -|
 ```
 
 | Server option | Default | Meaning |
