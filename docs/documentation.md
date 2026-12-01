@@ -1199,7 +1199,9 @@ qtop_accelerator_allocated
 - ``Hostname`` is the scheduler's node name. If dcgm-exporter reports fully
   qualified names, align them with ``label_replace``.
 - Kubernetes pods (``-b kubernetes``) carry ``namespace`` and ``pod``, which
-  dcgm-exporter adds to the GPUs of pods on Kubernetes.
+  dcgm-exporter adds to the GPUs of pods on Kubernetes; the device plugins do
+  not report indices, so join ``qtop_job_accelerators`` on
+  ``(Hostname, namespace, pod)``.
 
 [docs/grafana/qtop-dcgm.json](grafana/qtop-dcgm.json) is a Grafana dashboard
 with these panels: nodes by tier, CPU and GPU allocation, queue backlog, and
@@ -2005,6 +2007,51 @@ as omitted; `-A` exports are anonymized. The samples in `tests/plugins/flux_samp
 (`basic`, and `gpu_shared` with GPUs and shared nodes) were captured from flux-core
 0.91 test instances; they have not yet been checked against a multi-user system
 instance.
+
+### Kubernetes backend
+
+`-b kubernetes` reads `kubectl get -o json` output, with the user's own
+kubeconfig, context and RBAC; qtop installs nothing in the cluster.
+Autodetection selects it when `kubectl` is on the `PATH` and no batch
+scheduler's command is, as `detection_order` lists it after them. Each frame
+runs three commands (see `default_commands` in
+[kubernetes.py](../qtop_py/plugins/kubernetes.py)):
+
+- `kubectl get nodes -o json`
+- `kubectl get pods --all-namespaces -o json`, without Succeeded and Failed pods
+- `kubectl get workloads.kueue.x-k8s.io --all-namespaces -o json`, optional:
+  without Kueue (or the right to list its Workloads) qtop warns once and
+  shows pods only
+
+```sh
+./qtop -b kubernetes -s tests/plugins/kubernetes_samples/basic -F
+```
+
+| qtop | Kubernetes |
+| --- | --- |
+| job | pod, as `namespace/pod`; a Kueue Workload not yet admitted, as `namespace/workload` |
+| user | namespace |
+| queue | Kueue LocalQueue (`kueue.x-k8s.io/queue-name` label, Workload `spec.queueName`), else `default` |
+| cores | node `allocatable.cpu`; each pod takes its CPU request rounded up, in pod order (estimated placement) |
+| accelerators | `nvidia.com/gpu`, `nvidia.com/mig-<profile>`, `amd.com/gpu`, `gpu.intel.com/i915`/`xe`, `google.com/tpu` |
+| node state | `-` free, `b` busy, `o` cordoned, `d` not Ready |
+
+Job states: `Q` waits for a node or for Kueue admission, `P` is bound to a
+node and starting, `R` runs, `E` terminates, `U` is the Unknown phase. `P`,
+`R` and `E` hold resources, so they count as running. A pod's CPU request is
+the sum over its containers, or its largest init container if that is more;
+a container with only a limit is requested at its limit, as Kubernetes
+defaults it. Pods without a CPU request take no cores in the matrix.
+
+The GPU type is the NVIDIA GPU Feature Discovery label
+`nvidia.com/gpu.product` (`amd.com/gpu.product-name` for AMD, and
+`cloud.google.com/gke-tpu-accelerator` for TPUs). The device plugins do not say
+which device a pod holds, so the matrix shows whole GPUs as `?` and counts them
+per pod; [`--metrics-out`](#prometheus-metrics) joins dcgm-exporter's
+per-device telemetry on `(Hostname, namespace, pod)` instead. Jobs Kueue has
+admitted run as pods; its ClusterQueue quotas are not shown yet. The samples
+in `tests/plugins/kubernetes_samples/` are synthetic and have not yet been
+checked against a production cluster.
 
 ## Using qtop as a library
 
