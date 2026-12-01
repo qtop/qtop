@@ -122,9 +122,14 @@ def _backend(name: Optional[str]) -> Any:
 
 
 def _accelerators(resources: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:
-    views = []
+    views: List[Dict[str, Any]] = []
     for resource in resources:
-        fields = (("kind", resource_kind(resource)), ("type", resource.get("type")), ("mig_profile", resource.get("mig_profile")), ("count", resource["count"]))
+        fields: Tuple[Tuple[str, Any], ...] = (
+            ("kind", resource_kind(resource)),
+            ("type", resource.get("type")),
+            ("mig_profile", resource.get("mig_profile")),
+            ("count", resource["count"]),
+        )
         views.append(OrderedDict((key, value) for key, value in fields if value is not None))
     return views
 
@@ -237,7 +242,7 @@ def job_status(state: Mapping[str, Any], backend: Any, arguments: Mapping[str, A
 
 _LIMIT = {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT, "description": "Most records to return (default 100)."}
 _TEXT = {"type": "string", "minLength": 1, "maxLength": 256}
-TOOLS: "Final" = OrderedDict(
+TOOLS: "Final[OrderedDict[str, Tuple[str, Dict[str, Dict[str, Any]], Callable[[Mapping[str, Any], Any, Mapping[str, Any]], Dict[str, Any]]]]]" = OrderedDict(
     [
         (
             "cluster_summary",
