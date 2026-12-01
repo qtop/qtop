@@ -320,6 +320,10 @@ def main(resources: RunResources) -> None:
                     finally:
                         args._input_progress.finish()
                     MVU_export_snapshot(snapshot, args, savepath, timestr, web)
+                    if args.METRICS_OUT:
+                        from qtop_py import metrics
+
+                        metrics.write_textfile(metrics.render(snapshot.to_cluster_state(), backend, users=args.METRICS_USERS), args.METRICS_OUT)
                     if model is None:
                         model = MVU_Model(config, args, viewport, display_overrides=dynamic_config, package_path=paths.qtoppath, help_file=paths.help_fp)
                     model, _ = MVU_update(model, "snapshot", (snapshot, config, args, backend, user_to_color, nodestate_to_color))

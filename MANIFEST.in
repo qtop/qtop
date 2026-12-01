@@ -15,7 +15,7 @@ include .pre-commit-config.yaml
 include setup.py
 include .gitlab-ci.yml
 recursive-include .github/workflows *.yml
-recursive-include docs *.md *.png *.1
+recursive-include docs *.md *.png *.1 *.json
 recursive-include tools *.py
 
 recursive-include qtop_py py.typed *.py *.sh *.jdl *.html *.txt *.ref *.gif *.cast *.stdout

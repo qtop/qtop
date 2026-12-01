@@ -1139,6 +1139,72 @@ Excerpt from the basic synthetic Slurm export (first record of each array):
 }
 ```
 
+### Prometheus metrics
+
+``--metrics-out FILE`` writes the cluster state in the Prometheus text format
+after each poll. qtop opens no port and runs no daemon: the file is written
+under a temporary name and renamed into place (mode 0644), and an existing
+exporter serves it. The usual reader is node_exporter's
+[textfile collector](https://github.com/prometheus/node_exporter#textfile-collector):
+
+```sh
+# a systemd timer or cron job, once a minute, as an unprivileged user that can run the scheduler commands
+qtop -b slurm -O --metrics-out /var/lib/node_exporter/textfile_collector/qtop.prom
+```
+
+For a Pushgateway, push the same file:
+``curl --data-binary @qtop.prom http://pushgateway:9091/metrics/job/qtop``.
+An ``-E`` export converts offline, which is also how to test a dashboard
+against a support snapshot or a replayed trace:
+
+```sh
+python3 -m qtop_py.metrics qtop_json_20261201T120000_x1y2.json -b slurm
+```
+
+| Metric | Labels | Value |
+| --- | --- | --- |
+| ``qtop_info`` | ``scheduler``, ``version`` | 1 |
+| ``qtop_last_collection_timestamp_seconds`` | | Unix time of the poll |
+| ``qtop_nodes`` | ``tier`` | nodes per [``--state-bg``](#node-state-backgrounds) tier: free, partial, full, reserved, unavailable |
+| ``qtop_node_tier`` | ``Hostname``, ``tier``, ``state`` | 1 |
+| ``qtop_node_cpus``, ``qtop_node_cpus_allocated`` | ``Hostname`` | cores |
+| ``qtop_node_accelerators``, ``qtop_node_accelerators_allocated`` | ``Hostname``, ``kind``, ``type``, ``mig_profile`` | devices configured, and in use |
+| ``qtop_job_accelerators`` | ``Hostname``, ``hpc_job``, ``namespace``, ``pod``, ``user``, ``kind``, ``type``, ``mig_profile`` | devices bound to the job on the node |
+| ``qtop_accelerator_allocated`` | ``Hostname``, ``gpu``, ``hpc_job``, ``namespace``, ``pod``, ``user``, ``kind`` | 1 per whole device index bound to a job |
+| ``qtop_queue_jobs`` | ``queue``, ``state`` (running, queued) | jobs |
+| ``qtop_user_jobs`` | ``user``, ``state`` | jobs; only with ``--metrics-users`` |
+
+User names are left out unless ``--metrics-users`` is given; job IDs appear
+only on accelerator series. With ``-A`` every name is masked first. Empty
+labels are omitted, as Prometheus treats them as absent.
+
+**GPU telemetry.** The label names are those of NVIDIA
+[dcgm-exporter](https://github.com/NVIDIA/dcgm-exporter), so scheduler
+allocations join device telemetry without relabelling. Allocated GPUs that
+have been idle for 30 minutes, by job:
+
+```promql
+qtop_accelerator_allocated
+  * on (Hostname, gpu) group_left ()
+    (max_over_time(DCGM_FI_DEV_GPU_UTIL[30m]) < 5)
+```
+
+- ``gpu`` is the scheduler's device index (Slurm's GRES ``IDX``). It matches
+  dcgm-exporter's NVML index when ``gres.conf`` uses ``AutoDetect=nvml``;
+  compare one node's ``scontrol show node -d`` with ``nvidia-smi -L`` before
+  relying on it.
+- Where the Slurm prolog writes dcgm-exporter's HPC job mapping
+  (``--hpc-job-mapping-dir``), join on ``(Hostname, hpc_job)`` with
+  ``qtop_job_accelerators`` instead; no device index is involved.
+- ``Hostname`` is the scheduler's node name. If dcgm-exporter reports fully
+  qualified names, align them with ``label_replace``.
+- Kubernetes pods (``-b kubernetes``) carry ``namespace`` and ``pod``, which
+  dcgm-exporter adds to the GPUs of pods on Kubernetes.
+
+[docs/grafana/qtop-dcgm.json](grafana/qtop-dcgm.json) is a Grafana dashboard
+with these panels: nodes by tier, CPU and GPU allocation, queue backlog, and
+the idle-allocated GPU table.
+
 ### Support archives
 
 ``-L`` writes ``qtop_sample_${USER}.tar`` in ``savepath`` by default. A normal
@@ -1332,6 +1398,8 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
 -  ``-R WHEN`` replays saved qtop output from a point in time.
 -  ``-E`` writes gathered cluster data to a JSON file in ``savepath``; see
    [JSON export](#json-export). It does not write JSON to stdout.
+-  ``--metrics-out FILE`` writes Prometheus metrics after each poll; see
+   [Prometheus metrics](#prometheus-metrics). ``--metrics-users`` adds user names.
 -  ``-O`` saves output without printing the rendered view to stdout.
 -  ``-B`` enables the experimental web interface at `127.0.0.1:8080` by
    default and requires ``-e``/``--experimental``. See the configuration below.

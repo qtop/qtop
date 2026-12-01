@@ -230,6 +230,17 @@ Save results without printing them.
 .BR \-E ", " \-\-export
 Export cluster data as JSON.
 .TP
+.BR \-\-metrics\-out " \fIfile\fP"
+After each poll, write Prometheus metrics to
+.I file
+atomically, e.g. into the node_exporter textfile collector directory.
+Labels follow dcgm\-exporter (Hostname, gpu, hpc_job). qtop opens no port.
+.TP
+.B \-\-metrics\-users
+Add user names to the
+.B \-\-metrics\-out
+metrics; they are left out by default.
+.TP
 .BR \-L ", " \-\-sample
 Create a support archive with the log, the scheduler output and the qtop
 output. With

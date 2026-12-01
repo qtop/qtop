@@ -133,6 +133,16 @@ def parse_qtop_cmdline_args() -> Namespace:
     parser.add_argument("-C", "--classic", action="store_true", dest="CLASSIC", default=False, help="tries to mimic legacy qtop display as much as possible")
     parser.add_argument("-d", "--debug", action="store_true", dest="DEBUG", default=False, help="print debug messages and operational-error tracebacks to stderr and the log file.")
     parser.add_argument("-E", "--export", action="store_true", dest="EXPORT", default=False, help="export cluster data to json")
+    parser.add_argument(
+        "--metrics-out",
+        dest="METRICS_OUT",
+        type=os.path.abspath,
+        default=None,
+        metavar="FILE",
+        help="after each poll, write Prometheus metrics to FILE atomically, e.g. into node_exporter's textfile collector "
+        "directory (labels follow dcgm-exporter: Hostname, gpu, hpc_job); qtop opens no port",
+    )
+    parser.add_argument("--metrics-users", action="store_true", dest="METRICS_USERS", default=False, help="add user names to --metrics-out (left out by default)")
     parser.add_argument("--queue-nodes", action="store_true", dest="SHOW_QUEUE_NODES", help="Show experimental queue idle/total node counts (requires -e)")
     parser.add_argument(
         "-e",
