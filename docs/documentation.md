@@ -1205,6 +1205,40 @@ qtop_accelerator_allocated
 with these panels: nodes by tier, CPU and GPU allocation, queue backlog, and
 the idle-allocated GPU table.
 
+### AI assistants (MCP)
+
+``python -m qtop_py.mcp`` is a read-only
+[Model Context Protocol](https://modelcontextprotocol.io) server over stdio.
+The assistant starts it as a child process and it exits with the session: it
+opens no port and needs no daemon. Arguments after ``--`` go to qtop and are
+fixed for the session; each refresh runs ``qtop ARGS -E -O`` in a subprocess,
+at most once per ``--max-age`` seconds (default 30). Tool calls only select
+and filter records of the latest state; nothing a tool call sends reaches a
+command line. Add ``-A`` to mask user, job and node names before they reach
+a model.
+
+```sh
+claude mcp add qtop -- python3 -m qtop_py.mcp -- -b slurm -A    # Claude Code
+python3 -m qtop_py.mcp --state qtop_json_20261201T120000_x1y2.json  # a saved export, no scheduler access
+```
+
+Other clients take the same command in their server configuration, e.g.
+``{"mcpServers": {"qtop": {"command": "python3", "args": ["-m", "qtop_py.mcp", "--", "-b", "slurm"]}}}``.
+
+| Tool | Arguments | Returns |
+| --- | --- | --- |
+| ``cluster_summary`` | | nodes per ``--state-bg`` tier, CPU and accelerator allocation, job and queue totals |
+| ``list_nodes`` | ``tier``, ``queue``, ``name_prefix``, ``limit`` | state, tier, cores, accelerators and job IDs per node |
+| ``list_jobs`` | ``user``, ``queue``, ``state``, ``limit`` | user, state, queue and nodes per job |
+| ``job_status`` | ``job_id`` | the job, its nodes, cores and device indices, or, while it waits, its position in its queue's listing |
+
+Every result carries ``collected_at`` and ``max_age_seconds``. A waiting job's
+position is the order in which the scheduler lists the queue's unplaced jobs,
+not its priority. The server uses only the standard library, so it runs on
+every Python that qtop supports. Arguments are checked against each tool's
+schema (names, types, 1-256 printable characters, ``limit`` 1-1000); protocol
+messages over 1 MiB are refused.
+
 ### Support archives
 
 ``-L`` writes ``qtop_sample_${USER}.tar`` in ``savepath`` by default. A normal

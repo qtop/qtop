@@ -7,6 +7,7 @@ Notable changes by version, newest first. See the
 
 - Bugfix: -T matrix lines no longer end in a stray ANSI reset after the uncoloured =Cpu0 label
 - CI: nightly workflows run make nightly-soak, 10 min on a Slurm fixture with a 1,500-file budget
+- Feature: python -m qtop_py.mcp is a read-only MCP server over stdio; tool input never reaches argv
 - Feature: --metrics-out writes Prometheus textfile metrics, labelled as dcgm-exporter; no port
 - Feature: --state-bg [availability|health] colours each node state background by its tier
 - Tests: test_cli.py imports json once, closing CodeQL py/repeated-import alerts #108-#122

@@ -374,6 +374,13 @@ not a current settings audit.
    otherwise require authentication or stronger isolation. Any other bind
    address is an explicit `experimental_web_host` choice and belongs behind an
    authenticating reverse proxy; it is not a protected remote dashboard.
+- [x] Keep the integrations listener-free. ``--metrics-out`` writes a file for
+   node_exporter's textfile collector, and the MCP server
+   ([mcp.py](../qtop_py/mcp.py)) speaks over the stdio of the assistant that
+   started it. Neither opens a socket, so PySCG-0040 and PySCG-0055 stay
+   scoped to the web view. MCP tool arguments are checked against an allow
+   list (PySCG-0047) and never reach a command line: collection reruns qtop
+   with the arguments fixed at server start (PySCG-0009).
 - [x] Limit static web assets. The server answers only `/`, `/index.html` and
    `api.json`; every other path, including symlinks and subdirectories under
    `web/`, returns 404, so a local `web/` folder exposes only its `index.html`.
