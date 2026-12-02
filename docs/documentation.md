@@ -1981,7 +1981,10 @@ traces in `tests/plugins/lsf_samples/`; it has not yet been checked against a
 live cluster. If `bjobs` reports "No unfinished job found" with a nonzero exit
 status, the live collection fails; replaying a saved empty trace works.
 
-### HTCondor backend
+### HTCondor backend (experimental)
+
+The HTCondor, Flux and Kubernetes backends are experimental: they have fewer
+production hours than the others, and `--list-backends` marks them.
 
 `-b htcondor` reads HTCondor JSON ClassAds; autodetection selects it when
 `condor_status` is on the `PATH`. Each frame runs (see `qtopconf.yaml`):
@@ -2008,7 +2011,7 @@ offered for HTCondor and are listed as omitted; `-A` exports are anonymized.
 The backend is built from documented JSON output and synthetic traces in
 `tests/plugins/htcondor_samples/`; it has not yet been checked against a live pool.
 
-### Flux backend
+### Flux backend (experimental)
 
 `-b flux` reads a Flux instance through the `flux` command; autodetection
 selects it last, when `flux` is on the `PATH` and no other scheduler is. (The
@@ -2053,7 +2056,7 @@ as omitted; `-A` exports are anonymized. The samples in `tests/plugins/flux_samp
 0.91 test instances; they have not yet been checked against a multi-user system
 instance.
 
-### Kubernetes backend
+### Kubernetes backend (experimental)
 
 `-b kubernetes` reads `kubectl get -o json` output, with the user's own
 kubeconfig, context and RBAC; qtop installs nothing in the cluster.
@@ -2079,7 +2082,7 @@ runs three commands (see `default_commands` in
 | job | pod, as `namespace/pod`; a Kueue Workload not yet admitted, as `namespace/workload` |
 | user | namespace |
 | queue | Kueue LocalQueue (`kueue.x-k8s.io/queue-name` label, Workload `spec.queueName`), else `default` |
-| cores | node `allocatable.cpu`; each pod takes its CPU request rounded up, in pod order (estimated placement) |
+| cores | node `allocatable.cpu`, rounded up; pods fill them by CPU request, in pod order (estimated placement, see below) |
 | accelerators | `nvidia.com/gpu`, `nvidia.com/mig-<profile>`, `amd.com/gpu`, `gpu.intel.com/i915`/`xe`, `google.com/tpu` |
 | node state | `-` free, `b` busy, `o` cordoned, `d` not Ready |
 
@@ -2089,6 +2092,38 @@ node and starting, `R` runs, `E` terminates, `U` is the Unknown phase. `P`,
 the sum over its containers, or its largest init container if that is more;
 a container with only a limit is requested at its limit, as Kubernetes
 defaults it. Pods without a CPU request take no cores in the matrix.
+
+Kubernetes requests CPU in thousandths of a core, so how pods fill a node's
+whole-core cells is a choice; `qtopconf.yaml` sets it, with no command-line option:
+
+- `kubernetes_cpu_accounting: shared` (the default) lays the requests of a
+  node's pods end to end and fills that many cores, rounded up; each core is
+  drawn as the pod with the largest share of it. Four pods of `250m` fill one
+  core, and a node shows full when its requests reach its allocatable CPU, as
+  the Kubernetes scheduler sees it. A pod that holds less than half of every
+  core it touches may draw no cell, but it is still listed and counted as a job.
+- `kubernetes_cpu_accounting: per_pod` gives each pod its own request rounded
+  up to whole cores, as Slurm or PBS would allocate it. Small pods are then
+  overstated, and a node can show more cores than it has.
+
+`kubernetes_ignore_pods` leaves pods out of jobs, cores, accelerators,
+`--metrics-out` and `-E` exports. Each entry is a Python regular expression,
+searched in `<owner kind> <namespace>/<pod>`; the owner kind is the pod's
+controller (`DaemonSet`, `ReplicaSet` for a Deployment, `Job`, `StatefulSet`,
+`Node` for a static pod) or `Pod` if it has none. A Kueue Workload not yet
+admitted is `Workload <namespace>/<workload>`. Quote an entry to keep a leading
+or trailing space. Unset, every pod is shown:
+
+```yaml
+kubernetes_ignore_pods:
+  - ^DaemonSet kube-system/            # DaemonSets of kube-system only
+  - ^DaemonSet \S+/(node-exporter|dcgm-exporter)-
+  - ^Node                              # static pods: kube-apiserver, etcd...
+```
+
+`^DaemonSet ` would leave out every DaemonSet pod. Kubernetes still reserves
+the CPU that ignored pods request, so a node may refuse a pod that qtop shows
+room for.
 
 The GPU type is the NVIDIA GPU Feature Discovery label
 `nvidia.com/gpu.product` (`amd.com/gpu.product-name` for AMD, and

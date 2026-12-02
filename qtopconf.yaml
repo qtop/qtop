@@ -26,6 +26,16 @@ detection_order:
  - htcondor
  - flux
 
+## Experimental Kubernetes backend: how pods fill a node's cores. shared (default) lays the CPU
+## requests of a node's pods end to end, so four 250m pods fill one core; per_pod rounds each
+## pod's request up to whole cores, overstating small pods.
+# kubernetes_cpu_accounting: shared
+## Pods to leave out entirely: Python regular expressions searched in "<owner kind> <ns>/<pod>",
+## the owner kind being DaemonSet, ReplicaSet, Job, StatefulSet, Node (static pods) or Pod.
+# kubernetes_ignore_pods:
+#   - ^DaemonSet kube-system/
+#   - ^Node
+
 ## GPUs/TPUs/NPUs are matrix cells with user IDs, as cores are. For job IDs too, add lines
 ## before or after the matrix (false, the default, shows only the cells).
 ## accelerator_map: before

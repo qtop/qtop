@@ -2,14 +2,15 @@
 ## SPDX-License-Identifier: MIT
 """Tests for the Kubernetes backend's kubectl node, pod and Kueue workload parsing."""
 
+import json
 from pathlib import Path
 
 import pytest
 from support import nodes_by_name, sample_backend
 
 from qtop_py import testing
-from qtop_py.core_api import SchedulerInputError
-from qtop_py.plugins.kubernetes import KubernetesBatchSystem, accelerator, cpu_millicores
+from qtop_py.core_api import BackendOptions, SchedulerInputError
+from qtop_py.plugins.kubernetes import KubernetesBatchSystem, accelerator, cpu_millicores, shared_cores
 
 SAMPLE = Path(__file__).resolve().parent / "kubernetes_samples" / "basic"
 TRACES = {"nodes_json": "kubectl_nodes.json", "pods_json": "kubectl_pods.json", "workloads_json": "kueue_workloads.json"}
@@ -76,12 +77,85 @@ def test_nodes_estimate_cores_from_requests_and_report_accelerators():
     assert h100["gpu_configured"] == [{"type": "NVIDIA-H100-80GB-HBM3", "count": 8, "device_indices": None, "mig_profile": None, "parent_gpu_uuid": None}]
     assert h100["gpu_used"][0]["count"] == 7  # 4 from limits only, 2, and 1 from the terminating pod
     assert [(b["job_id"], b["count"]) for b in h100["gpu_bindings"]] == [("ml-team/llm-train-0", 4), ("ml-team/llm-train-1", 2), ("ml-team/stuck-eval", 1)]
-    assert nodes["cpu-a1"]["np"] == 15 and sorted(set(nodes["cpu-a1"]["core_job_map"].values())) == ["kube-system/coredns-5d78", "web/frontend-7f9c"]
-    assert len(nodes["cpu-a1"]["core_job_map"]) == 2  # 500m rounds up to 1; the init container's 1 CPU outweighs 100m
+    assert nodes["cpu-a1"]["np"] == 16 and sorted(set(nodes["cpu-a1"]["core_job_map"].values())) == ["kube-system/coredns-5d78", "web/frontend-7f9c"]
+    assert len(nodes["cpu-a1"]["core_job_map"]) == 2  # 500m + 1 CPU (the init container outweighs 100m), shared
     mig = nodes["gpu-a100-mig-1"]
     assert [(r["mig_profile"], r["count"]) for r in mig["gpu_configured"]] == [("1g.10gb", 14), ("3g.40gb", 2)]
     assert len(mig["core_job_map"]) == 7  # 2500m -> 3, plus the 4 of the pod still starting there
     assert nodes["tpu-v5e-1"]["gpu_configured"][0]["kind"] == "tpu"
+
+
+def node(name, cpu, **extra):
+    return {"metadata": {"name": name}, "spec": {}, "status": {"allocatable": dict(cpu=cpu, **extra), "conditions": [{"type": "Ready", "status": "True"}]}}
+
+
+def pod(namespace, name, host, cpu, owner=None, **devices):
+    metadata = {"namespace": namespace, "name": name}
+    if owner:
+        metadata["ownerReferences"] = [{"kind": "Node", "name": host}, {"kind": owner, "name": "x", "controller": True}]
+    requests = dict(devices, cpu=cpu)
+    return {"metadata": metadata, "spec": {"nodeName": host, "containers": [{"resources": {"requests": requests}}]}, "status": {"phase": "Running"}}
+
+
+def policy_backend(tmp_path, pods, **config):
+    paths = {"nodes_json": tmp_path / "nodes.json", "pods_json": tmp_path / "pods.json"}
+    paths["nodes_json"].write_text(json.dumps(items(node("n1", "15900m", **{"nvidia.com/mig-1g.24gb": "8"}))))
+    paths["pods_json"].write_text(json.dumps(items(*pods)))
+    return KubernetesBatchSystem({key: str(path) for key, path in paths.items()}, config, BackendOptions())
+
+
+def test_shared_cores_go_to_the_pod_with_the_largest_share():
+    assert shared_cores([("a", 250), ("b", 250), ("c", 250), ("d", 250)]) == {0: "a"}
+    assert shared_cores([("a", 500), ("b", 1000)]) == {0: "a", 1: "b"}  # a tie keeps the first pod
+    assert shared_cores([("a", 300), ("b", 1400), ("c", 0)]) == {0: "b", 1: "b"}
+    assert shared_cores([]) == {}
+
+
+@pytest.mark.parametrize(("accounting", "cores"), (({}, 16), ({"kubernetes_cpu_accounting": "shared"}, 16), ({"kubernetes_cpu_accounting": "per_pod"}, 63)))
+def test_quarter_core_pods_fill_a_node_as_configured(tmp_path, accounting, cores):
+    """63 pods of 250m on a 15.9-CPU node: shared fills its 16 cores, per_pod shows 63 cores, one per pod."""
+    quarters = [pod("team", "q%d" % i, "n1", "250m") for i in range(63)]
+    nodes = nodes_by_name(policy_backend(tmp_path, quarters, **accounting))
+    assert (nodes["n1"]["np"], len(nodes["n1"]["core_job_map"])) == (cores, cores)
+
+
+def test_ignored_pods_leave_jobs_cores_and_accelerators(tmp_path):
+    pods = [
+        pod("kube-system", "kube-proxy-x", "n1", "100m", owner="DaemonSet"),
+        pod("monitoring", "dcgm-exporter-y", "n1", "200m", owner="DaemonSet", **{"nvidia.com/mig-1g.24gb": "1"}),
+        pod("kube-system", "etcd-n1", "n1", "1", owner="Node"),
+        pod("kube-system", "coredns-z", "n1", "100m", owner="ReplicaSet"),
+        pod("team", "train", "n1", "2", **{"nvidia.com/mig-1g.24gb": "2"}),
+    ]
+    everything = policy_backend(tmp_path, pods)
+    assert len(everything.get_jobs_info()[0]) == 5
+    rules = ["^DaemonSet ", "^Node ", "'^ReplicaSet kube-system/coredns-'"]  # a quoted block-list item keeps its quotes
+    backend = policy_backend(tmp_path, pods, kubernetes_ignore_pods=rules)
+    assert backend.get_jobs_info()[0] == ["team/train"]
+    n1 = nodes_by_name(backend)["n1"]
+    assert set(n1["core_job_map"].values()) == {"team/train"} and len(n1["core_job_map"]) == 2
+    assert [(r["mig_profile"], r["count"]) for r in n1["gpu_used"]] == [("1g.24gb", 2)]
+
+
+@pytest.mark.parametrize(
+    ("config", "message"),
+    (
+        ({"kubernetes_cpu_accounting": "fair"}, "kubernetes_cpu_accounting: expected one of shared, per_pod"),
+        ({"kubernetes_ignore_pods": "^DaemonSet "}, "kubernetes_ignore_pods: expected a list"),
+        ({"kubernetes_ignore_pods": [""]}, "kubernetes_ignore_pods: expected a list"),
+        ({"kubernetes_ignore_pods": ["(unclosed"]}, "kubernetes_ignore_pods: missing \\)"),
+    ),
+)
+def test_malformed_policy_settings_are_configuration_errors(config, message):
+    with pytest.raises(ValueError, match=message):
+        KubernetesBatchSystem.check_config(config)
+
+
+def test_flux_htcondor_and_kubernetes_are_experimental():
+    from qtop_py.schedulers import registry
+
+    assert {backend.get_mnemonic() for backend in registry.PLUGIN_BATCH_SYSTEMS if backend.experimental} == {"flux", "htcondor", "kubernetes"}
+    assert "## experimental, with fewer production hours than the others: flux, htcondor, kubernetes" in registry.describe_backends(registry.discover_qtop_batch_systems())
 
 
 def test_node_states():

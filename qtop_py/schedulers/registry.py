@@ -68,7 +68,11 @@ def backend_defaults(backends: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
 def describe_backends(backends: Mapping[str, Any]) -> List[str]:
     """Return each backend's default commands and signature command, as qtopconf.yaml layer lines."""
     defaults = backend_defaults(backends)
-    lines = ["## qtop backends (-b NAME); their defaults, ready to copy into a qtopconf.yaml layer:", "signature_commands:"]
+    lines = ["## qtop backends (-b NAME); their defaults, ready to copy into a qtopconf.yaml layer:"]
+    experimental = sorted(name for name, backend in backends.items() if getattr(backend, "experimental", False))
+    if experimental:
+        lines.append("## experimental, with fewer production hours than the others: %s" % ", ".join(experimental))
+    lines.append("signature_commands:")
     lines.extend("  %s: %s" % (name, defaults["signature_commands"][name]) for name in sorted(defaults["signature_commands"]))
     lines.append("schedulers:")  # last: qtop's YAML parser leaves a nested block only at the end
     for name in sorted(defaults["schedulers"]):

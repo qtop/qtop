@@ -5,6 +5,8 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261201
 
+- Feature: kubernetes_cpu_accounting shares cores among small pods; kubernetes_ignore_pods by regex
+- Feature: flux, htcondor and kubernetes are marked experimental, also in --list-backends
 - Release: update version metadata to 0.9.20261201
 
 ## 0.9.20261130
