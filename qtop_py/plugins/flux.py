@@ -65,6 +65,7 @@ class FluxBatchSystem(GenericBatchSystem):
     """Flux backend; nodes are broker ranks, queues are Flux queues (or one anonymous queue)."""
 
     signature_command = "flux"
+    experimental = True
     default_commands = {
         "jobs_json": "%(savepath)s/flux_jobs%(pid)s.json, flux jobs -A --json",
         "resource_json": "%(savepath)s/flux_resource_R%(pid)s.json, flux resource R",

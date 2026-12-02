@@ -3,6 +3,19 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261201
+
+- CI: Ruff 0.17.6 (CI, pre-commit), PyYAML 6.0.4, packaging 26.4, CodeQL 4.39.4, Scorecard 2.6.0
+- Feature: kubernetes_cpu_accounting shares cores among small pods; kubernetes_ignore_pods by regex
+- Feature: flux, htcondor and kubernetes are marked experimental, also in --list-backends
+- Feature: experimental_hardware_map: hostlist or regex lines group nodes, list devices; a note each
+- Feature: the Summary line and the Totals row take the colour of the word Summary, not the default
+- Feature: --state-bg is now --node-state-bg, and the bare flag means health, not availability
+- Feature: dcgm-job-map reads DCGM_JOB_MAP_LOCK_TRIES; the stale-lock test now takes 0.5 s, not 11 s
+- Feature: the hardware map names GPU links link=, not nvlink=, for NVLink, Infinity Fabric, Xe Link
+- Feature: hardware map core=, card=, nic=, x-<name>=, <set>.core=, /N runs and link=@rack domains
+- Release: update version metadata to 0.9.20261201
+
 ## 0.9.20261130
 
 - Bugfix: -T matrix lines no longer end in a stray ANSI reset after the uncoloured =Cpu0 label

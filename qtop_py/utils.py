@@ -237,16 +237,16 @@ def parse_qtop_cmdline_args() -> Namespace:
         help="Do a check on the quality of the scheduler output by comparing the reported total running jobs against the actual ones found/displayed in qtop",
     )
     parser.add_argument(
-        "--state-bg",
-        dest="STATE_BG",
+        "--node-state-bg",
+        dest="NODE_STATE_BG",
         nargs="?",
-        const="availability",
+        const="health",
         default=None,
         choices=tuple(nodestate_backgrounds_default),
         metavar="SCHEME",
-        help="Colour the background of each node state by its tier. SCHEME availability (the default): green free, "
-        "orange partly used, red full, blue reserved, gray unavailable (down, offline, unknown, maintenance, rebooting, "
-        "powered off). SCHEME health: green free, cyan partly used, blue full, magenta reserved, red unavailable",
+        help="Colour the background of each node state by its tier. SCHEME health (the default): green free, cyan partly "
+        "used, blue full, magenta reserved, red unavailable (down, offline, unknown, maintenance, rebooting, powered off). "
+        "SCHEME availability: green free, orange partly used, red full, blue reserved, gray unavailable",
     )
     parser.add_argument("-T", "--Transpose", dest="TRANSPOSE", action="store_true", default=False, help="Rotate matrices' positioning by 90 degrees")
     parser.add_argument(

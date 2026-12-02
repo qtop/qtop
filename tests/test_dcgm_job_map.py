@@ -15,9 +15,9 @@ SHELL = os.environ.get("QTOP_TEST_SH", "sh")  # QTOP_TEST_SH=dash checks the Deb
 pytestmark = pytest.mark.skipif(shutil.which(SHELL) is None or os.name != "posix", reason="needs a POSIX sh")
 
 
-def run(mapping, mode=None, job="100", gpus="0,1", context=None, name=None, tmp_path=None):
+def run(mapping, mode=None, job="100", gpus="0,1", context=None, name=None, tmp_path=None, lock_tries=None):
     env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "DCGM_HPC_JOB_MAPPING_DIR": str(mapping)}
-    for key, value in (("SLURM_JOB_ID", job), ("SLURM_JOB_GPUS", gpus), ("SLURM_SCRIPT_CONTEXT", context)):
+    for key, value in (("SLURM_JOB_ID", job), ("SLURM_JOB_GPUS", gpus), ("SLURM_SCRIPT_CONTEXT", context), ("DCGM_JOB_MAP_LOCK_TRIES", lock_tries)):
         if value is not None:
             env[key] = value
     script = SCRIPT
@@ -100,5 +100,16 @@ def test_a_stale_lock_is_broken(tmp_path):
     mapping = tmp_path / "map"
     (mapping / ".lock").mkdir(parents=True)
     mapping.chmod(0o755)
-    run(mapping, "prolog", job="3", gpus="0")  # waits ~10 s, then breaks the lock
+    run(mapping, "prolog", job="3", gpus="0", lock_tries="2")  # waits ~0.4 s, not the default ~10 s, then breaks the lock
     assert files(mapping) == {"0": ["3"]} and not (mapping / ".lock").exists()
+
+
+@pytest.mark.parametrize(("lock_tries", "used"), ((None, "50"), ("", "50"), ("0", "50"), ("-1", "50"), ("2x", "50"), ("$(echo 1)", "50"), ("7", "7")))
+def test_lock_tries_takes_only_a_positive_number(lock_tries, used):
+    lines = [line for line in SCRIPT.read_text().splitlines() if "LOCK_TRIES" in line and not line.startswith(("#", " "))]
+    assert len(lines) == 2  # the assignment and its check, as the script runs them
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+    if lock_tries is not None:
+        env["DCGM_JOB_MAP_LOCK_TRIES"] = lock_tries
+    result = subprocess.run([SHELL, "-c", "\n".join(lines + ['echo "$LOCK_TRIES"'])], env=env, stdout=subprocess.PIPE, universal_newlines=True)
+    assert result.stdout.strip() == used

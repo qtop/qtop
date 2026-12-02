@@ -47,6 +47,7 @@ class HTCondorBatchSystem(GenericBatchSystem):
     """HTCondor backend; accounting groups stand in for queues."""
 
     signature_command = "condor_status"
+    experimental = True
     default_commands = {
         # JSON ClassAds; condor_q asks the local schedd (use -global for every schedd in the pool).
         "status_json": (

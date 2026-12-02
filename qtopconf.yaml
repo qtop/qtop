@@ -26,6 +26,16 @@ detection_order:
  - htcondor
  - flux
 
+## Experimental Kubernetes backend: how pods fill a node's cores. shared (default) lays the CPU
+## requests of a node's pods end to end, so four 250m pods fill one core; per_pod rounds each
+## pod's request up to whole cores, overstating small pods.
+# kubernetes_cpu_accounting: shared
+## Pods to leave out entirely: Python regular expressions searched in "<owner kind> <ns>/<pod>",
+## the owner kind being DaemonSet, ReplicaSet, Job, StatefulSet, Node (static pods) or Pod.
+# kubernetes_ignore_pods:
+#   - ^DaemonSet kube-system/
+#   - ^Node
+
 ## GPUs/TPUs/NPUs are matrix cells with user IDs, as cores are. For job IDs too, add lines
 ## before or after the matrix (false, the default, shows only the cells).
 ## accelerator_map: before
@@ -40,6 +50,10 @@ detection_order:
 ## Node ranges use Slurm hostlist syntax. Indices are Slurm GRES indices, not CUDA IDs.
 ## experimental_gpu_pairs:
 ##   gpu[001-009]: [[0, 1], [2, 3]]
+
+## Experimental: a file of lines that group nodes and list their devices, one note per group, e.g.
+## "h100nvl[01-08] rack=4 gpu=0-3 link=0-1,2-3". See "Experimental hardware map" in the docs.
+## experimental_hardware_map: ~/.local/qtop/hardware-map.txt
 
 ## Optional queue eligibility for -e --queue-nodes (needed for PBS/OAR).
 ## experimental_queue_nodes:
@@ -113,7 +127,7 @@ nodestate_color_mappings:
  - au: BlackOnRed
  - d: Red_LOnGrayBG
 
-## --state-bg [availability|health]: node state background per tier; unset tiers keep colormap.py's defaults
+## --node-state-bg [availability|health]: node state background per tier; unset tiers keep colormap.py's defaults
 # nodestate_backgrounds:
 #   availability:
 #     free: BlackOnGreen

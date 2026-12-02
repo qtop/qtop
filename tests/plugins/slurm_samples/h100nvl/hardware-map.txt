@@ -1,0 +1,4 @@
+## qtop experimental_hardware_map: 8 servers, 4 per rack, each with 4 H100 NVL GPUs.
+## nvidia-smi topo -m on one node shows NV12 between GPUs 0-1 and 2-3 (the NVLink bridges), and
+## NUMA Affinity 0 for GPUs 0-1, 1 for GPUs 2-3; Slurm GRES indices follow nvidia-smi (AutoDetect=nvml).
+h100nvl[01-08]  rack=4  gpu=0-3  link=0-1,2-3  numa=0-1,2-3

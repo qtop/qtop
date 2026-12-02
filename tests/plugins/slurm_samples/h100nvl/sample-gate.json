@@ -1,0 +1,16 @@
+{
+  "args": [
+    "-F",
+    "-o",
+    "experimental_hardware_map=tests/plugins/slurm_samples/h100nvl/hardware-map.txt"
+  ],
+  "markers": [
+    "Summary : Total:8 Up:7 Free:2 Nodes",
+    "216/512 cpus",
+    "5=4+1+0 jobs",
+    "rack0: 4 nodes (2 partial, 2 full), gpu 3/16 idle, link 1/8 idle, numa 1/8 idle, jobs across groups: 404",
+    "rack1: 4 nodes (2 free, 1 partial, 1 unavailable), gpu 10/16 idle, link 5/8 idle, numa 5/8 idle, jobs across groups: 404",
+    "Worker Nodes occupancy",
+    "User accounts and pool mappings"
+  ]
+}

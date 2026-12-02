@@ -20,7 +20,7 @@ See your whole cluster in one terminal. Capture it. Replay it. Compare it.
 Schedulers expose a great deal of information, but their native commands rarely provide one concise view of jobs, queues, nodes, states and core occupancy. qtop turns scheduler output into a consistent terminal dashboard that is useful during daily operations and incident analysis.
 
 - See cluster utilization, queues, users, node states and per-core job placement.
-- Use the same interface across Slurm, PBS/Torque, SGE, OAR, LSF, HTCondor, Flux and Kubernetes.
+- Use the same interface across Slurm, PBS/Torque, SGE, OAR, LSF, HTCondor, Flux and Kubernetes (the last three are experimental).
 - Filter, sort, highlight, transpose and navigate large worker-node matrices interactively.
 - Capture scheduler output for bug reports or offline investigation.
 - Replay recent frames to understand scheduling changes over time.

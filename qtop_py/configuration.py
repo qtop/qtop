@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 from qtop_py import core_yaml_parser as yaml_parser
 from qtop_py import fileutils
-from qtop_py.colormap import STATE_BG_TIERS, color_to_code, nodestate_backgrounds_default, nodestate_to_color_default, user_to_color_default
+from qtop_py.colormap import NODE_STATE_BG_TIERS, color_to_code, nodestate_backgrounds_default, nodestate_to_color_default, user_to_color_default
 from qtop_py.constants import (
     MAX_USER_ACCOUNTS_HEADER_LEN,
     PALETTES_YAML,
@@ -290,7 +290,7 @@ def _validate_colors(config: Any) -> None:
     for scheme, tiers in backgrounds.items():
         key = "nodestate_backgrounds." + scheme
         tiers = tiers or {}
-        _require(isinstance(tiers, dict) and all(tier in STATE_BG_TIERS for tier in tiers), key, "a mapping of %s to colormap color names" % ", ".join(STATE_BG_TIERS))
+        _require(isinstance(tiers, dict) and all(tier in NODE_STATE_BG_TIERS for tier in tiers), key, "a mapping of %s to colormap color names" % ", ".join(NODE_STATE_BG_TIERS))
         _require(all(colour in color_to_code for colour in tiers.values()), key, "colormap color names")
     colours = config.get("summary_colours")
     _require(not colours or (isinstance(colours, list) and all(colour in color_to_code for colour in colours)), "summary_colours", "a list of colormap color names")
@@ -449,6 +449,15 @@ def update_config_with_cmdline_vars(args: Any, config: Dict[str, Any]) -> Dict[s
         config["matrix_accelerators"] = matrix_accelerators(config.get("matrix_accelerators", "all"))
     except ValueError as error:
         raise OperationalError("Invalid -o option: %s" % error) from error
+    if config.get("experimental_hardware_map"):  # from qtopconf.yaml or -o: check it once, before the first frame
+        from qtop_py import hwmap
+
+        # absolute now: qtop later works in the source and savepath directories
+        config["experimental_hardware_map"] = os.path.abspath(os.path.expanduser(str(config["experimental_hardware_map"])))
+        try:
+            hwmap.load(config["experimental_hardware_map"])
+        except ValueError as error:
+            raise OperationalError("Invalid experimental_hardware_map: %s" % error) from error
 
     if getattr(args, "TRANSPOSE", False):
         config["transpose_wn_matrices"] = not config["transpose_wn_matrices"]

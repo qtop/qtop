@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from qtop_py import configuration
-from qtop_py.colormap import STATE_BG_TIERS, color_to_code, nodestate_backgrounds_default
+from qtop_py.colormap import NODE_STATE_BG_TIERS, color_to_code, nodestate_backgrounds_default
 from qtop_py.mvu import MVU_colorize_nodestate, MVU_node_availability, MVU_state_backgrounds
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,30 +48,30 @@ def test_backgrounds_replace_the_state_colour_and_follow_the_flag_mark():
     nodes = [dict(node("b", used=4), name="a"), dict(node("b", used=1), name="b")]
     plain = MVU_colorize_nodestate(nodes, {"b": "Blue"})
     assert [cell.color for n in plain for cell in n["state"]] == ["Blue", "Blue"]
-    shown = MVU_colorize_nodestate(nodes, {"b": "Blue"}, MVU_state_backgrounds(None), lambda n: "$" if n["name"] == "b" else "")
+    shown = MVU_colorize_nodestate(nodes, {"b": "Blue"}, MVU_state_backgrounds(None, "availability"), lambda n: "$" if n["name"] == "b" else "")
     assert [cell.color for n in shown for cell in n["state"]] == ["WhiteOnRed", "BlackOnGray"]
     assert nodes[0]["state"] == "b"  # the input nodes are not changed
 
 
 def test_every_scheme_gives_every_tier_its_own_background():
-    assert list(nodestate_backgrounds_default) == ["availability", "health"]
-    assert STATE_BG_TIERS == ("free", "partial", "full", "reserved", "unavailable")
+    assert list(nodestate_backgrounds_default) == ["health", "availability"]
+    assert NODE_STATE_BG_TIERS == ("free", "partial", "full", "reserved", "unavailable")
     for tiers in nodestate_backgrounds_default.values():
-        assert tuple(tiers) == STATE_BG_TIERS and len(set(tiers.values())) == len(tiers)
+        assert tuple(tiers) == NODE_STATE_BG_TIERS and len(set(tiers.values())) == len(tiers)
         assert all(len(color_to_code[colour].split(";")) >= 3 for colour in tiers.values())
 
 
 def test_health_scheme_shows_down_red_and_busy_full_blue():
     health = MVU_state_backgrounds(None, "health")
     assert (health["unavailable"], health["full"], health["free"]) == ("WhiteOnRed", "WhiteOnBlue", "BlackOnGreen")
-    assert MVU_state_backgrounds(None)["full"] == "WhiteOnRed"  # availability, the default: red is full
+    assert MVU_state_backgrounds(None)["full"] == "WhiteOnBlue"  # health, the default: blue is full
 
 
 def test_qtopconf_overrides_single_tiers_of_one_scheme_and_bad_entries_are_configuration_errors():
     config = {"nodestate_backgrounds": {"health": {"partial": "BlackOnGold"}}}
     assert MVU_state_backgrounds(config, "health")["partial"] == "BlackOnGold"
     assert MVU_state_backgrounds(config, "health")["free"] == "BlackOnGreen"
-    assert MVU_state_backgrounds(config)["partial"] == "BlackOnOrange256"  # the other scheme keeps its colours
+    assert MVU_state_backgrounds(config, "availability")["partial"] == "BlackOnOrange256"  # the other scheme keeps its colours
     configuration._validate_colors(config)
     configuration._validate_colors({"nodestate_backgrounds": None})
     configuration._validate_colors({"nodestate_backgrounds": {"availability": None}})
@@ -84,12 +84,12 @@ def test_qtopconf_overrides_single_tiers_of_one_scheme_and_bad_entries_are_confi
     ("option", "drained", "full"),
     (
         ([], None, None),
-        (["--state-bg"], "BlackOnGray", "WhiteOnRed"),
-        (["--state-bg", "availability"], "BlackOnGray", "WhiteOnRed"),
-        (["--state-bg", "health"], "WhiteOnRed", "WhiteOnBlue"),
+        (["--node-state-bg"], "WhiteOnRed", "WhiteOnBlue"),
+        (["--node-state-bg", "availability"], "BlackOnGray", "WhiteOnRed"),
+        (["--node-state-bg", "health"], "WhiteOnRed", "WhiteOnBlue"),
     ),
 )
-def test_state_bg_colours_the_matrix_state_cells(tmp_path, option, drained, full):
+def test_node_state_bg_colours_the_matrix_state_cells(tmp_path, option, drained, full):
     env = dict(os.environ, HOME=str(tmp_path), COLUMNS="160")
     env.pop("QTOP_SCHEDULER", None)
     sample = ROOT / "tests/plugins/slurm_samples/rack_draining"
@@ -113,7 +113,7 @@ def test_state_bg_colours_the_matrix_state_cells(tmp_path, option, drained, full
 
 def test_an_unknown_scheme_is_rejected(tmp_path):
     result = subprocess.run(
-        [sys.executable, "-m", "qtop_py.qtop", "--state-bg", "rainbow"],
+        [sys.executable, "-m", "qtop_py.qtop", "--node-state-bg", "rainbow"],
         cwd=str(ROOT),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,

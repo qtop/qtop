@@ -125,6 +125,12 @@ or a release is prepared.
   - [ ] Verify installation from the published package.
   - [ ] Update installation documentation once publication is confirmed.
 
+### Hardware Map
+
+- [ ] Settle the hardware map (`experimental_hardware_map`) for 1.0: derive its fields from
+  `nvidia-smi topo -m`, hwloc and cgroup cpusets instead of writing them, add pinning
+  fields (cgroup cpusets), and draw the groups in the matrix (reordered nodes, group lines).
+
 ### Documentation and Release Decision
 
 - [ ] Validate the 1.0 user documentation.

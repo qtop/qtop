@@ -61,7 +61,7 @@ def MVU_keep_queue_initials_only_and_colorize(worker_nodes: Iterable[Mapping[str
     ]
 
 
-# --state-bg tiers. Node state letters across backends that mean no new work can start there: down, offline,
+# --node-state-bg tiers. Node state letters across backends that mean no new work can start there: down, offline,
 # unknown, and SGE's unknown/error/suspended/disabled states; OAR's s is "Suspected".
 UNAVAILABLE_STATE_CHARS = frozenset("dou?ESsDC")
 # Backend flag marks (Slurm, SLURM_NODE_FLAGS) that take a node out of service, or hold it for other jobs.
@@ -71,7 +71,7 @@ RESERVED_FLAG_MARKS = frozenset("p")
 
 
 def MVU_node_availability(worker_node: Mapping[str, Any], marker: str = "") -> str:
-    """Return the --state-bg tier of a node: free, partial, full, reserved or unavailable.
+    """Return the --node-state-bg tier of a node: free, partial, full, reserved or unavailable.
 
     The state letters and the backend's flag mark decide unavailable and reserved; otherwise the used
     share of the node's cores does, or the state letter when the backend reports no core count.
@@ -99,7 +99,7 @@ def MVU_colorize_nodestate(
 ) -> List[Dict[str, Any]]:
     """Return copies of the worker nodes with their state coloured by nodestate_to_color.
 
-    With backgrounds (--state-bg), the colour comes from the node's availability tier instead;
+    With backgrounds (--node-state-bg), the colour comes from the node's availability tier instead;
     marker returns the backend's flag mark for a node.
     """
     nodes = []
@@ -112,8 +112,8 @@ def MVU_colorize_nodestate(
     return nodes
 
 
-def MVU_state_backgrounds(config: Optional[Mapping[str, Any]], scheme: str = "availability") -> Dict[str, str]:
-    """Return the tier colours of a --state-bg scheme: colormap's defaults updated by qtopconf.yaml nodestate_backgrounds."""
+def MVU_state_backgrounds(config: Optional[Mapping[str, Any]], scheme: str = "health") -> Dict[str, str]:
+    """Return the tier colours of a --node-state-bg scheme: colormap's defaults updated by qtopconf.yaml nodestate_backgrounds."""
     overrides = ((config or {}).get("nodestate_backgrounds") or {}).get(scheme) or {}
     return dict(nodestate_backgrounds_default[scheme], **overrides)
 

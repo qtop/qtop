@@ -231,11 +231,11 @@ The symbol "**-**" is used when the node is free.
 
 #### Node state backgrounds
 
-``--state-bg [SCHEME]`` colours the background of each node state cell by the
+``--node-state-bg [SCHEME]`` colours the background of each node state cell by the
 node's tier, in every backend. Two schemes colour the same five tiers:
-``availability`` (the default) reads as a traffic light of the room left for
-work, so a full node is red; ``health`` keeps red for nodes that are down, and
-shows busy-full nodes blue.
+``health`` (the default) keeps red for nodes that are down, and shows busy-full
+nodes blue; ``availability`` reads as a traffic light of the room left for work,
+so a full node is red.
 
 | Tier | Node | `availability` | `health` |
 |---|---|---|---|
@@ -246,13 +246,13 @@ shows busy-full nodes blue.
 | `unavailable` | down, offline or unknown (`d`, `o`, `?`; SGE `u`, `E`, `s`, `S`, `D`, `C`), or a Slurm flag that takes it out of service: not responding, reboot, maintenance, powering up or down, powered off | gray | red |
 
 ```sh
-qtop --state-bg            # availability
-qtop --state-bg health
+qtop --node-state-bg            # health
+qtop --node-state-bg availability
 ```
 
 Degraded (`g`) and completing (`+`) Slurm nodes keep the tier of their cores.
 Accelerators do not count: a node with idle cores and busy GPUs is `partial`.
-The default `availability` orange is a 256-colour code; on a 16-colour terminal
+The `availability` orange is a 256-colour code; on a 16-colour terminal
 set `partial: BlackOnOrange`, which shows yellow. Each tier's colour can be
 changed per scheme in ``qtopconf.yaml``; unset tiers keep the defaults:
 
@@ -352,7 +352,8 @@ differ slightly from the scheduler's own totals.
 ``summary_colours`` overrides those colours with colormap names, in the order
 Total, R, Q, Other; a shorter list is reused in turn. Per-user Total, R and Q
 counts and compact queue R/Q counts use the same backgrounds. The independent
-Account totals section paints all its state counts like the Summary.
+Account totals section paints all its state counts like the Summary. The rest
+of the Summary line and of the Totals row is in the cyan of the word Summary.
 With red-green colour blindness, green R and orange or red Q are hard to tell
 apart; ``BlackOnPink`` (magenta) for Q keeps them distinct on any terminal:
 
@@ -1165,7 +1166,7 @@ python3 -m qtop_py.metrics qtop_json_20261201T120000_x1y2.json -b slurm
 | --- | --- | --- |
 | ``qtop_info`` | ``scheduler``, ``version`` | 1 |
 | ``qtop_last_collection_timestamp_seconds`` | | Unix time of the poll |
-| ``qtop_nodes`` | ``tier`` | nodes per [``--state-bg``](#node-state-backgrounds) tier: free, partial, full, reserved, unavailable |
+| ``qtop_nodes`` | ``tier`` | nodes per [``--node-state-bg``](#node-state-backgrounds) tier: free, partial, full, reserved, unavailable |
 | ``qtop_node_tier`` | ``Hostname``, ``tier``, ``state`` | 1 |
 | ``qtop_node_cpus``, ``qtop_node_cpus_allocated`` | ``Hostname`` | cores |
 | ``qtop_node_accelerators``, ``qtop_node_accelerators_allocated`` | ``Hostname``, ``kind``, ``type``, ``mig_profile`` | devices configured, and in use |
@@ -1274,7 +1275,7 @@ Other clients take the same command in their server configuration, e.g.
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
-| ``cluster_summary`` | | nodes per ``--state-bg`` tier, CPU and accelerator allocation, job and queue totals |
+| ``cluster_summary`` | | nodes per ``--node-state-bg`` tier, CPU and accelerator allocation, job and queue totals |
 | ``list_nodes`` | ``tier``, ``queue``, ``name_prefix``, ``limit`` | state, tier, cores, accelerators and job IDs per node |
 | ``list_jobs`` | ``user``, ``queue``, ``state``, ``limit`` | user, state, queue and nodes per job |
 | ``job_status`` | ``job_id`` | the job, its nodes, cores and device indices, or, while it waits, its position in its queue's listing |
@@ -1462,9 +1463,9 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
    retain every queue. The blocked-queue legend stays on its own line in clipped
    mode, so it is visible even when queue names overflow.
 -  ``-T`` transposes the worker-node matrix.
--  ``--state-bg [SCHEME]`` colours the background of each node state by its tier,
-   as a traffic light (``availability``, the default) or with red for down nodes
-   and blue for full ones (``health``); see [Node state backgrounds](#node-state-backgrounds).
+-  ``--node-state-bg [SCHEME]`` colours the background of each node state by its tier,
+   with red for down nodes and blue for full ones (``health``, the default) or
+   as a traffic light (``availability``); see [Node state backgrounds](#node-state-backgrounds).
 -  ``-l`` lets the matrix overflow horizontally, which is useful with
    ``less -RS``.
 -  ``-m`` disables masking of early empty worker nodes.
@@ -1521,6 +1522,7 @@ to turn it on; "checked" means qtop refuses to start without the stated options.
 | Separate private archive of unmasked inputs | `--raw-companion` | `-L -A -e` | [support archives](#support-archives) |
 | Configured GPU pairs below the matrix (Slurm) | `experimental_gpu_pairs` in user `qtopconf.yaml` | none | [GPU pairs](#experimental-configured-gpu-pairs-slurm) |
 | Topology blocks / NVLink domains (Slurm) | `experimental_nvlink_blocks: true` in user `qtopconf.yaml` | none | [Topology blocks](#experimental-topology-blocks-nvlink-domains-slurm) |
+| Hardware map: racks, blocks and device groups (any backend) | `experimental_hardware_map: FILE` in user `qtopconf.yaml`, or `-o` | none | [Hardware map](#experimental-hardware-map) |
 
 `-A` is not experimental.
 
@@ -1844,6 +1846,85 @@ The feature reuses existing `sinfo` and detailed `scontrol` snapshots and adds
 no scheduler commands. Omit the mapping to disable it. Anonymized samples omit
 the mapping because its node patterns identify the installation.
 
+# Experimental hardware map
+
+A hardware map groups nodes (racks, blocks, autoscaled pools) and lists their
+devices, for every backend, in a few lines. Each line names nodes, then
+`key=value` fields; a `#` at the start of a line or after a space begins a comment:
+
+```text
+## nodes                                        fields
+h100nvl[01-08]                                  rack=4 gpu=0-3 link=0-1,2-3 numa=0-1,2-3
+gb200-[001-144]                                 rack=18 gpu=0-3 link=@rack numa=/2
+frontier[00001-00016]                           gpu=0-7 card=/2 link=0-7 numa=/2 nic=/2
+fugaku[0001-0384]                               rack=384 core=0-47 numa.core=/12
+re:^gke-tpu-(?P<pool>[a-z0-9-]+)-[0-9a-f]{8}    tpu=0-3
+login[1-2]
+```
+
+| Field | Meaning | Where it comes from |
+| --- | --- | --- |
+| nodes | a hostlist, or `re:<regex>` searched in each node name, for names an autoscaler makes | the scheduler's node names |
+| `<group>=N` | runs of N nodes in hostlist order: `rack=4` makes `rack0`, `rack1`, ...; more nest (`rack=72 block=18`) | the site's racks; Slurm `topology.conf` |
+| named captures | a `re:` line's groups, named by what they captured: `pool=v5p-a` | node naming, node pool labels |
+| `gpu=`, `tpu=`, `npu=` | the node's devices by the scheduler's index: `0-3`, or `0+2+4-7` | Slurm GRES (`AutoDetect=nvml` follows `nvidia-smi -L`) |
+| `link=` | devices joined by a GPU link (NVLink, Infinity Fabric, Xe Link), one set per comma: `0-1,2-3` | `nvidia-smi topo -m`: `NV#` between GPUs; `amd-smi topology`; `xpu-smi topology` |
+| `numa=` | devices close to each NUMA node, one set per comma, in NUMA order | `nvidia-smi topo -m` "NUMA Affinity"; hwloc (`lstopo`) |
+| `card=` | devices in one package: MI250X dies, Intel GPU Max tiles | `amd-smi`, `xpu-smi`; hwloc |
+| `nic=` | devices served by each network card, in NIC order | `nvidia-smi topo -m` (`NIC#` columns); hwloc |
+| `x-<name>=` | any other device sets, carried as they are, e.g. `x-mig=0,0,1,1`; a later qtop may adopt the name | the site |
+| `core=` | the node's cores by the scheduler's index (Slurm's, not the OS CPU numbers): `0-71` | Slurm `CPUTot`; `lscpu` |
+| `<set>.core=` | a set field over cores; the Nth set is the Nth set of the same field over devices: `numa=0-1,2-3 numa.core=0-35,36-71` | hwloc (`lstopo`), cgroup cpusets |
+
+Any set field also takes `/N`, runs of N in index order (`link=/2` is
+`0-1,2-3,...`), and `link=` takes `@<group>`: the devices of all nodes of that
+group are joined, as in an NVL72 rack of 18 nodes (`rack=18 link=@rack`). Each
+group's note then names its domain and the jobs split between domains, which
+have lost the link between their parts. Sets are listed from coarse to fine; a
+set field whose sets each lie within one set of another nests in it, as in
+node, numa, link, card, gpu, and fields that do not nest are separate views.
+
+- Group counts must divide the hostlist, and inner groups their outer ones.
+  Groups are numbered per name across the file, so a second line's first rack
+  follows the first line's racks. A line without groups is one group, named by
+  its nodes.
+- A node in a hostlist line is not matched by a `re:` line; among `re:` lines
+  the first match wins. `re:` lines take no `<group>=N`, since an autoscaler's
+  node order means nothing.
+- Device sets must use the line's devices, and core sets its cores, each at most once.
+
+Each field is meant to come from one such source, so that a later qtop can
+derive the map instead of having it written; pinning fields (cgroup cpusets)
+are planned before 1.0. Name the file in your `qtopconf.yaml`,
+or with `-o`; qtop checks it before the first frame and refuses to start if a
+line is wrong, naming the line:
+
+```yaml
+experimental_hardware_map: ~/.local/qtop/hardware-map.txt
+```
+
+qtop then adds one note per group, after the backend's notes: its nodes by tier
+(free, partial, full, reserved, unavailable, as `--node-state-bg availability`
+colours them, plus listed hosts the scheduler did not report), the idle devices
+and idle device sets, and the jobs that run in more than one group. Devices on
+unavailable nodes do not count as idle, and a set is idle only when all its
+devices are. With the sample in `tests/plugins/slurm_samples/h100nvl/`, eight
+servers with four H100 NVL each, `h100nvl07` drained and job 404 on both racks:
+
+```console
+$ ./qtop -b slurm -s tests/plugins/slurm_samples/h100nvl -F \
+    -o experimental_hardware_map=tests/plugins/slurm_samples/h100nvl/hardware-map.txt
+INFO: Hardware map (experimental_hardware_map):
+INFO: rack0: 4 nodes (2 partial, 2 full), gpu 3/16 idle, link 1/8 idle, numa 1/8 idle, jobs across groups: 404
+INFO: rack1: 4 nodes (2 free, 1 partial, 1 unavailable), gpu 10/16 idle, link 5/8 idle, numa 5/8 idle, jobs across groups: 404
+```
+
+A node whose devices differ from its line gets a `WARNING` line for its group.
+The map describes; it does not measure. qtop infers no connectivity from it, and
+device indices are the scheduler's, not CUDA or NVML IDs: check them once on a
+node against `nvidia-smi topo -m`. The matrix keeps its order; drawing the
+groups in it is planned. Anonymized samples omit the setting.
+
 ### Slurm JSON backend
 
 `-b slurm_json` reads Slurm data-parser JSON instead of the legacy text formats.
@@ -1981,7 +2062,10 @@ traces in `tests/plugins/lsf_samples/`; it has not yet been checked against a
 live cluster. If `bjobs` reports "No unfinished job found" with a nonzero exit
 status, the live collection fails; replaying a saved empty trace works.
 
-### HTCondor backend
+### HTCondor backend (experimental)
+
+The HTCondor, Flux and Kubernetes backends are experimental: they have fewer
+production hours than the others, and `--list-backends` marks them.
 
 `-b htcondor` reads HTCondor JSON ClassAds; autodetection selects it when
 `condor_status` is on the `PATH`. Each frame runs (see `qtopconf.yaml`):
@@ -2008,7 +2092,7 @@ offered for HTCondor and are listed as omitted; `-A` exports are anonymized.
 The backend is built from documented JSON output and synthetic traces in
 `tests/plugins/htcondor_samples/`; it has not yet been checked against a live pool.
 
-### Flux backend
+### Flux backend (experimental)
 
 `-b flux` reads a Flux instance through the `flux` command; autodetection
 selects it last, when `flux` is on the `PATH` and no other scheduler is. (The
@@ -2053,7 +2137,7 @@ as omitted; `-A` exports are anonymized. The samples in `tests/plugins/flux_samp
 0.91 test instances; they have not yet been checked against a multi-user system
 instance.
 
-### Kubernetes backend
+### Kubernetes backend (experimental)
 
 `-b kubernetes` reads `kubectl get -o json` output, with the user's own
 kubeconfig, context and RBAC; qtop installs nothing in the cluster.
@@ -2079,7 +2163,7 @@ runs three commands (see `default_commands` in
 | job | pod, as `namespace/pod`; a Kueue Workload not yet admitted, as `namespace/workload` |
 | user | namespace |
 | queue | Kueue LocalQueue (`kueue.x-k8s.io/queue-name` label, Workload `spec.queueName`), else `default` |
-| cores | node `allocatable.cpu`; each pod takes its CPU request rounded up, in pod order (estimated placement) |
+| cores | node `allocatable.cpu`, rounded up; pods fill them by CPU request, in pod order (estimated placement, see below) |
 | accelerators | `nvidia.com/gpu`, `nvidia.com/mig-<profile>`, `amd.com/gpu`, `gpu.intel.com/i915`/`xe`, `google.com/tpu` |
 | node state | `-` free, `b` busy, `o` cordoned, `d` not Ready |
 
@@ -2089,6 +2173,38 @@ node and starting, `R` runs, `E` terminates, `U` is the Unknown phase. `P`,
 the sum over its containers, or its largest init container if that is more;
 a container with only a limit is requested at its limit, as Kubernetes
 defaults it. Pods without a CPU request take no cores in the matrix.
+
+Kubernetes requests CPU in thousandths of a core, so how pods fill a node's
+whole-core cells is a choice; `qtopconf.yaml` sets it, with no command-line option:
+
+- `kubernetes_cpu_accounting: shared` (the default) lays the requests of a
+  node's pods end to end and fills that many cores, rounded up; each core is
+  drawn as the pod with the largest share of it. Four pods of `250m` fill one
+  core, and a node shows full when its requests reach its allocatable CPU, as
+  the Kubernetes scheduler sees it. A pod that holds less than half of every
+  core it touches may draw no cell, but it is still listed and counted as a job.
+- `kubernetes_cpu_accounting: per_pod` gives each pod its own request rounded
+  up to whole cores, as Slurm or PBS would allocate it. Small pods are then
+  overstated, and a node can show more cores than it has.
+
+`kubernetes_ignore_pods` leaves pods out of jobs, cores, accelerators,
+`--metrics-out` and `-E` exports. Each entry is a Python regular expression,
+searched in `<owner kind> <namespace>/<pod>`; the owner kind is the pod's
+controller (`DaemonSet`, `ReplicaSet` for a Deployment, `Job`, `StatefulSet`,
+`Node` for a static pod) or `Pod` if it has none. A Kueue Workload not yet
+admitted is `Workload <namespace>/<workload>`. Quote an entry to keep a leading
+or trailing space. Unset, every pod is shown:
+
+```yaml
+kubernetes_ignore_pods:
+  - ^DaemonSet kube-system/            # DaemonSets of kube-system only
+  - ^DaemonSet \S+/(node-exporter|dcgm-exporter)-
+  - ^Node                              # static pods: kube-apiserver, etcd...
+```
+
+`^DaemonSet ` would leave out every DaemonSet pod. Kubernetes still reserves
+the CPU that ignored pods request, so a node may refuse a pod that qtop shows
+room for.
 
 The GPU type is the NVIDIA GPU Feature Discovery label
 `nvidia.com/gpu.product` (`amd.com/gpu.product-name` for AMD, and

@@ -7,8 +7,9 @@ Pods are jobs, identified as namespace/pod (the namespace and pod labels of dcgm
 namespace stands in for the user, and the Kueue LocalQueue (or "default") for the queue. Kueue
 Workloads that are not admitted yet have no pods, so they are read separately and shown queued.
 
-Cores are allocated from each pod's CPU requests, rounded up, in pod order: Kubernetes does not say
-which cores a pod runs on, so the placement is estimated. Accelerators come from extended resources:
+Cores are allocated from the pods' CPU requests, in pod order: Kubernetes does not say which cores a
+pod runs on, so the placement is estimated. kubernetes_cpu_accounting chooses how (shared or
+per_pod), and kubernetes_ignore_pods leaves pods out by regular expression; see qtopconf.yaml. Accelerators come from extended resources:
 nvidia.com/gpu and nvidia.com/mig-<profile> (NVIDIA device plugin, with the GPU Feature Discovery
 product label as the type), amd.com/gpu, gpu.intel.com/* and google.com/tpu.
 """
@@ -47,6 +48,9 @@ COUNT_QUANTITY: "Final" = re.compile(r"[0-9]{1,6}")
 ## Pod state letters: Q waits for a node (or for Kueue), P is bound to a node and starting,
 ## R runs, E terminates; U is the Unknown phase.
 JOB_ACCOUNTING: "Final" = {"Q": "queued", "P": "running", "R": "running", "E": "running", "U": "other"}
+## kubernetes_cpu_accounting: shared lays a node's CPU requests end to end, so pods smaller than a core
+## share one; per_pod gives each pod its own request rounded up to whole cores.
+CPU_ACCOUNTING_POLICIES: "Final" = ("shared", "per_pod")
 
 
 def cpu_millicores(quantity: object) -> int:
@@ -76,6 +80,53 @@ def accelerator(resource: str) -> Optional[Tuple[str, Optional[str], Optional[st
     if INTEL_GPU.fullmatch(resource):
         return "gpu", None, None
     return None
+
+
+def cpu_accounting(config: Mapping[str, Any]) -> str:
+    """Return kubernetes_cpu_accounting: shared (the default) or per_pod."""
+    KUBERNETES_CPU_ACCOUNTING = config.get("kubernetes_cpu_accounting") or "shared"
+    if KUBERNETES_CPU_ACCOUNTING not in CPU_ACCOUNTING_POLICIES:
+        raise ValueError("kubernetes_cpu_accounting: expected one of %s" % ", ".join(CPU_ACCOUNTING_POLICIES))
+    return str(KUBERNETES_CPU_ACCOUNTING)
+
+
+def ignored_pod_patterns(config: Mapping[str, Any]) -> "List[re.Pattern[str]]":
+    """Return kubernetes_ignore_pods compiled: regular expressions searched in "<owner kind> <namespace>/<name>"."""
+    KUBERNETES_IGNORE_PODS = config.get("kubernetes_ignore_pods")
+    if KUBERNETES_IGNORE_PODS is None:
+        return []
+    if not isinstance(KUBERNETES_IGNORE_PODS, list) or not all(isinstance(item, str) and item for item in KUBERNETES_IGNORE_PODS):
+        raise ValueError("kubernetes_ignore_pods: expected a list of regular expressions")
+    # qtop's YAML subset keeps the quotes of a quoted block-list item; they only protect spaces here
+    unquoted = [item[1:-1] if len(item) > 2 and item[0] == item[-1] and item[0] in "'\"" else item for item in KUBERNETES_IGNORE_PODS]
+    try:
+        return [re.compile(item) for item in unquoted]
+    except re.error as error:
+        raise ValueError("kubernetes_ignore_pods: %s" % error) from None
+
+
+def owner_kind(metadata: Mapping[str, Any]) -> str:
+    """Return the kind of a pod's controller (DaemonSet, ReplicaSet, Job, StatefulSet, Node for static pods), else Pod."""
+    owners = [owner for owner in metadata.get("ownerReferences") or [] if isinstance(owner, dict)]
+    owners.sort(key=lambda owner: owner.get("controller") is not True)
+    kind = owners[0].get("kind") if owners else None
+    return kind if isinstance(kind, str) and kind else "Pod"
+
+
+def shared_cores(requests: List[Tuple[str, int]]) -> Dict[int, str]:
+    """Lay the pods' CPU requests (millicores) end to end; each core goes to the pod with the largest share of it."""
+    if sum(millicores for _, millicores in requests) > MAX_CORES_PER_NODE * 1000:
+        raise SchedulerInputError("Kubernetes pods request more than %d cores on one node" % MAX_CORES_PER_NODE)
+    best: Dict[int, Tuple[int, str]] = {}
+    start = 0
+    for job_id, millicores in requests:
+        end = start + millicores
+        for core in range(start // 1000, -(-end // 1000)):
+            share = min(end, (core + 1) * 1000) - max(start, core * 1000)
+            if share > best.get(core, (0, ""))[0]:
+                best[core] = (share, job_id)
+        start = end
+    return {core: job_id for core, (_, job_id) in sorted(best.items())}
 
 
 def _resource(kind: str, gpu_type: Optional[str], profile: Optional[str], count: int, job_id: Optional[str] = None) -> "GPUResource":
@@ -116,6 +167,7 @@ class KubernetesBatchSystem(GenericBatchSystem):
 
     signature_command = "kubectl"
     auto_detect = False  # kubectl on the PATH (CI runners, laptops) does not mean this is the cluster to show
+    experimental = True
     default_commands = {
         "nodes_json": "%(savepath)s/kubectl_nodes%(pid)s.json, kubectl get nodes -o json --request-timeout=30s",
         "pods_json": (
@@ -138,12 +190,20 @@ class KubernetesBatchSystem(GenericBatchSystem):
         """Return the scheduler name, kubernetes."""
         return "kubernetes"
 
+    @staticmethod
+    def check_config(config: "Config") -> None:
+        """kubernetes_cpu_accounting is shared or per_pod; kubernetes_ignore_pods lists regular expressions."""
+        cpu_accounting(config)
+        ignored_pod_patterns(config)
+
     def __init__(self, scheduler_output_filenames: Dict[str, str], config: "Config", options: "Options") -> None:
         self.nodes_file = scheduler_output_filenames.get("nodes_json", "")
         self.pods_file = scheduler_output_filenames.get("pods_json", "")
         self.workloads_file = scheduler_output_filenames.get("workloads_json", "")
         self.config = config
         self.options = options
+        self.cpu_accounting = cpu_accounting(config)
+        self.ignored_pods = ignored_pod_patterns(config)
 
     def get_cluster_state(self, options: "Options") -> "ClusterState":
         """The generic state, with each job's accounting state (pods bound to a node hold resources)."""
@@ -168,27 +228,33 @@ class KubernetesBatchSystem(GenericBatchSystem):
         return sum(q["run"] for q in queues.values()), sum(q["queued"] for q in queues.values()), list(queues.values())
 
     def get_worker_nodes(self, job_ids: List[str], job_queues: List[str], options: "Options") -> "List[Node]":
-        """Return nodes with allocatable cores and accelerators; pods take cores and devices in pod order."""
+        """Return nodes with allocatable cores and accelerators; pods take cores (see CPU_ACCOUNTING_POLICIES) and devices in pod order."""
         nodes: Dict[str, Dict[str, Any]] = OrderedDict()
         labels: Dict[str, Mapping[str, Any]] = {}
         for item in self._items(self.nodes_file, "nodes"):
             name, node = self._node(item)
             nodes[name], labels[name] = node, (item.get("metadata") or {}).get("labels") or {}
         used: Dict[str, Dict[Tuple[str, Optional[str], Optional[str]], int]] = {}
+        requests: Dict[str, List[Tuple[str, int]]] = {}
         for job in self._jobs():
             host = job["node"]
             if not host or job["state"] == "Q":
                 continue
             node = nodes.setdefault(host, OrderedDict([("domainname", host), ("np", 0), ("core_job_map", {}), ("state", "?")]))
             node.setdefault("cpu_allocation_source", "estimated")
-            first = len(node["core_job_map"])
-            node["core_job_map"].update((first + core, job["id"]) for core in range(job["cores"]))
+            if self.cpu_accounting == "shared":
+                requests.setdefault(host, []).append((job["id"], job["millicores"]))
+            else:
+                first = len(node["core_job_map"])
+                node["core_job_map"].update((first + core, job["id"]) for core in range(job["cores"]))
             for resource, count in job["devices"].items():
                 kind, label, profile = accelerator(resource) or ("gpu", None, None)
                 gpu_type = labels.get(host, {}).get(label) if label else None
                 node.setdefault("gpu_bindings", []).append(_resource(kind, gpu_type, profile, count, job["id"]))
                 host_used = used.setdefault(host, OrderedDict())
                 host_used[(kind, gpu_type, profile)] = host_used.get((kind, gpu_type, profile), 0) + count
+        for host, host_requests in requests.items():
+            nodes[host]["core_job_map"] = shared_cores(host_requests)
         for host, node in nodes.items():
             node["np"] = max(node["np"], len(node["core_job_map"]))
             if node["np"] > MAX_CORES_PER_NODE:
@@ -208,7 +274,7 @@ class KubernetesBatchSystem(GenericBatchSystem):
         allocatable = status.get("allocatable") or {}
         ready = [c.get("status") for c in status.get("conditions") or [] if c.get("type") == "Ready"]
         state = "d" if ready != ["True"] else "o" if spec.get("unschedulable") else "-"
-        node: Dict[str, Any] = OrderedDict([("domainname", name), ("np", cpu_millicores(allocatable.get("cpu", "0")) // 1000), ("core_job_map", {}), ("state", state)])
+        node: Dict[str, Any] = OrderedDict([("domainname", name), ("np", -(-cpu_millicores(allocatable.get("cpu", "0")) // 1000)), ("core_job_map", {}), ("state", state)])
         node["cpu_allocation_source"] = "estimated"
         labels = metadata.get("labels") or {}
         configured = []
@@ -226,8 +292,13 @@ class KubernetesBatchSystem(GenericBatchSystem):
             jobs = [job for job in (self._pod(item) for item in self._items(self.pods_file, "pods")) if job is not None]
             if self.workloads_file:
                 jobs += [job for job in (self._workload(item) for item in self._items(self.workloads_file, "workloads")) if job is not None]
-            self._parsed_jobs = jobs
+            self._parsed_jobs = [job for job in jobs if not self._ignored(job)]
         return self._parsed_jobs
+
+    def _ignored(self, job: Mapping[str, Any]) -> bool:
+        """Return True if kubernetes_ignore_pods matches the job's "<owner kind> <namespace>/<name>"."""
+        subject = "%s %s" % (job["owner"], job["id"])
+        return any(pattern.search(subject) for pattern in self.ignored_pods)
 
     @staticmethod
     def _identity(item: Mapping[str, Any], what: str) -> Tuple[str, str, Mapping[str, Any]]:
@@ -253,6 +324,9 @@ class KubernetesBatchSystem(GenericBatchSystem):
         else:
             state = "U"
         requests = _containers_request(spec)
+        millicores = int(requests.pop("cpu", 0))
+        if millicores > MAX_CORES_PER_NODE * 1000:
+            raise SchedulerInputError("Kubernetes pod %s/%s requests more than %d cores" % (namespace, name, MAX_CORES_PER_NODE))
         labels = metadata.get("labels") or {}
         queue = labels.get(QUEUE_LABEL)
         return {
@@ -261,7 +335,9 @@ class KubernetesBatchSystem(GenericBatchSystem):
             "state": state,
             "queue": queue if isinstance(queue, str) and queue else DEFAULT_QUEUE,
             "node": node,
-            "cores": int(math.ceil(requests.pop("cpu", 0) / 1000.0)),
+            "owner": owner_kind(metadata),
+            "millicores": millicores,
+            "cores": int(math.ceil(millicores / 1000.0)),
             "devices": OrderedDict((resource, int(count)) for resource, count in requests.items() if count),
         }
 
@@ -273,7 +349,17 @@ class KubernetesBatchSystem(GenericBatchSystem):
         if status.get("admission") or finished:
             return None
         queue = (item.get("spec") or {}).get("queueName")
-        return {"id": "%s/%s" % (namespace, name), "user": namespace, "state": "Q", "queue": queue or DEFAULT_QUEUE, "node": "", "cores": 0, "devices": {}}
+        return {
+            "id": "%s/%s" % (namespace, name),
+            "user": namespace,
+            "state": "Q",
+            "queue": queue or DEFAULT_QUEUE,
+            "node": "",
+            "owner": "Workload",
+            "millicores": 0,
+            "cores": 0,
+            "devices": {},
+        }
 
     def _items(self, path: str, what: str) -> List[Mapping[str, Any]]:
         """Read the items of a kubectl get -o json List."""

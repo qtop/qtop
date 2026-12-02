@@ -1,6 +1,6 @@
 .\" Copyright (c) 2026 qtop contributors
 .\" SPDX-License-Identifier: MIT
-.TH QTOP 1 "2026-11-30" "qtop 0.9.20261130" "User Commands"
+.TH QTOP 1 "2026-12-01" "qtop 0.9.20261201" "User Commands"
 .nh
 .SH NAME
 qtop \- text-mode monitor of batch-cluster utilization and job status
@@ -74,6 +74,11 @@ prints them, with their commands) or
 .BR PATH ,
 in the configured
 .BR detection_order ).
+.BR flux ,
+.B htcondor
+and
+.B kubernetes
+are experimental: they have fewer production hours than the others.
 .TP
 .BI \-s " path" "\fR, \fP" \-\-SetSourceDir " path"
 Read scheduler traces from a directory or a tar archive instead of running
@@ -180,15 +185,15 @@ also remove rows of free cores
 .BR \-T ", " \-\-Transpose
 Rotate the matrix by 90 degrees.
 .TP
-.BR \-\-state\-bg " [\fIscheme\fP]"
+.BR \-\-node\-state\-bg " [\fIscheme\fP]"
 Colour the background of each node state by its tier.
 .I scheme
-.B availability
-(the default): green free, orange partly used, red full, blue reserved,
-gray unavailable (down, offline, unknown, maintenance, rebooting, powered off).
+.B health
+(the default): green free, cyan partly used, blue full, magenta reserved,
+red unavailable (down, offline, unknown, maintenance, rebooting, powered off).
 .I scheme
-.BR health :
-green free, cyan partly used, blue full, magenta reserved, red unavailable.
+.BR availability :
+green free, orange partly used, red full, blue reserved, gray unavailable.
 .B nodestate_backgrounds
 in
 .B qtopconf.yaml
