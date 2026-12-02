@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261202
+
+- Release: update version metadata to 0.9.20261202
+
 ## 0.9.20261201
 
 - CI: Ruff 0.17.6 (CI, pre-commit), PyYAML 6.0.4, packaging 26.4, CodeQL 4.39.4, Scorecard 2.6.0
