@@ -1847,29 +1847,41 @@ the mapping because its node patterns identify the installation.
 
 # Experimental hardware map
 
-A hardware map places nodes in racks, blocks or any other groups, for every
-backend, in a few lines. Each line is a hostlist and levels from the top down, in
-the notation of [hwloc](https://www.open-mpi.org/projects/hwloc/)'s synthetic
-topologies (`lstopo --input "pack:2 core:8"`), extended above the node:
+A hardware map groups nodes (racks, blocks, autoscaled pools) and lists their
+devices, for every backend, in a few lines. Each line names nodes, then
+`key=value` fields; a `#` at the start of a line or after a space begins a comment:
 
 ```text
-## <hostlist> <level>:<count> ...; text after # is a comment
-gb200-[001-144]  rack:2 block:4 node:18 gpu:4     # NVL72: 18 nodes x 4 GPUs per block
-h100nvl[01-08]   rack:2 node:4 nvlink:2 gpu:2     # 4 H100 NVL per server, NVLink-bridged in pairs
-login[1-2]       node:2                           # no group level: one group, named login[1-2]
+## nodes                                        fields
+h100nvl[01-08]                                  rack=4 gpu=0-3 nvlink=0-1,2-3 numa=0-1,2-3
+gb200-[001-144]                                 rack=72 block=18 gpu=0-3
+re:^gke-tpu-(?P<pool>[a-z0-9-]+)-[0-9a-f]{8}    tpu=0-3
+login[1-2]
 ```
 
-- Levels before `node` group the nodes in hostlist order, and their counts
-  must multiply to the number of hosts (2 x 4 x 18 = 144); `node:N` is the
-  number of nodes in each innermost group.
-- Levels after `node` split each node's devices in index order; the last one
-  names their kind (`gpu`, `tpu` or `npu`). `nvlink:2 gpu:2` reads GRES indices
-  0-1 and 2-3 as pairs.
-- Groups are numbered per level across the file: `rack0/block0`,
-  `rack0/block1`, ... A host may appear in one line only.
+| Field | Meaning | Where it comes from |
+| --- | --- | --- |
+| nodes | a hostlist, or `re:<regex>` searched in each node name, for names an autoscaler makes | the scheduler's node names |
+| `<group>=N` | runs of N nodes in hostlist order: `rack=4` makes `rack0`, `rack1`, ...; more nest (`rack=72 block=18`) | the site's racks; Slurm `topology.conf` |
+| named captures | a `re:` line's groups, named by what they captured: `pool=v5p-a` | node naming, node pool labels |
+| `gpu=`, `tpu=`, `npu=` | the node's devices by the scheduler's index: `0-3`, or `0+2+4-7` | Slurm GRES (`AutoDetect=nvml` follows `nvidia-smi -L`) |
+| `nvlink=` | devices joined by NVLink, one set per comma: `0-1,2-3` | `nvidia-smi topo -m`: `NV#` between GPUs |
+| `numa=` | devices close to each NUMA node, one set per comma, in NUMA order | `nvidia-smi topo -m` "NUMA Affinity"; hwloc (`lstopo`) |
 
-Name the file in your `qtopconf.yaml`, or with `-o`; qtop checks it before the
-first frame and refuses to start if a line is wrong, naming the line:
+- Group counts must divide the hostlist, and inner groups their outer ones.
+  Groups are numbered per name across the file, so a second line's first rack
+  follows the first line's racks. A line without groups is one group, named by
+  its nodes.
+- A node in a hostlist line is not matched by a `re:` line; among `re:` lines
+  the first match wins. `re:` lines take no `<group>=N`, since an autoscaler's
+  node order means nothing.
+- Device sets must use the line's devices, each at most once.
+
+Each field is meant to come from one such source, so that a later qtop can
+derive the map instead of having it written; CPU and pinning fields (hwloc,
+cgroup cpusets) are planned before 1.0. Name the file in your `qtopconf.yaml`,
+or with `-o`; qtop checks it before the first frame and refuses to start if a
+line is wrong, naming the line:
 
 ```yaml
 experimental_hardware_map: ~/.local/qtop/hardware-map.txt
@@ -1877,26 +1889,25 @@ experimental_hardware_map: ~/.local/qtop/hardware-map.txt
 
 qtop then adds one note per group, after the backend's notes: its nodes by tier
 (free, partial, full, reserved, unavailable, as `--state-bg availability`
-colours them, plus hosts the scheduler did not report), the idle devices and
-idle device groups, and the jobs that run in more than one group. Devices on
-unavailable nodes do not count as idle, and a device group is idle only when all
-its devices are. With the sample in `tests/plugins/slurm_samples/h100nvl/`, eight
+colours them, plus listed hosts the scheduler did not report), the idle devices
+and idle device sets, and the jobs that run in more than one group. Devices on
+unavailable nodes do not count as idle, and a set is idle only when all its
+devices are. With the sample in `tests/plugins/slurm_samples/h100nvl/`, eight
 servers with four H100 NVL each, `h100nvl07` drained and job 404 on both racks:
 
 ```console
 $ ./qtop -b slurm -s tests/plugins/slurm_samples/h100nvl -F \
     -o experimental_hardware_map=tests/plugins/slurm_samples/h100nvl/hardware-map.txt
 INFO: Hardware map (experimental_hardware_map):
-INFO: rack0: 4 nodes (2 partial, 2 full), gpu 3/16 idle, nvlink 1/8 idle, jobs across groups: 404
-INFO: rack1: 4 nodes (2 free, 1 partial, 1 unavailable), gpu 10/16 idle, nvlink 5/8 idle, jobs across groups: 404
+INFO: rack0: 4 nodes (2 partial, 2 full), gpu 3/16 idle, nvlink 1/8 idle, numa 1/8 idle, jobs across groups: 404
+INFO: rack1: 4 nodes (2 free, 1 partial, 1 unavailable), gpu 10/16 idle, nvlink 5/8 idle, numa 5/8 idle, jobs across groups: 404
 ```
 
-A node whose device count differs from the map gets a `WARNING` line for its
-group. The map describes; it does not measure. qtop infers no connectivity from
-it, and device indices are the scheduler's (Slurm GRES indices), not CUDA or
-NVML IDs: check them once on a node, e.g. against `nvidia-smi topo -m`. The
-matrix keeps its order; drawing the groups in it is planned. Anonymized samples
-omit the setting.
+A node whose devices differ from its line gets a `WARNING` line for its group.
+The map describes; it does not measure. qtop infers no connectivity from it, and
+device indices are the scheduler's, not CUDA or NVML IDs: check them once on a
+node against `nvidia-smi topo -m`. The matrix keeps its order; drawing the
+groups in it is planned. Anonymized samples omit the setting.
 
 ### Slurm JSON backend
 
