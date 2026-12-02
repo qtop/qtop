@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261202
 
+- CI: CodeQL 4.39.5 (bundle 2.27.6)
 - Feature: Slurm topology/block notes say link domains, like the hardware map's link=@<group>
 - Release: update version metadata to 0.9.20261202
 
