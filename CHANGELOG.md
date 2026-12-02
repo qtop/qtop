@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261201
+
+- Release: update version metadata to 0.9.20261201
+
 ## 0.9.20261130
 
 - Bugfix: -T matrix lines no longer end in a stray ANSI reset after the uncoloured =Cpu0 label
