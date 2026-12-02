@@ -33,9 +33,9 @@ def test_groups_are_numbered_per_level_across_lines():
 
 
 def test_devices_and_device_sets():
-    (line,) = hwmap.parse("h[1-8] rack=4 gpu=0-3 nvlink=0-1,2-3 numa=0+2,1+3")
+    (line,) = hwmap.parse("h[1-8] rack=4 gpu=0-3 link=0-1,2-3 numa=0+2,1+3")
     assert (line["kind"], line["devices"]) == ("gpu", [0, 1, 2, 3])
-    assert line["sets"] == [("nvlink", [[0, 1], [2, 3]]), ("numa", [[0, 2], [1, 3]])]
+    assert line["sets"] == [("link", [[0, 1], [2, 3]]), ("numa", [[0, 2], [1, 3]])]
 
 
 def test_regex_lines_group_autoscaled_nodes_by_named_captures():
@@ -63,9 +63,9 @@ def test_regex_lines_group_autoscaled_nodes_by_named_captures():
         ("h[1-8] gpu=0-3 tpu=0-3", "one device kind per line"),
         ("h[1-8] gpu=3-1", "'3-1' is not an ascending range"),
         ("h[1-8] gpu=0,1", "'0,1' is not a device index list"),
-        ("h[1-8] gpu=0-3 nvlink=0-1,1-2", "nvlink sets must split the line's devices without repeats"),
-        ("h[1-8] nvlink=0-1", "nvlink sets must split"),
-        ("h[1-8] gpu=0-3 nvlink=0-4", "nvlink sets must split"),
+        ("h[1-8] gpu=0-3 link=0-1,1-2", "link sets must split the line's devices without repeats"),
+        ("h[1-8] link=0-1", "link sets must split"),
+        ("h[1-8] gpu=0-3 link=0-4", "link sets must split"),
         ("re:^gke- rack=4", "a re: line is grouped by its named captures"),
         ("re:(unclosed gpu=0", "line 1: missing \\)"),
         ("h[1-8]\n\n# x\nh[8-9]", "line 4: h8 is already in an earlier line"),
@@ -83,8 +83,8 @@ def test_the_h100nvl_example_summarizes_racks_nvlink_pairs_and_numa_nodes():
     lines = hwmap.notes(h100nvl_nodes(), str(H100NVL / "hardware-map.txt"), SlurmBatchSystem.node_state_marker)
     assert lines == [
         "INFO: Hardware map (experimental_hardware_map):",
-        "INFO: rack0: 4 nodes (2 partial, 2 full), gpu 3/16 idle, nvlink 1/8 idle, numa 1/8 idle, jobs across groups: 404",
-        "INFO: rack1: 4 nodes (2 free, 1 partial, 1 unavailable), gpu 10/16 idle, nvlink 5/8 idle, numa 5/8 idle, jobs across groups: 404",
+        "INFO: rack0: 4 nodes (2 partial, 2 full), gpu 3/16 idle, link 1/8 idle, numa 1/8 idle, jobs across groups: 404",
+        "INFO: rack1: 4 nodes (2 free, 1 partial, 1 unavailable), gpu 10/16 idle, link 5/8 idle, numa 5/8 idle, jobs across groups: 404",
     ]
 
 
@@ -99,10 +99,10 @@ def test_unreported_hosts_count_mismatches_and_unreadable_maps(tmp_path):
 
 def test_regex_groups_in_the_notes(tmp_path):
     path = tmp_path / "map.txt"
-    path.write_text("re:^h100nvl0(?P<half>[1-4])$ gpu=0-3\nre:^h100nvl  gpu=0-3 nvlink=0-1,2-3\n")
+    path.write_text("re:^h100nvl0(?P<half>[1-4])$ gpu=0-3\nre:^h100nvl  gpu=0-3 link=0-1,2-3\n")
     lines = hwmap.notes(h100nvl_nodes(), str(path), SlurmBatchSystem.node_state_marker)
     assert lines[1:3] == ["INFO: half=1: 1 nodes (1 full), gpu 0/4 idle, jobs across groups: 401", "INFO: half=2: 1 nodes (1 full), gpu 0/4 idle, jobs across groups: 401"]
-    assert lines[-1] == "INFO: re:^h100nvl: 4 nodes (2 free, 1 partial, 1 unavailable), gpu 10/16 idle, nvlink 5/8 idle, jobs across groups: 404"
+    assert lines[-1] == "INFO: re:^h100nvl: 4 nodes (2 free, 1 partial, 1 unavailable), gpu 10/16 idle, link 5/8 idle, jobs across groups: 404"
 
 
 def test_a_changed_map_is_read_again(tmp_path):

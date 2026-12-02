@@ -4,15 +4,16 @@
 
 Each line names nodes, then key=value fields:
 
-    h100nvl[01-08]                                rack=4 gpu=0-3 nvlink=0-1,2-3 numa=0-1,2-3
+    h100nvl[01-08]                                rack=4 gpu=0-3 link=0-1,2-3 numa=0-1,2-3
     re:^gke-tpu-(?P<pool>[a-z0-9-]+)-[0-9a-f]{8}  tpu=0-3
 
 - The nodes are a hostlist, or re:<regex> searched in each node name, for names an autoscaler makes.
 - <name>=<N> groups a hostlist's nodes in runs of N, in hostlist order: rack=4 makes rack0, rack1, ...
   Further ones nest (rack=72 block=18). A regex line is grouped by its named captures instead.
 - gpu=, tpu= or npu= lists the node's devices by the scheduler's index (Slurm GRES).
-- nvlink= and numa= split those devices into sets, one per comma: devices joined by NVLink, and
-  devices close to each NUMA node, as nvidia-smi topo -m (NV#, NUMA Affinity) and hwloc report them.
+- link= and numa= split those devices into sets, one per comma: devices joined by a GPU link (NVLink,
+  AMD Infinity Fabric, Intel Xe Link), and devices close to each NUMA node, as nvidia-smi topo -m
+  (NV#, NUMA Affinity), amd-smi topology and hwloc report them.
 
 Each field is meant to be filled from one such source later, so that the map can be derived instead of
 written. The map describes, it does not measure: qtop infers no connectivity from it.
@@ -35,8 +36,8 @@ if TYPE_CHECKING:
 FIELD: "Final" = re.compile(r"([a-z][a-z0-9_]{0,31})=(\S+)")
 INDICES: "Final" = re.compile(r"[0-9]{1,4}(?:-[0-9]{1,4})?(?:\+[0-9]{1,4}(?:-[0-9]{1,4})?)*")
 GROUP_SIZE: "Final" = re.compile(r"[1-9][0-9]{0,5}")
-## Device sets, each a field of nvidia-smi topo -m or hwloc: NVLink peers, NUMA locality.
-DEVICE_SETS: "Final" = ("nvlink", "numa")
+## Device sets, each a field of nvidia-smi topo -m, amd-smi or hwloc: GPU link peers, NUMA locality.
+DEVICE_SETS: "Final" = ("link", "numa")
 MAX_MAP_BYTES: "Final" = 1 << 20
 MAX_PATTERN: "Final" = 512
 TIER_ORDER: "Final" = ("free", "partial", "full", "reserved", "unavailable")

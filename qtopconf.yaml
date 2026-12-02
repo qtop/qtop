@@ -52,7 +52,7 @@ detection_order:
 ##   gpu[001-009]: [[0, 1], [2, 3]]
 
 ## Experimental: a file of lines that group nodes and list their devices, one note per group, e.g.
-## "h100nvl[01-08] rack=4 gpu=0-3 nvlink=0-1,2-3". See "Experimental hardware map" in the docs.
+## "h100nvl[01-08] rack=4 gpu=0-3 link=0-1,2-3". See "Experimental hardware map" in the docs.
 ## experimental_hardware_map: ~/.local/qtop/hardware-map.txt
 
 ## Optional queue eligibility for -e --queue-nodes (needed for PBS/OAR).

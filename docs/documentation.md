@@ -1854,7 +1854,7 @@ devices, for every backend, in a few lines. Each line names nodes, then
 
 ```text
 ## nodes                                        fields
-h100nvl[01-08]                                  rack=4 gpu=0-3 nvlink=0-1,2-3 numa=0-1,2-3
+h100nvl[01-08]                                  rack=4 gpu=0-3 link=0-1,2-3 numa=0-1,2-3
 gb200-[001-144]                                 rack=72 block=18 gpu=0-3
 re:^gke-tpu-(?P<pool>[a-z0-9-]+)-[0-9a-f]{8}    tpu=0-3
 login[1-2]
@@ -1866,7 +1866,7 @@ login[1-2]
 | `<group>=N` | runs of N nodes in hostlist order: `rack=4` makes `rack0`, `rack1`, ...; more nest (`rack=72 block=18`) | the site's racks; Slurm `topology.conf` |
 | named captures | a `re:` line's groups, named by what they captured: `pool=v5p-a` | node naming, node pool labels |
 | `gpu=`, `tpu=`, `npu=` | the node's devices by the scheduler's index: `0-3`, or `0+2+4-7` | Slurm GRES (`AutoDetect=nvml` follows `nvidia-smi -L`) |
-| `nvlink=` | devices joined by NVLink, one set per comma: `0-1,2-3` | `nvidia-smi topo -m`: `NV#` between GPUs |
+| `link=` | devices joined by a GPU link (NVLink, Infinity Fabric, Xe Link), one set per comma: `0-1,2-3` | `nvidia-smi topo -m`: `NV#` between GPUs; `amd-smi topology`; `xpu-smi topology` |
 | `numa=` | devices close to each NUMA node, one set per comma, in NUMA order | `nvidia-smi topo -m` "NUMA Affinity"; hwloc (`lstopo`) |
 
 - Group counts must divide the hostlist, and inner groups their outer ones.
@@ -1900,8 +1900,8 @@ servers with four H100 NVL each, `h100nvl07` drained and job 404 on both racks:
 $ ./qtop -b slurm -s tests/plugins/slurm_samples/h100nvl -F \
     -o experimental_hardware_map=tests/plugins/slurm_samples/h100nvl/hardware-map.txt
 INFO: Hardware map (experimental_hardware_map):
-INFO: rack0: 4 nodes (2 partial, 2 full), gpu 3/16 idle, nvlink 1/8 idle, numa 1/8 idle, jobs across groups: 404
-INFO: rack1: 4 nodes (2 free, 1 partial, 1 unavailable), gpu 10/16 idle, nvlink 5/8 idle, numa 5/8 idle, jobs across groups: 404
+INFO: rack0: 4 nodes (2 partial, 2 full), gpu 3/16 idle, link 1/8 idle, numa 1/8 idle, jobs across groups: 404
+INFO: rack1: 4 nodes (2 free, 1 partial, 1 unavailable), gpu 10/16 idle, link 5/8 idle, numa 5/8 idle, jobs across groups: 404
 ```
 
 A node whose devices differ from its line gets a `WARNING` line for its group.
