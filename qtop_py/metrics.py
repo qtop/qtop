@@ -33,7 +33,7 @@ METRICS: "Final" = OrderedDict(
     [
         ("qtop_info", ("gauge", "Always 1; labels name the scheduler backend and qtop version.")),
         ("qtop_last_collection_timestamp_seconds", ("gauge", "Unix time at which qtop wrote this cluster state.")),
-        ("qtop_nodes", ("gauge", "Nodes per availability tier (the tiers of --state-bg).")),
+        ("qtop_nodes", ("gauge", "Nodes per availability tier (the tiers of --node-state-bg).")),
         ("qtop_node_tier", ("gauge", "Always 1; the node's availability tier and scheduler state letters.")),
         ("qtop_node_cpus", ("gauge", "CPU cores the scheduler reports on the node.")),
         ("qtop_node_cpus_allocated", ("gauge", "CPU cores allocated to jobs on the node.")),

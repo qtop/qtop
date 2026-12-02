@@ -72,7 +72,7 @@ def test_labels_follow_dcgm_exporter_so_promql_joins_device_telemetry():
     assert 'qtop_node_accelerators_allocated{Hostname="gpu01",kind="gpu",type="a100"} 2' in text
 
 
-def test_nodes_carry_the_state_bg_tiers_and_queues_their_job_counts():
+def test_nodes_carry_the_node_state_bg_tiers_and_queues_their_job_counts():
     text = metrics.render(STATE, now=0)
     assert 'qtop_node_tier{Hostname="gpu01",tier="partial",state="b"} 1' in text
     assert 'qtop_node_tier{Hostname="cpu01",tier="unavailable",state="d"} 1' in text

@@ -191,7 +191,7 @@ the file while the session runs.
 
 It sees what `-E` exports: every job, node and queue the backend reports. It does not apply
 the display's filters, sorting or ID colouring. A node's `tier` uses the same rules as
-`--state-bg`: free, partial, full, reserved or unavailable.
+`--node-state-bg`: free, partial, full, reserved or unavailable.
 
 ## The tools
 

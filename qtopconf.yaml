@@ -127,7 +127,7 @@ nodestate_color_mappings:
  - au: BlackOnRed
  - d: Red_LOnGrayBG
 
-## --state-bg [availability|health]: node state background per tier; unset tiers keep colormap.py's defaults
+## --node-state-bg [availability|health]: node state background per tier; unset tiers keep colormap.py's defaults
 # nodestate_backgrounds:
 #   availability:
 #     free: BlackOnGreen

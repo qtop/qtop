@@ -465,24 +465,12 @@ queue_to_color = OrderedDict(
     ]
 )
 
-# --state-bg [SCHEME]: node state cell background per tier, one colour scheme each (the first is the default);
+# --node-state-bg [SCHEME]: node state cell background per tier, one colour scheme each (the first is the default);
 # qtopconf.yaml nodestate_backgrounds overrides single tiers of a scheme.
-# availability: traffic light of the room left for work (red full, gray out of service).
 # health: red out of service, blue busy-full, cyan partly busy.
+# availability: traffic light of the room left for work (red full, gray out of service).
 nodestate_backgrounds_default = OrderedDict(
     [
-        (
-            "availability",
-            OrderedDict(
-                [
-                    ("free", "BlackOnGreen"),
-                    ("partial", "BlackOnOrange256"),
-                    ("full", "WhiteOnRed"),
-                    ("reserved", "WhiteOnBlue"),
-                    ("unavailable", "BlackOnGray"),
-                ]
-            ),
-        ),
         (
             "health",
             OrderedDict(
@@ -495,9 +483,21 @@ nodestate_backgrounds_default = OrderedDict(
                 ]
             ),
         ),
+        (
+            "availability",
+            OrderedDict(
+                [
+                    ("free", "BlackOnGreen"),
+                    ("partial", "BlackOnOrange256"),
+                    ("full", "WhiteOnRed"),
+                    ("reserved", "WhiteOnBlue"),
+                    ("unavailable", "BlackOnGray"),
+                ]
+            ),
+        ),
     ]
 )
-STATE_BG_TIERS = tuple(nodestate_backgrounds_default["availability"])
+NODE_STATE_BG_TIERS = tuple(nodestate_backgrounds_default["availability"])
 
 nodestate_to_color_default = OrderedDict(
     [

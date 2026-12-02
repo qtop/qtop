@@ -231,11 +231,11 @@ The symbol "**-**" is used when the node is free.
 
 #### Node state backgrounds
 
-``--state-bg [SCHEME]`` colours the background of each node state cell by the
+``--node-state-bg [SCHEME]`` colours the background of each node state cell by the
 node's tier, in every backend. Two schemes colour the same five tiers:
-``availability`` (the default) reads as a traffic light of the room left for
-work, so a full node is red; ``health`` keeps red for nodes that are down, and
-shows busy-full nodes blue.
+``health`` (the default) keeps red for nodes that are down, and shows busy-full
+nodes blue; ``availability`` reads as a traffic light of the room left for work,
+so a full node is red.
 
 | Tier | Node | `availability` | `health` |
 |---|---|---|---|
@@ -246,13 +246,13 @@ shows busy-full nodes blue.
 | `unavailable` | down, offline or unknown (`d`, `o`, `?`; SGE `u`, `E`, `s`, `S`, `D`, `C`), or a Slurm flag that takes it out of service: not responding, reboot, maintenance, powering up or down, powered off | gray | red |
 
 ```sh
-qtop --state-bg            # availability
-qtop --state-bg health
+qtop --node-state-bg            # health
+qtop --node-state-bg availability
 ```
 
 Degraded (`g`) and completing (`+`) Slurm nodes keep the tier of their cores.
 Accelerators do not count: a node with idle cores and busy GPUs is `partial`.
-The default `availability` orange is a 256-colour code; on a 16-colour terminal
+The `availability` orange is a 256-colour code; on a 16-colour terminal
 set `partial: BlackOnOrange`, which shows yellow. Each tier's colour can be
 changed per scheme in ``qtopconf.yaml``; unset tiers keep the defaults:
 
@@ -1166,7 +1166,7 @@ python3 -m qtop_py.metrics qtop_json_20261201T120000_x1y2.json -b slurm
 | --- | --- | --- |
 | ``qtop_info`` | ``scheduler``, ``version`` | 1 |
 | ``qtop_last_collection_timestamp_seconds`` | | Unix time of the poll |
-| ``qtop_nodes`` | ``tier`` | nodes per [``--state-bg``](#node-state-backgrounds) tier: free, partial, full, reserved, unavailable |
+| ``qtop_nodes`` | ``tier`` | nodes per [``--node-state-bg``](#node-state-backgrounds) tier: free, partial, full, reserved, unavailable |
 | ``qtop_node_tier`` | ``Hostname``, ``tier``, ``state`` | 1 |
 | ``qtop_node_cpus``, ``qtop_node_cpus_allocated`` | ``Hostname`` | cores |
 | ``qtop_node_accelerators``, ``qtop_node_accelerators_allocated`` | ``Hostname``, ``kind``, ``type``, ``mig_profile`` | devices configured, and in use |
@@ -1275,7 +1275,7 @@ Other clients take the same command in their server configuration, e.g.
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
-| ``cluster_summary`` | | nodes per ``--state-bg`` tier, CPU and accelerator allocation, job and queue totals |
+| ``cluster_summary`` | | nodes per ``--node-state-bg`` tier, CPU and accelerator allocation, job and queue totals |
 | ``list_nodes`` | ``tier``, ``queue``, ``name_prefix``, ``limit`` | state, tier, cores, accelerators and job IDs per node |
 | ``list_jobs`` | ``user``, ``queue``, ``state``, ``limit`` | user, state, queue and nodes per job |
 | ``job_status`` | ``job_id`` | the job, its nodes, cores and device indices, or, while it waits, its position in its queue's listing |
@@ -1463,9 +1463,9 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
    retain every queue. The blocked-queue legend stays on its own line in clipped
    mode, so it is visible even when queue names overflow.
 -  ``-T`` transposes the worker-node matrix.
--  ``--state-bg [SCHEME]`` colours the background of each node state by its tier,
-   as a traffic light (``availability``, the default) or with red for down nodes
-   and blue for full ones (``health``); see [Node state backgrounds](#node-state-backgrounds).
+-  ``--node-state-bg [SCHEME]`` colours the background of each node state by its tier,
+   with red for down nodes and blue for full ones (``health``, the default) or
+   as a traffic light (``availability``); see [Node state backgrounds](#node-state-backgrounds).
 -  ``-l`` lets the matrix overflow horizontally, which is useful with
    ``less -RS``.
 -  ``-m`` disables masking of early empty worker nodes.
@@ -1889,7 +1889,7 @@ experimental_hardware_map: ~/.local/qtop/hardware-map.txt
 ```
 
 qtop then adds one note per group, after the backend's notes: its nodes by tier
-(free, partial, full, reserved, unavailable, as `--state-bg availability`
+(free, partial, full, reserved, unavailable, as `--node-state-bg availability`
 colours them, plus listed hosts the scheduler did not report), the idle devices
 and idle device sets, and the jobs that run in more than one group. Devices on
 unavailable nodes do not count as idle, and a set is idle only when all its
