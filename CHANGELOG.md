@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261201
 
+- CI: Ruff 0.17.6 (CI, pre-commit), PyYAML 6.0.4, packaging 26.4, CodeQL 4.39.4, Scorecard 2.6.0
 - Feature: kubernetes_cpu_accounting shares cores among small pods; kubernetes_ignore_pods by regex
 - Feature: flux, htcondor and kubernetes are marked experimental, also in --list-backends
 - Feature: experimental_hardware_map: hostlist or regex lines group nodes, list devices; a note each
