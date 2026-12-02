@@ -13,7 +13,11 @@ Each line names nodes, then key=value fields:
 - gpu=, tpu= or npu= lists the node's devices by the scheduler's index (Slurm GRES).
 - link= and numa= split those devices into sets, one per comma: devices joined by a GPU link (NVLink,
   AMD Infinity Fabric, Intel Xe Link), and devices close to each NUMA node, as nvidia-smi topo -m
-  (NV#, NUMA Affinity), amd-smi topology and hwloc report them.
+  (NV#, NUMA Affinity), amd-smi topology and hwloc report them; card= holds the devices of one package,
+  nic= those of each network card, and x-<name>= any other sets, carried as they are.
+- core= lists the node's cores by the scheduler's index; numa.core= (any set field.core=) splits them.
+- A set field takes /N for runs of N in index order (link=/2), and link=@rack joins all devices of a group's
+  nodes, as in an 18-node NVL72 rack (rack=18 link=@rack).
 
 Each field is meant to be filled from one such source later, so that the map can be derived instead of
 written. The map describes, it does not measure: qtop infers no connectivity from it.
@@ -33,17 +37,19 @@ from qtop_py.schedulers.gpu import ACCELERATOR_KINDS, device_status, node_device
 if TYPE_CHECKING:
     from typing import Final
 
-FIELD: "Final" = re.compile(r"([a-z][a-z0-9_]{0,31})=(\S+)")
+FIELD: "Final" = re.compile(r"((?:x-)?[a-z][a-z0-9_]{0,31})(\.core)?=(\S+)")
 INDICES: "Final" = re.compile(r"[0-9]{1,4}(?:-[0-9]{1,4})?(?:\+[0-9]{1,4}(?:-[0-9]{1,4})?)*")
 GROUP_SIZE: "Final" = re.compile(r"[1-9][0-9]{0,5}")
-## Device sets, each a field of nvidia-smi topo -m, amd-smi or hwloc: GPU link peers, NUMA locality.
-DEVICE_SETS: "Final" = ("link", "numa")
+## Device sets, each a field of nvidia-smi topo -m, amd-smi or hwloc: GPU link peers, NUMA locality,
+## the package holding several devices (MI250X dies, GPU Max tiles), the nearest network card.
+DEVICE_SETS: "Final" = ("link", "numa", "card", "nic")
 MAX_MAP_BYTES: "Final" = 1 << 20
 MAX_PATTERN: "Final" = 512
 TIER_ORDER: "Final" = ("free", "partial", "full", "reserved", "unavailable")
 
 ## One map line: {"nodes": text, "hosts": [...] or None, "regex": pattern or None, "groups": [(name, size)],
-## "kind": device kind or None, "devices": [indices], "sets": [(name, [[indices], ...])]}
+## "kind": device kind or None, "devices" and "cores": [indices], "sets" and "core_sets": [(name, [[indices], ...])]
+## over devices and cores, and "spans": [(set name, group name)] for sets that join a group's nodes}
 MapLine = Dict[str, Any]
 
 
@@ -64,18 +70,21 @@ def _indices(text: str) -> List[int]:
 
 
 def _line(fields: List[str], where: str) -> MapLine:
-    line: MapLine = {"nodes": fields[0], "hosts": None, "regex": None, "groups": [], "kind": None, "devices": [], "sets": []}
+    line: MapLine = {"nodes": fields[0], "hosts": None, "regex": None, "groups": [], "kind": None, "devices": [], "cores": [], "sets": [], "core_sets": [], "spans": [], "raw": []}
     _nodes(line, where)
     seen: Set[str] = set()
     for token in fields[1:]:
         match = FIELD.fullmatch(token)
         if not match:
             raise ValueError("%s: %r is not key=value, e.g. rack=4 or gpu=0-3" % (where, token))
-        if match.group(1) in seen:
-            raise ValueError("%s: %s is given twice" % (where, match.group(1)))
-        seen.add(match.group(1))
-        _field(line, match.group(1), match.group(2), where)
+        key = match.group(1) + (match.group(2) or "")
+        if key in seen:
+            raise ValueError("%s: %s is given twice" % (where, key))
+        seen.add(key)
+        _field(line, match.group(1), bool(match.group(2)), match.group(3), where)
+    _sets(line, where)
     _check(line, where)
+    del line["raw"]
     return line
 
 
@@ -98,28 +107,54 @@ def _nodes(line: MapLine, where: str) -> None:
         raise ValueError("%s: %r is not a hostlist such as h100nvl[01-08]; for a pattern, write re:<regex>" % (where, nodes))
 
 
-def _field(line: MapLine, key: str, value: str, where: str) -> None:
-    """Add one key=value: devices, device sets, or a group of N nodes."""
-    if key in ACCELERATOR_KINDS:
+def _field(line: MapLine, key: str, of_cores: bool, value: str, where: str) -> None:
+    """Add one key=value: devices, cores, device or core sets, or a group of N nodes."""
+    if of_cores and not (key in DEVICE_SETS or key.startswith("x-")):
+        raise ValueError("%s: %s.core=: only %s and x-<name> sets apply to cores" % (where, key, "/".join(DEVICE_SETS)))
+    if key in DEVICE_SETS or key.startswith("x-"):
+        line["raw"].append((key, of_cores, value))  # expanded once the line's devices and cores are known
+    elif key == "core":
+        line["cores"] = _checked(_indices, value, where)
+    elif key in ACCELERATOR_KINDS:
         if line["kind"]:
             raise ValueError("%s: one device kind per line (%s and %s)" % (where, line["kind"], key))
         line["kind"], line["devices"] = key, _checked(_indices, value, where)
-    elif key in DEVICE_SETS:
-        line["sets"].append((key, [_checked(_indices, item, where) for item in value.split(",")]))
     elif GROUP_SIZE.fullmatch(value):
         if line["regex"] is not None:
             raise ValueError("%s: %s=%s groups nodes in hostlist order; a re: line is grouped by its named captures" % (where, key, value))
         line["groups"].append((key, int(value)))
     else:
-        raise ValueError("%s: %s=%s: expected <group>=<nodes per group>, %s=<indices> or %s=<sets>" % (where, key, value, "/".join(ACCELERATOR_KINDS), "/".join(DEVICE_SETS)))
+        raise ValueError(
+            "%s: %s=%s: expected <group>=<nodes per group>, core= or %s=<indices>, or %s=<sets>" % (where, key, value, "/".join(ACCELERATOR_KINDS), "/".join(DEVICE_SETS))
+        )
+
+
+def _sets(line: MapLine, where: str) -> None:
+    """Expand each set field: 0-1,2-3 as written, /N as runs of N in index order, @group as a group's nodes."""
+    group_names = [name for name, _ in line["groups"]]
+    for key, of_cores, value in line["raw"]:
+        leaves = line["cores"] if of_cores else line["devices"]
+        if value.startswith("@"):
+            if of_cores or value[1:] not in group_names:
+                raise ValueError("%s: %s=%s: @ names a group of this line, e.g. rack=18 %s=@rack" % (where, key, value, key))
+            line["spans"].append((key, value[1:]))
+        elif value.startswith("/"):
+            size = int(value[1:]) if GROUP_SIZE.fullmatch(value[1:]) else 0
+            if not size or not leaves or len(leaves) % size:
+                raise ValueError("%s: %s=%s: /N splits the line's %s into runs of N" % (where, key, value, "cores" if of_cores else "devices"))
+            ordered = sorted(leaves)
+            line["core_sets" if of_cores else "sets"].append((key + ".core" * of_cores, [ordered[at : at + size] for at in range(0, len(ordered), size)]))
+        else:
+            line["core_sets" if of_cores else "sets"].append((key + ".core" * of_cores, [_checked(_indices, item, where) for item in value.split(",")]))
 
 
 def _check(line: MapLine, where: str) -> None:
     """Device sets split the line's devices; group sizes divide the hostlist and each other."""
-    for name, sets in line["sets"]:
-        used = [index for item in sets for index in item]
-        if not line["kind"] or not set(used) <= set(line["devices"]) or len(set(used)) != len(used):
-            raise ValueError("%s: %s sets must split the line's devices without repeats" % (where, name))
+    for leaves, label, named in ((line["devices"], "devices", line["sets"]), (line["cores"], "cores", line["core_sets"])):
+        for name, sets in named:
+            used = [index for item in sets for index in item]
+            if not leaves or not set(used) <= set(leaves) or len(set(used)) != len(used):
+                raise ValueError("%s: %s sets must split the line's %s without repeats" % (where, name, label))
     sizes = [size for _, size in line["groups"]]
     for outer, inner in zip(sizes, sizes[1:]):
         if outer % inner:
@@ -215,21 +250,29 @@ def _node_jobs(node: Mapping[str, Any]) -> Set[str]:
 
 
 def _devices(line: MapLine, members: Sequence[Mapping[str, Any]], usable: Sequence[bool]) -> Tuple[List[str], List[str]]:
-    """Idle devices, idle device sets, and nodes whose devices differ from the line's."""
-    if not line["kind"]:
-        return [], []
-    kind, expected = line["kind"], sorted(line["devices"])
-    idle: List[Dict[int, bool]] = []
-    mismatched = 0
-    for member, ok in zip(members, usable):
-        indices = sorted(node_devices(member, kind))
-        mismatched += indices != expected
-        idle.append({index: ok and device_status(member, kind, index) == "idle" for index in indices})
-    parts = ["%s %d/%d idle" % (kind, sum(sum(states.values()) for states in idle), sum(len(states) for states in idle))]
-    for name, sets in line["sets"]:
-        units = [all(states.get(index, False) for index in item) for states in idle for item in sets]
-        parts.append("%s %d/%d idle" % (name, sum(units), len(units)))
-    warnings = ["%d nodes report %s other than %s" % (mismatched, kind, _ranges(expected))] if mismatched else []
+    """Idle devices, cores and their sets (coarse sets first), and nodes whose devices or cores differ from the line's."""
+    parts: List[str] = []
+    warnings: List[str] = []
+    for kind, expected, named in ((line["kind"], sorted(line["devices"]), line["sets"]), ("core", sorted(line["cores"]), line["core_sets"])):
+        if not kind or not expected:
+            continue
+        idle: List[Dict[int, bool]] = []
+        mismatched = 0
+        for member, ok in zip(members, usable):
+            if kind == "core":
+                busy = {int(core) for core in member.get("core_job_map", {}) if str(core).isdigit()}
+                indices = list(range(int(member.get("np") or 0)))
+                idle.append({index: ok and index not in busy for index in indices})
+            else:
+                indices = sorted(node_devices(member, kind))
+                idle.append({index: ok and device_status(member, kind, index) == "idle" for index in indices})
+            mismatched += indices != expected
+        parts.append("%s %d/%d idle" % (kind, sum(sum(states.values()) for states in idle), sum(len(states) for states in idle)))
+        for name, sets in sorted(named, key=lambda named_sets: len(named_sets[1])):
+            units = [all(states.get(index, False) for index in item) for states in idle for item in sets]
+            parts.append("%s %d/%d idle" % (name, sum(units), len(units)))
+        if mismatched:
+            warnings.append("%d nodes report %s other than %s" % (mismatched, kind, _ranges(expected)))
     return parts, warnings
 
 
@@ -247,6 +290,13 @@ def _runs(indices: Sequence[int]) -> List[List[int]]:
     return runs
 
 
+def _domains(line: MapLine, group: str) -> List[Tuple[str, str]]:
+    """The domain of each spanning set (link=@rack) that a group's path, e.g. rack1/block3, lies in."""
+    path = group.split("/")
+    names = [name for name, _ in line["groups"]]
+    return [(span, "/".join(path[: names.index(over) + 1])) for span, over in line["spans"]]
+
+
 def notes(nodes: Sequence[Mapping[str, Any]], path: str, marker: Callable[[Mapping[str, Any]], str]) -> List[str]:
     """One INFO line per group of the map in path: node tiers, idle devices and device sets, jobs across groups."""
     try:
@@ -261,10 +311,13 @@ def notes(nodes: Sequence[Mapping[str, Any]], path: str, marker: Callable[[Mappi
     grouped = groups(lines, [str(node.get("domainname", "")) for node in nodes])
     members_of = OrderedDict((name, [by_name[host] for host in hosts if host in by_name]) for name, (_, hosts) in grouped.items())
     job_groups: Dict[str, Set[str]] = {}
+    job_domains: Dict[Tuple[str, str], Set[str]] = {}
     for name, members in members_of.items():
         for member in members:
             for job_id in _node_jobs(member):
                 job_groups.setdefault(job_id, set()).add(name)
+                for span, domain in _domains(grouped[name][0], name):
+                    job_domains.setdefault((span, job_id), set()).add(domain)
     result = ["INFO: Hardware map (experimental_hardware_map):"]
     for name, (line, hosts) in grouped.items():
         members = members_of[name]
@@ -278,6 +331,10 @@ def notes(nodes: Sequence[Mapping[str, Any]], path: str, marker: Callable[[Mappi
         parts = ["%d nodes (%s)" % (len(hosts), ", ".join(counts))] + devices
         if spanning:
             parts.append("jobs across groups: " + " ".join(spanning))
+        for span, domain in _domains(line, name):
+            split = sorted((job_id for job_id in jobs if len(job_domains[(span, job_id)]) > 1), key=lambda job_id: (len(job_id), job_id))
+            across = ", jobs across %s domains: %s" % (span, " ".join(split)) if split and domain != name else ""
+            parts.append("%s domain %s%s" % (span, domain, across))
         result.append("INFO: %s: %s" % (name, ", ".join(parts)))
         result.extend("WARNING: %s: %s, as the map says" % (name, warning) for warning in warnings)
     return result

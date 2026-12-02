@@ -13,6 +13,7 @@ Notable changes by version, newest first. See the
 - Feature: --state-bg is now --node-state-bg, and the bare flag means health, not availability
 - Feature: dcgm-job-map reads DCGM_JOB_MAP_LOCK_TRIES; the stale-lock test now takes 0.5 s, not 11 s
 - Feature: the hardware map names GPU links link=, not nvlink=, for NVLink, Infinity Fabric, Xe Link
+- Feature: hardware map core=, card=, nic=, x-<name>=, <set>.core=, /N runs and link=@rack domains
 - Release: update version metadata to 0.9.20261201
 
 ## 0.9.20261130

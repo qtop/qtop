@@ -128,8 +128,8 @@ or a release is prepared.
 ### Hardware Map
 
 - [ ] Settle the hardware map (`experimental_hardware_map`) for 1.0: derive its fields from
-  `nvidia-smi topo -m`, hwloc and cgroup cpusets instead of writing them, add CPU and pinning
-  fields, and draw the groups in the matrix (reordered nodes, group lines).
+  `nvidia-smi topo -m`, hwloc and cgroup cpusets instead of writing them, add pinning
+  fields (cgroup cpusets), and draw the groups in the matrix (reordered nodes, group lines).
 
 ### Documentation and Release Decision
 

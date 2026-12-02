@@ -1855,7 +1855,9 @@ devices, for every backend, in a few lines. Each line names nodes, then
 ```text
 ## nodes                                        fields
 h100nvl[01-08]                                  rack=4 gpu=0-3 link=0-1,2-3 numa=0-1,2-3
-gb200-[001-144]                                 rack=72 block=18 gpu=0-3
+gb200-[001-144]                                 rack=18 gpu=0-3 link=@rack numa=/2
+frontier[00001-00016]                           gpu=0-7 card=/2 link=0-7 numa=/2 nic=/2
+fugaku[0001-0384]                               rack=384 core=0-47 numa.core=/12
 re:^gke-tpu-(?P<pool>[a-z0-9-]+)-[0-9a-f]{8}    tpu=0-3
 login[1-2]
 ```
@@ -1868,6 +1870,19 @@ login[1-2]
 | `gpu=`, `tpu=`, `npu=` | the node's devices by the scheduler's index: `0-3`, or `0+2+4-7` | Slurm GRES (`AutoDetect=nvml` follows `nvidia-smi -L`) |
 | `link=` | devices joined by a GPU link (NVLink, Infinity Fabric, Xe Link), one set per comma: `0-1,2-3` | `nvidia-smi topo -m`: `NV#` between GPUs; `amd-smi topology`; `xpu-smi topology` |
 | `numa=` | devices close to each NUMA node, one set per comma, in NUMA order | `nvidia-smi topo -m` "NUMA Affinity"; hwloc (`lstopo`) |
+| `card=` | devices in one package: MI250X dies, Intel GPU Max tiles | `amd-smi`, `xpu-smi`; hwloc |
+| `nic=` | devices served by each network card, in NIC order | `nvidia-smi topo -m` (`NIC#` columns); hwloc |
+| `x-<name>=` | any other device sets, carried as they are, e.g. `x-mig=0,0,1,1`; a later qtop may adopt the name | the site |
+| `core=` | the node's cores by the scheduler's index (Slurm's, not the OS CPU numbers): `0-71` | Slurm `CPUTot`; `lscpu` |
+| `<set>.core=` | a set field over cores; the Nth set is the Nth set of the same field over devices: `numa=0-1,2-3 numa.core=0-35,36-71` | hwloc (`lstopo`), cgroup cpusets |
+
+Any set field also takes `/N`, runs of N in index order (`link=/2` is
+`0-1,2-3,...`), and `link=` takes `@<group>`: the devices of all nodes of that
+group are joined, as in an NVL72 rack of 18 nodes (`rack=18 link=@rack`). Each
+group's note then names its domain and the jobs split between domains, which
+have lost the link between their parts. Sets are listed from coarse to fine; a
+set field whose sets each lie within one set of another nests in it, as in
+node, numa, link, card, gpu, and fields that do not nest are separate views.
 
 - Group counts must divide the hostlist, and inner groups their outer ones.
   Groups are numbered per name across the file, so a second line's first rack
@@ -1876,11 +1891,11 @@ login[1-2]
 - A node in a hostlist line is not matched by a `re:` line; among `re:` lines
   the first match wins. `re:` lines take no `<group>=N`, since an autoscaler's
   node order means nothing.
-- Device sets must use the line's devices, each at most once.
+- Device sets must use the line's devices, and core sets its cores, each at most once.
 
 Each field is meant to come from one such source, so that a later qtop can
-derive the map instead of having it written; CPU and pinning fields (hwloc,
-cgroup cpusets) are planned before 1.0. Name the file in your `qtopconf.yaml`,
+derive the map instead of having it written; pinning fields (cgroup cpusets)
+are planned before 1.0. Name the file in your `qtopconf.yaml`,
 or with `-o`; qtop checks it before the first frame and refuses to start if a
 line is wrong, naming the line:
 

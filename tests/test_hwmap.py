@@ -38,6 +38,14 @@ def test_devices_and_device_sets():
     assert line["sets"] == [("link", [[0, 1], [2, 3]]), ("numa", [[0, 2], [1, 3]])]
 
 
+def test_runs_cores_cards_nics_extensions_and_spanning_links():
+    """/N splits in index order; .core applies a set to cores; x- names are carried; link=@rack spans nodes."""
+    (line,) = hwmap.parse("h[1-8] rack=4 gpu=0-7 card=/2 link=@rack nic=0-3,4-7 core=0-63 numa.core=/32 x-l3.core=/16")
+    assert line["sets"] == [("card", [[0, 1], [2, 3], [4, 5], [6, 7]]), ("nic", [[0, 1, 2, 3], [4, 5, 6, 7]])]
+    assert line["core_sets"] == [("numa.core", [list(range(32)), list(range(32, 64))]), ("x-l3.core", [list(range(at, at + 16)) for at in (0, 16, 32, 48)])]
+    assert (line["cores"], line["spans"]) == (list(range(64)), [("link", "rack")])
+
+
 def test_regex_lines_group_autoscaled_nodes_by_named_captures():
     lines = hwmap.parse(
         "re:^gke-tpu-(?P<pool>[a-z0-9-]+)-[0-9a-f]{4}$  tpu=0-3\nre:^cpu-[0-9a-f]{4}#?$   # no capture: one group, named by the pattern\ngke-tpu-v5p-a-0000  tpu=0-3\n"
@@ -66,6 +74,14 @@ def test_regex_lines_group_autoscaled_nodes_by_named_captures():
         ("h[1-8] gpu=0-3 link=0-1,1-2", "link sets must split the line's devices without repeats"),
         ("h[1-8] link=0-1", "link sets must split"),
         ("h[1-8] gpu=0-3 link=0-4", "link sets must split"),
+        ("h[1-8] gpu=0-3 link=/3", "/N splits the line's devices"),
+        ("h[1-8] numa.core=/16", "/N splits the line's cores"),
+        ("h[1-8] core=0-7 numa.core=0-3,3-7", "numa.core sets must split the line's cores"),
+        ("h[1-8] rack=4 gpu=0-3 link=@block", "@ names a group of this line"),
+        ("h[1-8] rack=4 core=0-7 numa.core=@rack", "@ names a group of this line"),
+        ("re:^h(?P<rack>[0-9]) gpu=0-3 link=@rack", "@ names a group of this line"),
+        ("h[1-8] core=0-7 rack.core=4", "only link/numa/card/nic and x-<name> sets apply to cores"),
+        ("h[1-8] core=0-7 numa.core=/4 numa.core=/2", "numa.core is given twice"),
         ("re:^gke- rack=4", "a re: line is grouped by its named captures"),
         ("re:(unclosed gpu=0", "line 1: missing \\)"),
         ("h[1-8]\n\n# x\nh[8-9]", "line 4: h8 is already in an earlier line"),
@@ -86,6 +102,15 @@ def test_the_h100nvl_example_summarizes_racks_nvlink_pairs_and_numa_nodes():
         "INFO: rack0: 4 nodes (2 partial, 2 full), gpu 3/16 idle, link 1/8 idle, numa 1/8 idle, jobs across groups: 404",
         "INFO: rack1: 4 nodes (2 free, 1 partial, 1 unavailable), gpu 10/16 idle, link 5/8 idle, numa 5/8 idle, jobs across groups: 404",
     ]
+
+
+def test_cores_cards_nics_and_a_link_domain_over_a_rack_in_the_notes(tmp_path):
+    """An NVL72-style domain: link=@rack names each half's rack and the jobs split between racks."""
+    path = tmp_path / "map.txt"
+    path.write_text("h100nvl[01-08] rack=4 half=2 gpu=0-3 card=/2 nic=/1 link=@rack core=0-63 numa.core=/32\n")
+    lines = hwmap.notes(h100nvl_nodes(), str(path), SlurmBatchSystem.node_state_marker)
+    assert lines[1] == "INFO: rack0/half0: 2 nodes (2 full), gpu 0/8 idle, card 0/4 idle, nic 0/8 idle, core 0/128 idle, numa.core 0/4 idle, link domain rack0"
+    assert lines[2].endswith("core 72/128 idle, numa.core 1/4 idle, jobs across groups: 404, link domain rack0, jobs across link domains: 404")
 
 
 def test_unreported_hosts_count_mismatches_and_unreadable_maps(tmp_path):
