@@ -51,6 +51,10 @@ detection_order:
 ## experimental_gpu_pairs:
 ##   gpu[001-009]: [[0, 1], [2, 3]]
 
+## Experimental: a file of hwloc-style lines placing nodes in racks or blocks, one note per group,
+## e.g. "h100nvl[01-08] rack:2 node:4 nvlink:2 gpu:2". See "Experimental hardware map" in the docs.
+## experimental_hardware_map: ~/.local/qtop/hardware-map.txt
+
 ## Optional queue eligibility for -e --queue-nodes (needed for PBS/OAR).
 ## experimental_queue_nodes:
 ##   old_nodes: node[001-022]

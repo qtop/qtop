@@ -449,6 +449,15 @@ def update_config_with_cmdline_vars(args: Any, config: Dict[str, Any]) -> Dict[s
         config["matrix_accelerators"] = matrix_accelerators(config.get("matrix_accelerators", "all"))
     except ValueError as error:
         raise OperationalError("Invalid -o option: %s" % error) from error
+    if config.get("experimental_hardware_map"):  # from qtopconf.yaml or -o: check it once, before the first frame
+        from qtop_py import hwmap
+
+        # absolute now: qtop later works in the source and savepath directories
+        config["experimental_hardware_map"] = os.path.abspath(os.path.expanduser(str(config["experimental_hardware_map"])))
+        try:
+            hwmap.load(config["experimental_hardware_map"])
+        except ValueError as error:
+            raise OperationalError("Invalid experimental_hardware_map: %s" % error) from error
 
     if getattr(args, "TRANSPOSE", False):
         config["transpose_wn_matrices"] = not config["transpose_wn_matrices"]

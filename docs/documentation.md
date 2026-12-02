@@ -1521,6 +1521,7 @@ to turn it on; "checked" means qtop refuses to start without the stated options.
 | Separate private archive of unmasked inputs | `--raw-companion` | `-L -A -e` | [support archives](#support-archives) |
 | Configured GPU pairs below the matrix (Slurm) | `experimental_gpu_pairs` in user `qtopconf.yaml` | none | [GPU pairs](#experimental-configured-gpu-pairs-slurm) |
 | Topology blocks / NVLink domains (Slurm) | `experimental_nvlink_blocks: true` in user `qtopconf.yaml` | none | [Topology blocks](#experimental-topology-blocks-nvlink-domains-slurm) |
+| Hardware map: racks, blocks and device groups (any backend) | `experimental_hardware_map: FILE` in user `qtopconf.yaml`, or `-o` | none | [Hardware map](#experimental-hardware-map) |
 
 `-A` is not experimental.
 
@@ -1843,6 +1844,59 @@ Malformed mappings produce a message instead of interrupting the matrix.
 The feature reuses existing `sinfo` and detailed `scontrol` snapshots and adds
 no scheduler commands. Omit the mapping to disable it. Anonymized samples omit
 the mapping because its node patterns identify the installation.
+
+# Experimental hardware map
+
+A hardware map places nodes in racks, blocks or any other groups, for every
+backend, in a few lines. Each line is a hostlist and levels from the top down, in
+the notation of [hwloc](https://www.open-mpi.org/projects/hwloc/)'s synthetic
+topologies (`lstopo --input "pack:2 core:8"`), extended above the node:
+
+```text
+## <hostlist> <level>:<count> ...; text after # is a comment
+gb200-[001-144]  rack:2 block:4 node:18 gpu:4     # NVL72: 18 nodes x 4 GPUs per block
+h100nvl[01-08]   rack:2 node:4 nvlink:2 gpu:2     # 4 H100 NVL per server, NVLink-bridged in pairs
+login[1-2]       node:2                           # no group level: one group, named login[1-2]
+```
+
+- Levels before `node` group the nodes in hostlist order, and their counts
+  must multiply to the number of hosts (2 x 4 x 18 = 144); `node:N` is the
+  number of nodes in each innermost group.
+- Levels after `node` split each node's devices in index order; the last one
+  names their kind (`gpu`, `tpu` or `npu`). `nvlink:2 gpu:2` reads GRES indices
+  0-1 and 2-3 as pairs.
+- Groups are numbered per level across the file: `rack0/block0`,
+  `rack0/block1`, ... A host may appear in one line only.
+
+Name the file in your `qtopconf.yaml`, or with `-o`; qtop checks it before the
+first frame and refuses to start if a line is wrong, naming the line:
+
+```yaml
+experimental_hardware_map: ~/.local/qtop/hardware-map.txt
+```
+
+qtop then adds one note per group, after the backend's notes: its nodes by tier
+(free, partial, full, reserved, unavailable, as `--state-bg availability`
+colours them, plus hosts the scheduler did not report), the idle devices and
+idle device groups, and the jobs that run in more than one group. Devices on
+unavailable nodes do not count as idle, and a device group is idle only when all
+its devices are. With the sample in `tests/plugins/slurm_samples/h100nvl/`, eight
+servers with four H100 NVL each, `h100nvl07` drained and job 404 on both racks:
+
+```console
+$ ./qtop -b slurm -s tests/plugins/slurm_samples/h100nvl -F \
+    -o experimental_hardware_map=tests/plugins/slurm_samples/h100nvl/hardware-map.txt
+INFO: Hardware map (experimental_hardware_map):
+INFO: rack0: 4 nodes (2 partial, 2 full), gpu 3/16 idle, nvlink 1/8 idle, jobs across groups: 404
+INFO: rack1: 4 nodes (2 free, 1 partial, 1 unavailable), gpu 10/16 idle, nvlink 5/8 idle, jobs across groups: 404
+```
+
+A node whose device count differs from the map gets a `WARNING` line for its
+group. The map describes; it does not measure. qtop infers no connectivity from
+it, and device indices are the scheduler's (Slurm GRES indices), not CUDA or
+NVML IDs: check them once on a node, e.g. against `nvidia-smi topo -m`. The
+matrix keeps its order; drawing the groups in it is planned. Anonymized samples
+omit the setting.
 
 ### Slurm JSON backend
 

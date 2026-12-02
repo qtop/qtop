@@ -1,0 +1,3 @@
+## qtop experimental_hardware_map: 8 servers in 2 racks, each with 4 H100 NVL GPUs
+## bridged by NVLink in 2 pairs (GRES indices 0-1 and 2-3; check with nvidia-smi topo -m).
+h100nvl[01-08]  rack:2 node:4 nvlink:2 gpu:2

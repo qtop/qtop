@@ -7,6 +7,7 @@ Notable changes by version, newest first. See the
 
 - Feature: kubernetes_cpu_accounting shares cores among small pods; kubernetes_ignore_pods by regex
 - Feature: flux, htcondor and kubernetes are marked experimental, also in --list-backends
+- Feature: experimental_hardware_map: hwloc-style lines group nodes in racks/blocks, a note each
 - Release: update version metadata to 0.9.20261201
 
 ## 0.9.20261130

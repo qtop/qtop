@@ -1,0 +1,5 @@
+401|alice|R|gpu|128|h100nvl[01-02]|cpu=128,gres/gpu=8|gres/gpu:h100nvl:4|N/A
+402|bob|R|gpu|16|h100nvl03|cpu=16,gres/gpu=2|gres/gpu:h100nvl:2|N/A
+403|carol|R|gpu|8|h100nvl04|cpu=8,gres/gpu=1|gres/gpu:h100nvl:1|N/A
+404|dave|R|gpu|64|h100nvl[04-05]|cpu=64,gres/gpu=4|gres/gpu:h100nvl:2|N/A
+405|erin|PD|gpu|128|(Resources)|cpu=128,gres/gpu=8|gres/gpu:h100nvl:4|N/A

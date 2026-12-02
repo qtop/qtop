@@ -307,6 +307,10 @@ class TextDisplay(object):
         nodes = getattr(self.cluster, "worker_nodes", [])
         sections = ("snapshot", "accounting", "placement", "resources")
         lines = [line for section in sections for line in resources.messages(section, nodes, self.config) + backend.display_messages(section, self.snapshot, nodes, self.config)]
+        if self.config.get("experimental_hardware_map"):
+            from qtop_py import hwmap
+
+            lines.extend(hwmap.notes(nodes, str(self.config["experimental_hardware_map"]), backend.node_state_marker))
         if not getattr(self, "_accelerators_shown", False):  # no node matrix (-2): keep them with the notes
             lines.extend(accelerator_lines(self))
         if hasattr(self.snapshot, "_collection_age"):

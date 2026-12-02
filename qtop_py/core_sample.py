@@ -136,6 +136,7 @@ def sanitize_config(config: "Config", mappings: "IdentifierMaps") -> "Tuple[Conf
         "extract_info",
         "remapping",
         "experimental_gpu_pairs",
+        "experimental_hardware_map",
         "experimental_queue_nodes",
         "experimental_web_host",
         "experimental_web_port",
@@ -146,6 +147,7 @@ def sanitize_config(config: "Config", mappings: "IdentifierMaps") -> "Tuple[Conf
     config.pop("experimental_web_port", None)
     config.pop("experimental_queue_nodes", None)
     config.pop("experimental_gpu_pairs", None)
+    config.pop("experimental_hardware_map", None)  # a local path; the map names hosts
     config.update(
         savepath="/tmp/qtop_results_$USER",  # nosec B108 - neutral default for the anonymized config, never opened here
         schedulers={},

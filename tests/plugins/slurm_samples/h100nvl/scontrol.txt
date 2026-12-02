@@ -1,0 +1,15 @@
+JobId=401 JobName=finetune
+   JobState=RUNNING NumCPUs=128
+   Nodes=h100nvl[01-02] CPU_IDs=0-63 Mem=262144 GRES=gpu:h100nvl:4(IDX:0-3)
+
+JobId=402 JobName=pair
+   JobState=RUNNING NumCPUs=16
+   Nodes=h100nvl03 CPU_IDs=0-15 Mem=65536 GRES=gpu:h100nvl:2(IDX:0-1)
+
+JobId=403 JobName=single
+   JobState=RUNNING NumCPUs=8
+   Nodes=h100nvl04 CPU_IDs=0-7 Mem=32768 GRES=gpu:h100nvl:1(IDX:1)
+
+JobId=404 JobName=two-pairs
+   JobState=RUNNING NumCPUs=64
+   Nodes=h100nvl[04-05] CPU_IDs=8-39 Mem=131072 GRES=gpu:h100nvl:2(IDX:2-3)
