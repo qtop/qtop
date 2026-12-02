@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261202
 
+- Feature: Slurm topology/block notes say link domains, like the hardware map's link=@<group>
 - Release: update version metadata to 0.9.20261202
 
 ## 0.9.20261201

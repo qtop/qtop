@@ -1745,18 +1745,20 @@ GB200/GB300 NVL72-class clusters describe each NVLink domain (rack) to Slurm as 
 block of the `topology/block` plugin, in `topology.conf`
 (`BlockName=nvl72_01 Nodes=nvl[001-018]`) or `topology.yaml` (`block:` / `blocks:`).
 qtop reads them from `scontrol show topology`, collected as the optional
-`topology_file` trace, and lists each block below the accelerator map:
+`topology_file` trace, and lists each block as a link domain below the
+accelerator map, in the words of the [hardware map](#experimental-hardware-map)'s
+`link=@<group>` domains:
 
 ```text
-INFO: Topology blocks (Slurm topology/block, e.g. NVLink domains):
-INFO: nvl72_01: 18 nodes (4 free, 14 busy), gpu 16/72 idle, jobs across blocks: 301
-INFO: nvl72_02: 18 nodes (11 free, 6 busy), gpu 52/72 idle, jobs across blocks: 301
+INFO: Link domains (Slurm topology/block, experimental_nvlink_blocks):
+INFO: nvl72_01: 18 nodes (4 free, 14 busy), gpu 16/72 idle, jobs across link domains: 301
+INFO: nvl72_02: 18 nodes (11 free, 6 busy), gpu 52/72 idle, jobs across link domains: 301
 ```
 
 Free nodes are idle and run no jobs, as in the Summary's `Free`; busy nodes run
 jobs; the rest are down, drained or reserved. Accelerators count as idle as in the
-accelerator map, so unknown usage (`?`) is not idle. Jobs across blocks run on
-nodes of more than one block, so their GPUs do not share one NVLink domain.
+accelerator map, so unknown usage (`?`) is not idle. Jobs across link domains
+run on nodes of more than one block, so their GPUs do not share one NVLink domain.
 
 Only `BlockName=` records are used: `AggregatedBlock=` records (higher
 `BlockSizes` levels) and `topology/tree` switches are not NVLink domains and are
