@@ -70,6 +70,7 @@ def user_accounts_header(config: "Config") -> str:
 
 REVERSE: "Final" = "\033[7m%s\033[0m"
 COUNT_KEYS: "Final" = ("total", "running_of_user", "queued_of_user", "other_of_user")  # the Summary colour slots
+SUMMARY_COLOUR: "Final" = "Cyan_L"  # the word Summary, and the otherwise uncoloured text of the Summary and Totals lines
 
 
 def summary_count_colours(config: "Config", wide_colours: Optional[bool] = None) -> Tuple[str, ...]:
@@ -222,13 +223,28 @@ class TextDisplay(object):
             job_keys = [key for key, _ in summary_states]
         job_counts, job_labels = [sum(job_counts)] + job_counts, ["Total"] + job_labels
         shown = self.count_cells(["total"] + job_keys, job_counts)
+        paint = self.summary_text  # the uncoloured text takes the colour of the word Summary
         print(
-            "%(Summary)s  : Total:%(total_nodes)s Up:%(online_nodes)s Free:%(available_nodes)s %(Nodes)s | %("
-            "working_cores)s/%("
-            "total_cores)s %(Cores)s |"
-            "   %(job_counts)s %(jobs)s (%(job_labels)s) %(reported_by)s"
+            (
+                "%(Summary)s"
+                + paint("  : Total:")
+                + "%(total_nodes)s"
+                + paint(" Up:")
+                + "%(online_nodes)s"
+                + paint(" Free:")
+                + "%(available_nodes)s "
+                + "%(Nodes)s"
+                + paint(" | ")
+                + "%(working_cores)s"
+                + paint("/")
+                + "%(total_cores)s %(Cores)s"
+                + paint(" |   ")
+                + "%(job_counts)s %(jobs)s"
+                + paint(" (%(job_labels)s)")
+                + " %(reported_by)s"
+            )
             % {
-                "Summary": self.MVU_model.MVU_colorize("Summary", "Cyan_L"),
+                "Summary": self.MVU_model.MVU_colorize("Summary", SUMMARY_COLOUR),
                 "total_nodes": self.MVU_model.MVU_colorize(str(cluster.total_wn), "Red_L"),
                 "online_nodes": self.MVU_model.MVU_colorize(str(cluster.total_wn - cluster.offdown_nodes), "Red_L"),
                 "available_nodes": self.MVU_model.MVU_colorize(str(cluster.available_wn), "Red_L"),
@@ -236,7 +252,7 @@ class TextDisplay(object):
                 "working_cores": self.MVU_model.MVU_colorize(str(cluster.working_cores), "Green_L"),
                 "total_cores": self.MVU_model.MVU_colorize(str(cluster.total_cores), "Green_L"),
                 "Cores": self.MVU_model.MVU_colorize("cpus", "Green_L"),
-                "job_counts": shown[0] + "=" + "+".join(shown[1:]),
+                "job_counts": shown[0] + paint("=") + paint("+").join(shown[1:]),
                 "job_labels": job_labels[0] + "=" + "+".join(job_labels[1:]),
                 "jobs": self.MVU_model.MVU_colorize("jobs", "Blue_L"),
                 "reported_by": self.MVU_model.backend.classic_job_count_source if self.args.CLASSIC else "",
@@ -456,6 +472,10 @@ class TextDisplay(object):
         """Return the frame's captured time and terminal facts; models built outside the main loop read them now."""
         return getattr(self.MVU_model, "terminal", None) or capture_terminal()
 
+    def summary_text(self, text: str) -> str:
+        """Paint text in the colour of the word Summary (plain unless -c ON)."""
+        return str(self.MVU_model.MVU_colorize(text, SUMMARY_COLOUR))
+
     def count_cells(self, keys: Sequence[str], counts: Sequence[Any]) -> List[str]:
         """Paint job counts in the Summary colours: Total, R, Q and Other by state key, other states by position."""
         terminal = self.terminal()
@@ -468,23 +488,36 @@ class TextDisplay(object):
     def display_account_jobs_line(
         self, line: Sequence[Any], userid_pat: str, detail_of_name: Mapping[str, str], group_of_name: Optional[Mapping[str, str]] = None, highlight: bool = False
     ) -> None:
-        """Print one account's row of the user accounts table; highlight paints its counts like the Summary's (the totals row)."""
+        """Print one account's row of the user accounts table.
+
+        highlight marks the totals row: its counts take the Summary colours and its other text the colour of the word Summary.
+        """
         uid, runningjobs, queuedjobs, alljobs, user, num_of_nodes = line[:6]
         state_columns = self.state_columns("accounts_states", DEFAULT_ACCOUNT_STATES)
         counts = self.row_state_counts(line)
         counts["other_of_user"] = int(alljobs) - sum(int(counts.get(key, 0)) for key, _ in state_columns if key != "other_of_user")
 
-        if self.args.COLOR == "OFF" or userid_pat == "account_not_colored" or self.MVU_model.user_to_color.get(userid_pat) == "reset":
-            conditional_width = 0
-            userid_pat = "account_not_colored"
+        if highlight:
+            conditional_width = len(self.summary_text(""))
+
+            def paint(text: Any) -> Any:
+                return self.summary_text(str(text))
+
         else:
-            conditional_width = len(self.MVU_model.MVU_colorize("", pattern=userid_pat))
+            if self.args.COLOR == "OFF" or userid_pat == "account_not_colored" or self.MVU_model.user_to_color.get(userid_pat) == "reset":
+                conditional_width = 0
+                userid_pat = "account_not_colored"
+            else:
+                conditional_width = len(self.MVU_model.MVU_colorize("", pattern=userid_pat))
+
+            def paint(text: Any) -> Any:
+                return self.MVU_model.MVU_colorize(text, pattern=userid_pat)
 
         detail_width = 25 if group_of_name is not None else 40
         group_column = "{sep} {group:<{width20}} " if group_of_name is not None else ""
         values = [alljobs] + [counts.get(key, 0) for key, _ in state_columns]
         keys = ["total"] + [key for key, _ in state_columns]
-        cells = [self.MVU_model.MVU_colorize(str(value), pattern=userid_pat) for value in values]
+        cells = [paint(str(value)) for value in values]
         if highlight:
             cells = self.count_cells(keys, values)
         else:
@@ -493,18 +526,19 @@ class TextDisplay(object):
                     cells[index] = self.count_cells([key], [values[index]])[0]
         cells = [" " * (4 - len(str(value))) + cell for value, cell in zip(values, cells)]
         state_cells = "   ".join("{%d}" % (7 + index) for index in range(len(state_columns)))
-        row_format = "[ {0:<{width1}}] {4:<{width18}}{sep}{3}   " + state_cells + " {sep} {6:>{width5}} {sep} {5:<{detail_width}} "
+        brackets = [paint(bracket) for bracket in "[]"] if highlight else ["[", "]"]
+        row_format = brackets[0] + " {0:<{width1}}" + brackets[1] + " {4:<{width18}}{sep}{3}   " + state_cells + " {sep} {6:>{width5}} {sep} {5:<{detail_width}} "
         print_string = (row_format + group_column + "{sep}").format(
-            self.MVU_model.MVU_colorize(str(uid), pattern=userid_pat),
-            self.MVU_model.MVU_colorize(str(runningjobs), pattern=userid_pat),
-            self.MVU_model.MVU_colorize(str(queuedjobs), pattern=userid_pat),
+            paint(str(uid)),
+            paint(str(runningjobs)),
+            paint(str(queuedjobs)),
             cells[0],
-            self.MVU_model.MVU_colorize(user, pattern=userid_pat),
-            self.MVU_model.MVU_colorize(detail_of_name.get(user, ""), pattern=userid_pat),
-            self.MVU_model.MVU_colorize(str(num_of_nodes), pattern=userid_pat),
+            paint(user),
+            paint(detail_of_name.get(user, "")),
+            paint(str(num_of_nodes)),
             *cells[1:],
-            group=self.MVU_model.MVU_colorize((group_of_name or {}).get(user, ""), pattern=userid_pat),
-            sep=self.MVU_model.MVU_colorize(self.config["SEPARATOR"], pattern=userid_pat),
+            group=paint((group_of_name or {}).get(user, "")),
+            sep=paint(self.config["SEPARATOR"]),
             width1=1 + conditional_width,
             width4=4 + conditional_width,
             width5=5 + conditional_width,

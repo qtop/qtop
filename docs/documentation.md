@@ -352,7 +352,8 @@ differ slightly from the scheduler's own totals.
 ``summary_colours`` overrides those colours with colormap names, in the order
 Total, R, Q, Other; a shorter list is reused in turn. Per-user Total, R and Q
 counts and compact queue R/Q counts use the same backgrounds. The independent
-Account totals section paints all its state counts like the Summary.
+Account totals section paints all its state counts like the Summary. The rest
+of the Summary line and of the Totals row is in the cyan of the word Summary.
 With red-green colour blindness, green R and orange or red Q are hard to tell
 apart; ``BlackOnPink`` (magenta) for Q keeps them distinct on any terminal:
 

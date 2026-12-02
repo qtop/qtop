@@ -1313,7 +1313,9 @@ def test_totals_row_counts_take_the_summary_colours(monkeypatch, capsys, color, 
         "reverse": ("\x1b[7m%s\x1b[0m",) * 4,
         None: ("%s",) * 4,
     }[style]
-    assert "|   %s      %s      %s      %s |" % tuple(code % count for code, count in zip(codes, (7, 3, 3, 1))) in totals
+    bar = CYAN % "|" if style == "colour" else "|"  # the row's other text takes the colour of the word Summary
+    assert bar + "   %s      %s      %s      %s " % tuple(code % count for code, count in zip(codes, (7, 3, 3, 1))) + bar in totals
+    assert totals.startswith("%s %s%s %s" % ((CYAN % "[", CYAN % "T", CYAN % "]", CYAN % "Totals") if style == "colour" else ("[", "T", "]", "Totals")))
 
 
 def test_account_state_columns_default_to_r_q_and_other_for_old_and_new_rows(monkeypatch, capsys):
@@ -1333,6 +1335,9 @@ def test_account_state_columns_are_tunable_with_labels_and_other(monkeypatch, ca
     assert lines[-3].startswith("[ 0] alice             |   9      2      1      3      0      3 |     1 |")
     assert lines[-2].startswith("[ 1] bob               |   1      1      0      0      0      0 |     1 |")
     assert lines[-1].startswith("[ T] Totals            |  10      3      1      3      0      3 |     2 |")
+
+
+CYAN = "\x1b[1;36m%s\x1b[0;m"  # Cyan_L, the colour of the word Summary
 
 
 # A Torque-like listing behind qstat -q's 7 running and 4 queued: its Que also counts the 2 W jobs.
@@ -1372,13 +1377,16 @@ def test_summary_counts_have_blue_green_orange_yellow_backgrounds(capsys, monkey
     monkeypatch.setenv("COLORTERM", colorterm)
     _summary({}, LISTED, color="ON")
     counts = ["\x1b[%sm%s\x1b[0;m" % pair for pair in zip(("1;37;44", "0;30;42", orange, "0;30;43"), ("12", "7", "4", "1"))]
-    assert counts[0] + "=" + "+".join(counts[1:]) in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert counts[0] + CYAN % "=" + (CYAN % "+").join(counts[1:]) in out
+    assert CYAN % "Summary" + CYAN % "  : Total:" in out  # the line's other text takes the colour of the word Summary
+    assert CYAN % " (Total=R+Q+Other)" in out
 
 
 def test_summary_colours_are_configurable(capsys):
     _summary({"summary_colours": ["BlackOnBlue", "BlackOnRed"]}, LISTED, color="ON")  # two colours, reused in turn
     counts = ["\x1b[%sm%s\x1b[0;m" % pair for pair in zip(("0;30;44", "0;30;41", "0;30;44", "0;30;41"), ("12", "7", "4", "1"))]
-    assert counts[0] + "=" + "+".join(counts[1:]) in capsys.readouterr().out
+    assert counts[0] + CYAN % "=" + (CYAN % "+").join(counts[1:]) in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("tty", (True, False))
