@@ -29,6 +29,9 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
 DIR=${DCGM_HPC_JOB_MAPPING_DIR:-/run/dcgm-exporter/job-mapping}
 TAG=qtop-dcgm-job-map
+## Tries, 0.2 s apart, before a lock is taken as stale: 50 (~10 s) unless a positive number is set.
+LOCK_TRIES=${DCGM_JOB_MAP_LOCK_TRIES:-50}
+case "$LOCK_TRIES" in '' | 0 | *[!0-9]*) LOCK_TRIES=50 ;; esac
 
 log() {
     logger -t "$TAG" -- "$*" 2>/dev/null || printf '%s: %s\n' "$TAG" "$*" >&2
@@ -67,12 +70,12 @@ if [ -n "$(find "$DIR" -maxdepth 0 \( -perm -0002 -o -perm -0020 \) 2>/dev/null)
     exit 0
 fi
 
-## Jobs start and end concurrently on one node: mkdir is the atomic lock, broken after ~10 s.
+## Jobs start and end concurrently on one node: mkdir is the atomic lock, broken after LOCK_TRIES.
 LOCK=$DIR/.lock
 tries=0
 until mkdir "$LOCK" 2>/dev/null; do
     tries=$((tries + 1))
-    if [ "$tries" -ge 50 ]; then
+    if [ "$tries" -ge "$LOCK_TRIES" ]; then
         log "breaking a stale lock $LOCK"
         rmdir "$LOCK" 2>/dev/null
         tries=0

@@ -11,6 +11,7 @@ Notable changes by version, newest first. See the
 - Feature: experimental_hardware_map: hostlist or regex lines group nodes, list devices; a note each
 - Feature: the Summary line and the Totals row take the colour of the word Summary, not the default
 - Feature: --state-bg is now --node-state-bg, and the bare flag means health, not availability
+- Feature: dcgm-job-map reads DCGM_JOB_MAP_LOCK_TRIES; the stale-lock test now takes 0.5 s, not 11 s
 - Release: update version metadata to 0.9.20261201
 
 ## 0.9.20261130
