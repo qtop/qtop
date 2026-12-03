@@ -6,6 +6,7 @@ import subprocess
 
 import pytest
 
+from tools import release_notes
 from tools import repo_sanity as fortifications
 from tools.changelog import NAMES, prefix_problem, section_problems, subject_problems
 
@@ -59,6 +60,34 @@ def test_reverts_pass_and_other_subjects_need_a_prefix():
 def test_the_latest_section_is_checked_for_prefix_order_and_length(items, message):
     problems = section_problems(items)
     assert (not problems) if message is None else any(message in problem for problem in problems)
+
+
+def test_release_notes_add_emoji_pull_requests_and_the_compare_link():
+    pull = ("20261203 (ORCID) (human) release sprint: prefixes", "someone", "https://github.com/qtop/qtop/pull/1")
+    assert release_notes.notes(CHANGELOG, "0.9.20261203", "qtop/qtop", [pull]).splitlines() == [
+        "## What's Changed",
+        "* \U0001f41b Bugfix: a fix",
+        "* \u2728 Feature: a feature",
+        "* \U0001f6e0\ufe0f Tools: a tool",
+        "* \U0001f516 Release: update version metadata to 0.9.20261203",
+        "",
+        "### Pull requests",
+        "* release sprint: prefixes by @someone in https://github.com/qtop/qtop/pull/1",
+        "",
+        "**Full Changelog**: https://github.com/qtop/qtop/compare/v0.9.20261202...v0.9.20261203",
+    ]
+    assert "Full Changelog" not in release_notes.notes(CHANGELOG, "0.9.20261202", "qtop/qtop")
+    with pytest.raises(ValueError, match="no CHANGELOG section 0.9.1"):
+        release_notes.notes(CHANGELOG, "0.9.1", "qtop/qtop")
+
+
+def test_release_notes_main_prints_notes_and_the_draft_command(monkeypatch, tmp_path, capsys):
+    (tmp_path / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
+    monkeypatch.setattr(release_notes, "ROOT", tmp_path)
+    assert release_notes.main(["--pr", "7", "--theme", "Prefixes"], read_pr=lambda repo, number: ("t", "a", "u/%d" % number)) == 0
+    out, err = capsys.readouterr()
+    assert "* t by @a in u/7" in out and "--title 'v0.9.20261203: Prefixes, we have'" in err
+    assert release_notes.main(["--version", "0.9.1"]) == 2
 
 
 def test_fortifications_name_the_branch_commits_without_a_prefix(monkeypatch, tmp_path, capsys):

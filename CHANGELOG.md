@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261203
 
 - Tools: fortifications reject commit subjects without a listed prefix and name the right one
+- Release: release_notes.py (make release-notes) prints the GitHub release notes from the CHANGELOG
 - Release: update version metadata to 0.9.20261203
 
 ## 0.9.20261202

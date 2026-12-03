@@ -289,6 +289,10 @@ release-tag-check:: ## Fail unless RELEASE_TAG is v<package version>
 release-audit:: ## Report CHANGELOG headings, tags and tagged versions that disagree
 	$(PYTHON) tools/release_audit.py $(RELEASE_AUDIT_ARGS)
 
+# Read-only; RELEASE_NOTES_ARGS e.g. --pr 632 --theme "Query filters" (gh reads the PR titles).
+release-notes:: ## Print the GitHub release notes of the latest CHANGELOG version
+	$(PYTHON) tools/release_notes.py $(RELEASE_NOTES_ARGS)
+
 validated-build:: build ## Build once, validate those exact release artifacts and inventory them
 	$(MAKE) release-check sbom sbom-ci
 
