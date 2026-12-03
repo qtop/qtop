@@ -119,10 +119,10 @@ QUERY_HINTS: "Final" = {
 def query_prompt(model: Any, keyboard: KeyboardInput, action: str) -> None:
     """Edit the filter, highlight or sort query on the notice row, starting from the active one."""
     overrides = model.display_overrides
+    key = {"filter": "filtering", "highlight": "highlight", "sort": "user_sort"}[action]
     if action == "sort":
-        current = describe_sort([label for label, _ in overrides.get("user_sort") or ()], overrides.get("sort_reverse", False))
+        current = describe_sort([label for label, _ in overrides.get(key) or ()], overrides.get("sort_reverse", False))
     else:
-        key = "filtering" if action == "filter" else "highlight"
         current = describe_rules(overrides.get(key, model.config.get(key)) or ())
     text = _read_prompt(model, keyboard, QUERY_HINTS[action], current)
     if text is None:
@@ -130,7 +130,7 @@ def query_prompt(model: Any, keyboard: KeyboardInput, action: str) -> None:
     try:
         if action == "sort":
             labels, reverse = parse_sort(text)
-            overrides["user_sort"] = [(label, []) for label in labels]
+            overrides[key] = [(label, []) for label in labels]
             if reverse:
                 overrides["sort_reverse"] = True
             else:
