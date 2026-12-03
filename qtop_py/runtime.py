@@ -48,6 +48,7 @@ class RunResources(object):
         self.closed = False
         self.poller: Any = None
         self.poller_key: Any = None
+        self.poll_gate: Any = None  # outlives pollers, so a new one cannot query early
 
     def __enter__(self) -> "RunResources":
         return self

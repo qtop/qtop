@@ -11,6 +11,7 @@
 
 import io
 import logging
+import math
 import os
 import sys
 from argparse import ArgumentParser, ArgumentTypeError, Namespace
@@ -83,6 +84,20 @@ def backend_option_hooks() -> List[Any]:
     from qtop_py.schedulers import registry
 
     return [backend for backend in registry.PLUGIN_BATCH_SYSTEMS if "add_cli_options" in vars(backend) or "check_cli_options" in vars(backend)]
+
+
+def _seconds_type(text: str) -> float:
+    """An argparse type for non-negative finite seconds."""
+    try:
+        seconds = float(text)
+    except ValueError:
+        seconds = -1.0
+    if not (math.isfinite(seconds) and seconds >= 0):
+        raise ArgumentTypeError("%r is not a non-negative number of seconds" % text)
+    return seconds
+
+
+_seconds_type.__name__ = "seconds"
 
 
 def _query_type(name: str) -> Callable[[str], Any]:
@@ -324,6 +339,15 @@ def parse_qtop_cmdline_args() -> Namespace:
         default=None,
         help="""Mimic shell's watch behaviour. Use with optional argument, e.g. '-w 10' to refresh every 10 sec
                         instead of the default which is 2 sec.""",
+    )
+    parser.add_argument(
+        "--min-poll-interval",
+        dest="MIN_POLL_INTERVAL",
+        type=_seconds_type,
+        default=None,
+        metavar="SECONDS",
+        help="Query the scheduler at most once per SECONDS (default: poll_min_interval, 0 = no floor); redraws, keys and "
+        "retries reuse the last result. A floor the site enforces in /etc/qtopconf.yaml cannot be lowered",
     )
     parser.add_argument(
         "-L",

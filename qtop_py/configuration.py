@@ -137,8 +137,11 @@ def _validate_scalars(config: Any) -> None:
 
 
 def _validate_runtime(config: Any) -> None:
-    """Command timeout, experimental web endpoint, node id symbols and sorting."""
+    """Command timeout, polling policy, experimental web endpoint, node id symbols and sorting."""
     collection_settings(config)
+    _seconds(config.get("poll_min_interval", 0), "poll_min_interval")
+    enforced = literal(config.get("poll_min_interval_enforced", False))
+    _require(type(enforced) in (bool, int) and enforced in (False, True), "poll_min_interval_enforced", "True, False, 0 or 1")
     host = config.get("experimental_web_host", "127.0.0.1")
     _require(
         isinstance(host, str) and bool(host) and ":" not in host and not any(char.isspace() or ord(char) < 32 for char in host),
@@ -155,6 +158,31 @@ def _validate_runtime(config: Any) -> None:
     _require(type(reverse) in (bool, int) and reverse in (False, True), "sorting.reverse", "True, False, 0 or 1")
     order = sorting.get("user_sort")
     _require(order is None or isinstance(order, list) and all(isinstance(item, str) for item in order), "sorting.user_sort", "a list of sort names or null")
+
+
+def _seconds(value: Any, path: str) -> float:
+    """Return value as non-negative finite seconds, or raise ValueError naming path."""
+    value = literal(value)
+    try:
+        seconds = float(value)
+        _require(not isinstance(value, bool) and isfinite(seconds) and seconds >= 0, path, "non-negative finite seconds")
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValueError("%s: expected non-negative finite seconds" % path) from error
+    return seconds
+
+
+def poll_interval(config: Mapping[str, Any], args: Any = None) -> float:
+    """Return the effective minimum seconds between live scheduler queries; 0 means no floor.
+
+    --min-poll-interval wins over poll_min_interval from any layer or -o, but never goes below a
+    floor the site enforces in /etc/qtopconf.yaml.
+    """
+    requested = getattr(args, "MIN_POLL_INTERVAL", None)
+    seconds = _seconds(config.get("poll_min_interval", 0) if requested is None else requested, "poll_min_interval")
+    floor = getattr(args, "_site_poll_floor", 0.0)  # kept on args, out of reach of later layers and -o
+    if seconds < floor:
+        logger.debug("Site polling policy raises the minimum poll interval from %gs to %gs", seconds, floor)
+    return max(seconds, floor)
 
 
 class CollectionSettings(NamedTuple):
@@ -537,6 +565,9 @@ def load_yaml_config(args: Any, package_dir: str, initial_cwd: str, system_dir: 
         else:
             merge_layer(config, layer)
             logger.info("%s configuration loaded from %s/. Length: %s items", label, directory, len(layer))
+            if label == "Env":  # only the system layer can enforce; later layers, -o and the CLI cannot lower it
+                enforced = literal(layer.get("poll_min_interval_enforced", False)) is True
+                args._site_poll_floor = _seconds(layer.get("poll_min_interval", 0), "poll_min_interval") if enforced else 0.0
     if args.CONFFILE:
         for directory in (user_dir, initial_cwd):
             try:

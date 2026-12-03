@@ -189,10 +189,14 @@ class TextDisplay(object):
             )
             if text
         ]
+        clearable = bool(parts)
+        poll = getattr(self.args, "_poll_interval", 0)
+        if poll:  # a polling policy is in force: say why the numbers change only so often
+            parts.append(("poll", "every %gs" % poll))
         if not parts:
             return ""
         shown = "  ".join("%s %s" % (self.MVU_model.MVU_colorize(name + ":", "Gray_D"), visible_text(text)) for name, text in parts)
-        return shown + (self.MVU_model.MVU_colorize("  (Esc clears)", "Gray_D") if self.args.WATCH else "")
+        return shown + (self.MVU_model.MVU_colorize("  (Esc clears)", "Gray_D") if self.args.WATCH and clearable else "")
 
     def display_job_accounting_summary(self, cluster: Any, snapshot: Any) -> None:
         """Displays qtop's first section."""

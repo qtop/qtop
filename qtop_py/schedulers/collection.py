@@ -1,19 +1,69 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""Single-writer scheduler polling independent of terminal redraws."""
+"""Single-writer scheduler polling independent of terminal redraws, within the site's polling policy."""
 
 import logging
 import os
 import tempfile
 import threading
 import time
-from typing import Any, Callable, Dict, NamedTuple, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, NamedTuple, Optional, Tuple
 
 from qtop_py.core_errors import OperationalError
+
+if TYPE_CHECKING:  # typing.Final is Python 3.8+; the quoted annotations keep 3.6 working
+    from typing import Final
 
 logger = logging.getLogger(__name__)
 
 Observation = NamedTuple("Observation", [("state", Any), ("system", Any), ("backend", Any), ("traces", Dict[str, Tuple[str, bytes]]), ("started", float), ("completed", float)])
+
+
+POLL_STAMP: "Final" = ".last_scheduler_poll"
+
+
+class PollGate:
+    """Space live scheduler queries at least INTERVAL seconds apart, in this process and across runs.
+
+    The start of each query is stamped in the private savepath, so a new qtop started right after
+    another waits for the rest of the interval. notify(seconds) hears of each wait, so the caller
+    can announce it; the background poller's waits keep the screen redrawing the last result.
+    """
+
+    def __init__(self, INTERVAL: float, STAMP_PATH: Optional[str] = None, clock: Callable[[], float] = time.time, notify: Optional[Callable[[float], None]] = None) -> None:
+        self.INTERVAL, self.STAMP_PATH, self.clock, self.notify = INTERVAL, STAMP_PATH, clock, notify
+        self.last = float("-inf")
+
+    def _stamped(self) -> float:
+        try:
+            with open(self.STAMP_PATH or "", encoding="ascii") as stream:
+                return float(stream.read(32))
+        except (OSError, ValueError):
+            return float("-inf")
+
+    def delay(self) -> float:
+        """Return the seconds until the next query may start; never more than INTERVAL, even after a clock step back."""
+        last = max(self.last, self._stamped())
+        return min(self.INTERVAL, max(0.0, last + self.INTERVAL - self.clock()))
+
+    def wait(self, cancel: threading.Event) -> None:
+        """Block until a query may start, then stamp it; raise OperationalError if cancelled while waiting."""
+        if self.INTERVAL <= 0:
+            return
+        delay = self.delay()
+        if delay > 0:
+            logger.info("Polling policy: next scheduler query in %.0fs", delay)
+            if self.notify is not None:
+                self.notify(delay)
+            if cancel.wait(delay):
+                raise OperationalError("scheduler query cancelled while waiting for the polling policy")
+        self.last = self.clock()
+        if self.STAMP_PATH:
+            try:
+                with open(self.STAMP_PATH, "w", encoding="ascii") as stream:
+                    stream.write("%.3f" % self.last)
+            except OSError as error:
+                logger.debug("Cannot stamp the last scheduler query in %s: %s", self.STAMP_PATH, error)
 
 
 class CollectionPoller:

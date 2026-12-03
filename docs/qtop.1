@@ -215,6 +215,16 @@ every
 (default 2), with interactive navigation (see
 .BR "INTERACTIVE COMMANDS" ).
 .TP
+.BR \-\-min\-poll\-interval " \fIseconds\fP"
+Query the scheduler at most once per
+.I seconds
+(default: poll_min_interval, 0 for no floor). A background poller collects;
+redraws, keys and retries of a failed query reuse the last result, and a new
+qtop started within the interval waits for the rest of it. A floor that
+/etc/qtopconf.yaml enforces with poll_min_interval_enforced cannot be lowered.
+Offline inputs (\-s, \-\-load\-sample, \-R) and the demo backends are not
+affected. See POLLING POLICY.
+.TP
 .BR \-R ", " \-\-replay " \fIdatetime\fP [\fIduration\fP]"
 Replay saved output from
 .IR datetime ,
@@ -605,6 +615,26 @@ single background collector queries partitions, nodes and jobs every
 last successful snapshot; the qtop notes show its age and collection span.
 Separate Slurm responses are not a globally atomic scheduler snapshot.
 The command timeout is configurable with scheduler_command_timeout.
+
+.SH POLLING POLICY
+Sites that limit how often users may query the scheduler set, in
+/etc/qtopconf.yaml:
+.PP
+.nf
+.RS
+poll_min_interval: 60
+poll_min_interval_enforced: True
+.RE
+.fi
+.PP
+poll_min_interval alone is a default that users may change; with
+poll_min_interval_enforced it is a floor that user configuration, \-o and
+\-\-min\-poll\-interval cannot lower. The watch status line shows
+"poll: every \fIN\fPs". The policy is advisory: it governs this qtop
+installation only. It does not cover several qtop processes of one user with
+different savepath settings, other users, other tools, a modified qtop, or
+the optional account lookups of \-G. Rate limits the scheduler itself
+enforces remain the authoritative control.
 
 .SH SLURM SUMMARY COLLECTION
 .B \-\-slurm-summary
