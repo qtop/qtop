@@ -10,7 +10,7 @@ from qtop_py.mvu import MVU_update
 from qtop_py.ui import controls
 from qtop_py.ui import effects as ui_effects
 from qtop_py.ui.controls import KeyboardInput
-from qtop_py.ui.query import describe_rules, parse_filter, parse_highlight
+from qtop_py.ui.query import describe_rules, describe_sort, parse_filter, parse_highlight, parse_sort
 from qtop_py.ui.viewport import Viewport
 
 
@@ -129,3 +129,52 @@ def test_n_and_shift_n_step_through_matches_and_wrap(tmp_path):
         ui_effects.navigate_prompt(state, None, action, str(source))
         steps.append(state.viewport.v_start)
     assert steps == [2, 4, 0, 4]
+
+
+@pytest.mark.parametrize(
+    ("query", "labels", "reverse"),
+    (("", [], False), ("state,cores", ["sort by node state", "sort by nr of cores"], False), ("occupancy reverse", ["sort by core occupancy"], True)),
+)
+def test_sort_queries_name_the_sort_keys_and_read_back(query, labels, reverse):
+    assert parse_sort(query) == (labels, reverse)
+    assert describe_sort(labels, reverse) == query
+
+
+def test_an_unknown_sort_key_lists_the_known_ones():
+    with pytest.raises(ValueError, match="unknown sort key colour, use name, number, state, cores, occupancy, letter, length or reverse"):
+        parse_sort("colour")
+
+
+def test_angle_brackets_cycle_the_main_sort_key_and_i_reverses():
+    state = model(user_sort=[("sort by nr of cores", []), ("sort by node state", [])])
+    notices = []
+    for key in (">", ">", "<", "I", "I"):
+        state, effects = MVU_update(state, key)
+        notices.append(effects[0][1])
+    assert notices == ["Sort: occupancy,state", "Sort: letter,state", "Sort: occupancy,state", "Sort: occupancy,state reverse", "Sort: occupancy,state"]
+    assert MVU_update(model(), "<")[1][0][1] == "Sort: length"  # from no sort, < starts at the end
+    state, effects = MVU_update(model(sort_reverse=True), "\x1b")
+    assert effects[0][1] == "Sort cleared" and "sort_reverse" not in state.display_overrides
+
+
+@pytest.mark.parametrize(
+    ("typed", "sort", "reverse"),
+    (
+        ("\x15state reverse\r", [("sort by node state", [])], True),
+        ("\x15\r", [], None),
+        ("\x15nope\r", [("sort by nr of cores", [])], None),  # a bad query leaves the sort alone
+    ),
+)
+def test_the_sort_prompt_takes_the_same_keys(monkeypatch, typed, sort, reverse):
+    state = model(user_sort=[("sort by nr of cores", [])])
+    ui_effects.query_prompt(state, keyboard(monkeypatch, typed), "sort")
+    assert state.display_overrides["user_sort"] == sort
+    assert state.display_overrides.get("sort_reverse") is reverse
+
+
+@pytest.mark.parametrize(("typed", "expected"), (("3", [{"or_include_user_id": ["3"]}]), ("\x1b", [{"or_include_user_id": ["7"]}]), ("7", [])))
+def test_u_highlights_one_user_by_id_and_the_same_id_clears_it(monkeypatch, typed, expected):
+    state = model(highlight=[{"or_include_user_id": ["7"]}])
+    assert MVU_update(state, "u")[1] == (("user_highlight", None),)
+    ui_effects.user_prompt(state, keyboard(monkeypatch, typed))
+    assert state.display_overrides["highlight"] == expected

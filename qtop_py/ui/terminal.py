@@ -136,19 +136,6 @@ def calculate_term_size(config: Dict[str, Any], FALLBACK_TERM_SIZE: Sequence[int
     return term_height, term_columns
 
 
-@contextlib.contextmanager
-def menu_terminal(old_attrs: Any, new_attrs: Any) -> Generator[None, None, None]:
-    """Show a menu with the terminal echoing input, then restore watch-mode settings; without a terminal, change nothing."""
-    if not old_attrs:
-        yield
-        return
-    _set_terminal_attrs(old_attrs)
-    try:
-        yield
-    finally:
-        _set_terminal_attrs(new_attrs)
-
-
 class TerminalResized(Exception):
     """SIGWINCH arrived while qtop waited for a key."""
 

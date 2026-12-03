@@ -4,13 +4,11 @@
 
 import re
 import sys
-from collections import OrderedDict
-from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Iterable, Optional, Tuple
 
 from qtop_py.core_safety import visible_text
 from qtop_py.ui.controls import KeyboardInput
-from qtop_py.ui.query import describe_rules, parse_filter, parse_highlight
-from qtop_py.ui.terminal import menu_terminal
+from qtop_py.ui.query import SORT_KEYS, describe_rules, describe_sort, parse_filter, parse_highlight, parse_sort
 from qtop_py.ui.viewport import Viewport, terminal_rows
 
 if TYPE_CHECKING:  # typing.Final is Python 3.8+; the quoted annotations keep 3.6 working
@@ -35,9 +33,9 @@ def MVU_effects(
         elif action == "quit":
             print(model.MVU_colorize("\nExiting. Thank you for ..watching ;)\n", "Cyan_L"))
             raise SystemExit(0)
-        elif action == "sort":
-            choose_sort(model.viewport, model.display_overrides, old_attrs, new_attrs, model.MVU_colorize)
-        elif action in ("filter", "highlight"):
+        elif action == "user_highlight":
+            user_prompt(model, keyboard or KeyboardInput(sys.stdin))
+        elif action in ("filter", "highlight", "sort"):
             query_prompt(model, keyboard or KeyboardInput(sys.stdin), action)
 
 
@@ -111,63 +109,47 @@ def navigate_prompt(model: Any, keyboard: KeyboardInput, action: str, output_fp:
     _search(model, text, output_fp)
 
 
-def choose_sort(viewport: Viewport, display_overrides: Dict[str, Any], old_attrs: Any, new_attrs: Any, colorize: Callable[..., Any]) -> None:
-    """Ask for a worker-node sort order and store it in the display overrides."""
-    sort_map: Dict[str, Any] = OrderedDict()
-
-    sort_map["0"] = ("sort reset", [])
-    sort_map["1"] = ("sort by nodename-notnum", [])
-    sort_map["2"] = ("sort by nodename-notnum length", [])
-    sort_map["3"] = ("sort by all numbers", [])
-    sort_map["4"] = ("sort by first letter", [])
-    sort_map["5"] = ("sort by node state", [])
-    sort_map["6"] = ("sort by nr of cores", [])
-    sort_map["7"] = ("sort by core occupancy", [])
-
-    print(
-        "Type in sort order. This can be a single number or a sequence of numbers,\n"
-        "e.g. to sort first by first word, then by all numbers then by first name length, type 132, then <enter>."
-    )
-
-    for nr, sort_method in sort_map.items():
-        print("(%s): %s" % (colorize(nr, color_func="Red_L"), sort_method[0]))
-
-    with menu_terminal(old_attrs, new_attrs):
-        display_overrides["user_sort"] = []
-        while True:
-            sort_choice = input(
-                "\nChoose sorting order, or Enter to exit:-> ",
-            )
-            if not sort_choice:
-                break
-
-            sort_order = list(sort_choice)
-            if not set(sort_order).issubset(sort_map):
-                continue
-
-            sort_args = [sort_map[i] for i in sort_order]
-            display_overrides["user_sort"] = sort_args
-            break
-    viewport.reset_display()
-
-
 QUERY_HINTS: "Final" = {
     "filter": "filter (state: node: num: queue:, ! excludes, Enter applies, empty clears, Esc cancels): ",
     "highlight": "highlight (user: id: queue:, Enter applies, empty clears, Esc cancels): ",
+    "sort": "sort (%s, reverse; Enter applies, empty clears, Esc cancels): " % ",".join(name for name, _ in SORT_KEYS),
 }
 
 
 def query_prompt(model: Any, keyboard: KeyboardInput, action: str) -> None:
-    """Edit the filter or highlight query on the notice row, starting from the active one."""
-    key, parse = ("filtering", parse_filter) if action == "filter" else ("highlight", parse_highlight)
-    current = describe_rules(model.display_overrides.get(key, model.config.get(key)) or ())
+    """Edit the filter, highlight or sort query on the notice row, starting from the active one."""
+    overrides = model.display_overrides
+    if action == "sort":
+        current = describe_sort([label for label, _ in overrides.get("user_sort") or ()], overrides.get("sort_reverse", False))
+    else:
+        key = "filtering" if action == "filter" else "highlight"
+        current = describe_rules(overrides.get(key, model.config.get(key)) or ())
     text = _read_prompt(model, keyboard, QUERY_HINTS[action], current)
     if text is None:
         return
     try:
-        rules = parse(text)
+        if action == "sort":
+            labels, reverse = parse_sort(text)
+            overrides["user_sort"] = [(label, []) for label in labels]
+            if reverse:
+                overrides["sort_reverse"] = True
+            else:
+                overrides.pop("sort_reverse", None)
+        else:
+            overrides[key] = (parse_filter if action == "filter" else parse_highlight)(text)
     except ValueError as exc:
         write_notice("%s not changed: %s" % (action.capitalize(), visible_text(str(exc))), model.viewport)
         return
-    model.display_overrides[key] = rules
+    model.viewport.reset_display()
+
+
+def user_prompt(model: Any, keyboard: KeyboardInput) -> None:
+    """U then a user ID from the account table: highlight that user's cores; the same ID again clears it."""
+    write_notice("highlight the user with ID (as in the account table; Esc cancels): ", model.viewport)
+    char = keyboard.read()
+    print("\r\x1b[2K", end="", flush=True)
+    if len(char) != 1 or not char.isprintable() or char.isspace():
+        return
+    rule = [{"or_include_user_id": [char]}]
+    model.display_overrides["highlight"] = [] if model.display_overrides.get("highlight") == rule else rule
     model.viewport.reset_display()

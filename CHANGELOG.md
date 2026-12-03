@@ -11,6 +11,8 @@ Notable changes by version, newest first. See the
 - Docs: hardware-map-examples.md gives a hardware map line for each of a range of architectures
 - Docs: hardware-map-examples-systems.md, map lines for 100 large systems, AI-made, unvalidated
 - Feature: f and H take one-line queries (state:d !node:login), shown in a status line; Esc clears
+- Feature: s takes a sort query; < > change the main sort key, I reverses, u highlights a user ID
+- Feature: --filter, --highlight and --sort start qtop with the same queries as f, H and s
 - Feature: Slurm topology/block notes say link domains, like the hardware map's link=@<group>
 - Tools: repo_sanity.py also checks untracked files, so a new file fails locally as it would in CI
 - Release: update version metadata to 0.9.20261202

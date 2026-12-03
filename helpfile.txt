@@ -23,7 +23,10 @@ View and analysis
                    state:d,o  node:gpu  num:1-8  queue:short   (! excludes)
                  a comma means any of the values, a space means all terms
   H or *         highlight cores with a query: user:alice,bob  id:3  queue:gpu
-  s              sort worker nodes
+  u then an ID   highlight one user by the ID in the account table (again: off)
+  s              sort with a query: state,cores reverse
+                   keys: name number state cores occupancy letter length
+  < / >          change the main sort key; I reverses the sort
   Esc            clear the filter, then the highlight, then the sort
   F              toggle full names / numbered node labels
   m              toggle core coloring by user / queue

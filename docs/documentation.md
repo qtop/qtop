@@ -475,7 +475,10 @@ Watch mode supports:
 | p / P | cycle palettes forward / backward in ``palettes.yaml`` |
 | Q | cycle compact / expanded / clipped / hidden Queueing layouts |
 | r | cycle all / real / used CPU lines |
-| s | apply sorting (remapped matrices; numbered ones keep node order) |
+| s | sort worker nodes with a query such as ``state,cores reverse`` (below) |
+| < / > | change the main sort key |
+| I | reverse the sort |
+| u, then an ID | highlight the user with that ID in the account table; the same ID again turns it off |
 | S | stack each node's jobs from its first core / show scheduler core placement (``stack_jobs_per_node``) |
 | t | transpose the matrix |
 | 1, 2, 3 | show / hide sections 1-3 (as ``-1``, ``-2``, ``-3``) |
@@ -502,6 +505,17 @@ active filter, sort and highlight.
 
 A query sets the same rules as ``filtering:`` and ``highlight:`` in
 ``qtopconf.yaml``, and the prompt shows configured rules as a query.
+
+``s`` takes sort keys in priority order, separated by commas: ``name``,
+``number``, ``state``, ``cores``, ``occupancy``, ``letter`` and ``length``, plus
+``reverse``. ``<`` and ``>`` replace the main key with the previous or next one
+and keep the others; ``I`` reverses. A sort chosen this way numbers the nodes in
+its order, as a filter does; the configured ``sorting:`` applies only when the
+nodes are numbered that way anyway.
+
+``--filter``, ``--highlight`` and ``--sort`` start qtop with the same queries,
+for example ``qtop -w --filter 'state:d,o' --sort 'state,cores'``; a bad
+query is a usage error. Esc clears them like interactive ones.
 | ? | toggle interactive help |
 | q | quit qtop |
 

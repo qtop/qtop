@@ -17,7 +17,6 @@ import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
 
 import pytest
 from mvu_support import explicit_model
@@ -173,14 +172,6 @@ def test_raw_mode_degrades_when_the_terminal_refuses_new_attrs(monkeypatch):
         assert raised.__context__ is None  # the loop no longer runs inside the termios except block
         caught = True
     assert caught, "raw_mode swallowed the watch-loop error"
-
-
-def test_menus_leave_a_non_terminal_alone(monkeypatch):
-    terminal = Mock()
-    monkeypatch.setattr(terminal_io, "_set_terminal_attrs", terminal)
-    with terminal_io.menu_terminal("", ""):
-        pass
-    assert terminal.call_count == 0
 
 
 def test_raw_mode_does_not_swallow_unexpected_fileno_errors(monkeypatch):

@@ -26,7 +26,7 @@ from qtop_py.mvu import MVU_gauge_core_vectors as gauge_core_vectors
 from qtop_py.mvu import MVU_queue_layout
 from qtop_py.mvu_query import WNOccupancy
 from qtop_py.schedulers import resources
-from qtop_py.ui.query import describe_rules
+from qtop_py.ui.query import describe_rules, describe_sort
 from qtop_py.ui.terminal import capture_terminal
 from qtop_py.ui.viewport import terminal_rows
 from qtop_py.user_details import user_detail_option
@@ -178,8 +178,8 @@ class TextDisplay(object):
     def view_state_line(self) -> str:
         """Name the active filter, sort and highlight, so a narrowed view never passes for the whole cluster."""
         overrides = self.MVU_model.display_overrides
-        # the sort chosen with s; the configured default sort applies quietly, to remapped matrices only
-        sort = ", ".join(str(label).replace("sort by ", "") for label, _ in overrides.get("user_sort") or ())
+        # the sort chosen with s, < > I or --sort; the configured default sort applies quietly, to remapped matrices only
+        sort = describe_sort([label for label, _ in overrides.get("user_sort") or ()], overrides.get("sort_reverse", False))
         parts = [
             (name, text)
             for name, text in (

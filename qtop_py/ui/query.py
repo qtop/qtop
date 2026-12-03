@@ -19,6 +19,16 @@ Rule = Dict[str, List[str]]
 FILTER_FIELDS: "Final" = {"state": "node_states", "node": "name_patterns", "num": "numbers", "queue": "queues"}
 HIGHLIGHT_FIELDS: "Final" = {"user": "user_pat", "id": "user_id", "queue": "queue"}
 PATTERN_FIELDS: "Final" = ("node", "user", "queue")
+# Sort keys in the order < and > cycle through them, with the labels sorting.user_sort takes.
+SORT_KEYS: "Final" = (
+    ("name", "sort by nodename-notnum"),
+    ("number", "sort by all numbers"),
+    ("state", "sort by node state"),
+    ("cores", "sort by nr of cores"),
+    ("occupancy", "sort by core occupancy"),
+    ("letter", "sort by first letter"),
+    ("length", "sort by nodename-notnum length"),
+)
 
 
 def _terms(text: str, default: str) -> Iterator[Tuple[bool, str, List[str]]]:
@@ -95,3 +105,24 @@ def describe_rules(rules: Sequence[Mapping[str, Sequence[object]]]) -> str:
             text = ",".join(str(value) for value in (values or ()))
             terms.append(("!" if key.startswith("exclude_") else "") + (field + ":" if field else key + "=") + text)
     return " ".join(terms)
+
+
+def parse_sort(text: str) -> Tuple[List[str], bool]:
+    """Turn a sort query such as "state,cores reverse" into (sorting.user_sort labels, reverse)."""
+    labels: List[str] = []
+    reverse = False
+    names = dict(SORT_KEYS)
+    for word in text.replace(",", " ").split():
+        if word == "reverse":
+            reverse = True
+        elif word in names:
+            labels.append(names[word])
+        else:
+            raise ValueError("unknown sort key %s, use %s or reverse" % (word, ", ".join(name for name, _ in SORT_KEYS)))
+    return labels, reverse
+
+
+def describe_sort(labels: Sequence[str], reverse: bool = False) -> str:
+    """Write sorting labels back as a sort query; unknown labels keep their text."""
+    names = {label: name for name, label in SORT_KEYS}
+    return " ".join(filter(None, (",".join(names.get(str(label), str(label)) for label in labels), "reverse" if reverse else "")))
