@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261203
+
+- Release: update version metadata to 0.9.20261203
+
 ## 0.9.20261202
 
 - Bugfix: names are read only with -G, from the getent_passwd.txt cache or else once per user
