@@ -78,6 +78,28 @@ def diff_lines(base_ref):
     return output.split("\n")
 
 
+def untracked_files():
+    """Return the untracked files that git does not ignore: new files not yet added."""
+    output = run_git(["ls-files", "--others", "--exclude-standard", "-z"])
+    return [name for name in output.split("\0") if name]
+
+
+def untracked_lines(names):
+    """Return diff-like lines that add every line of each untracked text file."""
+    lines = []
+    for name in names:
+        path = ROOT / name
+        if GENERATED_OR_BINARY.search(name) or not path.is_file() or path.stat().st_size > MAX_BYTES:
+            continue
+        data = path.read_bytes()
+        if b"\0" in data:
+            continue
+        text = data.decode("utf-8", errors="replace").split("\n")
+        lines += ["diff --git a/%s b/%s" % (name, name), "+++ b/%s" % name, "@@ -0,0 +1,%d @@" % len(text)]
+        lines += ["+" + line for line in text]
+    return lines
+
+
 def find_diff_problems(lines):
     """Report added lines that contain control, bidi or non-ASCII characters."""
     problems = []
@@ -115,14 +137,16 @@ def find_diff_problems(lines):
 
 
 def check_diff(base_ref):
-    """Check pending branch edits for non-ASCII text and generated paths."""
+    """Check pending branch edits, untracked files included, for non-ASCII text and generated paths."""
     if not base_ref or base_ref.startswith("-"):  # git would read it as an option, not a revision
         print("Invalid base ref %r: expected a branch, tag or commit" % base_ref, file=sys.stderr)
         return 2
     try:
         base = run_git(["merge-base", base_ref, "HEAD"]).strip()
         problems = ["manual review required for generated/binary-looking path: %s" % name for name in changed_files(base) if GENERATED_OR_BINARY.search(name)]
-        problems.extend(find_diff_problems(diff_lines(base)))
+        untracked = untracked_files()
+        problems.extend("manual review required for generated/binary-looking path: %s" % name for name in untracked if GENERATED_OR_BINARY.search(name))
+        problems.extend(find_diff_problems(diff_lines(base) + untracked_lines(untracked)))
     except subprocess.CalledProcessError as exc:
         sys.stderr.write(exc.output)
         print("Unable to compare against %s" % base_ref, file=sys.stderr)
