@@ -820,7 +820,7 @@ def test_optional_user_details_failures_do_not_stop_rendering(tmp_path, realtime
     key = "user_details_realtime" if realtime else "user_details_cache"
     fixture = ROOT / "tests/plugins/slurm_samples/basic"
     output = tmp_path / "results"
-    flags = ["-G"] if realtime else []
+    flags = ["-G"]
     result = run_cli(
         tmp_path, "qtop_py.qtop", "-b", "slurm", "-s", str(fixture), "-O", "-c", "OFF", "-o", "savepath=" + str(output), "-o", "extract_info=" + repr({key: command}), *flags
     )

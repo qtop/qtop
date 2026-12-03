@@ -5,7 +5,8 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261202
 
-- Bugfix: no warning on every run for a missing getent_passwd.txt cache, or for node remapping
+- Bugfix: names are read only with -G, from the getent_passwd.txt cache or else once per user
+- Bugfix: node remapping is logged at info level, no longer as a warning on every run
 - CI: CodeQL 4.39.5 (bundle 2.27.6)
 - Docs: hardware-map-examples.md gives a hardware map line for each of a range of architectures
 - Docs: hardware-map-examples-systems.md, map lines for 100 large systems, AI-made, unvalidated

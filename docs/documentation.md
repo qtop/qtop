@@ -308,12 +308,16 @@ Rows sharing an ID use ascending username order, regardless of job counts.
 Overflow rows marked ``*`` appear last, also ordered by username. Sorting the
 table does not change user IDs or the color precedence of shared IDs.
 
-``-4`` adds a totals row. ``-G`` retrieves account details with the
-configured ``getent passwd`` command. Without ``-G``, qtop reads the cache
-``$HOME/.local/qtop/getent_passwd.txt`` if it exists; qtop never writes it, so
-create or refresh it with ``getent passwd > ~/.local/qtop/getent_passwd.txt``.
-When the file is missing, the GECOS column stays empty and nothing is logged
-above debug level.
+``-4`` adds a totals row. qtop reads account details only when asked: without
+``-G`` the GECOS column stays empty and no account data is looked up. With
+``-G``, qtop runs ``extract_info.user_details_cache``
+(``cat $HOME/.local/qtop/getent_passwd.txt``) when that file exists, and does
+not ask the directory service at all. Otherwise it runs
+``extract_info.user_details_realtime`` (``getent passwd``) for the users in the
+table, once per user while qtop runs, so a refreshing qtop does not query the
+directory on every frame. qtop never writes the cache; create or refresh it
+with ``getent passwd > ~/.local/qtop/getent_passwd.txt``, or from a site-wide
+export.
 ``--show-groups`` resolves each user's primary Unix group through the local
 account database. Neither option requires a Grid pool-mapping command.
 

@@ -257,8 +257,11 @@ workernodes_matrix:
      options2: {}
 
 extract_info:
-  user_details_cache: cat -E $HOME/.local/qtop/getent_passwd.txt # this gets cached GECOS field info
-  user_details_realtime: getent passwd %s # alternative method to get details in realtime
+  ## Read only with -G: the cache file if it exists (qtop never writes it), otherwise getent,
+  ## once per listed user and qtop process. Create the cache with
+  ## getent passwd > ~/.local/qtop/getent_passwd.txt
+  user_details_cache: cat $HOME/.local/qtop/getent_passwd.txt
+  user_details_realtime: getent passwd %s
   field_to_use: 5
   regex: |
     re.search('(?<=<)[^<>]+(?=>)', field).group(0)

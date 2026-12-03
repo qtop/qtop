@@ -167,7 +167,7 @@ def parse_qtop_cmdline_args() -> Namespace:
         action="store_true",
         dest="GET_GECOS",
         default=False,
-        help="get user details by issuing getent passwd for all users mentioned in qtop input files.",
+        help="show full names: from ~/.local/qtop/getent_passwd.txt if it exists, else getent passwd once per user; without -G no account data is read.",
     )
     parser.add_argument(
         "--show-groups",

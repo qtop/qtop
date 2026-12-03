@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from qtop_py import core_warnings, qtop, utils
+from qtop_py import core_warnings, qtop, user_details, utils
 
 ROOT = Path(__file__).resolve().parents[1]
 MISSING = object()
@@ -19,8 +19,9 @@ MODULE_STATE = ("QTOPPATH", "HELP_FP", "scheduler", "config", "dynamic_config", 
 
 @pytest.fixture(autouse=True)
 def fresh_warnings():
-    """Each test is a new run: no once-per-run warning has been given yet."""
+    """Each test is a new run: no once-per-run warning has been given yet, no user looked up."""
     core_warnings.reset()
+    user_details._REALTIME_DETAILS.clear()
 
 
 @pytest.fixture

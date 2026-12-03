@@ -111,9 +111,12 @@ Include hidden and group-unavailable partitions in live Slurm queries
 (subject to permissions).
 .TP
 .BR \-G ", " \-\-get_GECOS_via_getent_passwd
-Look up user details with
+Show users' full names. qtop reads them from
+.I ~/.local/qtop/getent_passwd.txt
+if that file exists, otherwise asks
 .B getent passwd
-for every user in the scheduler output.
+once per user in the account table while qtop runs. qtop never writes the file.
+Without this option, qtop reads no account data.
 .TP
 .BR \-S ", " \-\-StrictCheck
 Compare the running-job total reported by the scheduler with the jobs qtop
