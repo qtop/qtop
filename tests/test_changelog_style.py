@@ -8,7 +8,7 @@ import pytest
 
 from tools import release_notes
 from tools import repo_sanity as fortifications
-from tools.changelog import NAMES, prefix_problem, section_problems, subject_problems
+from tools.changelog import NAMES, PREFIXES, prefix_problem, section_problems, subject_problems
 
 CHANGELOG = """# Changelog
 
@@ -25,8 +25,11 @@ CHANGELOG = """# Changelog
 """
 
 
-def test_the_list_is_alphabetical_with_release_last():
+def test_the_list_is_alphabetical_with_release_last_and_documented_with_rfc_2119_terms():
     assert list(NAMES[:-1]) == sorted(NAMES[:-1]) and NAMES[-1] == "Release"
+    page = (fortifications.ROOT / "docs" / "changelog-style.md").read_text(encoding="utf-8")
+    assert all("| `%s` |" % name in page for name, _, _, _ in PREFIXES)
+    assert "RFC 2119" in page and "RFC 8174" in page
 
 
 @pytest.mark.parametrize(

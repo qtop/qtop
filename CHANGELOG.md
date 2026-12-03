@@ -5,6 +5,8 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261203
 
+- Docs: changelog-style.md sets the closed list of commit and CHANGELOG prefixes, Release included
+- Docs: AGENTS.md, CONTRIBUTING.md and changelog-style.md state rules as RFC 2119 MUST/SHOULD/MAY
 - Tools: fortifications reject commit subjects without a listed prefix and name the right one
 - Release: release_notes.py (make release-notes) prints the GitHub release notes from the CHANGELOG
 - Release: update version metadata to 0.9.20261203
