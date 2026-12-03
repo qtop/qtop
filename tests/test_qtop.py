@@ -538,18 +538,19 @@ def test_missing_user_details_command_is_optional(monkeypatch, caplog, realtime,
 
 
 @pytest.mark.parametrize("realtime", [False, True])
-def test_configured_user_details_command_still_returns_details(monkeypatch, realtime):
+def test_configured_user_details_command_still_returns_details(tmp_path, monkeypatch, realtime):
     key = "user_details_realtime" if realtime else "user_details_cache"
     command = "getent passwd %s" if realtime else "cat $HOME/passwd"
     calls = []
     process = SimpleNamespace(returncode=0, communicate=lambda *args, **kwargs: ("alice:x:1000:1000:Alice Example:/home/alice:/bin/sh\n", ""))
-    monkeypatch.setenv("HOME", "/tmp/qtop-user-details")
+    (tmp_path / "passwd").write_text("")  # the cache must exist to be read
+    monkeypatch.setenv("HOME", str(tmp_path))
     options = SimpleNamespace(GET_GECOS=realtime)
     config = {"extract_info": {key: command}}
     monkeypatch.setattr(qtop_module.subprocess, "Popen", lambda command, **kwargs: calls.append(command) or process)
     monkeypatch.setattr(user_details, "communicate_with_timeout", lambda *args: (b"alice:x:1000:1000:Alice Example:/home/alice:/bin/sh\n", b""))
     assert user_details.get_detail_of_name([["0", 1, 0, 1, "alice", 1]], config, options) == {"alice": "Alice Example"}
-    assert calls == [["getent", "passwd", "alice"] if realtime else ["cat", "/tmp/qtop-user-details/passwd"]]
+    assert calls == [["getent", "passwd", "alice"] if realtime else ["cat", str(tmp_path / "passwd")]]
 
 
 @pytest.mark.parametrize("realtime", [False, True])
@@ -1066,6 +1067,16 @@ def test_user_details_apply_the_regex_and_keep_unmatched_fields_whole(monkeypatc
     config = {"extract_info": {"user_details_cache": "cat passwd", "regex": "re.search('^([^,]*),', field).group(1)"}}
     assert user_details.get_detail_of_name([], config, SimpleNamespace(GET_GECOS=False)) == {"alice": "Alice Example", "bob": "Bob"}
     assert "getent: partial result" in caplog.text
+
+
+def test_a_missing_user_details_cache_is_skipped_without_a_warning(tmp_path, monkeypatch, caplog):
+    monkeypatch.setenv("QTOP_TEST_HOME", str(tmp_path))
+    config = {"extract_info": {"user_details_cache": "cat $QTOP_TEST_HOME/getent_passwd.txt"}}
+    caplog.set_level(logging.DEBUG)
+    assert user_details.get_detail_of_name([], config, SimpleNamespace(GET_GECOS=False)) == {}
+    assert [record.levelname for record in caplog.records] == ["DEBUG"]
+    (tmp_path / "getent_passwd.txt").write_text("alice:x:1:1:Alice:/home/alice:/bin/sh\n")
+    assert user_details.get_detail_of_name([], config, SimpleNamespace(GET_GECOS=False)) == {"alice": "Alice"}
 
 
 def test_primary_groups_resolve_known_users_and_skip_unknown_ones(monkeypatch, caplog):

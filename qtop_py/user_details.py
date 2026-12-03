@@ -63,6 +63,10 @@ def get_detail_of_name(account_jobs_table: Sequence[Sequence[Any]], config: Dict
         user_details_command = shlex.split(command)
         if not realtime:
             user_details_command[-1] = os.path.expandvars(user_details_command[-1])
+            cache = user_details_command[-1]
+            if os.path.isabs(cache) and not os.path.exists(cache):  # nothing creates the cache: absent is the default, not an error
+                logger.debug("No %s file %s (see -G); skipping user details.", command_key, cache)
+                return {}
         timeout = positive_timeout(config.get("scheduler_command_timeout", DEFAULT_SCHEDULER_COMMAND_TIMEOUT))
         p = start_command(user_details_command, os.environ)
         raw_output, raw_err = communicate_with_timeout(p, timeout)

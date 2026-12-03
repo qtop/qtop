@@ -180,7 +180,7 @@ class TextDisplay(object):
         queues = cluster.queues_dict
 
         if cluster.remap:
-            logger.warning("Remapping WN names and retrying heuristics")
+            logger.info("Remapping WN names and retrying heuristics")
 
         ansi_delete_char = "\015"  # this removes the first ever character (space) appearing in the output
         print(
