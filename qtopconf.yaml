@@ -76,7 +76,7 @@ scheduler_command_timeout: 180
 ## last result, and a qtop started right after another waits for the rest of the interval.
 ## CLI: --min-poll-interval 60 (or -o poll_min_interval=60).
 poll_min_interval: 0
-## Only in the system layer, /etc/qtopconf.yaml: true makes its poll_min_interval a floor that
+## Only in the system layer, /etc/qtop.conf: true makes its poll_min_interval a floor that
 ## user layers, -o and --min-poll-interval cannot lower. Elsewhere it is ignored.
 poll_min_interval_enforced: False
 

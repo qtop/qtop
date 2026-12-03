@@ -138,7 +138,7 @@ def test_loading_preserves_precedence_and_applies_cli_once(tmp_path, monkeypatch
     for directory in (defaults, system, user, initial_cwd):
         directory.mkdir()
     (defaults / "qtopconf.yaml").write_text((root / "qtopconf.yaml").read_text())
-    (system / "qtopconf.yaml").write_text("marker: system\nsystem_only: kept\n")
+    (system / "qtop.conf").write_text("marker: system\nsystem_only: kept\n")
     (user / "qtopconf.yaml").write_text("marker: user\n")
     if custom_location:
         (initial_cwd / "custom.yaml").write_text("marker: custom-cwd\n")
@@ -251,11 +251,11 @@ def test_edited_added_and_removed_layers_invalidate_the_cache(tmp_path, counted_
     user_conf.write_text("marker: edited\n")  # same size as "user", new mtime
     _age(user_conf, seconds=30)
     assert load()["marker"] == "edited"
-    (system / "qtopconf.yaml").write_text("marker: system\nsystem_only: kept\n")
+    (system / "qtop.conf").write_text("marker: system\nsystem_only: kept\n")
     assert load()["system_only"] == "kept"
     user_conf.unlink()
     assert load()["marker"] == "system"
-    (system / "qtopconf.yaml").unlink()
+    (system / "qtop.conf").unlink()
     assert "marker" not in load()
     (user / "palettes.yaml").write_text("default:\n  Red: '0;31'\n")
     assert load()["palettes"]["default"]["Red"] == "0;31"

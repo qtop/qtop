@@ -578,7 +578,7 @@ def test_unreadable_optional_config_is_not_ignored(tmp_path, monkeypatch):
     from qtop_py import qtop
 
     parse = yaml_parser.parse
-    optional_path = str(tmp_path / "etc" / "qtopconf.yaml")
+    optional_path = str(tmp_path / "etc" / "qtop.conf")
 
     def deny_optional(path):
         if path == optional_path:

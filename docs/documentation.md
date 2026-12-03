@@ -583,7 +583,7 @@ affect the behaviour of qtop in a live manner, if running in [watch mode](#watch
 qtop applies settings in this order; later values replace earlier ones:
 
 1. The bundled ``qtopconf.yaml`` in the source checkout or package.
-2. ``/etc/qtopconf.yaml``, when present.
+2. ``/etc/qtop.conf``, when present.
 3. ``$HOME/.local/qtop/qtopconf.yaml``, when present.
 4. The file selected by ``-f FILE``. Relative names are searched in
    ``$HOME/.local/qtop`` first, then the directory where qtop was launched;
@@ -711,7 +711,15 @@ at the next interval, not sooner. The start of each query is stamped in
 loop) waits for the rest of the interval and says so on stderr. The watch
 status line shows `poll: every 60s`.
 
-A site sets the default for everyone in the system layer, `/etc/qtopconf.yaml`:
+A site sets the default for everyone in the system layer, `/etc/qtop.conf`,
+which uses the same YAML keys as `qtopconf.yaml`. The one-line example
+`contrib/etc/qtop.conf` makes 30 seconds the default:
+
+```yaml
+poll_min_interval: 30
+```
+
+To make the interval a floor users cannot lower:
 
 ```yaml
 poll_min_interval: 60

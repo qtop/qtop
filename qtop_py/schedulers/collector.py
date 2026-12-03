@@ -191,6 +191,14 @@ def _announce_poll_wait(policy: float) -> Callable[[float], None]:
     return announce
 
 
+def _poll_policy(config: Dict[str, Any], args: Any) -> float:
+    """Return the effective polling interval of a live run; a bad setting is an operational error."""
+    try:
+        return configuration.poll_interval(config, args)
+    except ValueError as error:
+        raise OperationalError("Invalid polling policy: %s" % error) from error
+
+
 def _collect_frame(
     resources: RunResources,
     args: Any,
@@ -215,10 +223,7 @@ def _collect_frame(
     collection_error = ""
     interval = getattr(backend, "collection_interval", 0)
     live = not (args.SOURCEDIR or args.load_sample or getattr(args, "source_archive", None) or getattr(backend, "is_simulated", False))
-    try:
-        policy = configuration.poll_interval(config, args) if live else 0.0
-    except ValueError as error:
-        raise OperationalError("Invalid polling policy: %s" % error) from error
+    policy = _poll_policy(config, args) if live else 0.0
     args._poll_interval = policy  # the status line names it
     if policy:
         # every live query goes through the poller: redraws, keys and retries reuse its last result

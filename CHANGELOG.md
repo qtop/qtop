@@ -8,7 +8,7 @@ Notable changes by version, newest first. See the
 - Docs: changelog-style.md sets the closed list of commit and CHANGELOG prefixes, Release included
 - Docs: AGENTS.md, CONTRIBUTING.md and changelog-style.md state rules as RFC 2119 MUST/SHOULD/MAY
 - Feature: --min-poll-interval and poll_min_interval set the least seconds between scheduler queries
-- Feature: /etc/qtopconf.yaml can enforce poll_min_interval; redraws, keys and retries reuse results
+- Feature: /etc/qtop.conf can enforce poll_min_interval; redraws, keys and retries reuse results
 - Tools: fortifications reject commit subjects without a listed prefix and name the right one
 - Release: release_notes.py (make release-notes) prints the GitHub release notes from the CHANGELOG
 - Release: update version metadata to 0.9.20261203

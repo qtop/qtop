@@ -347,7 +347,7 @@ def parse_qtop_cmdline_args() -> Namespace:
         default=None,
         metavar="SECONDS",
         help="Query the scheduler at most once per SECONDS (default: poll_min_interval, 0 = no floor); redraws, keys and "
-        "retries reuse the last result. A floor the site enforces in /etc/qtopconf.yaml cannot be lowered",
+        "retries reuse the last result. A floor the site enforces in /etc/qtop.conf cannot be lowered",
     )
     parser.add_argument(
         "-L",

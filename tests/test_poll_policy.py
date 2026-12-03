@@ -64,10 +64,10 @@ def test_bad_policy_settings_are_rejected_by_name(key, value):
 
 def load(tmp_path, system="", user="", argv=()):
     system_dir, user_dir = tmp_path / "etc", tmp_path / "home"
-    for directory, text in ((system_dir, system), (user_dir, user)):
+    for directory, name, text in ((system_dir, "qtop.conf", system), (user_dir, "qtopconf.yaml", user)):
         directory.mkdir(parents=True)
         if text:
-            (directory / "qtopconf.yaml").write_text(text + "savepath: %s\n" % (tmp_path / "save"))
+            (directory / name).write_text(text + "savepath: %s\n" % (tmp_path / "save"))
     args = args_for(*argv)
     config, _, _ = configuration.load_yaml_config(args, str(ROOT), str(tmp_path), str(system_dir), str(user_dir))
     return configuration.poll_interval(config, args)
@@ -81,6 +81,13 @@ def test_only_the_system_layer_can_enforce_and_nothing_later_lowers_it(tmp_path)
     assert load(tmp_path / "c", user="poll_min_interval: 0\npoll_min_interval_enforced: True\n") == 0  # a user cannot enforce
     # nor reach the floor itself, from a layer or with -o
     assert load(tmp_path / "d", system=site, user="_site_poll_floor: 0\n", argv=("-o", "_site_poll_floor=0")) == 60
+
+
+def test_the_example_site_file_makes_30_seconds_the_default(tmp_path):
+    site = (ROOT / "contrib/etc/qtop.conf").read_text()
+    assert len(site.splitlines()) == 1
+    assert load(tmp_path, system=site) == 30
+    assert load(tmp_path / "b", system=site, user="poll_min_interval: 0\n") == 0  # a default, not a floor
 
 
 def test_the_gate_spaces_queries_and_remembers_the_last_one_across_runs(tmp_path):

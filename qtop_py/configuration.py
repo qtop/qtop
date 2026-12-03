@@ -24,6 +24,7 @@ from qtop_py.constants import (
     QTOPCONF_YAML,
     SYMBOL_LONG_TAIL_USER,
     SYMBOL_UNKNOWN_NODE_STATE,
+    SYSTEM_CONF,
     USER_ID_RANKING_COUNT_KEYS,
     USER_ID_RANKING_NAME_KEYS,
 )
@@ -175,7 +176,7 @@ def poll_interval(config: Mapping[str, Any], args: Any = None) -> float:
     """Return the effective minimum seconds between live scheduler queries; 0 means no floor.
 
     --min-poll-interval wins over poll_min_interval from any layer or -o, but never goes below a
-    floor the site enforces in /etc/qtopconf.yaml.
+    floor the site enforces in /etc/qtop.conf.
     """
     requested = getattr(args, "MIN_POLL_INTERVAL", None)
     seconds = _seconds(config.get("poll_min_interval", 0) if requested is None else requested, "poll_min_interval")
@@ -557,14 +558,14 @@ def load_yaml_config(args: Any, package_dir: str, initial_cwd: str, system_dir: 
         return prepare_config(args.sample_snapshot["config"], args)
     config = parse_layer(os.path.join(os.path.realpath(package_dir), QTOPCONF_YAML))
     logger.info("Default configuration dictionary loaded. Length: %s items", len(config))
-    for label, directory in (("Env", system_dir), ("User", user_dir)):
+    for label, directory, name in (("Env", system_dir, SYSTEM_CONF), ("User", user_dir, QTOPCONF_YAML)):
         try:
-            layer = parse_layer(os.path.join(directory, QTOPCONF_YAML))
+            layer = parse_layer(os.path.join(directory, name))
         except FileNotFoundError:
-            logger.info("%s could not be found in %s/", QTOPCONF_YAML, directory)
+            logger.info("%s could not be found in %s/", name, directory)
         else:
             merge_layer(config, layer)
-            logger.info("%s configuration loaded from %s/. Length: %s items", label, directory, len(layer))
+            logger.info("%s configuration loaded from %s/%s. Length: %s items", label, directory, name, len(layer))
             if label == "Env":  # only the system layer can enforce; later layers, -o and the CLI cannot lower it
                 enforced = literal(layer.get("poll_min_interval_enforced", False)) is True
                 args._site_poll_floor = _seconds(layer.get("poll_min_interval", 0), "poll_min_interval") if enforced else 0.0

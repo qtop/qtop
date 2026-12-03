@@ -221,7 +221,7 @@ Query the scheduler at most once per
 (default: poll_min_interval, 0 for no floor). A background poller collects;
 redraws, keys and retries of a failed query reuse the last result, and a new
 qtop started within the interval waits for the rest of it. A floor that
-/etc/qtopconf.yaml enforces with poll_min_interval_enforced cannot be lowered.
+/etc/qtop.conf enforces with poll_min_interval_enforced cannot be lowered.
 Offline inputs (\-s, \-\-load\-sample, \-R) and the demo backends are not
 affected. See POLLING POLICY.
 .TP
@@ -493,7 +493,7 @@ Settings are read in this order, later ones replacing earlier ones:
 the bundled
 .I qtopconf.yaml
 .IP 2. 4
-.I /etc/qtopconf.yaml
+.I /etc/qtop.conf
 .IP 3. 4
 .I $HOME/.local/qtop/qtopconf.yaml
 .IP 4. 4
@@ -544,8 +544,9 @@ Locate the per-user configuration and log, and expand the default
 .IR savepath .
 .SH FILES
 .TP
-.I /etc/qtopconf.yaml
-site configuration
+.I /etc/qtop.conf
+site configuration, the same YAML keys as qtopconf.yaml; contrib/etc/qtop.conf
+is a one-line example that makes 30 seconds the default poll interval
 .TP
 .I $HOME/.local/qtop/qtopconf.yaml
 user configuration
@@ -618,7 +619,7 @@ The command timeout is configurable with scheduler_command_timeout.
 
 .SH POLLING POLICY
 Sites that limit how often users may query the scheduler set, in
-/etc/qtopconf.yaml:
+/etc/qtop.conf:
 .PP
 .nf
 .RS

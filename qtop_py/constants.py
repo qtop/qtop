@@ -9,6 +9,7 @@ if TYPE_CHECKING:  # typing.Final is Python 3.8+; the quoted annotations keep 3.
 
 SYSTEMCONFDIR: "Final" = "/etc"
 QTOPCONF_YAML: "Final" = "qtopconf.yaml"
+SYSTEM_CONF: "Final" = "qtop.conf"  # the site layer in SYSTEMCONFDIR; YAML like qtopconf.yaml
 PALETTES_YAML: "Final" = "palettes.yaml"
 # Templates, expanded where they are used, so importing qtop never reads the environment.
 QTOP_LOGFILE: "Final" = "$HOME/.local/qtop/logs/qtop.log"
