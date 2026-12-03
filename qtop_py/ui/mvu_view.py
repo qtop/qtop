@@ -26,6 +26,7 @@ from qtop_py.mvu import MVU_gauge_core_vectors as gauge_core_vectors
 from qtop_py.mvu import MVU_queue_layout
 from qtop_py.mvu_query import WNOccupancy
 from qtop_py.schedulers import resources
+from qtop_py.ui.query import describe_rules
 from qtop_py.ui.terminal import capture_terminal
 from qtop_py.ui.viewport import terminal_rows
 from qtop_py.user_details import user_detail_option
@@ -97,7 +98,8 @@ WATCH_MORE_KEYS: "Final[Tuple[Tuple[str, str], ...]]" = (
     ("Q", "queue layout"),
     ("1,2,3,4", "sections"),
     ("hjkl/arrows", "scroll"),
-    ("/", "search"),
+    ("/ n N", "search"),
+    ("Esc", "clear filter"),
     (":line", "jump"),
     ("g/G", "top/bottom"),
 )
@@ -173,6 +175,25 @@ class TextDisplay(object):
             if message:
                 print(message)
 
+    def view_state_line(self) -> str:
+        """Name the active filter, sort and highlight, so a narrowed view never passes for the whole cluster."""
+        overrides = self.MVU_model.display_overrides
+        # the sort chosen with s; the configured default sort applies quietly, to remapped matrices only
+        sort = ", ".join(str(label).replace("sort by ", "") for label, _ in overrides.get("user_sort") or ())
+        parts = [
+            (name, text)
+            for name, text in (
+                ("filter", describe_rules(overrides.get("filtering", self.config.get("filtering")) or ())),
+                ("sort", sort),
+                ("highlight", describe_rules(overrides.get("highlight", self.config.get("highlight")) or ())),
+            )
+            if text
+        ]
+        if not parts:
+            return ""
+        shown = "  ".join("%s %s" % (self.MVU_model.MVU_colorize(name + ":", "Gray_D"), visible_text(text)) for name, text in parts)
+        return shown + (self.MVU_model.MVU_colorize("  (Esc clears)", "Gray_D") if self.args.WATCH else "")
+
     def display_job_accounting_summary(self, cluster: Any, snapshot: Any) -> None:
         """Displays qtop's first section."""
         total_running_jobs = cluster.total_running_jobs
@@ -202,6 +223,9 @@ class TextDisplay(object):
             print("Please try it with watch: qtop -s <SOURCEDIR> -w [<every_nr_of_sec>]")  # the command, not a file path
         if self.args.WATCH:  # any scheduler, not just the demo
             print(self.watch_keys_line())
+        view_state = self.view_state_line()
+        if view_state:
+            print(view_state)
         print(
             self.MVU_model.MVU_colorize("===> ", "Gray_D")
             + self.MVU_model.MVU_colorize("1. Job accounting summary", "White")

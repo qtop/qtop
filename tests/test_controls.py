@@ -122,35 +122,7 @@ def test_sort_menu_handles_invalid_input_and_cancel(controls, monkeypatch, answe
     assert terminal.call_count == 2
 
 
-@pytest.mark.parametrize(
-    "key, setting, answers, expected",
-    (
-        ("f", "filtering", ["9", "^node", "", "10", "debug", "", ""], [{"include_name_patterns": ["^node"]}, {"include_queues": ["debug"]}]),
-        ("H", "highlight", ["2", "alice", "", "3", "debug", "", ""], [{"or_include_user_pat": ["alice"]}, {"or_include_queue": ["debug"]}]),
-    ),
-)
-def test_filter_and_highlight_menus_preserve_selected_rules(controls, monkeypatch, key, setting, answers, expected):
-    answers = iter(answers)
-    monkeypatch.setattr("builtins.input", lambda *_args: next(answers))
-    terminal = Mock()
-    monkeypatch.setattr(terminal_io, "_set_terminal_attrs", terminal)
-    press(controls, key)
-    assert overrides(controls)[setting] == expected
-    assert isinstance(controls.cluster.wn_filter, WNFilter)
-    assert view(controls).v_start == view(controls).h_start == 0
-    assert terminal.call_count == 2
-
-
-@pytest.mark.parametrize("key, setting", (("f", "filtering"), ("H", "highlight")))
-@pytest.mark.parametrize("answer", ("", "not-a-number", "99"))
-def test_filter_and_highlight_menus_cancel_invalid_commands(controls, monkeypatch, key, setting, answer):
-    monkeypatch.setattr("builtins.input", lambda *_args: answer)
-    monkeypatch.setattr(terminal_io, "_set_terminal_attrs", Mock())
-    press(controls, key)
-    assert overrides(controls)[setting] == []
-
-
-@pytest.mark.parametrize("key", ["s", "f", "H"])
+@pytest.mark.parametrize("key", ["s"])
 @pytest.mark.parametrize("failure", [EOFError, KeyboardInterrupt])
 def test_menu_interruption_restores_terminal(controls, monkeypatch, key, failure):
     def interrupt(*args):

@@ -460,15 +460,17 @@ Watch mode supports:
 | Left / Right arrows | move horizontally |
 | PageUp / PageDown | move one page |
 | /text, Enter | search forward for literal text; wrap at the end |
+| n / N | next / previous search match |
 | :42, Enter | jump to displayed line 42 (one-based) |
 
 #### View and session controls
 
 | shortcut | function |
 | --- | --- |
-| f | apply filtering |
+| f or \\ | filter worker nodes with a query (below) |
 | F | switch full names / numbered node labels |
-| H | highlight users or queues |
+| H or * | highlight cores with a query (below) |
+| Esc | clear the filter, then the highlight, then the sort |
 | m | switch core coloring by user / queue |
 | p / P | cycle palettes forward / backward in ``palettes.yaml`` |
 | Q | cycle compact / expanded / clipped / hidden Queueing layouts |
@@ -478,6 +480,28 @@ Watch mode supports:
 | t | transpose the matrix |
 | 1, 2, 3 | show / hide sections 1-3 (as ``-1``, ``-2``, ``-3``) |
 | 4 | show / hide independent section 4, Account totals (as ``-4``) |
+
+#### Filter and highlight queries
+
+``f`` and ``H`` edit a one-line query on the bottom row, starting from the
+active one: Enter applies it, an empty query clears it, Esc cancels. Terms are
+separated by spaces and each is ``field:value,value``; a comma means any of the
+values, a space means all terms. Under the header, a status line names the
+active filter, sort and highlight.
+
+| query | effect |
+| --- | --- |
+| ``state:d,o`` | keep nodes in state ``d`` or ``o`` (the state letters of the matrix) |
+| ``node:^gpu`` or ``gpu`` | keep nodes whose short name matches the regex |
+| ``num:1-8`` | keep the nodes at those positions |
+| ``queue:short`` | keep nodes that serve the queue |
+| ``!state:d !login`` | drop down nodes and nodes whose name matches ``login`` |
+| ``user:alice,bob`` or ``alice`` | highlight the cores of users matching either regex |
+| ``id:3`` | highlight the cores of the user with ID ``3`` in the account table |
+| ``user:alice queue:gpu`` | highlight alice's cores in queue gpu |
+
+A query sets the same rules as ``filtering:`` and ``highlight:`` in
+``qtopconf.yaml``, and the prompt shows configured rules as a query.
 | ? | toggle interactive help |
 | q | quit qtop |
 

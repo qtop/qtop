@@ -5,12 +5,16 @@
 import re
 import sys
 from collections import OrderedDict
-from typing import Any, Callable, Dict, Iterable, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Optional, Tuple
 
 from qtop_py.core_safety import visible_text
-from qtop_py.ui.controls import KeyboardInput, read_rule_choices
+from qtop_py.ui.controls import KeyboardInput
+from qtop_py.ui.query import describe_rules, parse_filter, parse_highlight
 from qtop_py.ui.terminal import menu_terminal
 from qtop_py.ui.viewport import Viewport, terminal_rows
+
+if TYPE_CHECKING:  # typing.Final is Python 3.8+; the quoted annotations keep 3.6 working
+    from typing import Final
 
 
 def MVU_effects(
@@ -26,17 +30,15 @@ def MVU_effects(
     for action, value in effects:
         if action == "notice":
             write_notice("%s %s" % (model.MVU_colorize("***", "Green_L"), visible_text(value or "")), model.viewport)
-        elif action in ("search", "line"):
+        elif action in ("search", "line", "search_next", "search_previous"):
             navigate_prompt(model, keyboard or KeyboardInput(sys.stdin), action, output_fp)
         elif action == "quit":
             print(model.MVU_colorize("\nExiting. Thank you for ..watching ;)\n", "Cyan_L"))
             raise SystemExit(0)
         elif action == "sort":
             choose_sort(model.viewport, model.display_overrides, old_attrs, new_attrs, model.MVU_colorize)
-        elif action == "filter":
-            choose_filter(model.viewport, cluster, model.display_overrides, old_attrs, new_attrs, model.MVU_colorize)
-        elif action == "highlight":
-            choose_highlight(model.viewport, cluster, model.display_overrides, old_attrs, new_attrs, model.MVU_colorize)
+        elif action in ("filter", "highlight"):
+            query_prompt(model, keyboard or KeyboardInput(sys.stdin), action)
 
 
 def write_notice(message: str, viewport: Viewport) -> None:
@@ -45,9 +47,8 @@ def write_notice(message: str, viewport: Viewport) -> None:
     print("\r\x1b[2K" + row, end="", flush=True)
 
 
-def _read_prompt(model: Any, keyboard: KeyboardInput, prefix: str) -> Optional[str]:
-    """Echo and edit text on the notice row until Enter; return it, or None for Escape."""
-    text = ""
+def _read_prompt(model: Any, keyboard: KeyboardInput, prefix: str, text: str = "") -> Optional[str]:
+    """Echo and edit text, starting from text, on the notice row until Enter; return it, or None for Escape."""
     while True:
         shown = list(terminal_rows([prefix + visible_text(text)], model.viewport.h_term_size))[-1].rstrip("\n")
         print("\r\x1b[2K" + shown, end="", flush=True)
@@ -64,30 +65,36 @@ def _read_prompt(model: Any, keyboard: KeyboardInput, prefix: str) -> Optional[s
     return None if char == "\x1b" else text
 
 
-def _search(model: Any, text: str, output_fp: str) -> None:
-    """Move to the next displayed row containing text, wrapping to the first match."""
-    first = None
+def _search(model: Any, text: str, output_fp: str, backwards: bool = False) -> None:
+    """Move to the next (or previous) displayed row containing text, wrapping around at the end."""
+    matches = []
     with open(output_fp, encoding="utf-8") as source:
         start = 0
         for line in source:
             visible = re.sub(r"\x1b(?:\[[0-9;:]*m|c)", "", line)
             position = visible.find(text)
             if position >= 0:
-                index = start + sum(1 for _ in terminal_rows([visible[: position + 1]], model.viewport.h_term_size)) - 1
-                if first is None:
-                    first = index
-                if index > model.viewport.v_start:
-                    model.viewport.v_start = index
-                    return
+                matches.append(start + sum(1 for _ in terminal_rows([visible[: position + 1]], model.viewport.h_term_size)) - 1)
             start += sum(1 for _ in terminal_rows([line], model.viewport.h_term_size))
-    if first is not None:
-        model.viewport.v_start = first
-    else:
+    if not matches:
         write_notice("Pattern not found", model.viewport)
+        return
+    current = model.viewport.v_start
+    if backwards:
+        model.viewport.v_start = max((index for index in matches if index < current), default=matches[-1])
+    else:
+        model.viewport.v_start = min((index for index in matches if index > current), default=matches[0])
 
 
 def navigate_prompt(model: Any, keyboard: KeyboardInput, action: str, output_fp: Optional[str]) -> None:
-    """Read a literal search or one-based displayed-row address on the notice row."""
+    """Read a literal search or one-based displayed-row address on the notice row; n/N repeat the search."""
+    if action in ("search_next", "search_previous"):
+        text = model.display_overrides.get("search_text", "")
+        if not text:
+            write_notice("No search yet: press / first", model.viewport)
+        elif output_fp:
+            _search(model, text, output_fp, backwards=action == "search_previous")
+        return
     text = _read_prompt(model, keyboard, "/" if action == "search" else ":")
     if text is None:
         return
@@ -144,74 +151,23 @@ def choose_sort(viewport: Viewport, display_overrides: Dict[str, Any], old_attrs
     viewport.reset_display()
 
 
-def choose_filter(viewport: Viewport, cluster: Any, display_overrides: Dict[str, Any], old_attrs: Any, new_attrs: Any, colorize: Callable[..., Any]) -> None:
-    """Ask for worker-node filters and store them in the display overrides."""
-    cluster.wn_filter = cluster.WNFilter(cluster.worker_nodes)
-    filter_map = {
-        1: "exclude_node_states",
-        2: "exclude_numbers",
-        3: "exclude_name_patterns",
-        4: "or_include_node_states",
-        5: "or_include_numbers",
-        6: "or_include_name_patterns",
-        7: "include_node_states",
-        8: "include_numbers",
-        9: "include_name_patterns",
-        10: "include_queues",
-    }
-    print(
-        "Filter out nodes by:\n%(one)s state %(two)s number"
-        " %(three)s name substring or RegEx pattern"
-        % {
-            "one": colorize("(1)", color_func="Red_L"),
-            "two": colorize("(2)", color_func="Red_L"),
-            "three": colorize("(3)", color_func="Red_L"),
-        }
-    )
-    print(
-        "Filter in nodes by:\n(any) %(four)s state %(five)s number %(six)s name substring or RegEx pattern\n"
-        "(all) %(seven)s state %(eight)s number %(nine)s name substring or RegEx pattern %(ten)s queue"
-        % {
-            "four": colorize("(4)", color_func="Red_L"),
-            "five": colorize("(5)", color_func="Red_L"),
-            "six": colorize("(6)", color_func="Red_L"),
-            "seven": colorize("(7)", color_func="Red_L"),
-            "eight": colorize("(8)", color_func="Red_L"),
-            "nine": colorize("(9)", color_func="Red_L"),
-            "ten": colorize("(10)", color_func="Red_L"),
-        }
-    )
-    with menu_terminal(old_attrs, new_attrs):
-        display_overrides["filtering"] = []
-        read_rule_choices("Filter", filter_map, display_overrides["filtering"])
-    viewport.reset_display()
+QUERY_HINTS: "Final" = {
+    "filter": "filter (state: node: num: queue:, ! excludes, Enter applies, empty clears, Esc cancels): ",
+    "highlight": "highlight (user: id: queue:, Enter applies, empty clears, Esc cancels): ",
+}
 
 
-def choose_highlight(viewport: Viewport, cluster: Any, display_overrides: Dict[str, Any], old_attrs: Any, new_attrs: Any, colorize: Callable[..., Any]) -> None:
-    """Ask for users or queues to highlight and store them in the display overrides."""
-    cluster.wn_filter = cluster.WNFilter(cluster.worker_nodes)
-    filter_map = {
-        1: "or_include_user_id",
-        2: "or_include_user_pat",
-        3: "or_include_queue",
-        4: "include_user_id",
-        5: "include_user_pat",
-        6: "include_queue",
-    }
-    print(
-        "Highlight cores by:\n"
-        "(any) %(one)s userID %(two)s user name (regex) %(three)s queue\n"
-        "(all) %(four)s userID %(five)s user name (regex) %(six)s queue"
-        % {
-            "one": colorize("(1)", color_func="Red_L"),
-            "two": colorize("(2)", color_func="Red_L"),
-            "three": colorize("(3)", color_func="Red_L"),
-            "four": colorize("(4)", color_func="Red_L"),
-            "five": colorize("(5)", color_func="Red_L"),
-            "six": colorize("(6)", color_func="Red_L"),
-        }
-    )
-    with menu_terminal(old_attrs, new_attrs):
-        display_overrides["highlight"] = []
-        read_rule_choices("Highlight", filter_map, display_overrides["highlight"])
-    viewport.reset_display()
+def query_prompt(model: Any, keyboard: KeyboardInput, action: str) -> None:
+    """Edit the filter or highlight query on the notice row, starting from the active one."""
+    key, parse = ("filtering", parse_filter) if action == "filter" else ("highlight", parse_highlight)
+    current = describe_rules(model.display_overrides.get(key, model.config.get(key)) or ())
+    text = _read_prompt(model, keyboard, QUERY_HINTS[action], current)
+    if text is None:
+        return
+    try:
+        rules = parse(text)
+    except ValueError as exc:
+        write_notice("%s not changed: %s" % (action.capitalize(), visible_text(str(exc))), model.viewport)
+        return
+    model.display_overrides[key] = rules
+    model.viewport.reset_display()

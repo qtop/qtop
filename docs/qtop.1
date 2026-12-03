@@ -388,14 +388,23 @@ left / right edge
 .B R
 reset the viewport
 .TQ
-.B f
-filter
+.BR f " or " \e
+filter worker nodes with a query such as
+.I state:d,o !node:login
+(Enter applies, empty clears, Esc cancels)
 .TQ
 .B F
 switch full names / numbered node labels
 .TQ
-.B H
-highlight users or queues
+.BR H " or " *
+highlight cores with a query such as
+.I user:alice,bob queue:gpu
+.TQ
+.B Esc
+clear the filter, then the highlight, then the sort
+.TQ
+.BR n " / " N
+next / previous search match
 .TQ
 .B m
 color cores by user / queue

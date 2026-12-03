@@ -915,7 +915,7 @@ def test_sge_filters_work_without_blind_remapping(tmp_path, rule, cores):
     assert result.returncode == 0, result.stderr
     frame = next(output.glob("qtop_fullview_*.out")).read_text()
     assert "%s/%s cpus" % (cores, cores) in frame
-    assert "N/A" not in frame
+    assert "N/A" not in frame.replace("!node:^N/A$", "")  # the status line names the filter
     assert "User accounts and pool mappings" in frame
 
 

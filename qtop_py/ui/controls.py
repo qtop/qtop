@@ -5,7 +5,7 @@
 import codecs
 import os
 import select
-from typing import TYPE_CHECKING, Any, Dict, List, Mapping
+from typing import TYPE_CHECKING, Any
 
 from qtop_py.constants import KEY_SEQUENCE_TIMEOUT
 
@@ -84,24 +84,3 @@ class KeyboardInput:
             "5~": "pageup",
             "6~": "pagedown",
         }.get(sequence, "")
-
-
-def read_rule_choices(prompt: str, choices: Mapping[int, str], rules: List[Dict[str, List[str]]]) -> None:
-    """Read menu choices and their arguments until Enter, appending each as a rule."""
-    while True:
-        answer = input("\nChoose %s command, or Enter to exit:-> " % prompt)
-        if not answer:
-            return
-        try:
-            choice = int(answer)
-        except ValueError:
-            return
-        if choice not in choices:
-            return
-        arguments = []
-        while True:
-            answer = input("\nEnter argument, or Enter to exit:-> ")
-            if not answer:
-                break
-            arguments.append(answer)
-        rules.append({choices[choice]: arguments})
