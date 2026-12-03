@@ -10,6 +10,7 @@ import pytest
 
 from qtop_py import __version__
 from tools import prepare_release
+from tools.changelog import section_problems, sections
 from tools.prepare_release import ROOT, release_plan
 
 
@@ -112,8 +113,7 @@ def test_changelog_headings_are_unique_descending_versions():
     assert not misplaced, "CHANGELOG headings must be unique and newest first: %s" % misplaced
 
 
-def test_latest_changelog_items_are_sorted_by_type_with_release_last():
-    latest = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("\n## ")[1]
-    types = [line[2:].split(":", 1)[0] for line in latest.splitlines()[1:] if line.startswith("- ")]
-    assert types and types[-1] == "Release", "the Release: update version metadata line stays last"
-    assert types[:-1] == sorted(types[:-1]), "sort items by the part before ':' (stable within a type): %s" % types
+def test_latest_changelog_items_follow_the_prefix_list_in_order_with_release_last():
+    latest = sections((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))[0][1]
+    problems = section_problems(latest)
+    assert not problems, "see docs/changelog-style.md: %s" % "; ".join(problems)

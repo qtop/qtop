@@ -110,7 +110,7 @@ def test_main_checks_pending_fixes_and_pending_violations(monkeypatch, tmp_path,
     git("commit", "-qm", "base")
     base = git("rev-parse", "HEAD")
     source.write_text("heading\u2014\n", encoding="utf-8")
-    git("commit", "-qam", "branch violation")
+    git("commit", "-qam", "Docs: branch violation")
     monkeypatch.setattr(fortifications, "ROOT", tmp_path)
     assert fortifications.check_diff(base) == 1
     assert "AGENTS.md:1:8:" in capsys.readouterr().err

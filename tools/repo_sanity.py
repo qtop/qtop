@@ -25,8 +25,10 @@ import unicodedata
 from pathlib import Path
 
 try:
+    from tools.changelog import subject_problems
     from tools.private_output import private_output_dir, write_private_file
 except ImportError:
+    from changelog import subject_problems
     from private_output import private_output_dir, write_private_file
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -136,8 +138,13 @@ def find_diff_problems(lines):
     return problems
 
 
+def commit_subjects(base):
+    """Return the subjects of the branch's own commits since base, merges left out."""
+    return [line for line in run_git(["log", "--no-merges", "--format=%s", base + "..HEAD", "--"]).split("\n") if line]
+
+
 def check_diff(base_ref):
-    """Check pending branch edits, untracked files included, for non-ASCII text and generated paths."""
+    """Check pending branch edits, untracked files included, for non-ASCII text and generated paths; check commit prefixes."""
     if not base_ref or base_ref.startswith("-"):  # git would read it as an option, not a revision
         print("Invalid base ref %r: expected a branch, tag or commit" % base_ref, file=sys.stderr)
         return 2
@@ -147,6 +154,7 @@ def check_diff(base_ref):
         untracked = untracked_files()
         problems.extend("manual review required for generated/binary-looking path: %s" % name for name in untracked if GENERATED_OR_BINARY.search(name))
         problems.extend(find_diff_problems(diff_lines(base) + untracked_lines(untracked)))
+        problems.extend("commit subject " + problem for problem in subject_problems(commit_subjects(base)))
     except subprocess.CalledProcessError as exc:
         sys.stderr.write(exc.output)
         print("Unable to compare against %s" % base_ref, file=sys.stderr)
