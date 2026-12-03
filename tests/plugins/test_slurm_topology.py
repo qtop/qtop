@@ -18,9 +18,9 @@ from qtop_py.schedulers.metadata import node_is_idle
 
 NVL72 = Path(__file__).resolve().parent / "slurm_samples" / "nvl72"
 NVL72_NOTES = [
-    "INFO: Topology blocks (Slurm topology/block, e.g. NVLink domains):",
-    "INFO: nvl72_01: 18 nodes (4 free, 14 busy), gpu 16/72 idle, jobs across blocks: 301",
-    "INFO: nvl72_02: 18 nodes (11 free, 6 busy), gpu 52/72 idle, jobs across blocks: 301",
+    "INFO: Link domains (Slurm topology/block, experimental_nvlink_blocks):",
+    "INFO: nvl72_01: 18 nodes (4 free, 14 busy), gpu 16/72 idle, jobs across link domains: 301",
+    "INFO: nvl72_02: 18 nodes (11 free, 6 busy), gpu 52/72 idle, jobs across link domains: 301",
 ]
 
 
@@ -122,7 +122,7 @@ def test_anonymized_states_mask_block_names_and_keep_the_grouping(tmp_path):
     assert mappings["block"] == {"nvl72_01": "b_anon_block_0", "nvl72_02": "b_anon_block_1"}
     assert [node["slurm_block"] for node in masked["nodes"]] == ["b_anon_block_0"] * 18 + ["b_anon_block_1"] * 18
     notes = block_notes(validate_cluster_state(masked))
-    assert notes[1].startswith("INFO: b_anon_block_0: 18 nodes (4 free, 14 busy), gpu 16/72 idle, jobs across blocks: 1000")
+    assert notes[1].startswith("INFO: b_anon_block_0: 18 nodes (4 free, 14 busy), gpu 16/72 idle, jobs across link domains: 1000")
 
 
 def test_masked_topology_trace_uses_the_state_mappings():

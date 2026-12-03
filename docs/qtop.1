@@ -1,6 +1,6 @@
 .\" Copyright (c) 2026 qtop contributors
 .\" SPDX-License-Identifier: MIT
-.TH QTOP 1 "2026-12-01" "qtop 0.9.20261201" "User Commands"
+.TH QTOP 1 "2026-12-02" "qtop 0.9.20261202" "User Commands"
 .nh
 .SH NAME
 qtop \- text-mode monitor of batch-cluster utilization and job status
@@ -111,9 +111,12 @@ Include hidden and group-unavailable partitions in live Slurm queries
 (subject to permissions).
 .TP
 .BR \-G ", " \-\-get_GECOS_via_getent_passwd
-Look up user details with
+Show users' full names. qtop reads them from
+.I ~/.local/qtop/getent_passwd.txt
+if that file exists, otherwise asks
 .B getent passwd
-for every user in the scheduler output.
+once per user in the account table while qtop runs. qtop never writes the file.
+Without this option, qtop reads no account data.
 .TP
 .BR \-S ", " \-\-StrictCheck
 Compare the running-job total reported by the scheduler with the jobs qtop
@@ -281,6 +284,28 @@ as the custom configuration (see
 .BI \-o " key" = value "\fR, \fP" \-\-option " key" = value
 Override a top-level configuration key; may be repeated. Values are parsed as
 Python literals where possible and are never executed.
+.TP
+.BI \-\-filter " query"
+Start with this worker-node filter, as the
+.B f
+key takes it, e.g.
+.IR "state:d,o !node:login" .
+A bad query is a usage error.
+.TP
+.BI \-\-highlight " query"
+Start with this highlight, as the
+.B H
+key takes it, e.g.
+.IR "user:alice,bob queue:gpu" .
+.TP
+.BI \-\-sort " keys"
+Start with this worker-node sort, as the
+.B s
+key takes it: comma-separated
+.BR name ", " number ", " state ", " cores ", " occupancy ", " letter ", " length ,
+and
+.B reverse
+to reverse it.
 .SS Experimental
 .TP
 .BR \-e ", " \-\-experimental
@@ -385,14 +410,36 @@ left / right edge
 .B R
 reset the viewport
 .TQ
-.B f
-filter
+.BR f " or " \e
+filter worker nodes with a query such as
+.I state:d,o !node:login
+(Enter applies, empty clears, Esc cancels)
 .TQ
 .B F
 switch full names / numbered node labels
 .TQ
-.B H
-highlight users or queues
+.BR H " or " *
+highlight cores with a query such as
+.I user:alice,bob queue:gpu
+.TQ
+.B Esc
+clear the filter, then the highlight, then the sort
+.TQ
+.BR n " / " N
+next / previous search match
+.TQ
+.B s
+sort with a query such as
+.I state,cores reverse
+.TQ
+.BR < " / " >
+change the main sort key
+.TQ
+.B I
+reverse the sort
+.TQ
+.B u
+then a user ID: highlight that user; the same ID again turns it off
 .TQ
 .B m
 color cores by user / queue
@@ -405,9 +452,6 @@ cycle compact / expanded / clipped / hidden queue layouts
 .TQ
 .B r
 cycle all / real / used core lines
-.TQ
-.B s
-sort
 .TQ
 .B S
 stack each node's jobs from its first core / show scheduler core placement

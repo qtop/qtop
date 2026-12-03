@@ -3,6 +3,7 @@
 """Tests for the experimental hardware map (qtop_py/hwmap.py) and its notes."""
 
 import os
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -154,3 +155,23 @@ def test_the_setting_is_checked_once_and_made_absolute(tmp_path, monkeypatch):
 def test_anonymized_samples_omit_the_map():
     masked, omitted = sanitize_config({"experimental_hardware_map": "/etc/qtop/hw.txt"}, {"user": {}, "queue": {}, "node": {}})
     assert "experimental_hardware_map" not in masked and "experimental_hardware_map" in omitted
+
+
+def test_every_line_of_the_examples_page_parses():
+    """docs/hardware-map-examples.md: each line on its own, since the lines share placeholder node names."""
+    text = (ROOT / "docs/hardware-map-examples.md").read_text(encoding="utf-8")
+    block = text.split("```text\n", 1)[1].split("```", 1)[0]
+    lines = [line for line in block.splitlines() if line and not line.startswith("#")]
+    assert len(lines) == 11
+    for line in lines:
+        hwmap.parse(line, "hardware-map-examples.md")
+
+
+def test_every_line_of_the_systems_page_parses():
+    """docs/hardware-map-examples-systems.md: one line for each of 100 systems, each valid on its own."""
+    text = (ROOT / "docs/hardware-map-examples-systems.md").read_text(encoding="utf-8")
+    lines = re.findall(r"(?m)^\| \d+ \|.*\| `([^`]+)` \|", text)
+    assert len(lines) == 100
+    for line in lines:
+        hwmap.parse(line, "hardware-map-examples-systems.md")
+    assert text.count("AI-generated and not validated") == 2  # the marker at the top and at the bottom

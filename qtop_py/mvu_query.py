@@ -770,7 +770,7 @@ class Cluster(object):
         """Return True if node numbers must be remapped to consecutive positions.
 
         Remapping is enforced when:
-        - the user asks for it (blindremap switch) or worker-node filters are active;
+        - the user asks for it (blindremap switch), worker-node filters are active, or the user chose a sort;
         - nodes have different name prefixes, e.g. wn001 and ps001;
         - numbering starts so high that most of the matrix would be empty;
         - more than PERCENTAGE*nodes have no jobs assigned;
@@ -791,6 +791,7 @@ class Cluster(object):
         if (
             self.args.BLINDREMAP
             or (user_filters and user_filters[0])
+            or self.MVU_model.display_overrides.get("user_sort")  # a sort the user chose must show: number nodes in its order
             or len(node_name_prefixes) > 1
             or has_exotic_starting_wn
             or self.offdown_nodes >= self.total_wn * float(self.config["percentage"])
@@ -906,7 +907,8 @@ class Cluster(object):
             return tuple(values)
 
         try:
-            return sorted(self.worker_nodes, key=sort_key, reverse=self.config["sorting"]["reverse"])
+            reverse = self.MVU_model.display_overrides.get("sort_reverse", (self.config.get("sorting") or {}).get("reverse", False))
+            return sorted(self.worker_nodes, key=sort_key, reverse=bool(reverse))
         except (IndexError, ValueError):
             logger.critical("There's (probably) something wrong in your sorting configuration in %s.", QTOPCONF_YAML)
             raise
@@ -1018,7 +1020,7 @@ class WNFilter(object):
     @utils.CountCalls
     def report_filtered_view() -> None:
         """Log that the occupancy view is filtered."""
-        logger.error("*** WN Occupancy view is filtered.")
+        logger.info("*** WN Occupancy view is filtered.")  # the status line under the header names the filter
 
 
 MVU_ViewData = namedtuple("MVU_ViewData", "model cluster occupancy")

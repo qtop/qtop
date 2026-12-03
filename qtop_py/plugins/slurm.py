@@ -537,7 +537,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
 
     @staticmethod
     def _block_messages(nodes: "List[Node]", config: "Config") -> List[str]:
-        """Experimental: one line per topology block (NVLink domain) with free/busy nodes, idle accelerators and jobs across blocks.
+        """Experimental: one line per link domain (Slurm topology/block) with free/busy nodes, idle accelerators and jobs across domains.
 
         Shown only with experimental_nvlink_blocks: true (the configuration normalizes YAML text to a bool).
         """
@@ -546,7 +546,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         blocks, job_blocks = SlurmBatchSystem._gather_blocks(nodes)
         kinds = [kind for kind in ACCELERATOR_KINDS if kind in config.get("matrix_accelerators", ACCELERATOR_KINDS)]
         lines = ["INFO: %s: %s" % (name, SlurmBatchSystem._block_summary(members, job_blocks, kinds)) for name, members in blocks.items()]
-        return ["INFO: Topology blocks (Slurm topology/block, e.g. NVLink domains):"] + lines if lines else []
+        return ["INFO: Link domains (Slurm topology/block, experimental_nvlink_blocks):"] + lines if lines else []
 
     @staticmethod
     def _node_jobs(node: Mapping[str, Any]) -> Set[str]:
@@ -568,7 +568,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
 
     @staticmethod
     def _block_summary(members: List[Mapping[str, Any]], job_blocks: Mapping[str, Set[str]], kinds: Sequence[str]) -> str:
-        """Describe one block: nodes free/busy, idle/total devices of each kind, and jobs that also run in another block."""
+        """Describe one block (link domain): nodes free/busy, idle/total devices of each kind, jobs also in another domain."""
         from qtop_py.schedulers.gpu import device_status, node_devices
 
         jobs = [SlurmBatchSystem._node_jobs(member) for member in members]
@@ -580,7 +580,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
                 parts.append("%s %s/%s idle" % (kind, statuses.count("idle"), len(statuses)))
         spanning = sorted({job_id for held in jobs for job_id in held if len(job_blocks[job_id]) > 1}, key=lambda job_id: (len(job_id), job_id))
         if spanning:
-            parts.append("jobs across blocks: " + " ".join(spanning))
+            parts.append("jobs across link domains: " + " ".join(spanning))
         return ", ".join(parts)
 
     @staticmethod

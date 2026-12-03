@@ -13,7 +13,7 @@ import io
 import logging
 import os
 import sys
-from argparse import ArgumentParser, Namespace
+from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from typing import Any, Callable, Dict, Iterator, List, Optional
 
 from qtop_py import fileutils
@@ -83,6 +83,21 @@ def backend_option_hooks() -> List[Any]:
     from qtop_py.schedulers import registry
 
     return [backend for backend in registry.PLUGIN_BATCH_SYSTEMS if "add_cli_options" in vars(backend) or "check_cli_options" in vars(backend)]
+
+
+def _query_type(name: str) -> Callable[[str], Any]:
+    """An argparse type that reads a query with qtop_py.ui.query.<name>, reporting a bad one as a usage error."""
+
+    def parse(text: str) -> Any:
+        from qtop_py.ui import query
+
+        try:
+            return getattr(query, name)(text)
+        except ValueError as exc:
+            raise ArgumentTypeError(str(exc)) from exc
+
+    parse.__name__ = name.replace("parse_", "")  # argparse names it in "invalid <name> value"
+    return parse
 
 
 def parse_qtop_cmdline_args() -> Namespace:
@@ -167,7 +182,7 @@ def parse_qtop_cmdline_args() -> Namespace:
         action="store_true",
         dest="GET_GECOS",
         default=False,
-        help="get user details by issuing getent passwd for all users mentioned in qtop input files.",
+        help="show full names: from ~/.local/qtop/getent_passwd.txt if it exists, else getent passwd once per user; without -G no account data is read.",
     )
     parser.add_argument(
         "--show-groups",
@@ -197,6 +212,27 @@ def parse_qtop_cmdline_args() -> Namespace:
         help="Don't mask early empty WNs (default: if the first 30 WNs are unused, counting starts from 31).",
     )
     parser.add_argument("-o", "--option", action="append", dest="OPTION", default=[], help="Override respective option in QTOPCONF_YAML file")
+    parser.add_argument(
+        "--filter",
+        dest="FILTER",
+        metavar="QUERY",
+        type=_query_type("parse_filter"),
+        help="start with this worker-node filter, as the f key takes it, e.g. 'state:d,o !node:login'",
+    )
+    parser.add_argument(
+        "--highlight",
+        dest="HIGHLIGHT",
+        metavar="QUERY",
+        type=_query_type("parse_highlight"),
+        help="start with this highlight, as the H key takes it, e.g. 'user:alice,bob queue:gpu'",
+    )
+    parser.add_argument(
+        "--sort",
+        dest="SORT",
+        metavar="KEYS",
+        type=_query_type("parse_sort"),
+        help="start with this worker-node sort, as the s key takes it, e.g. 'state,cores reverse'",
+    )
     parser.add_argument("-O", "--onlysavetofile", action="store_true", dest="ONLYSAVETOFILE", default=False, help="Do not print results to stdout")
     parser.add_argument(
         "-r",

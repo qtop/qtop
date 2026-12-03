@@ -132,3 +132,14 @@ def test_main_checks_pending_fixes_and_pending_violations(monkeypatch, tmp_path,
     diagnostic = capsys.readouterr().err
     assert "AGENTS.md:1:8:" in diagnostic
     assert "U+2028" in diagnostic
+
+    source.write_text("heading-\n")
+    git("add", "AGENTS.md")
+    (tmp_path / "new.md").write_text("ok\nfits \U0001f7e2\n", encoding="utf-8")  # untracked, not yet added
+    (tmp_path / "blob.bin").write_bytes(b"\0\xff")
+    assert fortifications.check_diff(base) == 1
+    diagnostic = capsys.readouterr().err
+    assert "new.md:2:6:" in diagnostic and "U+1F7E2" in diagnostic
+    assert "manual review required for generated/binary-looking path: blob.bin" in diagnostic
+    (tmp_path / ".gitignore").write_text("new.md\nblob.bin\n.gitignore\n")
+    assert fortifications.check_diff(base) == 0  # ignored files are not checked

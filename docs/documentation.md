@@ -308,9 +308,16 @@ Rows sharing an ID use ascending username order, regardless of job counts.
 Overflow rows marked ``*`` appear last, also ordered by username. Sorting the
 table does not change user IDs or the color precedence of shared IDs.
 
-``-4`` adds a totals row. ``-G`` retrieves account details with the
-configured ``getent passwd`` command; the default cache is
-``$HOME/.local/qtop/getent_passwd.txt`` when real-time lookup is disabled.
+``-4`` adds a totals row. qtop reads account details only when asked: without
+``-G`` the GECOS column stays empty and no account data is looked up. With
+``-G``, qtop runs ``extract_info.user_details_cache``
+(``cat $HOME/.local/qtop/getent_passwd.txt``) when that file exists, and does
+not ask the directory service at all. Otherwise it runs
+``extract_info.user_details_realtime`` (``getent passwd``) for the users in the
+table, once per user while qtop runs, so a refreshing qtop does not query the
+directory on every frame. qtop never writes the cache; create or refresh it
+with ``getent passwd > ~/.local/qtop/getent_passwd.txt``, or from a site-wide
+export.
 ``--show-groups`` resolves each user's primary Unix group through the local
 account database. Neither option requires a Grid pool-mapping command.
 
@@ -453,24 +460,62 @@ Watch mode supports:
 | Left / Right arrows | move horizontally |
 | PageUp / PageDown | move one page |
 | /text, Enter | search forward for literal text; wrap at the end |
+| n / N | next / previous search match |
 | :42, Enter | jump to displayed line 42 (one-based) |
 
 #### View and session controls
 
 | shortcut | function |
 | --- | --- |
-| f | apply filtering |
+| f or \\ | filter worker nodes with a query (below) |
 | F | switch full names / numbered node labels |
-| H | highlight users or queues |
+| H or * | highlight cores with a query (below) |
+| Esc | clear the filter, then the highlight, then the sort |
 | m | switch core coloring by user / queue |
 | p / P | cycle palettes forward / backward in ``palettes.yaml`` |
 | Q | cycle compact / expanded / clipped / hidden Queueing layouts |
 | r | cycle all / real / used CPU lines |
-| s | apply sorting (remapped matrices; numbered ones keep node order) |
+| s | sort worker nodes with a query such as ``state,cores reverse`` (below) |
+| < / > | change the main sort key |
+| I | reverse the sort |
+| u, then an ID | highlight the user with that ID in the account table; the same ID again turns it off |
 | S | stack each node's jobs from its first core / show scheduler core placement (``stack_jobs_per_node``) |
 | t | transpose the matrix |
 | 1, 2, 3 | show / hide sections 1-3 (as ``-1``, ``-2``, ``-3``) |
 | 4 | show / hide independent section 4, Account totals (as ``-4``) |
+
+#### Filter and highlight queries
+
+``f`` and ``H`` edit a one-line query on the bottom row, starting from the
+active one: Enter applies it, an empty query clears it, Esc cancels. Terms are
+separated by spaces and each is ``field:value,value``; a comma means any of the
+values, a space means all terms. Under the header, a status line names the
+active filter, sort and highlight.
+
+| query | effect |
+| --- | --- |
+| ``state:d,o`` | keep nodes in state ``d`` or ``o`` (the state letters of the matrix) |
+| ``node:^gpu`` or ``gpu`` | keep nodes whose short name matches the regex |
+| ``num:1-8`` | keep the nodes at those positions |
+| ``queue:short`` | keep nodes that serve the queue |
+| ``!state:d !login`` | drop down nodes and nodes whose name matches ``login`` |
+| ``user:alice,bob`` or ``alice`` | highlight the cores of users matching either regex |
+| ``id:3`` | highlight the cores of the user with ID ``3`` in the account table |
+| ``user:alice queue:gpu`` | highlight alice's cores in queue gpu |
+
+A query sets the same rules as ``filtering:`` and ``highlight:`` in
+``qtopconf.yaml``, and the prompt shows configured rules as a query.
+
+``s`` takes sort keys in priority order, separated by commas: ``name``,
+``number``, ``state``, ``cores``, ``occupancy``, ``letter`` and ``length``, plus
+``reverse``. ``<`` and ``>`` replace the main key with the previous or next one
+and keep the others; ``I`` reverses. A sort chosen this way numbers the nodes in
+its order, as a filter does; the configured ``sorting:`` applies only when the
+nodes are numbered that way anyway.
+
+``--filter``, ``--highlight`` and ``--sort`` start qtop with the same queries,
+for example ``qtop -w --filter 'state:d,o' --sort 'state,cores'``; a bad
+query is a usage error. Esc clears them like interactive ones.
 | ? | toggle interactive help |
 | q | quit qtop |
 
@@ -1745,18 +1790,20 @@ GB200/GB300 NVL72-class clusters describe each NVLink domain (rack) to Slurm as 
 block of the `topology/block` plugin, in `topology.conf`
 (`BlockName=nvl72_01 Nodes=nvl[001-018]`) or `topology.yaml` (`block:` / `blocks:`).
 qtop reads them from `scontrol show topology`, collected as the optional
-`topology_file` trace, and lists each block below the accelerator map:
+`topology_file` trace, and lists each block as a link domain below the
+accelerator map, in the words of the [hardware map](#experimental-hardware-map)'s
+`link=@<group>` domains:
 
 ```text
-INFO: Topology blocks (Slurm topology/block, e.g. NVLink domains):
-INFO: nvl72_01: 18 nodes (4 free, 14 busy), gpu 16/72 idle, jobs across blocks: 301
-INFO: nvl72_02: 18 nodes (11 free, 6 busy), gpu 52/72 idle, jobs across blocks: 301
+INFO: Link domains (Slurm topology/block, experimental_nvlink_blocks):
+INFO: nvl72_01: 18 nodes (4 free, 14 busy), gpu 16/72 idle, jobs across link domains: 301
+INFO: nvl72_02: 18 nodes (11 free, 6 busy), gpu 52/72 idle, jobs across link domains: 301
 ```
 
 Free nodes are idle and run no jobs, as in the Summary's `Free`; busy nodes run
 jobs; the rest are down, drained or reserved. Accelerators count as idle as in the
-accelerator map, so unknown usage (`?`) is not idle. Jobs across blocks run on
-nodes of more than one block, so their GPUs do not share one NVLink domain.
+accelerator map, so unknown usage (`?`) is not idle. Jobs across link domains
+run on nodes of more than one block, so their GPUs do not share one NVLink domain.
 
 Only `BlockName=` records are used: `AggregatedBlock=` records (higher
 `BlockSizes` levels) and `topology/tree` switches are not NVLink domains and are
@@ -1892,6 +1939,9 @@ node, numa, link, card, gpu, and fields that do not nest are separate views.
   the first match wins. `re:` lines take no `<group>=N`, since an autoscaler's
   node order means nothing.
 - Device sets must use the line's devices, and core sets its cores, each at most once.
+
+[hardware-map-examples.md](hardware-map-examples.md) has one line for each of a range of
+distinct architectures, from 8-GPU servers to NVL72 racks and CPU-only systems.
 
 Each field is meant to come from one such source, so that a later qtop can
 derive the map instead of having it written; pinning fields (cgroup cpusets)

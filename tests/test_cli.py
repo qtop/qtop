@@ -820,7 +820,7 @@ def test_optional_user_details_failures_do_not_stop_rendering(tmp_path, realtime
     key = "user_details_realtime" if realtime else "user_details_cache"
     fixture = ROOT / "tests/plugins/slurm_samples/basic"
     output = tmp_path / "results"
-    flags = ["-G"] if realtime else []
+    flags = ["-G"]
     result = run_cli(
         tmp_path, "qtop_py.qtop", "-b", "slurm", "-s", str(fixture), "-O", "-c", "OFF", "-o", "savepath=" + str(output), "-o", "extract_info=" + repr({key: command}), *flags
     )
@@ -915,7 +915,7 @@ def test_sge_filters_work_without_blind_remapping(tmp_path, rule, cores):
     assert result.returncode == 0, result.stderr
     frame = next(output.glob("qtop_fullview_*.out")).read_text()
     assert "%s/%s cpus" % (cores, cores) in frame
-    assert "N/A" not in frame
+    assert "N/A" not in frame.replace("!node:^N/A$", "")  # the status line names the filter
     assert "User accounts and pool mappings" in frame
 
 
@@ -1267,3 +1267,17 @@ def test_strict_expands_to_the_strict_flags(monkeypatch, argv, strict):
     args = utils.parse_qtop_cmdline_args()
     qtop.apply_strict(args)
     assert (args.STRICT, args.STRICTCHECK, args.STRICT_PARENTS) == (strict, strict, strict)
+
+
+def test_filter_highlight_and_sort_flags_start_the_view_and_bad_queries_are_usage_errors(tmp_path):
+    fixture = ROOT / "tests/plugins/slurm_samples/basic"
+    output = tmp_path / "results"
+    flags = ["--filter", "!state:d", "--highlight", "user:alice,bob", "--sort", "cores,state reverse"]
+    result = run_cli(tmp_path, "qtop_py.qtop", "-b", "slurm", "-s", str(fixture), "-O", "-c", "OFF", "-o", "savepath=" + str(output), *flags)
+    assert result.returncode == 0, result.stderr
+    assert "ERROR" not in result.stderr  # a filter the user asked for is not an error
+    frame = next(output.glob("qtop_fullview_*.out")).read_text()
+    assert "filter: !state:d  sort: cores,state reverse  highlight: user:alice,bob\n" in frame
+    for flag, query, message in (("--filter", "colour:red", "unknown filter field colour:"), ("--sort", "colour", "unknown sort key colour")):
+        result = run_cli(tmp_path, "qtop_py.qtop", flag, query)
+        assert result.returncode == 2 and "argument %s: %s" % (flag, message) in result.stderr

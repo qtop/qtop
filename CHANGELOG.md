@@ -3,6 +3,20 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261202
+
+- Bugfix: names are read only with -G, from the getent_passwd.txt cache or else once per user
+- Bugfix: node remapping is logged at info level, no longer as a warning on every run
+- CI: CodeQL 4.39.5 (bundle 2.27.6)
+- Docs: hardware-map-examples.md gives a hardware map line for each of a range of architectures
+- Docs: hardware-map-examples-systems.md, map lines for 100 large systems, AI-made, unvalidated
+- Feature: f and H take one-line queries (state:d !node:login), shown in a status line; Esc clears
+- Feature: s takes a sort query; < > change the main sort key, I reverses, u highlights a user ID
+- Feature: --filter, --highlight and --sort start qtop with the same queries as f, H and s
+- Feature: Slurm topology/block notes say link domains, like the hardware map's link=@<group>
+- Tools: repo_sanity.py also checks untracked files, so a new file fails locally as it would in CI
+- Release: update version metadata to 0.9.20261202
+
 ## 0.9.20261201
 
 - CI: Ruff 0.17.6 (CI, pre-commit), PyYAML 6.0.4, packaging 26.4, CodeQL 4.39.4, Scorecard 2.6.0

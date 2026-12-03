@@ -3,14 +3,12 @@
 """Watch-mode keyboard behavior through MVU_update/MVU_effects (as in main()), using real viewport bounds."""
 
 from types import SimpleNamespace
-from unittest.mock import Mock
 
 import pytest
 
 from qtop_py import qtop
 from qtop_py.mvu_query import WNFilter
 from qtop_py.ui import effects as ui_effects
-from qtop_py.ui import terminal as terminal_io
 from qtop_py.ui.viewport import Viewport
 
 
@@ -100,69 +98,6 @@ def test_help_returns_to_cluster_and_quit_leaves_cleanup_to_owner(controls):
         press(controls, "q")
     assert stopped.value.code == 0
     assert "web" not in vars(qtop)  # no module-level server for the controls to stop; RunResources owns it
-
-
-def test_menus_use_the_models_colour_setting(monkeypatch, capsys):
-    answers = iter([""])
-    monkeypatch.setattr("builtins.input", lambda *_args: next(answers))
-    monkeypatch.setattr(terminal_io, "_set_terminal_attrs", Mock())
-    press(make_controls(color="ON"), "s")
-    assert "\x1b[" in capsys.readouterr().out  # -c ON: the menu numbers are coloured
-
-
-@pytest.mark.parametrize("answers, expected", ((["invalid", "31"], ["sort by all numbers", "sort by nodename-notnum"]), ([""], [])))
-def test_sort_menu_handles_invalid_input_and_cancel(controls, monkeypatch, answers, expected):
-    answers = iter(answers)
-    monkeypatch.setattr("builtins.input", lambda *_args: next(answers))
-    terminal = Mock()
-    monkeypatch.setattr(terminal_io, "_set_terminal_attrs", terminal)
-    press(controls, "s")
-    assert [entry[0] for entry in overrides(controls)["user_sort"]] == expected
-    assert (view(controls).v_start, view(controls).h_start) == (0, 0)
-    assert terminal.call_count == 2
-
-
-@pytest.mark.parametrize(
-    "key, setting, answers, expected",
-    (
-        ("f", "filtering", ["9", "^node", "", "10", "debug", "", ""], [{"include_name_patterns": ["^node"]}, {"include_queues": ["debug"]}]),
-        ("H", "highlight", ["2", "alice", "", "3", "debug", "", ""], [{"or_include_user_pat": ["alice"]}, {"or_include_queue": ["debug"]}]),
-    ),
-)
-def test_filter_and_highlight_menus_preserve_selected_rules(controls, monkeypatch, key, setting, answers, expected):
-    answers = iter(answers)
-    monkeypatch.setattr("builtins.input", lambda *_args: next(answers))
-    terminal = Mock()
-    monkeypatch.setattr(terminal_io, "_set_terminal_attrs", terminal)
-    press(controls, key)
-    assert overrides(controls)[setting] == expected
-    assert isinstance(controls.cluster.wn_filter, WNFilter)
-    assert view(controls).v_start == view(controls).h_start == 0
-    assert terminal.call_count == 2
-
-
-@pytest.mark.parametrize("key, setting", (("f", "filtering"), ("H", "highlight")))
-@pytest.mark.parametrize("answer", ("", "not-a-number", "99"))
-def test_filter_and_highlight_menus_cancel_invalid_commands(controls, monkeypatch, key, setting, answer):
-    monkeypatch.setattr("builtins.input", lambda *_args: answer)
-    monkeypatch.setattr(terminal_io, "_set_terminal_attrs", Mock())
-    press(controls, key)
-    assert overrides(controls)[setting] == []
-
-
-@pytest.mark.parametrize("key", ["s", "f", "H"])
-@pytest.mark.parametrize("failure", [EOFError, KeyboardInterrupt])
-def test_menu_interruption_restores_terminal(controls, monkeypatch, key, failure):
-    def interrupt(*args):
-        raise failure()
-
-    monkeypatch.setattr("builtins.input", interrupt)
-    terminal = Mock()
-    monkeypatch.setattr(terminal_io, "_set_terminal_attrs", terminal)
-    with pytest.raises(failure):
-        press(controls, key)
-    assert terminal.call_count == 2
-    assert terminal.call_args[0] == ([0, 0, 0, 0],)
 
 
 def test_unknown_key_leaves_view_and_settings_unchanged(controls):

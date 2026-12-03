@@ -14,6 +14,7 @@ from qtop_py.colormap import color_to_code, nodestate_backgrounds_default, queue
 from qtop_py.constants import SYMBOL_LONG_TAIL_USER
 from qtop_py.schedulers.metadata import extensions
 from qtop_py.ui.controls import NAVIGATION_KEYS
+from qtop_py.ui.query import SORT_KEYS, describe_rules, describe_sort
 
 TerminalInfo = namedtuple("TerminalInfo", ["frame_time", "wide_colours", "is_tty"])
 
@@ -271,6 +272,37 @@ def MVU_queue_layout(model: "MVU_Model", queues: Optional[Mapping[str, Any]] = N
     return "compact"
 
 
+def _clear_one_view_rule(next_model: "MVU_Model") -> str:
+    """Esc: clear the filter, else the highlight, else the sort; return the notice."""
+    overrides = next_model.display_overrides
+    for key, name in (("filtering", "Filter"), ("highlight", "Highlight")):
+        if describe_rules(overrides.get(key, next_model.config.get(key)) or ()):
+            overrides[key] = []
+            next_model.viewport.reset_display()
+            return name + " cleared"
+    if overrides.get("user_sort") or "sort_reverse" in overrides:
+        overrides["user_sort"] = []
+        overrides.pop("sort_reverse", None)
+        next_model.viewport.reset_display()
+        return "Sort cleared"
+    return "Nothing to clear"
+
+
+def _change_sort(next_model: "MVU_Model", message: str) -> str:
+    """< and > move the main sort key through SORT_KEYS, keeping the others after it; I reverses."""
+    overrides = next_model.display_overrides
+    if message == "I":
+        overrides["sort_reverse"] = not overrides.get("sort_reverse", (next_model.config.get("sorting") or {}).get("reverse", False))
+    else:
+        labels = [label for label, _ in overrides.get("user_sort") or ()]
+        cycle = [label for _, label in SORT_KEYS]
+        index = cycle.index(labels[0]) if labels and labels[0] in cycle else (-1 if message == ">" else 0)
+        first = cycle[(index + (1 if message == ">" else -1)) % len(cycle)]
+        overrides["user_sort"] = [(label, []) for label in [first] + [label for label in labels[1:] if label != first]]
+    next_model.viewport.reset_display()
+    return "Sort: " + (describe_sort([label for label, _ in overrides.get("user_sort") or ()], overrides.get("sort_reverse", False)) or "none")
+
+
 DISPLAY_TOGGLE_KEYS = ("t", "S", "Q", "m", "1", "2", "3", "4", "p", "P", "F", "?", "r")
 
 
@@ -320,7 +352,39 @@ def _toggle_display(model: "MVU_Model", next_model: "MVU_Model", message: str) -
 
 def MVU_update(model: "MVU_Model", message: str, payload: Any = None) -> Tuple["MVU_Model", Tuple[Tuple[str, Optional[str]], ...]]:
     """Return the next model and effect requests without performing terminal or scheduler I/O."""
-    keys = set(NAVIGATION_KEYS) | {"snapshot", "layout", "terminal", "t", "S", "Q", "m", "q", "F", "s", "f", "H", "?", "r", "p", "P", "1", "2", "3", "4", "/", ":"}
+    keys = set(NAVIGATION_KEYS) | {
+        "snapshot",
+        "layout",
+        "terminal",
+        "t",
+        "S",
+        "Q",
+        "m",
+        "q",
+        "F",
+        "s",
+        "f",
+        "H",
+        "?",
+        "r",
+        "p",
+        "P",
+        "1",
+        "2",
+        "3",
+        "4",
+        "/",
+        ":",
+        "n",
+        "N",
+        "\\",
+        "*",
+        "\x1b",
+        "<",
+        ">",
+        "I",
+        "u",
+    }
     if message not in keys:
         return model, ()
     next_model = copy.copy(model)
@@ -340,10 +404,14 @@ def MVU_update(model: "MVU_Model", message: str, payload: Any = None) -> Tuple["
         method, text, bounded = NAVIGATION_KEYS[message]
         moved = getattr(next_model.viewport, method)()
         effects.append(("notice", text if not bounded or moved else "Staying put"))
-    elif message in ("/", ":"):
-        effects.append(("search" if message == "/" else "line", None))
+    elif message in ("/", ":", "n", "N"):
+        effects.append(({"/": "search", ":": "line", "n": "search_next", "N": "search_previous"}[message], None))
+    elif message == "\x1b":
+        effects.append(("notice", _clear_one_view_rule(next_model)))
+    elif message in ("<", ">", "I"):
+        effects.append(("notice", _change_sort(next_model, message)))
     elif message in DISPLAY_TOGGLE_KEYS:
         effects.append(("notice", _toggle_display(model, next_model, message)))
     else:
-        effects.append(({"q": "quit", "s": "sort", "f": "filter", "H": "highlight"}[message], None))
+        effects.append(({"q": "quit", "s": "sort", "f": "filter", "\\": "filter", "H": "highlight", "*": "highlight", "u": "user_highlight"}[message], None))
     return next_model, tuple(effects)

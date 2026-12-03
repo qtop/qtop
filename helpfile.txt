@@ -14,13 +14,20 @@ Navigation
   Home / End     first line / last page
   PageUp/PageDown scroll one page
   /text Enter    search literal text; empty search repeats; Esc cancels
+  n / N          next / previous search match
   :42 Enter      jump to displayed line 42; Esc cancels
 
 View and analysis
 
-  f              filter worker nodes
-  s              sort worker nodes
-  H              highlight users or queues
+  f or \         filter worker nodes with a query, edited on the bottom row:
+                   state:d,o  node:gpu  num:1-8  queue:short   (! excludes)
+                 a comma means any of the values, a space means all terms
+  H or *         highlight cores with a query: user:alice,bob  id:3  queue:gpu
+  u then an ID   highlight one user by the ID in the account table (again: off)
+  s              sort with a query: state,cores reverse
+                   keys: name number state cores occupancy letter length
+  < / >          change the main sort key; I reverses the sort
+  Esc            clear the filter, then the highlight, then the sort
   F              toggle full names / numbered node labels
   m              toggle core coloring by user / queue
   p              cycle the colour palettes of palettes.yaml

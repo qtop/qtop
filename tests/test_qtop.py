@@ -17,7 +17,6 @@ import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
 
 import pytest
 from mvu_support import explicit_model
@@ -173,14 +172,6 @@ def test_raw_mode_degrades_when_the_terminal_refuses_new_attrs(monkeypatch):
         assert raised.__context__ is None  # the loop no longer runs inside the termios except block
         caught = True
     assert caught, "raw_mode swallowed the watch-loop error"
-
-
-def test_menus_leave_a_non_terminal_alone(monkeypatch):
-    terminal = Mock()
-    monkeypatch.setattr(terminal_io, "_set_terminal_attrs", terminal)
-    with terminal_io.menu_terminal("", ""):
-        pass
-    assert terminal.call_count == 0
 
 
 def test_raw_mode_does_not_swallow_unexpected_fileno_errors(monkeypatch):
@@ -530,39 +521,40 @@ def test_missing_user_details_command_is_optional(monkeypatch, caplog, realtime,
     info = {"field_to_use": 5}
     if value is not None:
         info[key] = value
-    options = SimpleNamespace(GET_GECOS=realtime)
+    options = SimpleNamespace(GET_GECOS=True)
     config = {"extract_info": info}
     monkeypatch.setattr(qtop_module.subprocess, "Popen", lambda *args, **kwargs: pytest.fail("No command should run"))
     assert user_details.get_detail_of_name([], config, options) == {}
-    assert key in caplog.text
+    assert "user_details_realtime" in caplog.text  # an empty cache command falls back to the real-time one
 
 
 @pytest.mark.parametrize("realtime", [False, True])
-def test_configured_user_details_command_still_returns_details(monkeypatch, realtime):
+def test_configured_user_details_command_still_returns_details(tmp_path, monkeypatch, realtime):
     key = "user_details_realtime" if realtime else "user_details_cache"
     command = "getent passwd %s" if realtime else "cat $HOME/passwd"
     calls = []
     process = SimpleNamespace(returncode=0, communicate=lambda *args, **kwargs: ("alice:x:1000:1000:Alice Example:/home/alice:/bin/sh\n", ""))
-    monkeypatch.setenv("HOME", "/tmp/qtop-user-details")
-    options = SimpleNamespace(GET_GECOS=realtime)
+    (tmp_path / "passwd").write_text("")  # the cache is read only if it exists
+    monkeypatch.setenv("HOME", str(tmp_path))
+    options = SimpleNamespace(GET_GECOS=True)
     config = {"extract_info": {key: command}}
     monkeypatch.setattr(qtop_module.subprocess, "Popen", lambda command, **kwargs: calls.append(command) or process)
     monkeypatch.setattr(user_details, "communicate_with_timeout", lambda *args: (b"alice:x:1000:1000:Alice Example:/home/alice:/bin/sh\n", b""))
     assert user_details.get_detail_of_name([["0", 1, 0, 1, "alice", 1]], config, options) == {"alice": "Alice Example"}
-    assert calls == [["getent", "passwd", "alice"] if realtime else ["cat", "/tmp/qtop-user-details/passwd"]]
+    assert calls == [["getent", "passwd", "alice"] if realtime else ["cat", str(tmp_path / "passwd")]]
 
 
 @pytest.mark.parametrize("realtime", [False, True])
 def test_unavailable_user_details_command_is_optional(monkeypatch, caplog, realtime):
     key = "user_details_realtime" if realtime else "user_details_cache"
-    options = SimpleNamespace(GET_GECOS=realtime)
     config = {"extract_info": {key: "missing-command %s" if realtime else "missing-command"}}
+    options = SimpleNamespace(GET_GECOS=True)
 
     def unavailable(*args, **kwargs):
         raise FileNotFoundError("executable not found")
 
     monkeypatch.setattr(qtop_module.subprocess, "Popen", unavailable)
-    assert user_details.get_detail_of_name([], config, options) == {}
+    assert user_details.get_detail_of_name([["0", 1, 0, 1, "alice", 1]], config, options) == {}
     assert key in caplog.text
     assert "missing-command" in caplog.text
 
@@ -1064,8 +1056,36 @@ def test_user_details_apply_the_regex_and_keep_unmatched_fields_whole(monkeypatc
     monkeypatch.setattr(user_details, "start_command", lambda *args, **kwargs: SimpleNamespace(returncode=0))
     monkeypatch.setattr(user_details, "communicate_with_timeout", lambda *args: (passwd, b"getent: partial result\n"))
     config = {"extract_info": {"user_details_cache": "cat passwd", "regex": "re.search('^([^,]*),', field).group(1)"}}
-    assert user_details.get_detail_of_name([], config, SimpleNamespace(GET_GECOS=False)) == {"alice": "Alice Example", "bob": "Bob"}
+    assert user_details.get_detail_of_name([], config, SimpleNamespace(GET_GECOS=True)) == {"alice": "Alice Example", "bob": "Bob"}
     assert "getent: partial result" in caplog.text
+
+
+def test_account_details_are_read_only_when_asked(monkeypatch):
+    config = {"extract_info": {"user_details_realtime": "getent passwd %s", "user_details_cache": "cat passwd"}}
+    monkeypatch.setattr(qtop_module.subprocess, "Popen", lambda *args, **kwargs: pytest.fail("No command should run without -G"))
+    assert user_details.get_detail_of_name([["0", 1, 0, 1, "alice", 1]], config, SimpleNamespace(GET_GECOS=False)) == {}
+
+
+def test_g_prefers_the_cache_file_and_asks_the_directory_once_per_user(tmp_path, monkeypatch):
+    cache = tmp_path / "getent_passwd.txt"
+    config = {"extract_info": {"user_details_cache": "cat %s" % cache, "user_details_realtime": "getent passwd %s"}}
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0 if command[0] == "cat" else 2)  # getent: 2 = some users unknown
+
+    passwd = b"alice:x:1:1:Alice:/home/alice:/bin/sh\n"
+    monkeypatch.setattr(qtop_module.subprocess, "Popen", run)
+    monkeypatch.setattr(user_details, "communicate_with_timeout", lambda *args: (passwd, b""))
+    table = [["0", 1, 0, 1, "alice", 1], ["1", 1, 0, 1, "bob", 1]]
+    options = SimpleNamespace(GET_GECOS=True)
+    for _ in range(3):  # a refreshing qtop: no cache file yet, so getent, once for both users
+        assert user_details.get_detail_of_name(table, config, options) == {"alice": "Alice"}
+    assert calls == [["getent", "passwd", "alice", "bob"]]
+    cache.write_bytes(passwd)
+    assert user_details.get_detail_of_name(table, config, options) == {"alice": "Alice"}
+    assert calls[1:] == [["cat", str(cache)]]  # with a cache file, the directory is not asked
 
 
 def test_primary_groups_resolve_known_users_and_skip_unknown_ones(monkeypatch, caplog):
@@ -1255,7 +1275,7 @@ def test_user_details_failures_are_optional_and_processes_reaped(tmp_path, monke
         + ("time.sleep(10)\n" if failure == "timeout" else "print('alice:x:1:1:Partial Name:/home/alice:/bin/sh')\nprint('lookup unavailable', file=sys.stderr)\nsys.exit(7)\n")
     )
     command = " ".join(shlex.quote(value) for value in (sys.executable, str(script))) if failure != "quoting" else "unterminated '"
-    options = SimpleNamespace(GET_GECOS=False)
+    options = SimpleNamespace(GET_GECOS=True)
     config = {"extract_info": {"user_details_cache": command}, "scheduler_command_timeout": 1}  # 0.2 s flaked under parallel load
     processes = []
     popen = qtop_module.subprocess.Popen
@@ -1281,7 +1301,7 @@ def test_user_details_preserve_quoted_arguments_and_skip_malformed_rows(tmp_path
     script.write_text("import sys\nassert sys.argv[1:] == ['alice smith']\nprint('malformed')\nprint('alice smith:x:1:1:Alice Smith:/home/alice:/bin/sh')\n")
     command = " ".join(shlex.quote(value) for value in (sys.executable, str(script))) + (" %s" if realtime else " 'alice smith'")
     key = "user_details_realtime" if realtime else "user_details_cache"
-    options = SimpleNamespace(GET_GECOS=realtime)
+    options = SimpleNamespace(GET_GECOS=True)
     config = {"extract_info": {key: command}}
     assert user_details.get_detail_of_name([["0", 1, 0, 1, "alice smith", 1]], config, options) == {"alice smith": "Alice Smith"}
 

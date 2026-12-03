@@ -199,6 +199,18 @@ def apply_strict(args: Any) -> None:
         args.STRICTCHECK = args.STRICT_PARENTS = True
 
 
+def _start_view_from_flags(args: Any, dynamic_config: Dict[str, Any]) -> None:
+    """--filter, --highlight and --sort start the view as the f, H and s keys leave it: shown, and Esc clears them."""
+    for option, key in (("FILTER", "filtering"), ("HIGHLIGHT", "highlight")):
+        if getattr(args, option, None) is not None:
+            dynamic_config[key] = getattr(args, option)
+    if getattr(args, "SORT", None) is not None:
+        labels, reverse = args.SORT
+        dynamic_config["user_sort"] = [(label, []) for label in labels]
+        if reverse:
+            dynamic_config["sort_reverse"] = True
+
+
 def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
     """Parse and validate the command line, including a --load-sample snapshot's display options."""
     args = resources.options = utils.parse_qtop_cmdline_args()
@@ -239,6 +251,7 @@ def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
                 "qtop: warning: best effort: %d unreadable parts of the snapshot dropped (%s%s)\n"
                 % (len(dropped), visible_text("; ".join(dropped[:3])), "; ..." if len(dropped) > 3 else "")
             )
+    _start_view_from_flags(args, dynamic_config)
     return args, dynamic_config
 
 
