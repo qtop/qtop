@@ -1895,6 +1895,9 @@ node, numa, link, card, gpu, and fields that do not nest are separate views.
   node order means nothing.
 - Device sets must use the line's devices, and core sets its cores, each at most once.
 
+[hardware-map-examples.md](hardware-map-examples.md) has one line for each of a range of
+distinct architectures, from 8-GPU servers to NVL72 racks and CPU-only systems.
+
 Each field is meant to come from one such source, so that a later qtop can
 derive the map instead of having it written; pinning fields (cgroup cpusets)
 are planned before 1.0. Name the file in your `qtopconf.yaml`,
