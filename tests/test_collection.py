@@ -12,6 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from support import wait_until
 
 from qtop_py import configuration, fileutils, utils
 from qtop_py import core_inputs as inputs
@@ -176,10 +177,7 @@ def test_group_stragglers_that_escaped_the_first_kill_are_killed():
     try:
         assert not _dead(child)
         process_io._kill_group_stragglers(leader)
-        deadline = time.monotonic() + 5
-        while not _dead(child) and time.monotonic() < deadline:
-            time.sleep(0.01)
-        assert _dead(child)
+        assert wait_until(lambda: _dead(child))
     finally:
         leader.stdout.close()
         with contextlib.suppress(ProcessLookupError, PermissionError):
@@ -452,7 +450,6 @@ def test_collection_workspace_uses_savepath_without_fallback(tmp_path, monkeypat
 
 def _timed_commands(tmp_path, scripts):
     import shlex
-    import time
 
     commands = {}
     for key, script in scripts.items():
@@ -488,8 +485,9 @@ def test_scheduler_commands_run_concurrently_and_keep_config_order(tmp_path):
 
 
 def test_the_first_required_failure_in_config_order_is_reported(tmp_path):
-    late_first = "import sys, time; time.sleep(0.4); sys.exit(3)"
-    error, _ = _timed_commands(tmp_path, {"squeue_file": late_first, "sinfo_file": "import sys; sys.exit(4)"})
+    marker = tmp_path / "sinfo-failed"
+    late_first = "import pathlib, sys, time\nwhile not pathlib.Path(%r).exists():\n    time.sleep(0.01)\nsys.exit(3)" % str(marker)
+    error, _ = _timed_commands(tmp_path, {"squeue_file": late_first, "sinfo_file": "import pathlib, sys; pathlib.Path(%r).touch(); sys.exit(4)" % str(marker)})
     assert isinstance(error, OperationalError)
     assert "exit 3" in str(error)  # squeue comes first in config order, although sinfo failed sooner
 

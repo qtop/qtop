@@ -79,7 +79,7 @@ or a release is prepared.
   - [x] [CI] Run existing empty/malformed-input, array/task, parallel-job and state regressions through `make test`; expand coverage as new failures are found.
   - [x] [CI] Check committed fixture accounting and exports through backend tests, `tests/test_runtime.py` and `make backend-validation`.
   - [ ] Resolve or explicitly defer reproducible correctness bugs.
-  - [x] [CI] Preserve queue-summary order/expansion in `tests/test_qtop.py`.
+  - [x] [CI] Preserve queue-summary order/expansion in `tests/test_summary.py`.
   - [x] [CI] Queues keep the scheduler's input order and expand or collapse on request
     ([#560](https://github.com/qtop/qtop/issues/560)); `test_queueing_summary_preserves_order_and_expands`.
 

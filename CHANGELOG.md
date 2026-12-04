@@ -8,6 +8,8 @@ Notable changes by version, newest first. See the
 - Bugfix: true or false in a config file or -o stops qtop; they were the strings, both counted true
 - Docs: AGENTS.md notes YAML booleans and zsh; tests/AGENTS.md keeps helpers from starting with test
 - Feature: -o rejects keys qtop does not read and suggests the closest one
+- Tests: test_qtop.py and test_cli.py are split by topic; run_cli moves to support.py
+- Tests: support.wait_until replaces hand-written polling loops and a fixed 0.4 s sleep
 - Tools: make codeql falls back to gh codeql and says how to install it
 - Tools: make check-commits runs the pinned ruff and pytest, whatever python3 has installed
 - Release: update version metadata to 0.9.20261204
