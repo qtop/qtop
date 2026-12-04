@@ -93,6 +93,16 @@ def test_release_notes_main_prints_notes_and_the_draft_command(monkeypatch, tmp_
     assert release_notes.main(["--version", "0.9.1"]) == 2
 
 
+def test_the_pr_summary_is_the_changelog_section_as_bullets(monkeypatch, tmp_path, capsys):
+    (tmp_path / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
+    monkeypatch.setattr(release_notes, "ROOT", tmp_path)
+    assert release_notes.main(["--pr-summary"]) == 0
+    out, err = capsys.readouterr()
+    items = release_notes.sections(CHANGELOG)[0][1]
+    assert out == "".join("- %s\n" % item for item in items) and not err
+    assert release_notes.main(["--pr-summary", "--version", "0.9.1"]) == 2
+
+
 def test_fortifications_name_the_branch_commits_without_a_prefix(monkeypatch, tmp_path, capsys):
     def git(*args):
         config = ["-c", "user.name=Qtop test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + str(tmp_path / "none")]

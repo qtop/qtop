@@ -82,9 +82,24 @@ def test_core_modules_exist():
     assert len([name for name in CORE if name.startswith("qtop_py.core_")]) >= 12
 
 
+HINTS = {
+    "imports": "take what you need as an argument from the application (qtop.py, schedulers/collector.py)",
+    "calls": "return the text or raise; the application prints",
+    "uses sys": "take a callback (see PollGate notify) or raise; the application writes and exits",
+    "uses os": "take the value as an argument; the application reads the environment and paths",
+    "uses path": "take the path as an argument; the application expands it",
+    "uses logging": "log through logger = logging.getLogger(__name__)",
+}
+
+
+def hint(violation):
+    """Return the violation with what to do instead."""
+    return "%s: %s" % (violation, next((text for prefix, text in HINTS.items() if violation.startswith(prefix)), "see this module's docstring"))
+
+
 def test_core_adds_no_application_dependency_or_side_effect():
     new = sorted(_all_violations() - KNOWN_VIOLATIONS)
-    assert not new, "core must not depend on the application; pass what it needs instead: %s" % new
+    assert not new, "core must not depend on the application:\n" + "\n".join("%s %s" % (name, hint(violation)) for name, violation in new)
 
 
 def test_known_violations_are_still_real():
@@ -100,3 +115,4 @@ def test_the_check_sees_a_violation(tmp_path, monkeypatch):
     monkeypatch.setitem(MODULES, "qtop_py.plugins.demo", planted)
     expected = {"imports qtop_py.configuration", "calls print", "uses logging.warning"}
     assert {("qtop_py.plugins.demo", violation) for violation in expected} <= _violations("qtop_py.plugins.demo")
+    assert not any("docstring" in hint(violation) for violation in expected | {"uses sys.stderr", "uses os.environ", "uses path.expanduser"})

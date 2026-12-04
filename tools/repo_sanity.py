@@ -102,6 +102,16 @@ def untracked_lines(names):
     return lines
 
 
+def ascii_hint(filename, char):
+    """Say how to write char in ASCII in this kind of file."""
+    code = ord(char)
+    if filename.endswith(".py"):
+        return "write it as the escape %s in a string, or in ASCII" % ascii(char).strip("'")
+    if filename.endswith((".md", ".html", ".1")):
+        return "write it in ASCII, or as &#x%X; in Markdown/HTML" % code
+    return "write it in ASCII"
+
+
 def find_diff_problems(lines):
     """Report added lines that contain control, bidi or non-ASCII characters."""
     problems = []
@@ -130,7 +140,8 @@ def find_diff_problems(lines):
             if match:
                 safe_filename = filename.encode("unicode_escape").decode("ascii")
                 problems.append(
-                    "%s:%s:%s: control, bidi, or non-ASCII character U+%04X in added line: %s" % (safe_filename, number, match.start() + 1, ord(match.group()), ascii(text))
+                    "%s:%s:%s: control, bidi, or non-ASCII character U+%04X in added line: %s; %s"
+                    % (safe_filename, number, match.start() + 1, ord(match.group()), ascii(text), ascii_hint(filename, match.group()))
                 )
             number += 1
         elif line.startswith(" "):

@@ -60,6 +60,11 @@ CYCLONEDX_BOM ?= cyclonedx-bom==9.0.0
 OSPS_DIR ?= artifacts/osps
 OSPS_VENV ?= build/osps-venv
 OSPS_TOOLS ?= darnit-mcp==0.1.1 zizmor==1.32.0
+# agent-check: the pinned requirements-ci.txt tools on any OS with uv, cached, no venv and no uv.lock;
+# pyright[nodejs] bundles node (same pinned pyright), where nodeenv cannot download one.
+AGENT_PYTHON ?= uv run -q --no-project --python 3.12 --with-requirements requirements-ci.txt --with "pyright[nodejs]" python
+CODEQL ?= codeql
+CODEQL_DIR ?= build/codeql
 
 help:: ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -102,6 +107,22 @@ test-fast:: ## Run parser/model/UI checks; pre-pr remains the full gate
 		tests/plugins tests/ui tests/test_mvu.py tests/test_cluster_state.py \
 		tests/test_configuration.py tests/test_yaml_parser.py \
 		--junitxml="$(PYTEST_REPORT_DIR)/fast.xml"
+
+agent-check:: ## Inner loop on any OS with uv: lint, format, mypy/Pyright and tests with the pinned tools
+	$(MAKE) --no-print-directory lint format-check type-contracts test PYTHON="$(AGENT_PYTHON)"
+
+test-changed:: ## Run only the tests that cover files changed since FORTIFY_BASE_REF (fast for focused changes; not a gate)
+	@tests="$$($(PYTHON) tools/changed_tests.py --base-ref "$(FORTIFY_BASE_REF)")"; \
+	if [ -z "$$tests" ]; then echo "test-changed: no tests map to the changed files"; \
+	else $(PYTHON) -m pytest -q $(PYTEST_WORKERS) $$tests; fi
+
+codeql:: ## Run the CI CodeQL suite (security-and-quality) locally when the codeql CLI is installed
+	@if ! command -v $(CODEQL) >/dev/null 2>&1; then echo "codeql: CLI not found, skipped; CI runs it (.github/workflows/codeql.yml)"; exit 0; fi; \
+	set -e; mkdir -p $(CODEQL_DIR); \
+	$(CODEQL) database create $(CODEQL_DIR)/db --language=python --source-root=. --overwrite --quiet; \
+	$(CODEQL) database analyze $(CODEQL_DIR)/db codeql/python-queries:codeql-suites/python-security-and-quality.qls \
+		--download --format=csv --output=$(CODEQL_DIR)/results.csv --quiet; \
+	if [ -s $(CODEQL_DIR)/results.csv ]; then cat $(CODEQL_DIR)/results.csv; exit 1; fi; echo "codeql: no alerts"
 
 coverage:: ## Run tests with coverage.py and print a terminal report
 	@mkdir -p "$(PYTEST_REPORT_DIR)"

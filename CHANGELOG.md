@@ -10,7 +10,11 @@ Notable changes by version, newest first. See the
 - Feature: --min-poll-interval and poll_min_interval set the least seconds between scheduler queries
 - Feature: /etc/qtop.conf can enforce poll_min_interval; redraws, keys and retries reuse results
 - Tools: fortifications reject commit subjects without a listed prefix and name the right one
+- Tools: make agent-check runs lint, format, type checks and tests with the pinned tools on any OS
+- Tools: make test-changed runs the tests covering changed files; make codeql runs CodeQL locally
+- Tools: non-ASCII and core-boundary failures say what to write instead
 - Release: release_notes.py (make release-notes) prints the GitHub release notes from the CHANGELOG
+- Release: release_notes.py --pr-summary prints the CHANGELOG items as PR Summary bullets
 - Release: update version metadata to 0.9.20261203
 
 ## 0.9.20261202

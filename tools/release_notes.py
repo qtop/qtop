@@ -6,6 +6,7 @@
 Each item gets the emoji of its prefix (tools/changelog.py). With --pr, the pull requests are
 listed by title and author, read with the gh CLI; the leading date and tags of a title are left
 out. The suggested release title and the gh command that drafts the release go to stderr.
+--pr-summary prints the section's items as the Summary bullets of a pull request description instead.
 """
 
 import argparse
@@ -48,6 +49,14 @@ def notes(changelog, version, repo, pull_requests=()):
     return "\n".join(lines) + "\n"
 
 
+def pr_summary(changelog, version):
+    """Return the items of version as pull request Summary bullets, one per CHANGELOG line."""
+    found = dict(sections(changelog))
+    if version not in found:
+        raise ValueError("no CHANGELOG section %s" % version)
+    return "".join("- %s\n" % item for item in found[version])
+
+
 def parse_args(argv=None):
     """Parse the version, pull requests, theme and repository."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -55,6 +64,7 @@ def parse_args(argv=None):
     parser.add_argument("--pr", type=int, action="append", default=[], help="pull request number to list; repeatable")
     parser.add_argument("--theme", default="", help="words after 'v<version>: ' in the suggested title")
     parser.add_argument("--repo", default="qtop/qtop", help="GitHub repository (default: qtop/qtop)")
+    parser.add_argument("--pr-summary", action="store_true", help="print only the items, as pull request Summary bullets")
     return parser.parse_args(argv)
 
 
@@ -64,6 +74,9 @@ def main(argv=None, read_pr=gh_pull_request):
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     version = args.version or sections(changelog)[0][0]
     try:
+        if args.pr_summary:
+            sys.stdout.write(pr_summary(changelog, version))
+            return 0
         body = notes(changelog, version, args.repo, [read_pr(args.repo, number) for number in args.pr])
     except (ValueError, subprocess.CalledProcessError, OSError) as exc:
         print("release-notes: %s" % exc, file=sys.stderr)

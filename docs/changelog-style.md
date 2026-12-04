@@ -73,6 +73,9 @@ make release-notes RELEASE_NOTES_ARGS='--pr 632 --theme "Query filters & Slurm l
 `--pr` reads the pull request title and author with `gh`, dropping the date and
 tags at the start of the title. `--version` picks an older version.
 
+A pull request's Summary bullets SHOULD match the CHANGELOG items it adds; after each
+push, `make release-notes RELEASE_NOTES_ARGS=--pr-summary` prints them to paste.
+
 ## Checks
 
 - `make fortifications` (`tools/repo_sanity.py --base-ref`) fails when a commit on
