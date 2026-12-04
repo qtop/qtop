@@ -4,6 +4,7 @@
 
 import copy
 import os
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -174,6 +175,15 @@ def test_snapshot_configuration_is_isolated_from_file_layers_and_mutation(config
     prepared["sorting"]["user_sort"].append("sort by node state")
     colors["custom"] = "Red"
     assert config == original
+
+
+def test_every_key_qtop_reads_may_be_set_with_o(config):
+    package = Path(__file__).resolve().parents[1] / "qtop_py"
+    pattern = re.compile(r'\bconfig(?:\.get\(|\[)"([a-z_][A-Za-z_]*)"')
+    read = {key for path in package.rglob("*.py") for key in pattern.findall(path.read_text(encoding="utf-8"))}
+    normalized = configuration.normalize_config(config)
+    for key in sorted(read):  # a key added to the code but not to qtopconf.yaml goes in OPTIONAL_KEYS
+        configuration.check_option_key(key, normalized)
 
 
 def test_cli_validation_precedes_output_directory_creation(config, monkeypatch):

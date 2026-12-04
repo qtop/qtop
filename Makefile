@@ -119,11 +119,13 @@ test-changed:: ## Run only the tests that cover files changed since FORTIFY_BASE
 check-commits:: ## Check each commit since FORTIFY_BASE_REF on its own: ruff, format and its covering tests
 	$(PYTHON) tools/check_commits.py --base-ref "$(FORTIFY_BASE_REF)" --python "$(PYTHON)" --pytest-args "$(PYTEST_WORKERS)"
 
-codeql:: ## Run the CI CodeQL suite (security-and-quality) locally when the codeql CLI is installed
-	@if ! command -v $(CODEQL) >/dev/null 2>&1; then echo "codeql: CLI not found, skipped; CI runs it (.github/workflows/codeql.yml)"; exit 0; fi; \
+codeql:: ## Run the CI CodeQL suite (security-and-quality) locally with the codeql CLI or gh codeql
+	@codeql="$(CODEQL)"; if ! command -v $(CODEQL) >/dev/null 2>&1; then \
+		if gh codeql version >/dev/null 2>&1; then codeql="gh codeql"; else \
+		echo "codeql: CLI not found, skipped; CI runs it (.github/workflows/codeql.yml). Install: gh extension install github/gh-codeql"; exit 0; fi; fi; \
 	set -e; mkdir -p $(CODEQL_DIR); \
-	$(CODEQL) database create $(CODEQL_DIR)/db --language=python --source-root=. --overwrite --quiet; \
-	$(CODEQL) database analyze $(CODEQL_DIR)/db codeql/python-queries:codeql-suites/python-security-and-quality.qls \
+	$$codeql database create $(CODEQL_DIR)/db --language=python --source-root=. --overwrite --quiet; \
+	$$codeql database analyze $(CODEQL_DIR)/db codeql/python-queries:codeql-suites/python-security-and-quality.qls \
 		--download --format=csv --output=$(CODEQL_DIR)/results.csv --quiet; \
 	if [ -s $(CODEQL_DIR)/results.csv ]; then cat $(CODEQL_DIR)/results.csv; exit 1; fi; echo "codeql: no alerts"
 

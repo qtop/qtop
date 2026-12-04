@@ -588,7 +588,8 @@ qtop applies settings in this order; later values replace earlier ones:
 4. The file selected by ``-f FILE``. Relative names are searched in
    ``$HOME/.local/qtop`` first, then the directory where qtop was launched;
    an absolute path selects that file directly. A selected file must exist.
-5. Repeated ``-o KEY=VALUE`` overrides, processed from left to right.
+5. Repeated ``-o KEY=VALUE`` overrides, processed from left to right. A key
+   qtop does not read is an error that names the closest known key.
    Dedicated CLI switches also apply their documented display behavior.
 
 File overrides replace whole top-level values rather than recursively merging
