@@ -3,6 +3,7 @@
 """Load and prepare qtop configuration without runtime-global dependencies."""
 
 import copy
+import difflib
 import logging
 import os
 import re
@@ -458,6 +459,37 @@ def normalize_config(raw_config: Dict[str, Any]) -> Dict[str, Any]:
     return config
 
 
+# Keys -o may set besides those already in the configuration: read with config.get(), absent from qtopconf.yaml
+OPTIONAL_KEYS: "Final" = frozenset(
+    (
+        "accelerator_map",
+        "accounts_states",
+        "experimental_gpu_pairs",
+        "experimental_hardware_map",
+        "experimental_nvlink_blocks",
+        "experimental_queue_nodes",
+        "kubernetes_cpu_accounting",
+        "kubernetes_ignore_pods",
+        "matrix_accelerators",
+        "nodestate_backgrounds",
+        "oar_node_state_mappings",
+        "palettes",
+        "sge_whole_queues",
+        "summary_colours",
+        "term_size",
+    )
+)
+DERIVED_KEYS: "Final" = frozenset(("ALT_LABEL_COLORS", "SEPARATOR", "USER_CUT_MATRIX_WIDTH"))  # computed by normalize_config
+
+
+def check_option_key(key: str, config: Mapping[str, Any]) -> None:
+    """Raise OperationalError for a -o key qtop does not read, suggesting the closest known key."""
+    known = (set(config) - DERIVED_KEYS) | OPTIONAL_KEYS
+    if key not in known:
+        close = difflib.get_close_matches(key, sorted(known), n=1)
+        raise OperationalError("Unknown -o key %r%s." % (key, "; did you mean %r?" % close[0] if close else ""))
+
+
 def get_key_val_from_option_string(string: str) -> Tuple[str, Any]:
     """Split a -o KEY=VALUE option; raise OperationalError if it is malformed."""
     key, separator, val = string.partition("=")
@@ -471,6 +503,7 @@ def update_config_with_cmdline_vars(args: Any, config: Dict[str, Any]) -> Dict[s
     config["rem_empty_corelines"] = int(config.get("rem_empty_corelines", 0))
     for opt in getattr(args, "OPTION", ()):
         key, val = get_key_val_from_option_string(opt)
+        check_option_key(key, config)
         config[key] = literal(val)
     try:  # -o comes after normalize_config: read these settings the same way, e.g. -o experimental_nvlink_blocks=true
         config["accelerator_map"] = accelerator_map_placement(config.get("accelerator_map", "off"))

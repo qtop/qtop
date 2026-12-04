@@ -49,6 +49,8 @@ the network, the real scheduler commands or the user's `$HOME`.
   `tests/test_poll_policy.py` does; nothing MUST execute `squeue`, `qstat` and the like.
 - Test names SHOULD read as the behaviour they pin
   (`test_a_cancelled_wait_raises_and_does_not_stamp`); a docstring is optional.
+- Helpers in test modules and `tools/` MUST NOT start with `test`: pytest collects them
+  as tests (`tests_for` did); name them by what they return (`covering_tests`).
 - Tests SHOULD NOT sleep. Inject a clock (`clock=lambda: now[0]`) where the code takes
   one; a real wait MUST stay well under a second.
 - Test files follow the source rules: ASCII only (`"\u2192"`, not the character),

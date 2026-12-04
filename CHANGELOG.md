@@ -3,6 +3,13 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261204
+
+- Docs: AGENTS.md notes YAML booleans; tests/AGENTS.md keeps helpers from starting with test
+- Feature: -o rejects keys qtop does not read and suggests the closest one
+- Tools: make codeql falls back to gh codeql and says how to install it
+- Release: update version metadata to 0.9.20261204
+
 ## 0.9.20261203
 
 - Docs: changelog-style.md sets the closed list of commit and CHANGELOG prefixes, Release included
