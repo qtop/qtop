@@ -64,6 +64,12 @@ def test_diff_reports_all_locations_and_escapes_unsafe_text():
     assert problems[3].startswith("docs/tab\\tname.md:42:1:")
     assert all(problem.isascii() for problem in problems)
     assert "\\u202e" in problems[0]
+    assert problems[0].endswith("&#x202E; in Markdown/HTML")
+
+
+@pytest.mark.parametrize(("filename", "hint"), (("qtop_py/a.py", "escape \\u2192"), ("docs/qtop.1", "&#x2192;"), ("qtopconf.yaml", "in ASCII")))
+def test_a_non_ascii_finding_says_how_to_write_it(filename, hint):
+    assert hint in fortifications.ascii_hint(filename, "\u2192")
 
 
 def test_diff_ignores_deleted_nonascii_and_file_metadata():
@@ -110,7 +116,7 @@ def test_main_checks_pending_fixes_and_pending_violations(monkeypatch, tmp_path,
     git("commit", "-qm", "base")
     base = git("rev-parse", "HEAD")
     source.write_text("heading\u2014\n", encoding="utf-8")
-    git("commit", "-qam", "branch violation")
+    git("commit", "-qam", "Docs: branch violation")
     monkeypatch.setattr(fortifications, "ROOT", tmp_path)
     assert fortifications.check_diff(base) == 1
     assert "AGENTS.md:1:8:" in capsys.readouterr().err

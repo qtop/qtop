@@ -1,17 +1,22 @@
 Please follow our [Code of Conduct](CODE_OF_CONDUCT.md) when participating in the qtop community.
 
+The key words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT" and "MAY" in this document are to be
+interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119),
+[RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all
+capitals. [AGENTS.md](AGENTS.md) and [docs/changelog-style.md](docs/changelog-style.md) use them too.
+
 Review routing, maintainer responsibilities, release coordination and
 escalation are documented in [MAINTAINERS.md](MAINTAINERS.md). Each change
-requires an independent maintainer's approval before merge; authors cannot
-approve their own work. Releases require independent approval of the revision
+MUST have an independent maintainer's approval before merge; authors MUST NOT
+approve their own work. Releases MUST have independent approval of the revision
 and artifacts before publication. See the
-[four-eyes principle](MAINTAINERS.md#four-eyes-principle). Report undisclosed
-vulnerabilities through [SECURITY.md](SECURITY.md), not public issues.
+[four-eyes principle](MAINTAINERS.md#four-eyes-principle). Undisclosed
+vulnerabilities MUST be reported through [SECURITY.md](SECURITY.md), not public issues.
 
 ## Pull request templates
 
-Use the [default PR template](.github/PULL_REQUEST_TEMPLATE.md) for ordinary
-submissions. For bounty or challenge submissions, copy the
+Ordinary submissions SHOULD use the [default PR template](.github/PULL_REQUEST_TEMPLATE.md).
+Bounty or challenge submissions MUST copy the
 [bounty PR template](.github/PULL_REQUEST_TEMPLATE_BOUNTY.md) into the PR
 description, linking the assigned issue and supplying actual validation evidence.
 
@@ -23,33 +28,36 @@ documentation, testing, portability, maintainability or user experience.
 However:
 
 - Contributors remain fully responsible for all submitted code.
-- Contributors must understand and be able to explain the submitted changes.
-- Contributors must validate correctness with appropriate testing.
-- Mass-generated or low-understanding submissions may be rejected.
+- Contributors MUST understand and be able to explain the submitted changes.
+- Contributors MUST validate correctness with appropriate testing.
+- Mass-generated or low-understanding submissions MAY be rejected.
 - Autonomous bot-driven pull requests are not accepted.
 
-If AI assistance materially contributed to a change, disclose it briefly in the pull request description.
+If AI assistance materially contributed to a change, the pull request description MUST disclose it
+briefly, naming the model and its version.
 
 ## General Conventions
 
 Please follow these contribution conventions:
-- AI version disclosure is mandatory; with version, not just a name
-- `develop` branch should be used as source and target of PRs
-- avoid runtime dependencies whenever possible: qtop is often run in
+- AI disclosure MUST name the model version, not just the product name
+- PRs MUST branch from and target `develop`
+- commit subjects and `CHANGELOG.md` items MUST start with one prefix from a closed list (`Bugfix:`, `Feature:`, `Docs:`, ...), each mapped to a Conventional Commits [4] type; when to split commits by prefix, release-sprint branch and title names and the PR Summary bullets are in [commit and changelog style](docs/changelog-style.md)
+- commits MUST NOT carry AI `Co-Authored-By:` trailers; AI help is disclosed in the PR description
+- runtime dependencies SHOULD be avoided whenever possible: qtop is often run in
   protoclusters or early HPC environments before extra packages,
   internet access, or administrator-managed Python stacks are available.
-  CI and developer-only dependencies should stay pinned and isolated from
+  CI and developer-only dependencies MUST stay pinned and isolated from
   the runtime path
-- provide at least one screenshot proving good conformance on python3.6/rhel8 because several clusters still use that
-- For source code contributions either a Developer Certificate of Origin (DCO) [1] [2] or a Contributor License Agreement (CLA) [3] may be acceptable. DCO is now enforced across the qtop project, so please align to it
-- A good bug report should be actionable, concise and detailed, allowing developers to reproduce the issue immediately
-- For new features or fixes, either open a new issue or leave a comment on a relevant case that is already open
-- Let's avoid storing artifacts in the main `qtop` repo and keep it light; use the repo `qtop-artifacts` instead.
-- Naming: configurable values and constants are UPPERCASE wherever they appear, including the parameters and locals that carry them (e.g. `SAMPLE_FILENAME`, `QTOPPATH`, `DEF_INDENT`). This deliberately departs from PEP 8 at function scope, as in GNU make or Django/Flask settings, where uppercase marks user-configurable values; do not lowercase them. Other locals and parameters use snake_case, classes CapWords. True module constants are annotated `Final` (PEP 591) in the Python 3.6-safe form used in `qtop_py/constants.py`.
+- PRs SHOULD provide at least one screenshot proving good conformance on python3.6/rhel8 because several clusters still use that
+- For source code contributions either a Developer Certificate of Origin (DCO) [1] [2] or a Contributor License Agreement (CLA) [3] may be acceptable. DCO is enforced across the qtop project: every commit MUST be signed off (`git commit -s`)
+- A good bug report SHOULD be actionable, concise and detailed, allowing developers to reproduce the issue immediately
+- New features and fixes SHOULD either open a new issue or leave a comment on a relevant case that is already open
+- Artifacts SHOULD NOT be stored in the main `qtop` repo, to keep it light; use the repo `qtop-artifacts` instead.
+- Naming: configurable values and constants MUST be UPPERCASE wherever they appear, including the parameters and locals that carry them (e.g. `SAMPLE_FILENAME`, `QTOPPATH`, `DEF_INDENT`). This deliberately departs from PEP 8 at function scope, as in GNU make or Django/Flask settings, where uppercase marks user-configurable values; they MUST NOT be lowercased. Other locals and parameters use snake_case, classes CapWords. True module constants are annotated `Final` (PEP 591) in the Python 3.6-safe form used in `qtop_py/constants.py`.
 
 For a reproducible Linux/WSL environment, see [local testing](docs/local-testing.md).
 
-Before opening a pull request, run the shared release gates:
+Before opening a pull request, contributors MUST run the shared release gates:
 
 ```console
 make ci-deps  # once, in a Linux x86-64 CPython 3.12 virtual environment
@@ -72,7 +80,7 @@ from any failure so maintainers can reproduce it exactly.
 
 ## Proof of humanity
 
-It is imperative that you are ready at any time to show your PR's correct
+You MUST be ready at any time to show your PR's correct
 functionality, be able to explain how it works and demo in live mode a run of
 qtop with colored output that has no issues of correctness (read: ansi codes
 rendered correctly, output is not garbled etc).

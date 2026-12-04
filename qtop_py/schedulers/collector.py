@@ -6,6 +6,7 @@ import copy
 import json
 import logging
 import os
+import sys
 import tarfile
 import tempfile
 import threading
@@ -139,8 +140,8 @@ def input_failure(scheduler: str, source: str, error: Exception) -> OperationalE
     return OperationalError("Cannot parse %s scheduler %s: unexpected %s: %s (possibly a qtop bug; -d shows the traceback)" % (scheduler, source, type(error).__name__, error))
 
 
-def make_collector(args: Any, config: Dict[str, Any], backend: Any, scheduler: str) -> Callable[[str, threading.Event], Any]:
-    """Build a collector with a single capability probe and fallback decision."""
+def make_collector(args: Any, config: Dict[str, Any], backend: Any, scheduler: str, gate: Any = None) -> Callable[[str, threading.Event], Any]:
+    """Build a collector with a single capability probe and fallback decision; gate spaces its queries."""
     capture_args, capture_config = copy.copy(args), copy.deepcopy(config)
     selected = backend
     probed = False
@@ -151,6 +152,8 @@ def make_collector(args: Any, config: Dict[str, Any], backend: Any, scheduler: s
         collection_args.workdir = directory
         collection_args._collection_controls = {"cancel": cancel, "cwd": os.path.realpath(os.path.expandvars(capture_config["savepath"]))}
         collection_config = dict(capture_config, savepath=directory)
+        if gate is not None:  # one wait per collection: a capability fallback belongs to the same query
+            gate.wait(cancel)
 
         def attempt() -> Any:
             files = fetch_scheduler_files(collection_args, collection_config, selected)
@@ -178,6 +181,26 @@ def make_collector(args: Any, config: Dict[str, Any], backend: Any, scheduler: s
     return collect
 
 
+def _announce_poll_wait(policy: float) -> Callable[[float], None]:
+    """Say on stderr why the first frame waits; the background poller's waits need no word."""
+
+    def announce(delay: float) -> None:
+        if threading.current_thread() is threading.main_thread():
+            sys.stderr.write("qtop: polling policy: next scheduler query in %.0fs (minimum %gs between queries)\n" % (delay, policy))
+
+    return announce
+
+
+def _poll_policy(config: Dict[str, Any], args: Any, backend: Any) -> float:
+    """Return the effective polling interval; 0 offline or simulated, a bad setting is an operational error."""
+    if args.SOURCEDIR or args.load_sample or getattr(args, "source_archive", None) or getattr(backend, "is_simulated", False):
+        return 0.0
+    try:
+        return configuration.poll_interval(config, args)
+    except ValueError as error:
+        raise OperationalError("Invalid polling policy: %s" % error) from error
+
+
 def _collect_frame(
     resources: RunResources,
     args: Any,
@@ -201,6 +224,15 @@ def _collect_frame(
     collected = None
     collection_error = ""
     interval = getattr(backend, "collection_interval", 0)
+    policy = _poll_policy(config, args, backend)
+    args._poll_interval = policy  # the status line names it
+    if policy:
+        # every live query goes through the poller: redraws, keys and retries reuse its last result
+        interval = max(interval, policy)
+        if resources.poll_gate is None or resources.poll_gate.INTERVAL != policy:
+            from qtop_py.schedulers.collection import POLL_STAMP, PollGate
+
+            resources.poll_gate = PollGate(policy, os.path.join(savepath, POLL_STAMP), notify=_announce_poll_wait(policy))
     if interval and not args.SOURCEDIR and not args.load_sample:
         from qtop_py.schedulers.collection import CollectionPoller
 
@@ -208,10 +240,11 @@ def _collect_frame(
             commands = finalize_filepaths_schedulercommands(args, config, backend)
         except CONFIG_ERRORS as error:
             raise OperationalError("Invalid scheduler collection configuration: %s" % error) from error
-        key = (scheduler, repr(commands), config.get("scheduler_command_timeout"), savepath)
+        key = (scheduler, repr(commands), config.get("scheduler_command_timeout"), savepath, interval)
         if resources.poller is None or resources.poller_key != key:
             resources.stop_collection()
-            resources.poller = CollectionPoller(make_collector(args, config, backend, scheduler), interval, SAVEPATH=savepath)
+            gate = resources.poll_gate if policy else None
+            resources.poller = CollectionPoller(make_collector(args, config, backend, scheduler, gate), interval, SAVEPATH=savepath)
             resources.poller_key = key
             if args.WATCH:
                 resources.poller.start()

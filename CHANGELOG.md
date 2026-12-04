@@ -3,6 +3,28 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261203
+
+- Docs: changelog-style.md sets the closed list of commit and CHANGELOG prefixes, Release included
+- Docs: AGENTS.md, CONTRIBUTING.md and changelog-style.md state rules as RFC 2119 MUST/SHOULD/MAY
+- Docs: AGENTS.md lists invariants and their checks; plugins/ and tests/ get their own AGENTS.md
+- Docs: slurm.py, mvu_query.py and mvu_view.py open with a map of their contents
+- Docs: changelog-style.md sets when to split commits, release-sprint names and PR Summary bullets
+- Feature: --min-poll-interval and poll_min_interval set the least seconds between scheduler queries
+- Feature: /etc/qtop.conf can enforce poll_min_interval; redraws, keys and retries reuse results
+- Tests: test_agents_md.py fails when an AGENTS.md names a missing path, make target or backend
+- Tests: a Python 3.6 AST guard flags :=, PEP 585/604 annotations and 3.7+ imports and keywords
+- Tests: pytest stops at once, naming the fix, when ruff, PyYAML or packaging is not installed
+- Tests: the polling policy is checked against real squeue and sinfo processes found on PATH
+- Tools: fortifications reject commit subjects without a listed prefix and name the right one
+- Tools: make agent-check runs lint, format, type checks and tests with the pinned tools on any OS
+- Tools: make test-changed runs the tests covering changed files; make codeql runs CodeQL locally
+- Tools: non-ASCII and core-boundary failures say what to write instead
+- Tools: make check-commits checks each branch commit on its own: ruff, format and its tests
+- Release: release_notes.py (make release-notes) prints the GitHub release notes from the CHANGELOG
+- Release: release_notes.py --pr-summary prints the CHANGELOG items as PR Summary bullets
+- Release: update version metadata to 0.9.20261203
+
 ## 0.9.20261202
 
 - Bugfix: names are read only with -G, from the getent_passwd.txt cache or else once per user

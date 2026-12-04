@@ -71,6 +71,15 @@ savepath: /tmp/qtop_results_$USER
 ## Must be positive and finite; CLI override: -o scheduler_command_timeout=240
 scheduler_command_timeout: 180
 
+## Polling policy: minimum seconds between live scheduler queries (0 = no floor). qtop then
+## queries at most once per interval, in the background; -w redraws, keys and retries reuse the
+## last result, and a qtop started right after another waits for the rest of the interval.
+## CLI: --min-poll-interval 60 (or -o poll_min_interval=60).
+poll_min_interval: 0
+## Only in the system layer, /etc/qtop.conf: true makes its poll_min_interval a floor that
+## user layers, -o and --min-poll-interval cannot lower. Elsewhere it is ignored.
+poll_min_interval_enforced: False
+
 ## Experimental web interface (-B -e). IPv4 address or hostname; no authentication/TLS.
 ## Loopback is the default; exposing it on a network is an explicit operator choice.
 experimental_web_host: 127.0.0.1

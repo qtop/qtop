@@ -7,7 +7,19 @@
 ##
 ## SPDX-License-Identifier: MIT
 ##
-"""Slurm backend: parses squeue, sinfo and, optionally, scontrol output."""
+"""Slurm backend: parses squeue, sinfo and, optionally, scontrol output.
+
+Map, in file order:
+- slurm_jobs, slurm_nodes, slurm_*_state, slurm_node_flag: typed views and state helpers.
+- SlurmStatExtractor: squeue and sinfo rows to job and node records (extract_squeue,
+  extract_sinfo); array and heterogeneous job IDs (expand_job_id, task_ids).
+- SlurmBatchSystem: declarations and CLI hooks (add_cli_options, check_cli_options,
+  collection_command); the messages under the display (display_messages, _*_messages);
+  -A masking of the raw traces (mask_source_trace, _mask_*); the state itself
+  (get_cluster_state, get_jobs_info, get_queues_info, get_worker_nodes); scontrol
+  blocks and per-node CPU and GPU allocations (_read_*, _apply_*); job-to-node mapping
+  (_get_jobs, _get_nodes, _map_jobs_to_nodes).
+"""
 
 import logging
 import re

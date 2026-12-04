@@ -18,6 +18,16 @@ def test_atheris_is_selected_only_for_the_supported_interpreter(implementation, 
     assert requirement.marker.evaluate(environment) is expected
 
 
+def test_the_tools_conftest_requires_are_pinned_for_every_python(monkeypatch):
+    import conftest
+
+    requirements = (Path(__file__).resolve().parents[1] / "requirements-ci.txt").read_text(encoding="utf-8")
+    assert all(re.search(r"^%s==[^;\s]+$" % re.escape(name), requirements, re.M) for name in conftest.REQUIRED_TOOLS.values())
+    monkeypatch.setitem(conftest.REQUIRED_TOOLS, "qtop_no_such_tool", "qtop-no-such-tool")
+    with pytest.raises(pytest.UsageError, match="qtop-no-such-tool; run make ci-deps .* make agent-check"):
+        conftest.pytest_configure(None)
+
+
 def test_pre_commit_ruff_matches_the_ci_pin():
     root = Path(__file__).resolve().parents[1]
     hooks = (root / ".pre-commit-config.yaml").read_text()

@@ -583,7 +583,7 @@ affect the behaviour of qtop in a live manner, if running in [watch mode](#watch
 qtop applies settings in this order; later values replace earlier ones:
 
 1. The bundled ``qtopconf.yaml`` in the source checkout or package.
-2. ``/etc/qtopconf.yaml``, when present.
+2. ``/etc/qtop.conf``, when present.
 3. ``$HOME/.local/qtop/qtopconf.yaml``, when present.
 4. The file selected by ``-f FILE``. Relative names are searched in
    ``$HOME/.local/qtop`` first, then the directory where qtop was launched;
@@ -694,6 +694,61 @@ or `term_size`). Backend-specific extension keys remain supported.
 Set it in your `qtopconf.yaml`, or use `-o scheduler_command_timeout=240`.
 Failed or timed-out lookups log a warning and leave the dashboard usable.
 Quoted command arguments, including cache paths containing spaces, are preserved.
+
+#### Polling policy
+
+Many HPC centres ask users not to query the scheduler more often than, say, once
+a minute. qtop follows such a policy with one setting, `poll_min_interval`
+(seconds; 0, the default, means no floor), or ``--min-poll-interval SECS`` on the
+command line, which wins over the configuration.
+
+With a floor in force, a background poller runs the scheduler commands at most
+once per interval. The `-w` refresh, key presses, scrolling and searching redraw
+the last result at once, so the screen stays responsive; only the numbers
+change less often. A failed query keeps the last good snapshot and is retried
+at the next interval, not sooner. The start of each query is stamped in
+`savepath`, so a qtop started right after another (for example in a shell
+loop) waits for the rest of the interval and says so on stderr. The watch
+status line shows `poll: every 60s`.
+
+A site sets the default for everyone in the system layer, `/etc/qtop.conf`,
+which uses the same YAML keys as `qtopconf.yaml`. The one-line example
+`contrib/etc/qtop.conf` makes 30 seconds the default:
+
+```yaml
+poll_min_interval: 30
+```
+
+To make the interval a floor users cannot lower:
+
+```yaml
+poll_min_interval: 60
+poll_min_interval_enforced: True
+```
+
+Without `poll_min_interval_enforced`, users may lower or raise the default.
+With it, the system layer's value is a floor: a user `qtopconf.yaml`, `-f`,
+`-o poll_min_interval=...` and ``--min-poll-interval`` can raise it but not
+lower it. `poll_min_interval_enforced` has no effect outside the system layer.
+
+Offline inputs never query the scheduler and ignore the policy: ``-s``,
+``--load-sample``, scheduler trace archives, ``-R`` replay and the demo backends.
+
+Enforcement limitations:
+
+- The policy is advisory, applied by qtop to itself. A user can run the
+  scheduler commands directly, use another tool, or run a modified qtop; the
+  scheduler's own rate limiting (for Slurm, `SlurmctldParameters=rl_enable`)
+  remains the authoritative control.
+- The stamp is per `savepath`: two qtop processes of one user with different
+  `savepath` settings, or different users, are not coordinated with each other.
+- One query is one collection: the commands of a backend run together, and a
+  one-time fallback (for example from `slurm_json` to `slurm`) belongs to the
+  same query.
+- The optional account lookups of ``-G`` (`getent`) are not scheduler queries
+  and are not governed by the policy; they are already cached per run.
+- Exports (``-E``, ``--metrics-out``) are written per frame from the last
+  result, so their content changes only once per interval.
 
 #### Scheduler configuration area
 
@@ -1522,6 +1577,8 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
 
 -  ``-w [SECS]`` enables watch mode. It refreshes every ``SECS``
    seconds, or every 2 seconds when omitted.
+-  ``--min-poll-interval SECS`` queries the scheduler at most once per ``SECS``
+   seconds; see [Polling policy](#polling-policy).
 -  ``-R WHEN`` replays saved qtop output from a point in time.
 -  ``-E`` writes gathered cluster data to a JSON file in ``savepath``; see
    [JSON export](#json-export). It does not write JSON to stdout.
