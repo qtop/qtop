@@ -16,6 +16,7 @@ replace, project policies; where they overlap, `CONTRIBUTING.md` wins.
 ```console
 make agent-check      # any OS with uv: lint, format, mypy/Pyright, tests, with the pinned tools
 make test-changed     # only the tests that cover files changed since origin/develop
+make check-commits    # before pushing: each branch commit passes ruff and its tests on its own
 make ci-deps          # once, in a Linux x86-64 CPython 3.12 venv (pinned toolchain)
 make lint test        # inner loop inside that venv: ruff, text/diff fortifications, pytest
 make codeql           # the CI CodeQL suite, when the codeql CLI is installed; skipped otherwise

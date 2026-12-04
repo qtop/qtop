@@ -41,7 +41,8 @@ briefly, naming the model and its version.
 Please follow these contribution conventions:
 - AI disclosure MUST name the model version, not just the product name
 - PRs MUST branch from and target `develop`
-- commit subjects and `CHANGELOG.md` items MUST start with one prefix from a closed list (`Bugfix:`, `Feature:`, `Docs:`, ...), each mapped to a Conventional Commits [4] type; see [commit and changelog style](docs/changelog-style.md)
+- commit subjects and `CHANGELOG.md` items MUST start with one prefix from a closed list (`Bugfix:`, `Feature:`, `Docs:`, ...), each mapped to a Conventional Commits [4] type; when to split commits by prefix, release-sprint branch and title names and the PR Summary bullets are in [commit and changelog style](docs/changelog-style.md)
+- commits MUST NOT carry AI `Co-Authored-By:` trailers; AI help is disclosed in the PR description
 - runtime dependencies SHOULD be avoided whenever possible: qtop is often run in
   protoclusters or early HPC environments before extra packages,
   internet access, or administrator-managed Python stacks are available.

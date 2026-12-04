@@ -44,8 +44,13 @@ flag, `Bugfix` over `Tests` for a fix that comes with its test, `Release` over
 
 - A subject MUST start with one prefix from the list, a colon and a space. A scope
   MAY follow the prefix (`Feature(hwmap): ...`) but is rarely needed.
-- Commits MUST be signed off with `git commit -s` (DCO); see `CONTRIBUTING.md`.
+- Commits MUST be signed off with `git commit -s` (DCO); see `CONTRIBUTING.md`. They
+  MUST NOT carry AI `Co-Authored-By:` trailers: AI help is disclosed in the pull request.
 - `Revert "..."` subjects made by `git revert` MAY stay as they are.
+- A commit carries one prefix. Work of a second prefix SHOULD get a commit of its own
+  only when it is more than 20% of the changed lines; a smaller part goes in under the
+  main prefix, while its CHANGELOG items keep their own prefixes. Each commit MUST pass
+  on its own: `make check-commits` checks every commit of the branch, not only the tip.
 
 ## CHANGELOG items
 
@@ -73,8 +78,17 @@ make release-notes RELEASE_NOTES_ARGS='--pr 632 --theme "Query filters & Slurm l
 `--pr` reads the pull request title and author with `gh`, dropping the date and
 tags at the start of the title. `--version` picks an older version.
 
-A pull request's Summary bullets SHOULD match the CHANGELOG items it adds; after each
-push, `make release-notes RELEASE_NOTES_ARGS=--pr-summary` prints them to paste.
+## Release sprints
+
+- A release sprint's branch MUST be named after the version it releases, not the day it
+  was created: version `0.9.20261203` is branch `20261203<initials>-release-sprint`. Other
+  branches use their creation date.
+- Its pull request title starts with that date and any proof-of-humanity tags of
+  `CONTRIBUTING.md`, then `release sprint:` and the theme, for example
+  `20261203 (ORCID) (human) release sprint: polling policy`; `--pr` drops the date and tags.
+- A pull request's Summary bullets MUST be the CHANGELOG items of the newest version,
+  verbatim and in order, and MUST be updated after each push that changes them:
+  `make release-notes RELEASE_NOTES_ARGS=--pr-summary` prints them to paste.
 
 ## Checks
 

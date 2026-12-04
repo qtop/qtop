@@ -116,6 +116,9 @@ test-changed:: ## Run only the tests that cover files changed since FORTIFY_BASE
 	if [ -z "$$tests" ]; then echo "test-changed: no tests map to the changed files"; \
 	else $(PYTHON) -m pytest -q $(PYTEST_WORKERS) $$tests; fi
 
+check-commits:: ## Check each commit since FORTIFY_BASE_REF on its own: ruff, format and its covering tests
+	$(PYTHON) tools/check_commits.py --base-ref "$(FORTIFY_BASE_REF)" --python "$(PYTHON)" --pytest-args "$(PYTEST_WORKERS)"
+
 codeql:: ## Run the CI CodeQL suite (security-and-quality) locally when the codeql CLI is installed
 	@if ! command -v $(CODEQL) >/dev/null 2>&1; then echo "codeql: CLI not found, skipped; CI runs it (.github/workflows/codeql.yml)"; exit 0; fi; \
 	set -e; mkdir -p $(CODEQL_DIR); \
