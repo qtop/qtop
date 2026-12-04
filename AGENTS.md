@@ -24,6 +24,9 @@ make pre-pr           # coverage, scheduler samples, both fuzzers, lint/format, 
 make compat-py36 PYTHON=python3.6   # if a 3.6 interpreter exists; otherwise rely on the CI rhel8 lane
 ```
 
+The shell MAY be zsh (macOS): `$CMD` holding several words runs as one word, so use a shell
+function or `make` target, and an unmatched glob stops the command, so quote patterns.
+
 `lint` and `format-check` diff against `origin/develop`; in a shallow or
 fork clone, fetch it or set `FORTIFY_BASE_REF`.
 `agent-check` runs the targets above through `uv run --no-project`, so no virtualenv is
@@ -63,7 +66,7 @@ These rules fail a check rather than a review; the check names the rule and what
 | Python 3.6 syntax and standard library (1.2) | `make compat-py36`, CI rhel8 lane | the constructs 1.2 allows |
 | The core neither prints, exits, reads the environment or home, logs through the root logger, nor imports the application (1.1) | `tests/test_core_boundary.py` | arguments, callbacks (`PollGate(notify=...)`), `logging.getLogger(__name__)` |
 | Commit subjects and CHANGELOG items use the closed prefix list, items at most 100 characters, sorted | `make fortifications`, `tests/test_prepare_release.py` | `docs/changelog-style.md` |
-| Booleans in qtop YAML files and `-o` values are Python literals | config validation, for the keys it checks | `True`, `False`, `0` or `1`; elsewhere `false` stays the string `'false'`, which is true |
+| Booleans in qtop YAML files and `-o` values are Python literals | config validation rejects `true` and `false` | `True`, `False`, `0` or `1` |
 | `-o` sets only keys qtop reads | `tests/test_configuration.py` | add a key read with `config.get()` and absent from `qtopconf.yaml` to `OPTIONAL_KEYS` |
 | No `eval`, `exec` or `shell=True` (3.2) | `make ruff-check` | `ast.literal_eval`, argument lists |
 | Typed core contracts hold | `make type-contracts` (mypy, Pyright) | annotations that Python 3.6 can read (2.1) |

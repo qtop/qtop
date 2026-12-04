@@ -115,6 +115,7 @@ def validate_config(config: Any) -> None:
     """Check merged defaults/overrides; retain extensible backend-specific keys."""
     # `config: Any` in the validators: the input is untrusted and these checks establish its shape.
     _mapping(config, "configuration")
+    _validate_booleans(config)
     _validate_scalars(config)
     _validate_runtime(config)
     _validate_colors(config)
@@ -125,6 +126,19 @@ def validate_config(config: Any) -> None:
     _validate_user_accounts_header(config)
     _validate_matrix(config)
     _validate_commands(config)
+
+
+YES_NO_KEYS: "Final" = ("experimental_nvlink_blocks",)  # read with switch(), which takes YAML true/false too
+
+
+def _validate_booleans(config: Any, path: str = "") -> None:
+    """Reject YAML-style true/false: literal() keeps them as strings, and the string 'false' is true."""
+    for key, value in config.items():
+        name = path + str(key)
+        if isinstance(value, dict):
+            _validate_booleans(value, name + ".")
+        elif isinstance(value, str) and value.strip().lower() in ("true", "false") and value.strip() not in ("True", "False"):
+            _require(name in YES_NO_KEYS, name, "True or False, not %r" % value)
 
 
 def _validate_scalars(config: Any) -> None:

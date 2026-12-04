@@ -39,6 +39,8 @@ def config():
         ("possible_ids", ["too long"]),
         ("sorting", []),
         ("sorting.reverse", "maybe"),
+        ("sorting.reverse", "false"),
+        ("stack_jobs_per_node", "true"),
         ("sorting.user_sort", "sort by all numbers"),
         ("user_color_mappings", ["Red"]),
         ("user_display_parts", ["unknown"]),
