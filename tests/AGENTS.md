@@ -26,6 +26,20 @@ the network, the real scheduler commands or the user's `$HOME`.
   once-per-run warnings.
 - `tests/test_properties.py` - Hypothesis profiles: `ci` (default) and `nightly`.
 
+## Economy
+
+- Fewer tests that cover more are preferred to many narrow ones. A new behaviour SHOULD
+  extend an existing test, a `pytest.mark.parametrize` table or a shared fixture before it
+  gets a test of its own; a test that only repeats what another already pins SHOULD NOT
+  be added.
+- A test SHOULD pin behaviour through the public path (a backend over a committed trace,
+  `runtime(*args)`, a `make` target) rather than private helpers, so one test covers the
+  whole chain and survives refactoring.
+- When a failure seen in the session (a CI job, a reviewer's finding, a retry) could have
+  been caught by a cheap targeted test or check, the agent SHOULD offer to add it, naming
+  the failure it would have caught, where it would go and its size in lines of code. It
+  MUST ask before adding it: the offer is not a licence to grow the suite.
+
 ## Conventions
 
 - New tests SHOULD reuse committed traces and the fixtures above rather than add new
