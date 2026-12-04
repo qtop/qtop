@@ -1,6 +1,16 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""Terminal presentation of an explicit MVU view_data."""
+"""Terminal presentation of an explicit MVU view_data.
+
+Map, in file order:
+- label_group_colors, user_accounts_header, summary_count_colours, accelerator_lines: helpers.
+- TextDisplay: the sections in display order (display_selected_sections): the watch keys
+  and state lines, the job accounting summary, worker-node occupancy (display_wns_occupancy,
+  display_matrix, print_core_lines, display_wnid_lines), accelerators, backend messages,
+  the legend and the user accounts table (display_user_accounts_pool_mappings,
+  display_account_*); matrix transposition and separators at the end.
+- MVU_view: the entry point, view data in, printed sections out.
+"""
 
 import logging
 import os

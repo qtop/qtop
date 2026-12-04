@@ -14,14 +14,19 @@ replace, project policies; where they overlap, `CONTRIBUTING.md` wins.
 ## Commands
 
 ```console
+make agent-check      # any OS with uv: lint, format, mypy/Pyright, tests, with the pinned tools
+make test-changed     # only the tests that cover files changed since origin/develop
 make ci-deps          # once, in a Linux x86-64 CPython 3.12 venv (pinned toolchain)
-make lint test        # inner loop: ruff, text/diff fortifications, pytest
+make lint test        # inner loop inside that venv: ruff, text/diff fortifications, pytest
+make codeql           # the CI CodeQL suite, when the codeql CLI is installed; skipped otherwise
 make pre-pr           # coverage, scheduler samples, both fuzzers, lint/format, all type checks
 make compat-py36 PYTHON=python3.6   # if a 3.6 interpreter exists; otherwise rely on the CI rhel8 lane
 ```
 
 `lint` and `format-check` diff against `origin/develop`; in a shallow or
 fork clone, fetch it or set `FORTIFY_BASE_REF`.
+`agent-check` runs the targets above through `uv run --no-project`, so no virtualenv is
+needed and no `uv.lock` is written; a bare `uv run` in this repo writes one, which MUST NOT be committed.
 
 `pre-pr` runs the full test suite once under coverage, including Hypothesis
 properties, and enforces `COVERAGE_MIN`. Atheris requires the pinned Linux
@@ -36,13 +41,32 @@ For schema changes, run `make schema-compat BASE_SCHEMA=... PROPOSED_SCHEMA=...`
 
 - `qtop_py/qtop.py` - main loop, I/O effects and helper re-exports (see docs/architecture.md); argument handling; `python -m qtop_py.qtop` entry.
 - `qtop_py/mvu.py`, `mvu_query.py`, `ui/mvu_view.py` - explicit model/update, snapshot queries and terminal presentation.
-- `qtop_py/plugins/{pbs,sge,slurm,oar,lsf,htcondor,demo}.py` - backends; `qtop_py/schedulers/` - registration, metadata and GPU helpers.
+- `qtop_py/plugins/{pbs,sge,slurm,slurm_json,oar,lsf,htcondor,flux,kubernetes,demo,demo72}.py` - backends
+  (`slurm_extension.py` holds Slurm's shared fields; `qtop_py/plugins/AGENTS.md` says how to add one);
+  `qtop_py/schedulers/` - registration, metadata, collection and GPU helpers.
 - `qtop_py/core_cluster_state.py`, `snapshot.py`, `ui/viewport.py`, `colormap.py` - normalized snapshots, navigation and colors.
 - `qtopconf.yaml`, `qtop_py/core_yaml_parser.py` - configuration and its stdlib parser.
-- `tests/` (`tests/plugins/` per scheduler, `slurm_samples/`) and `qtop_py/contrib/` - fixtures and reference scheduler outputs.
+- `tests/` (`tests/plugins/` per scheduler, `tests/plugins/<mnemonic>_samples/`) and `qtop_py/contrib/` - fixtures and
+  reference scheduler outputs; `tests/AGENTS.md` gives the test conventions.
 - `tools/` - validation gates invoked by the Makefile.
 - `.github/workflows/`, `.gitlab-ci.yml`, `ci/` - thin platform wrappers around `make` targets.
 - `docs/` - CI structure, sample gates, PySCG alignment, SBOM/supply chain.
+
+## Invariants
+
+These rules fail a check rather than a review; the check names the rule and what to do instead.
+
+| Rule | Checked by | Do instead |
+|---|---|---|
+| Added diff lines are ASCII | `make fortifications` | `\uXXXX` escapes in Python strings, `&#xXXXX;` in Markdown and man pages. Some editing tools decode `\u` escapes when writing, so re-check after them. |
+| Python 3.6 syntax and standard library (1.2) | `make compat-py36`, CI rhel8 lane | the constructs 1.2 allows |
+| The core neither prints, exits, reads the environment or home, logs through the root logger, nor imports the application (1.1) | `tests/test_core_boundary.py` | arguments, callbacks (`PollGate(notify=...)`), `logging.getLogger(__name__)` |
+| Commit subjects and CHANGELOG items use the closed prefix list, items at most 100 characters, sorted | `make fortifications`, `tests/test_prepare_release.py` | `docs/changelog-style.md` |
+| No `eval`, `exec` or `shell=True` (3.2) | `make ruff-check` | `ast.literal_eval`, argument lists |
+| Typed core contracts hold | `make type-contracts` (mypy, Pyright) | annotations that Python 3.6 can read (2.1) |
+| Patterns CodeQL reports and ruff misses | `tests/test_codeql_patterns.py`, `make codeql` | the patterns that test names |
+| Every backend meets the shared contract and has sample traces | `tests/test_plugin_conformance.py`, `make sample-gate` | `qtop_py/plugins/AGENTS.md` |
+| This file names only paths, backends and targets that exist | `tests/test_agents_md.py` | update this file with the change |
 
 ## 1. Scope and compatibility
 

@@ -1,6 +1,17 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""Snapshot queries and layout with explicitly supplied model state."""
+"""Snapshot queries and layout with explicitly supplied model state.
+
+Map, in file order:
+- _user_matcher, _pattern_matcher, rank_users: user and pattern matching, user ranking.
+- WNOccupancy: per-user and per-account job counts and symbols (calculate, _create_*), the
+  core and accelerator matrices of the worker nodes (_calc_*_matrix, _fill_node_*,
+  color_cores_and_return_unused) and their label lines (calc_*_lines).
+- Cluster: the analysed snapshot (analyse), node lists and statistics, name remapping
+  (decide_remapping, do_name_remapping) and node order (_sort_worker_nodes).
+- WNFilter: node filters by queue, number, state and name (mark_list_by_*, filter_worker_nodes).
+- MVU_query: the entry point, a snapshot and model in, view data out.
+"""
 
 import copy
 import logging
