@@ -19,6 +19,7 @@ make test-changed     # only the tests that cover files changed since origin/dev
 make check-commits    # before pushing: each branch commit passes ruff and its tests on its own
 make ci-deps          # once, in a Linux x86-64 CPython 3.12 venv (pinned toolchain)
 make lint test        # inner loop inside that venv: ruff, text/diff fortifications, pytest
+make mutation-sample  # 10 random mutants of the core; a survivor is behaviour no test pins
 make codeql           # the CI CodeQL suite, with the codeql CLI or gh codeql; skipped otherwise
 make pre-pr           # coverage, scheduler samples, both fuzzers, lint/format, all type checks
 make compat-py36 PYTHON=python3.6   # if a 3.6 interpreter exists; otherwise rely on the CI rhel8 lane

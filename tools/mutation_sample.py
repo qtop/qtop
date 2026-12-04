@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+## Copyright (c) 2026 qtop contributors
+## SPDX-License-Identifier: MIT
+"""Mutate a random sample of operators and constants and report the mutants the tests let pass.
+
+A survivor is a change of behaviour no test notices: a missing assertion, or dead code. Each
+mutant flips one token (== to !=, < to >=, and to or, True to False, 0 to 1, ...) in a temporary
+git worktree of HEAD and runs the tests that cover that file; the working tree is never touched.
+It is a sample for review, not a gate: the seed is printed so a run can be repeated.
+"""
+
+import argparse
+import io
+import os
+import random
+import shlex
+import subprocess
+import sys
+import tempfile
+import tokenize
+from pathlib import Path
+
+try:
+    from tools.changed_tests import covering_tests
+except ImportError:
+    from changed_tests import covering_tests
+
+ROOT = Path(__file__).resolve().parents[1]
+SWAPS = {
+    "==": "!=",
+    "!=": "==",
+    "<": ">=",
+    ">=": "<",
+    ">": "<=",
+    "<=": ">",
+    "+": "-",
+    "-": "+",
+    "and": "or",
+    "or": "and",
+    "True": "False",
+    "False": "True",
+    "0": "1",
+    "1": "0",
+}
+
+
+def mutants(path, source):
+    """Return (path, line, column, old, new) for every token of source that SWAPS can flip."""
+    found = []
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        if token.type in (tokenize.OP, tokenize.NAME, tokenize.NUMBER) and token.string in SWAPS:
+            found.append((path, token.start[0], token.start[1], token.string, SWAPS[token.string]))
+    return found
+
+
+def apply(source, mutant):
+    """Return source with mutant applied."""
+    _, line, column, old, new = mutant
+    lines = source.splitlines(True)
+    text = lines[line - 1]
+    lines[line - 1] = text[:column] + new + text[column + len(old) :]
+    return "".join(lines)
+
+
+def main(argv=None, cwd=ROOT):
+    """Run a sample of mutants; print the survivors and return 1 if any survived and --strict."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("paths", nargs="*", help="files to mutate (default: the core modules and configuration.py)")
+    parser.add_argument("--count", type=int, default=10, help="mutants to run; 0 runs them all")
+    parser.add_argument("--seed", type=int, default=None)
+    parser.add_argument("--python", default=sys.executable, help="interpreter command, may carry arguments (uv run ... python)")
+    parser.add_argument("--pytest-args", default="", help="extra pytest arguments, such as -n auto")
+    parser.add_argument("--timeout", type=float, default=300, help="seconds per mutant; a timeout counts as killed")
+    parser.add_argument("--strict", action="store_true", help="exit 1 when a mutant survives")
+    args = parser.parse_args(argv)
+    paths = args.paths or sorted(str(path.relative_to(cwd)) for path in Path(cwd).glob("qtop_py/core_*.py")) + ["qtop_py/configuration.py"]
+    seed = random.randrange(10**6) if args.seed is None else args.seed
+    pool = [mutant for path in paths for mutant in mutants(path, (Path(cwd) / path).read_text(encoding="utf-8"))]
+    sample = pool if args.count <= 0 or args.count >= len(pool) else random.Random(seed).sample(pool, args.count)
+    print("mutation-sample: %d of %d mutants, seed %d" % (len(sample), len(pool), seed))
+    survivors = []
+    with tempfile.TemporaryDirectory(prefix="qtop-mutants-") as parent:
+        tree = os.path.join(parent, "tree")
+        subprocess.check_call(["git", "worktree", "add", "--detach", "--quiet", tree, "HEAD"], cwd=str(cwd))
+        try:
+            tests = {str(path.relative_to(tree)): path.read_text(encoding="utf-8") for path in Path(tree).glob("tests/**/test_*.py")}
+            env = dict(os.environ, PYTHONPATH=tree)
+            for mutant in sorted(sample):
+                target = Path(tree) / mutant[0]
+                original = target.read_text(encoding="utf-8")
+                selected = covering_tests([mutant[0]], tests) or ["tests"]  # no test names the file: run them all
+                target.write_text(apply(original, mutant), encoding="utf-8")
+                try:
+                    command = [*shlex.split(args.python), "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", *shlex.split(args.pytest_args), *selected]
+                    passed = subprocess.call(command, cwd=tree, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=args.timeout) == 0
+                except subprocess.TimeoutExpired:
+                    passed = False
+                finally:
+                    target.write_text(original, encoding="utf-8")
+                label = "%s:%d: %s -> %s" % (mutant[0], mutant[1], mutant[3], mutant[4])
+                if passed:
+                    survivors.append(label)
+                print(("SURVIVED " if passed else "killed   ") + label + (" (whole suite)" if selected == ["tests"] else ""))
+        finally:
+            subprocess.call(["git", "worktree", "remove", "--force", tree], cwd=str(cwd))
+    print("mutation-sample: %d survived of %d" % (len(survivors), len(sample)))
+    return 1 if survivors and args.strict else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

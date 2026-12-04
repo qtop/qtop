@@ -35,6 +35,8 @@ the network, the real scheduler commands or the user's `$HOME`.
 - A test SHOULD pin behaviour through the public path (a backend over a committed trace,
   `runtime(*args)`, a `make` target) rather than private helpers, so one test covers the
   whole chain and survives refactoring.
+- `make mutation-sample` lists mutants no test catches: a surviving one points at an
+  assertion to add to an existing test, not at a new test file.
 - When a failure seen in the session (a CI job, a reviewer's finding, a retry) could have
   been caught by a cheap targeted test or check, the agent SHOULD offer to add it, naming
   the failure it would have caught, where it would go and its size in lines of code. It

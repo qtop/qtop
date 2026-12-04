@@ -12,6 +12,7 @@ Notable changes by version, newest first. See the
 - Tests: support.wait_until replaces hand-written polling loops and a fixed 0.4 s sleep
 - Tools: make codeql falls back to gh codeql and says how to install it
 - Tools: make check-commits runs the pinned ruff and pytest, whatever python3 has installed
+- Tools: make mutation-sample lists mutants of a random core sample that no test catches
 - Release: update version metadata to 0.9.20261204
 
 ## 0.9.20261203

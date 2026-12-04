@@ -121,6 +121,9 @@ test-changed:: ## Run only the tests that cover files changed since FORTIFY_BASE
 check-commits:: ## Check each commit since FORTIFY_BASE_REF on its own: ruff, format and its covering tests
 	$(PYTHON) tools/check_commits.py --base-ref "$(FORTIFY_BASE_REF)" --python "$(CHECK_COMMITS_PYTHON)" --pytest-args "$(PYTEST_WORKERS)"
 
+mutation-sample:: ## List mutants of a random sample of core tokens that no test catches; MUTATION_ARGS="--count 20 --seed N"
+	$(PYTHON) tools/mutation_sample.py --python "$(CHECK_COMMITS_PYTHON)" --pytest-args "$(PYTEST_WORKERS)" $(MUTATION_ARGS)
+
 codeql:: ## Run the CI CodeQL suite (security-and-quality) locally with the codeql CLI or gh codeql
 	@codeql="$(CODEQL)"; if ! command -v $(CODEQL) >/dev/null 2>&1; then \
 		if gh codeql version >/dev/null 2>&1; then codeql="gh codeql"; else \
