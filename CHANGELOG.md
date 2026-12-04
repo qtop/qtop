@@ -11,6 +11,7 @@ Notable changes by version, newest first. See the
 - Docs: slurm.py, mvu_query.py and mvu_view.py open with a map of their contents
 - Feature: --min-poll-interval and poll_min_interval set the least seconds between scheduler queries
 - Feature: /etc/qtop.conf can enforce poll_min_interval; redraws, keys and retries reuse results
+- Tests: test_agents_md.py fails when an AGENTS.md names a missing path, make target or backend
 - Tools: fortifications reject commit subjects without a listed prefix and name the right one
 - Tools: make agent-check runs lint, format, type checks and tests with the pinned tools on any OS
 - Tools: make test-changed runs the tests covering changed files; make codeql runs CodeQL locally
