@@ -2,6 +2,7 @@
 ## SPDX-License-Identifier: MIT
 """Fixtures shared across test modules."""
 
+import importlib.util
 import itertools
 import logging
 import sys
@@ -14,7 +15,20 @@ from qtop_py import core_warnings, qtop, user_details, utils
 ROOT = Path(__file__).resolve().parents[1]
 MISSING = object()
 # Module attributes the retired legacy adapters read via globals(); a run must not bring any of them back.
+# Pinned in requirements-ci.txt for every Python (module -> requirement); without one, tests fail far from the cause.
+REQUIRED_TOOLS = {"ruff": "ruff", "yaml": "PyYAML", "packaging": "packaging"}
 MODULE_STATE = ("QTOPPATH", "HELP_FP", "scheduler", "config", "dynamic_config", "viewport", "user_to_color", "args", "snapshot", "transposed_sections")
+
+
+def missing_tools():
+    """Return the requirements of REQUIRED_TOOLS that are not installed."""
+    return [requirement for module, requirement in REQUIRED_TOOLS.items() if importlib.util.find_spec(module) is None]
+
+
+def pytest_configure(config):
+    """Stop before collection, naming the fix, when a pinned tool the tests use is missing."""
+    if missing_tools():
+        raise pytest.UsageError("not installed: %s; run make ci-deps in the pinned venv, or make agent-check on any OS with uv" % ", ".join(missing_tools()))
 
 
 @pytest.fixture(autouse=True)

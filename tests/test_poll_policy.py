@@ -2,6 +2,7 @@
 ## SPDX-License-Identifier: MIT
 """The polling policy: a minimum interval between live scheduler queries, which a site may enforce."""
 
+import os
 import sys
 import threading
 import time
@@ -20,6 +21,7 @@ from qtop_py.schedulers.collection import POLL_STAMP, CollectionPoller, PollGate
 
 ROOT = Path(__file__).resolve().parents[1]
 SLURM = ROOT / "tests/plugins/slurm_samples/cpu_allocations"
+REAL_EXECUTE = process_io.execute_shell_batch_commands
 
 
 def args_for(*argv):
@@ -201,6 +203,23 @@ def test_a_new_run_right_after_another_waits_and_says_why(frame, tmp_path, capsy
     run("-b", "slurm", "--min-poll-interval", "60")
     assert time.time() - started >= 0.1 and calls
     assert "polling policy: next scheduler query in" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(os.name != "posix", reason="fake scheduler commands are POSIX shell scripts")
+@pytest.mark.parametrize(("policy", "launches"), (((), 3), (("--min-poll-interval", "60"), 1)))
+def test_the_policy_limits_real_scheduler_processes(frame, tmp_path, monkeypatch, policy, launches):
+    run, _calls, _resources = frame
+    monkeypatch.setattr(process_io, "execute_shell_batch_commands", REAL_EXECUTE)  # real processes, from PATH
+    log, bin_dir = tmp_path / "launches", tmp_path / "bin"
+    bin_dir.mkdir()
+    for name in ("squeue", "sinfo"):
+        (bin_dir / name).write_text("#!/bin/sh\necho %s >> '%s'\ncat '%s'\n" % (name, log, SLURM / (name + ".txt")))
+        (bin_dir / name).chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir) + os.pathsep + os.environ.get("PATH", ""))
+    for _ in range(3):  # three -w frames in a row
+        (snapshot, *_), _args = run("-b", "slurm", "-w", "1", *policy)
+    assert sorted(log.read_text().split()) == ["sinfo"] * launches + ["squeue"] * launches
+    assert snapshot.to_cluster_state()["jobs"]
 
 
 def test_offline_and_simulated_inputs_ignore_the_policy(frame, tmp_path):
