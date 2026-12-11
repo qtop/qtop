@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261206
 
 - Feature: -R replays the whole cluster state: scroll, filter, pause (c) and step (, .); not with -L
+- Tools: make replay-demo, replay-last, replay-masked and replay-soak try out -R
 - Release: update version metadata to 0.9.20261206
 
 ## 0.9.20261205

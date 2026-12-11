@@ -275,6 +275,16 @@ make soak SOAK_ARGS='--duration 300 --backend slurm --source tests/plugins/slurm
 make soak SOAK_ARGS='--duration 3600 --backend slurm --live --report artifacts/soak/slurm.json'
 ```
 
+`make replay-soak` alternates a fresh watch with a full `-R` replay of what it
+recorded, for `REPLAY_SOAK_SECONDS` (default 600). At the first failure it stops,
+runs qtop exactly once for an anonymized sample (`qtop -L -A`), leaves the archive
+in `artifacts/soak/` and exits 1. Share that archive, not the log, which may show
+real names. Open it with `qtop --load-sample`:
+
+```sh
+make replay-soak REPLAY_SOAK_SECONDS=28800 REPLAY_SOAK_ARGS='--cycle 300 --backend slurm --live'
+```
+
 Repeat on PBS, SGE and OAR hosts and record scheduler version and cluster size
 alongside the report. Fixture and demo runs cannot certify live scheduler behavior.
 Capture archives are checked for integrity; portable capture/replay semantics

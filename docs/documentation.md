@@ -574,6 +574,10 @@ restarts that time, and these keys control the playback:
 The states hold usernames and job IDs unmasked unless ``-A`` was used; ``-R -A``
 masks them on screen. ``-R`` cannot be combined with ``-L``.
 
+From a source checkout, try it with ``make replay-demo`` (watch a simulated
+cluster until ``q``, then replay it) or ``make replay-last REPLAY_SECONDS=300``
+(your own last 5 minutes; ``make replay-masked`` hides names).
+
 States play in the order they were recorded. If several qtop instances
 recorded into the same savepath in that window, replay shows the one with
 the most states and says so in a warning.
