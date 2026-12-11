@@ -130,7 +130,7 @@ Notable changes by version, newest first. See the
 - Bugfix: the non-watch hint suggests qtop -s ... -w, not a qtop.py path that may not exist
 - CI: a state-compat job checks states load across releases; a skip note in the PR bypasses it
 - CI: make lint also runs ruff's preview B909: no loop mutates what it iterates (PySCG 0031)
-- Cleanup: registry.py's import of qtop_py/plugins modules says why it is no Codacy finding
+- Refactor: registry.py's import of qtop_py/plugins modules says why it is no Codacy finding
 - Docs: SUPPORT.md welcomes questions in friendlier words and names every backend
 - Docs: documentation.md says how -R treats several instances and why trace names keep %(pid)s
 - Docs: architecture.md lists the qtop.py bindings removed and where to import them from
@@ -174,7 +174,7 @@ Notable changes by version, newest first. See the
 - Bugfix: bad scheduler command entries name their key; backend bugs no longer pass as config errors
 - Bugfix: htcondor rejects CPU counts over 65536 instead of hanging; oar names a bad resource ID
 - Bugfix: node cores outside 0..np-1 are rejected as bad input, not a display crash (PBS fuzzing)
-- Cleanup: drop fileutils.safe_exit_with_file_close, which nothing called but its own test
+- Refactor: drop fileutils.safe_exit_with_file_close, which nothing called but its own test
 - Docs: documentation.md and qtop.1 cover Slurm 26.11 serializer/xjson and --strict for slurm_json
 - Feature: --strict replaces --demanding (kept as an alias) and also stops on non-strict Slurm JSON
 - Feature: backends raise SchedulerInputError; other ValueErrors are reported as possible qtop bugs
@@ -462,7 +462,7 @@ Notable changes by version, newest first. See the
 - Performance: Slurm expands each job node list once per frame; malformed lists log once.
 - Performance: matrix cores resolve their job once per frame, in one pass, not twice.
 - Bugfix: SGE node queue letters keep their XML order instead of varying per run.
-- Cleanup: drop WNOccupancy._valid_corejobs, unused since the single core pass.
+- Refactor: drop WNOccupancy._valid_corejobs, unused since the single core pass.
 - CI: Dependabot bumps checkout 7.0.1, setup-python 7.1.0, CodeQL 4.39.2 and 5 more actions (#590).
 - CI: build and the Python 3.6 install check no longer wait for the test jobs.
 - CI: coverage runs on sys.monitoring (COVERAGE_CORE=sysmon), about 30% faster.
@@ -500,7 +500,7 @@ Notable changes by version, newest first. See the
 - Bugfix: matrix columns follow node numbers, -m keeps early empty nodes as documented, and -T masks them too.
 - Bugfix: SGE Summary R and Q classify jobs by their state, as the accounts table does; held jobs count as Other.
 - Bugfix: the Summary no longer counts PBS W/H jobs twice (qstat -q queues them) and counts the job list when qstat -q is empty.
-- Cleanup: drop the unused navigate_viewport, yaml_parser.load_all and assign_color_to_each_qname.
+- Refactor: drop the unused navigate_viewport, yaml_parser.load_all and assign_color_to_each_qname.
 - Tools: make test-slurm-samples uses the sample gate, which also refuses unsafe artifact directories; validate_slurm_samples.py removed.
 - Tests: drop a duplicate import re in test_mvu.py (CodeQL).
 - Release: update version metadata to 0.9.20261111
@@ -643,12 +643,12 @@ Notable changes by version, newest first. See the
 - Bugfix: (oar) make StrictCheck count unique running jobs.
 - Bugfix: (slurm) flag incomplete snapshots; keep unknown GPU usage explicit.
 - Bugfix: (slurm) retain job states; add `--all` for hidden partitions.
-- Experimental: (slurm) show configured GPU pairs and job ownership.
+- Feature: (slurm) experimental: show configured GPU pairs and job ownership.
 
 ## 0.9.20261018
 
 - Bugfix: accept macOS system temporary-directory aliases safely.
-- Metadata: remove project-wide development-stage labels.
+- Tools: remove project-wide development-stage labels.
 - Bugfix: show Slurm node-state suffix flags and preserve raw states in snapshots.
 - Feature: track Slurm GPU device bindings and MIG profiles in JSON snapshots. Bingo.
 - Bugfix: retain Slurm jobs on shared CPUs; fill uneven node capacity.
@@ -663,7 +663,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261017
 
-- Cleanup: clarify typing placeholders and expected directory exceptions for CodeQL.
+- Refactor: clarify typing placeholders and expected directory exceptions for CodeQL.
 - CI: fix older nightly build backends; suspend failing PyPy lanes with FIXMEs.
 - CI: bump Python to 3.15.1 and modern pip to 26.2.2.
 - CI: Make Makefile Great Again (MMGA)
@@ -707,12 +707,12 @@ Notable changes by version, newest first. See the
 - Bugfix: reject mismatched job columns instead of silently dropping entries.
 - Bugfix: preserve sibling keys and nested containers when normalizing YAML.
 - Bugfix: fix queue anonymization for PBS JSON input.
-- QA: add typed core contracts and gradual mypy/Pyright checks alongside `ty`. Developer tools remain separate from the Python 3.6 runtime.
+- Tools: add typed core contracts and gradual mypy/Pyright checks alongside `ty`. Developer tools remain separate from the Python 3.6 runtime.
 - Tests: add bounded Hypothesis checks for state round trips, anonymization, host ranges, YAML normalization and viewport behavior.
 - Tests: expand scheduler, rendering, watch-control and archive-replay tests. Require at least 85% overall coverage in local and CI coverage targets.
 - Tests: rename the Slurm fixture `incomplete` to `partial_and_malformed`.
 - CI: replace four retired nightly lanes with Ubuntu 26.10 on both CI platforms. GitHub and GitLab now define the same 35 lanes.
-- Community: adopt the CNCF Code of Conduct and link it from contributor guidance.
+- Docs: adopt the CNCF Code of Conduct and link it from contributor guidance.
 
 ## 0.9.20261012
 
@@ -734,18 +734,18 @@ Notable changes by version, newest first. See the
 ## 0.9.20261010
 
 - Security: reject SGE XML DTDs before entity expansion, without new runtime dependencies; test UTF-8 and UTF-16 input.
-- Licensing: add SPDX notices and fixture/asset sidecars; package attribution and MIT license text; document attribution conventions.
+- Docs: add SPDX notices and fixture/asset sidecars; package attribution and MIT license text; document attribution conventions.
 - Docs: define verifiable 1.0 release gates, retain Python 3.6 compatibility and inventory CI/CD tooling.
 
 ## 0.9.20261007
 
-- Packaging: drop the redundant `setup.py`; `pyproject.toml` is now the sole package configuration.
+- Tools: drop the redundant `setup.py`; `pyproject.toml` is now the sole package configuration.
 - Security: remove persisted checkout credentials from all workflows and add standalone `make zizmor` audit/fix targets.
 - CI: update modern Python lanes to pytest 9.1.1 while retaining the Python 3.9 compatibility pin.
 - CI: add required CodeQL SAST and `ty` type-check jobs with concise diagnostics.
 - Security: add a reproducible parser stress harness and prepare tokenless PyPI Trusted Publishing.
 - Security: link private vulnerability reporting directly from the security policy.
-- Code quality: simplify accumulators, fix parser narrowing and counters, emit valid HTTP output and scope archive ownership.
+- Refactor: simplify accumulators, fix parser narrowing and counters, emit valid HTTP output and scope archive ownership.
 
 ## 0.9.20261005
 
@@ -766,9 +766,9 @@ Notable changes by version, newest first. See the
 - Docs: refresh README Python support and CI badge wording.
 - Docs: update the quickstart command examples to use the `qtop` wrapper.
 - Docs: clarify why qtop keeps runtime dependencies minimal on early or bare HPC clusters.
-- Build tooling: add Makefile aliases for lint and format fix workflows.
-- Code quality: address #549 and the remaining actionable CodeQL maintainability findings.
-- Code quality: address the actionable findings from the CodeQL scan in #549.
+- Tools: add Makefile aliases for lint and format fix workflows.
+- Refactor: address #549 and the remaining actionable CodeQL maintainability findings.
+- Refactor: address the actionable findings from the CodeQL scan in #549.
 - Security: document private vulnerability reporting contacts and guidance.
 
 ## 0.9.20260610
