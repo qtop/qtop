@@ -11,7 +11,6 @@ import shutil
 import signal as _signal
 import subprocess  # nosec B404 - stty size via shutil.which, argv list, never a shell
 import sys
-from signal import SIG_DFL, signal
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, Dict, Generator, Iterable, List, Optional, Sequence, Tuple, Union
 
@@ -27,25 +26,12 @@ if TYPE_CHECKING:  # typing.Final is Python 3.8+; the quoted annotations keep 3.
 
 logger = logging.getLogger(__name__)
 
-SIGPIPE: "Final" = getattr(_signal, "SIGPIPE", None)
 SIGWINCH: "Final" = getattr(_signal, "SIGWINCH", None)
 termios: Optional[ModuleType]
 try:
     import termios
 except ImportError:
     termios = None
-
-
-def reset_sigpipe() -> None:
-    """Restore the default SIGPIPE action, so piping into head exits quietly."""
-    if SIGPIPE is not None:
-        signal(SIGPIPE, SIG_DFL)
-
-
-def _set_terminal_attrs(attrs: Any) -> None:
-    """Apply terminal attributes when the platform exposes a real stdin TTY."""
-    if termios is not None and sys.__stdin__ is not None:
-        termios.tcsetattr(sys.__stdin__.fileno(), termios.TCSADRAIN, attrs)
 
 
 _quitting: List[BaseException] = []  # raised by _quit, and raised again before the next key if Python dropped it

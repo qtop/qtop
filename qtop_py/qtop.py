@@ -23,7 +23,7 @@ import sys
 import tarfile
 import time
 import traceback
-from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Mapping, Optional, Set, Tuple, Type
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Set, Tuple, Type
 
 from qtop_py import __version__, configuration, fileutils, utils
 from qtop_py import core_sample as sample
@@ -44,7 +44,6 @@ from qtop_py.core_errors import SchedulerNotSpecified as SchedulerNotSpecified
 from qtop_py.core_safety import visible_text
 from qtop_py.core_serialiser import GenericBatchSystem
 from qtop_py.mvu import (
-    MVU_colorize_nodestate,
     MVU_Model,
     MVU_update,
 )
@@ -67,19 +66,12 @@ from qtop_py.ui.viewport import Viewport
 from qtop_py.user_details import MVU_resolve_user_details as MVU_resolve_user_details
 from qtop_py.web import Web
 
-if TYPE_CHECKING:
-    from typing import Final
-
 logger = logging.getLogger(__name__)
-
-colorize_nodestate = MVU_colorize_nodestate
 
 queue_to_color = colormap_queue_to_color  # re-exported; tools/validate_trace_export.py reads qtop.queue_to_color
 
 
 # Explicit compatibility bindings preserve old imports after implementation moves.
-SIGPIPE: "Final" = terminal_io.SIGPIPE
-SIGWINCH: "Final" = terminal_io.SIGWINCH
 calculate_term_size = terminal_io.calculate_term_size
 raw_mode = terminal_io.raw_mode
 wait_for_keypress_or_autorefresh = terminal_io.wait_for_keypress_or_autorefresh
@@ -165,10 +157,6 @@ def report_operational_error(error: BaseException, debug: bool = False) -> None:
             handler.handle(record)
     if debug:
         traceback.print_exc(file=sys.stderr)
-
-
-collect_snapshot = MVU_collect_snapshot
-export_snapshot = MVU_export_snapshot
 
 
 def cli_main() -> int:

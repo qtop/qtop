@@ -9,7 +9,6 @@
 ##
 """SGE backend: parses qstat -xml output."""
 
-__author__ = "sfranky"
 import fnmatch
 import logging
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple, cast

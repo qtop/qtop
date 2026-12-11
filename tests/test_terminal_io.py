@@ -164,29 +164,6 @@ def test_terminal_resize_redraws_at_once_on_sigwinch(monkeypatch):
     assert viewport.get_term_size() == (50, 160) and signal.getsignal(signal.SIGWINCH) is previous
 
 
-def test_reset_sigpipe_is_noop_when_platform_has_no_sigpipe(monkeypatch):
-    calls = []
-
-    monkeypatch.setattr(terminal_io, "SIGPIPE", None)
-    monkeypatch.setattr(terminal_io, "signal", lambda *args: calls.append(args))
-
-    terminal_io.reset_sigpipe()
-
-    assert calls == []
-
-
-def test_reset_sigpipe_restores_default_when_available(monkeypatch):
-    calls = []
-
-    monkeypatch.setattr(terminal_io, "SIGPIPE", 13)
-    monkeypatch.setattr(terminal_io, "SIG_DFL", "default")
-    monkeypatch.setattr(terminal_io, "signal", lambda *args: calls.append(args))
-
-    terminal_io.reset_sigpipe()
-
-    assert calls == [(13, "default")]
-
-
 def test_raw_mode_is_noop_when_platform_has_no_termios(monkeypatch):
     monkeypatch.setattr(terminal_io, "termios", None)
 

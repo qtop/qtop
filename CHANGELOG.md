@@ -11,6 +11,7 @@ Notable changes by version, newest first. See the
 - Docs: the guide and man page say that h and l scroll half a screen, not one
 - Docs: CHANGELOG entries up to 0.9.20161130 follow the current style; later prefixes are unified
 - Refactor: bring 41 functions and three tests with a ruff complexity above 10 down to 10 or less
+- Refactor: drop unused helpers, constants and qtop.py's old aliases, such as collect_snapshot
 - Tools: ruff rejects functions with a complexity above 10, down from 15, even with noqa
 - Release: update version metadata to 0.9.20261205
 
@@ -361,7 +362,6 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261116
 
-
 - Bugfix: unify Slurm queued and Other counts across summary and accounts
 - Bugfix: match queue names to their matrix colors
 - Bugfix: paginate wrapped terminal rows without losing the top of the frame
@@ -385,8 +385,7 @@ Notable changes by version, newest first. See the
 - Feature: add reliable watch keys and vi navigation
 - Feature: render account totals as an independent fourth section
 - Feature: add Slurm summary collection on each display cycle
-- Feature: add Slurm JSON collection with independent refresh and
-  stale snapshots
+- Feature: add Slurm JSON collection with independent refresh and stale snapshots
 - Refactor: centralize the configurable scheduler timeout default
 - Release: update version metadata to 0.9.20261116
 

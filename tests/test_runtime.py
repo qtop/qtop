@@ -163,7 +163,7 @@ def test_replay_collection_uses_snapshot_without_constructing_a_scheduler(tmp_pa
 
     options = SimpleNamespace(load_sample="snapshot.tar", sample_snapshot={"state": state})
     config = {"savepath": str(tmp_path)}
-    snapshot, prepared = qtop.collect_snapshot(options, config, OfflineBackend, {}, None)
+    snapshot, prepared = qtop.MVU_collect_snapshot(options, config, OfflineBackend, {}, None)
     assert snapshot.to_cluster_state() == state
     assert prepared is config
 
@@ -179,7 +179,7 @@ def test_failed_export_removes_partial_file_and_does_not_notify_web(tmp_path):
 
     web = Mock()
     with pytest.raises(OSError, match="export failed"):
-        qtop.export_snapshot(FailedSnapshot(), SimpleNamespace(EXPORT=True, WEB=True), str(tmp_path), "test", web)
+        qtop.MVU_export_snapshot(FailedSnapshot(), SimpleNamespace(EXPORT=True, WEB=True), str(tmp_path), "test", web)
     assert not list(tmp_path.iterdir())
     web.set_filename.assert_not_called()
 
@@ -195,7 +195,7 @@ def test_interrupted_export_never_shows_a_partial_snapshot(tmp_path):
             raise KeyboardInterrupt
 
     with pytest.raises(KeyboardInterrupt):
-        qtop.export_snapshot(InterruptedSnapshot(), SimpleNamespace(EXPORT=True, WEB=False), str(tmp_path), "test", Mock())
+        qtop.MVU_export_snapshot(InterruptedSnapshot(), SimpleNamespace(EXPORT=True, WEB=False), str(tmp_path), "test", Mock())
     assert not list(tmp_path.iterdir())
 
 
@@ -206,7 +206,7 @@ def test_export_switches_write_valid_json_and_only_notify_requested_web(tmp_path
 
     state = {"jobs": [], "nodes": [], "queues": []}
     web = Mock()
-    qtop.export_snapshot(Snapshot.from_cluster_state(state), SimpleNamespace(EXPORT=export, WEB=serve), str(tmp_path), "test", web)
+    qtop.MVU_export_snapshot(Snapshot.from_cluster_state(state), SimpleNamespace(EXPORT=export, WEB=serve), str(tmp_path), "test", web)
     paths = list(tmp_path.glob("qtop_json_*.json"))
     assert len(paths) == int(export or serve)
     if paths:
