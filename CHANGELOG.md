@@ -689,42 +689,31 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261014
 
-- CI: restore initialized Python CodeQL analysis with security/quality queries;
-  document the required switch from Default to Advanced setup.
-- Security: create owner-verified private save directories; reject symlinks
-  and unsafe shared paths, including command-line overrides.
+- CI: restore initialized Python CodeQL analysis with security/quality queries; document the required switch from Default to Advanced setup.
+- Security: create owner-verified private save directories; reject symlinks and unsafe shared paths, including command-line overrides.
 - Security: isolate source-launcher imports while retaining Python 3.6 support.
 - Bugfix: replace runtime asserts with explicit checks that survive `python -O`.
 - Bugfix: validate required SGE XML text before use; retain optional defaults.
 - Bugfix: restore configuration and interactive help in installed wheels.
-- CI: refresh pinned build, coverage, lint, type and property-test tools;
-  retain compatible versions for Python 3.9.
-- CI: update legacy pytest to 8.4.2 and use patched pytest on Python 3.10+;
-  pin Pygments for both modern and legacy test environments.
+- CI: refresh pinned build, coverage, lint, type and property-test tools; retain compatible versions for Python 3.9.
+- CI: update legacy pytest to 8.4.2 and use patched pytest on Python 3.10+; pin Pygments for both modern and legacy test environments.
 
 ## 0.9.20261013
 
-- Bugfix: reject malformed snapshot records, metadata and display options on
-  import.
+- Bugfix: reject malformed snapshot records, metadata and display options on import.
 - Bugfix: reject mismatched job columns instead of silently dropping entries.
 - Bugfix: preserve sibling keys and nested containers when normalizing YAML.
 - Bugfix: fix queue anonymization for PBS JSON input.
-- QA: add typed core contracts and gradual mypy/Pyright checks alongside `ty`.
-  Developer tools remain separate from the Python 3.6 runtime.
-- Tests: add bounded Hypothesis checks for state round trips, anonymization,
-  host ranges, YAML normalization and viewport behavior.
-- Tests: expand scheduler, rendering, watch-control and archive-replay tests.
-  Require at least 85% overall coverage in local and CI coverage targets.
+- QA: add typed core contracts and gradual mypy/Pyright checks alongside `ty`. Developer tools remain separate from the Python 3.6 runtime.
+- Tests: add bounded Hypothesis checks for state round trips, anonymization, host ranges, YAML normalization and viewport behavior.
+- Tests: expand scheduler, rendering, watch-control and archive-replay tests. Require at least 85% overall coverage in local and CI coverage targets.
 - Tests: rename the Slurm fixture `incomplete` to `partial_and_malformed`.
-- CI: replace four retired nightly lanes with Ubuntu 26.10 on both CI platforms.
-  GitHub and GitLab now define the same 35 lanes.
-- Community: adopt the CNCF Code of Conduct and link it from contributor
-  guidance.
+- CI: replace four retired nightly lanes with Ubuntu 26.10 on both CI platforms. GitHub and GitLab now define the same 35 lanes.
+- Community: adopt the CNCF Code of Conduct and link it from contributor guidance.
 
 ## 0.9.20261012
 
 - Tests: cover direct scheduler runtimes, rendering, watch controls and archive replay; enforce at least 85% TOTAL coverage in local and CI coverage targets.
-
 - Docs: align CLI, keys, configuration and scheduler examples with code; document exports, support archives and anonymization.
 - Docs: add an editable architecture diagram and source map based on the GitDiagram proposal in #571; link it from the README and guide.
 - Bugfix: sort section 3 by the configured user ID alphabet, including first-letter IDs, with overflow users last.
