@@ -462,33 +462,29 @@ def normalize_config(raw_config: Dict[str, Any]) -> Dict[str, Any]:
     return config
 
 
-# Keys -o may set besides those already in the configuration: read with config.get(), absent from qtopconf.yaml
-OPTIONAL_KEYS: "Final" = frozenset(
-    (
-        "accelerator_map",
-        "accounts_states",
-        "experimental_gpu_pairs",
-        "experimental_hardware_map",
-        "experimental_nvlink_blocks",
-        "experimental_queue_nodes",
-        "kubernetes_cpu_accounting",
-        "kubernetes_ignore_pods",
-        "matrix_accelerators",
-        "nodestate_backgrounds",
-        "oar_node_state_mappings",
-        "palettes",
-        "sge_whole_queues",
-        "summary_colours",
-        "summary_states",
-        "term_size",
-    )
+# Keys qtop reads, for -o. Not taken from the loaded configuration alone: a replayed snapshot may predate some.
+OPTION_KEYS: "Final" = frozenset(
+    """
+    accelerator_map accounts_states auto_delete_old_output_files_after core_coloring detection_order
+    exotic_starting_wn_nr experimental_gpu_pairs experimental_hardware_map
+    experimental_nvlink_blocks experimental_queue_nodes experimental_web_host experimental_web_port
+    extract_info fill_with_user_firstletter filtering highlight horizontal_separator
+    kubernetes_cpu_accounting kubernetes_ignore_pods matrix_accelerators nodestate_backgrounds
+    nodestate_color_mappings non_existent_node_symbol oar_node_state_mappings occupancy_column_order
+    overwrite_sample_file palettes percentage poll_min_interval poll_min_interval_enforced
+    possible_ids queue_color_mappings rem_empty_corelines remapping replay_last savepath scheduler
+    scheduler_command_timeout schedulers sge_whole_queues signature_commands sorting
+    stack_jobs_per_node state_abbreviations summary_colours summary_states term_size
+    transpose_wn_matrices user_accounts_header user_color_mappings user_display_parts
+    user_id_ranking vertical_separator vertical_separator_every_X_columns workernodes_matrix
+    """.split()
 )
 DERIVED_KEYS: "Final" = frozenset(("ALT_LABEL_COLORS", "SEPARATOR", "USER_CUT_MATRIX_WIDTH"))  # computed by normalize_config
 
 
 def check_option_key(key: str, config: Mapping[str, Any]) -> None:
     """Raise OperationalError for a -o key qtop does not read, suggesting the closest known key."""
-    known = (set(config) - DERIVED_KEYS) | OPTIONAL_KEYS
+    known = (set(config) - DERIVED_KEYS) | OPTION_KEYS
     if key not in known:
         close = difflib.get_close_matches(key, sorted(known), n=1)
         raise OperationalError("Unknown -o key %r%s." % (key, "; did you mean %r?" % close[0] if close else ""))

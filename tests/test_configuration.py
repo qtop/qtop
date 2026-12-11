@@ -189,7 +189,7 @@ def test_settings_that_take_yaml_words_still_do(config, key, value, expected):
     assert list(configuration.normalize_config(config)[key]) == list(expected)
 
 
-def test_every_key_qtop_reads_may_be_set_with_o(config):
+def test_every_key_qtop_reads_may_be_set_with_o():
     package = Path(__file__).resolve().parents[1] / "qtop_py"
     pattern = re.compile(r'\bconfig(?:\.get\(|\[)"([a-z_][A-Za-z_]*)"')
     loop = re.compile(r'for (\w+) in \(("[^()]*)\):(.{,400})', re.DOTALL)  # for key in ("a", "b"): ... config.get(key)
@@ -200,9 +200,8 @@ def test_every_key_qtop_reads_may_be_set_with_o(config):
             if re.search(r"\bconfig(?:\.get\(|\[)%s\b" % name, body):
                 read.update(re.findall(r'"(\w+)"', keys))
     assert "summary_states" in read  # reached only through a loop
-    normalized = configuration.normalize_config(config)
-    for key in sorted(read):  # a key added to the code but not to qtopconf.yaml goes in OPTIONAL_KEYS
-        configuration.check_option_key(key, normalized)
+    for key in sorted(read):  # a key added to the code goes in OPTION_KEYS: a replayed snapshot may predate it
+        configuration.check_option_key(key, {})
 
 
 def test_cli_validation_precedes_output_directory_creation(config, monkeypatch):
