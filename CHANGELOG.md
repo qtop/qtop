@@ -725,8 +725,8 @@ Notable changes by version, newest first. See the
 
 - Tests: cover direct scheduler runtimes, rendering, watch controls and archive replay; enforce at least 85% TOTAL coverage in local and CI coverage targets.
 
-- Documentation: align CLI, keys, configuration and scheduler examples with code; document exports, support archives and anonymization.
-- Documentation: add an editable architecture diagram and source map based on the GitDiagram proposal in #571; link it from the README and guide.
+- Docs: align CLI, keys, configuration and scheduler examples with code; document exports, support archives and anonymization.
+- Docs: add an editable architecture diagram and source map based on the GitDiagram proposal in #571; link it from the README and guide.
 - Bugfix: sort section 3 by the configured user ID alphabet, including first-letter IDs, with overflow users last.
 - Bugfix: order users sharing an ID by username ascending, preserving the previous color mapping for shared first-letter IDs.
 - Bugfix: include nested Python package sources in `-LL` archives from checkouts and installed layouts.
@@ -743,7 +743,7 @@ Notable changes by version, newest first. See the
 
 - Security: reject SGE XML DTDs before entity expansion, without new runtime dependencies; test UTF-8 and UTF-16 input.
 - Licensing: add SPDX notices and fixture/asset sidecars; package attribution and MIT license text; document attribution conventions.
-- Documentation: define verifiable 1.0 release gates, retain Python 3.6 compatibility and inventory CI/CD tooling.
+- Docs: define verifiable 1.0 release gates, retain Python 3.6 compatibility and inventory CI/CD tooling.
 
 ## 0.9.20261007
 
@@ -769,11 +769,11 @@ Notable changes by version, newest first. See the
 - Bugfix: fix account coloring when the UID is numeric.
 - Bugfix: prioritize Slurm during automatic scheduler detection, fixing #552.
 - Feature: require `-e`/`--experimental` when enabling the web interface with `-B`/`--web`, fixing #550.
-- Documentation: modernize the README, interactive help and changelog formatting.
-- Documentation: convert the roadmap and changelog to Markdown.
-- Documentation: refresh README Python support and CI badge wording.
-- Documentation: update the quickstart command examples to use the `qtop` wrapper.
-- Documentation: clarify why qtop keeps runtime dependencies minimal on early or bare HPC clusters.
+- Docs: modernize the README, interactive help and changelog formatting.
+- Docs: convert the roadmap and changelog to Markdown.
+- Docs: refresh README Python support and CI badge wording.
+- Docs: update the quickstart command examples to use the `qtop` wrapper.
+- Docs: clarify why qtop keeps runtime dependencies minimal on early or bare HPC clusters.
 - Build tooling: add Makefile aliases for lint and format fix workflows.
 - Code quality: address #549 and the remaining actionable CodeQL maintainability findings.
 - Code quality: address the actionable findings from the CodeQL scan in #549.
@@ -787,7 +787,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20260515
 
-- Documentation: update CONTRIBUTING.md for AI-assisted PRs
+- Docs: update CONTRIBUTING.md for AI-assisted PRs
 - Bugfix: typecasting in qtop_py/plugins/pbs.py
 - Bugfix: several bugs in relation to historic PBS samples input processing
 - Feature: introduce logic for regression & golden output PBS tests
@@ -798,7 +798,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20241013
 
-- Documentation: get paraphernalia files in shape for release
+- Docs: get paraphernalia files in shape for release
 
 ## 0.9.20240422
 
@@ -846,10 +846,10 @@ Notable changes by version, newest first. See the
 - Feature: online help available with `?` ; #257
 - Feature: unhardwire `__version__`, make it visible across code; #259
 - Feature: Remove `WORKDIR` from banner, it was no longer serving a purpose; #243
-- Bugfix around missing `core_job_map`, when not remapping; #253
-- Bugfix unhardwire `/tmp`, make the choice of intermediate directory liberal; #254, #255
-- Bugfix under linux watch mode, fix watch issues of various types; #206, #248, #256
-- Bugfix around jobid consistency of input files in OAR - handle gracefully and report in debug log; #258
+- Bugfix: missing `core_job_map`, when not remapping; #253
+- Bugfix: unhardwire `/tmp`, make the choice of intermediate directory liberal; #254, #255
+- Bugfix: under linux watch mode, fix watch issues of various types; #206, #248, #256
+- Bugfix: jobid consistency of input files in OAR - handle gracefully and report in debug log; #258
 
 ## 0.9.20161130
 
