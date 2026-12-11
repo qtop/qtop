@@ -12,6 +12,7 @@
 import os
 import re
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -90,6 +91,28 @@ def test_raw_mode_restores_the_terminal_on_sigterm_and_reapplies_cbreak_on_sigco
     assert exited.value.code == 128 + signal.SIGTERM
     assert fake.calls == [(fake.TCSADRAIN, 1), (fake.TCSADRAIN, 1), (fake.TCSAFLUSH, 11)]
     assert signal.getsignal(signal.SIGTERM) is previous
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning")
+@pytest.mark.parametrize(("name", "expected"), (("SIGINT", KeyboardInterrupt), ("SIGTERM", SystemExit)))
+def test_a_signal_python_drops_in_a_finalizer_still_leaves_watch_mode(monkeypatch, name, expected):
+    import signal
+
+    class Finalized:
+        def __del__(self):
+            os.kill(os.getpid(), getattr(signal, name))
+            time.sleep(0.01)  # the handler runs here, where Python ignores what it raises
+
+    monkeypatch.setattr(terminal_io, "termios", FakeTermios())
+    previous, dropped = signal.getsignal(signal.SIGINT), False
+    with pytest.raises(expected):
+        with terminal_io.raw_mode(TerminalFile(), WATCH_ARGS):
+            Finalized()
+            dropped = True
+            terminal_io.wait_for_keypress_or_autorefresh(qtop_module.Viewport(), {}, (40, 120), 0)
+    assert dropped and signal.getsignal(signal.SIGINT) is previous
+    with terminal_io.raw_mode(TerminalFile(), WATCH_ARGS):
+        assert not terminal_io._quitting  # a later watch starts afresh
 
 
 def test_raw_mode_degrades_when_the_terminal_refuses_new_attrs(monkeypatch):

@@ -13,7 +13,7 @@ import subprocess  # nosec B404 - stty size via shutil.which, argv list, never a
 import sys
 from signal import SIG_DFL, signal
 from types import ModuleType
-from typing import TYPE_CHECKING, Any, Dict, Generator, Iterable, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, Generator, Iterable, List, Optional, Sequence, Tuple, Union
 
 from qtop_py.constants import QTOPCONF_YAML
 from qtop_py.core_errors import OperationalError
@@ -48,6 +48,19 @@ def _set_terminal_attrs(attrs: Any) -> None:
         termios.tcsetattr(sys.__stdin__.fileno(), termios.TCSADRAIN, attrs)
 
 
+_quitting: List[BaseException] = []  # raised by _quit, and raised again before the next key if Python dropped it
+
+
+def _quit(signum: int, _frame: Any) -> None:
+    """Leave watch mode on a signal.
+
+    Python drops an exception raised while it finalizes an object, such as the Popen of a finished command,
+    so the exception is kept too: otherwise a Ctrl-C at that moment is lost.
+    """
+    _quitting.append(KeyboardInterrupt() if signum == _signal.SIGINT else SystemExit(128 + signum))
+    raise _quitting[-1]
+
+
 @contextlib.contextmanager
 def raw_mode(file: Any, args: Any) -> Generator[Tuple[Any, Any], None, None]:
     """Put a watch-mode terminal in cbreak mode (no echo or line buffering; Ctrl-C still works); yield (old, new) attrs.
@@ -71,13 +84,14 @@ def raw_mode(file: Any, args: Any) -> Generator[Tuple[Any, Any], None, None]:
         return
     tty = termios
 
-    def leave(signum: int, _frame: Any) -> None:
-        raise SystemExit(128 + signum)
-
     def resume(_signum: int, _frame: Any) -> None:
         tty.tcsetattr(file.fileno(), tty.TCSADRAIN, new_attrs)
 
-    handlers = [(sig, _signal.signal(sig, handler)) for sig, handler in ((_signal.SIGTERM, leave), (_signal.SIGHUP, leave), (_signal.SIGCONT, resume))]
+    del _quitting[:]
+    wanted = [(_signal.SIGTERM, _quit), (_signal.SIGHUP, _quit), (_signal.SIGCONT, resume)]
+    if _signal.getsignal(_signal.SIGINT) is _signal.default_int_handler:  # not where the caller ignores Ctrl-C
+        wanted.append((_signal.SIGINT, _quit))
+    handlers = [(sig, _signal.signal(sig, handler)) for sig, handler in wanted]
     try:
         yield old_attrs, new_attrs
     finally:
@@ -150,6 +164,8 @@ def wait_for_keypress_or_autorefresh(
     viewport: Viewport, config: Dict[str, Any], FALLBACK_TERMSIZE: Sequence[int], KEYPRESS_TIMEOUT: float = 1, keyboard: Optional[KeyboardInput] = None
 ) -> str:
     """Return the key pressed within the refresh interval, or a newline to redraw: at its end, or at once on a resize (SIGWINCH)."""
+    if _quitting:
+        raise _quitting[-1]
     previous = _signal.signal(SIGWINCH, _raise_resized) if SIGWINCH is not None else None  # only while waiting, never mid-frame
     try:
         reader = keyboard or KeyboardInput(sys.stdin)
