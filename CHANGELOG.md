@@ -5,7 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261204
 
-- Bugfix: true or false in a config file or -o stops qtop; they were the strings, both counted true
+- Bugfix: -T no longer hides a bad -o transpose_wn_matrices, such as false or no, which counted true
 - Docs: AGENTS.md notes YAML booleans and zsh; tests/AGENTS.md keeps helpers from starting with test
 - Docs: older CHANGELOG items named Feature enhancement are now named Feature
 - Feature: -o rejects keys qtop does not read and suggests the closest one

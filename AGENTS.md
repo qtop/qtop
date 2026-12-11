@@ -67,7 +67,7 @@ These rules fail a check rather than a review; the check names the rule and what
 | Python 3.6 syntax and standard library (1.2) | `make compat-py36`, CI rhel8 lane | the constructs 1.2 allows |
 | The core neither prints, exits, reads the environment or home, logs through the root logger, nor imports the application (1.1) | `tests/test_core_boundary.py` | arguments, callbacks (`PollGate(notify=...)`), `logging.getLogger(__name__)` |
 | Commit subjects and CHANGELOG items use the closed prefix list, items at most 100 characters, sorted | `make fortifications`, `tests/test_prepare_release.py` | `docs/changelog-style.md` |
-| Booleans in qtop YAML files and `-o` values are Python literals | config validation rejects `true` and `false` | `True`, `False`, `0` or `1` |
+| Booleans in qtop YAML files and `-o` values are Python literals | `_flag()` in `configuration.py` | `True`, `False`, `0` or `1`; a new flag needs a `_flag()` call, as the text `false` counts as true |
 | `-o` sets only keys qtop reads | `tests/test_configuration.py` | add a key read with `config.get()` and absent from `qtopconf.yaml` to `OPTIONAL_KEYS` |
 | No `eval`, `exec` or `shell=True` (3.2) | `make ruff-check` | `ast.literal_eval`, argument lists |
 | Typed core contracts hold | `make type-contracts` (mypy, Pyright) | annotations that Python 3.6 can read (2.1) |

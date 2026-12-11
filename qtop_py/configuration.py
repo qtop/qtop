@@ -115,7 +115,6 @@ def validate_config(config: Any) -> None:
     """Check merged defaults/overrides; retain extensible backend-specific keys."""
     # `config: Any` in the validators: the input is untrusted and these checks establish its shape.
     _mapping(config, "configuration")
-    _validate_booleans(config)
     _validate_scalars(config)
     _validate_runtime(config)
     _validate_colors(config)
@@ -128,17 +127,10 @@ def validate_config(config: Any) -> None:
     _validate_commands(config)
 
 
-YES_NO_KEYS: "Final" = ("experimental_nvlink_blocks",)  # read with switch(), which takes YAML true/false too
-
-
-def _validate_booleans(config: Any, path: str = "") -> None:
-    """Reject YAML-style true/false: literal() keeps them as strings, and the string 'false' is true."""
-    for key, value in config.items():
-        name = path + str(key)
-        if isinstance(value, dict):
-            _validate_booleans(value, name + ".")
-        elif isinstance(value, str) and value.strip().lower() in ("true", "false") and value.strip() not in ("True", "False"):
-            _require(name in YES_NO_KEYS, name, "True or False, not %r" % value)
+def _flag(value: Any, path: str) -> None:
+    """Require a Python boolean: literal() keeps false, no and off as text, and nonempty text is true."""
+    value = literal(value)
+    _require(type(value) in (bool, int) and value in (False, True), path, "True, False, 0 or 1, not %r" % (value,))
 
 
 def _validate_scalars(config: Any) -> None:
@@ -146,8 +138,7 @@ def _validate_scalars(config: Any) -> None:
     for key in ("scheduler", "savepath", "vertical_separator", "non_existent_node_symbol"):
         _text(config.get(key), key)
     for key in ("transpose_wn_matrices", "fill_with_user_firstletter", "overwrite_sample_file", "stack_jobs_per_node"):
-        value = literal(config.get(key, False) if key == "stack_jobs_per_node" else config.get(key))
-        _require(type(value) in (bool, int) and value in (False, True), key, "True, False, 0 or 1")
+        _flag(config.get(key, False) if key == "stack_jobs_per_node" else config.get(key), key)
     for key in ("vertical_separator_every_X_columns", "rem_empty_corelines", "exotic_starting_wn_nr"):
         _integer(config.get(key, 0), key)
 
@@ -156,8 +147,7 @@ def _validate_runtime(config: Any) -> None:
     """Command timeout, polling policy, experimental web endpoint, node id symbols and sorting."""
     collection_settings(config)
     _seconds(config.get("poll_min_interval", 0), "poll_min_interval")
-    enforced = literal(config.get("poll_min_interval_enforced", False))
-    _require(type(enforced) in (bool, int) and enforced in (False, True), "poll_min_interval_enforced", "True, False, 0 or 1")
+    _flag(config.get("poll_min_interval_enforced", False), "poll_min_interval_enforced")
     host = config.get("experimental_web_host", "127.0.0.1")
     _require(
         isinstance(host, str) and bool(host) and ":" not in host and not any(char.isspace() or ord(char) < 32 for char in host),
@@ -170,8 +160,7 @@ def _validate_runtime(config: Any) -> None:
     _require(isinstance(ids, (str, list, tuple)) and bool(ids), "possible_ids", "a nonempty sequence of single characters")
     _require(all(isinstance(symbol, str) and len(symbol) == 1 for symbol in ids), "possible_ids", "single characters")
     sorting = _mapping(config.get("sorting"), "sorting")
-    reverse = literal(sorting.get("reverse", False))
-    _require(type(reverse) in (bool, int) and reverse in (False, True), "sorting.reverse", "True, False, 0 or 1")
+    _flag(sorting.get("reverse", False), "sorting.reverse")
     order = sorting.get("user_sort")
     _require(order is None or isinstance(order, list) and all(isinstance(item, str) for item in order), "sorting.user_sort", "a list of sort names or null")
 
@@ -490,6 +479,7 @@ OPTIONAL_KEYS: "Final" = frozenset(
         "palettes",
         "sge_whole_queues",
         "summary_colours",
+        "summary_states",
         "term_size",
     )
 )
@@ -523,6 +513,7 @@ def update_config_with_cmdline_vars(args: Any, config: Dict[str, Any]) -> Dict[s
         config["accelerator_map"] = accelerator_map_placement(config.get("accelerator_map", "off"))
         config["experimental_nvlink_blocks"] = switch(config.get("experimental_nvlink_blocks", False), "experimental_nvlink_blocks")
         config["matrix_accelerators"] = matrix_accelerators(config.get("matrix_accelerators", "all"))
+        _flag(config.get("transpose_wn_matrices", False), "transpose_wn_matrices")  # before -T negates it: not "false" is False
     except ValueError as error:
         raise OperationalError("Invalid -o option: %s" % error) from error
     if config.get("experimental_hardware_map"):  # from qtopconf.yaml or -o: check it once, before the first frame

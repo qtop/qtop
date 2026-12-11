@@ -108,7 +108,7 @@ OPERATIONAL_FAILURES = {
     "invalid-config": (lambda tmp: ["-b", "slurm", "-f", write(tmp / "custom.yaml", "sorting: wrong-type\n")], ["Invalid configuration", "custom.yaml"]),
     "replay-config": (lambda tmp: ["-R", "0000", "-f", write(tmp / "invalid.yaml", "sorting: wrong-type\n")], ["Invalid configuration", "invalid.yaml"]),
     "option": (lambda tmp: ["-b", "slurm", "-o", "missing-equals"], ["expected KEY=VALUE"]),
-    "option-bool": (lambda tmp: ["-b", "slurm", "-o", "transpose_wn_matrices=false"], ["transpose_wn_matrices: expected True or False, not 'false'"]),
+    "option-bool": (lambda tmp: ["-b", "slurm", "-T", "-o", "transpose_wn_matrices=no"], ["transpose_wn_matrices: expected True, False, 0 or 1, not 'no'"]),
     "option-key": (lambda tmp: ["-b", "slurm", "-o", "savepth=/tmp"], ["Unknown -o key 'savepth'; did you mean 'savepath'?"]),
     "term-size": (lambda tmp: ["-b", "slurm", "-o", "term_size=[0,80]"], ["two positive integers"]),
     "missing-command": (
