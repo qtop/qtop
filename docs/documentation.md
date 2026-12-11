@@ -451,13 +451,13 @@ Watch mode supports:
 | --- | --- |
 | j / Space | scroll down one screen |
 | k / Backspace | scroll up one screen |
-| h / l | scroll left / right one screen |
+| h / l | scroll left / right half a screen |
 | g / K / Home | scroll to the first displayed line |
 | G / J / End | scroll to the last page |
 | 0 / $ | scroll to the left / right edge |
 | R | reset the viewport |
 | Up / Down arrows | scroll one displayed row |
-| Left / Right arrows | scroll horizontally |
+| Left / Right arrows | scroll left / right half a screen |
 | PageUp / PageDown | scroll one page |
 | /text, Enter | search forward for literal text; wrap at the end |
 | n / N | next / previous search match |

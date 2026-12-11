@@ -7,6 +7,8 @@ Notable changes by version, newest first. See the
 
 - Bugfix: --masked-traces masks all unrecognized text in LSF and OAR traces; names were left in
 - Bugfix: watch-mode notices of h, l, 0, $, g, G and similar keys say Scrolling, not Going
+- Docs: the guide and man page say that h and l scroll half a screen, not one
+- Docs: CHANGELOG entries up to 0.9.20161130 follow the current style; later prefixes are unified
 - Refactor: bring 41 functions and three tests with a ruff complexity above 10 down to 10 or less
 - Tools: ruff rejects functions with a complexity above 10, down from 15, even with noqa
 - Release: update version metadata to 0.9.20261205
