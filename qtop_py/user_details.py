@@ -7,7 +7,7 @@ import os
 import shlex
 import subprocess  # nosec B404 - only for TimeoutExpired; core_process starts the command
 from functools import lru_cache
-from typing import Any, Dict, Sequence
+from typing import Any, Dict, Optional, Sequence
 
 from qtop_py.constants import QTOPCONF_YAML
 from qtop_py.core_errors import OperationalError
@@ -58,6 +58,29 @@ def _cache_available(command: Any) -> bool:
     return True
 
 
+def _command_output(command_key: str, command: str, pending: Optional[Sequence[str]], config: Dict[str, Any]) -> Optional[str]:
+    """Run a user details command, for the pending users if it is the realtime one; return its output, or None if it failed."""
+    try:
+        if pending is not None:  # realtime
+            command = command % " ".join(shlex.quote(user) for user in pending)
+        user_details_command = shlex.split(command)
+        if pending is None:
+            user_details_command[-1] = os.path.expandvars(user_details_command[-1])
+        timeout = positive_timeout(config.get("scheduler_command_timeout", DEFAULT_SCHEDULER_COMMAND_TIMEOUT))
+        p = start_command(user_details_command, os.environ)
+        raw_output, raw_err = communicate_with_timeout(p, timeout)
+        output, err = (raw_output or b"").decode("utf-8", errors="replace"), raw_err.decode("utf-8", errors="replace")
+    except (OperationalError, OSError, ValueError, TypeError, IndexError, OverflowError, subprocess.TimeoutExpired) as error:
+        logger.warning("Cannot collect %s command %r: %s; skipping user details.", command_key, command, error)
+        return None
+    if p.returncode and not (pending is not None and p.returncode == 2):  # getent exits 2 when some users are unknown
+        logger.warning("%s failed (exit %s): %s; skipping user details.", command_key, p.returncode, err.strip()[:300])
+        return None
+    if err:
+        logger.warning("%s: %s", command_key, err.strip()[:300])
+    return output
+
+
 def get_detail_of_name(account_jobs_table: Sequence[Sequence[Any]], config: Dict[str, Any], args: Any) -> Dict[str, str]:
     """Return each user's full name, only when asked with -G: account data is never read unrequested.
 
@@ -69,7 +92,6 @@ def get_detail_of_name(account_jobs_table: Sequence[Sequence[Any]], config: Dict
     if not extract_info or not user_detail_option(args, "GET_GECOS"):
         return dict()
 
-    sep = ":"
     field_idx = int(extract_info.get("field_to_use", 5))
     regex = extract_info.get("regex", None)
 
@@ -84,38 +106,21 @@ def get_detail_of_name(account_jobs_table: Sequence[Sequence[Any]], config: Dict
     if realtime and not pending:
         return {user: _REALTIME_DETAILS[user] for user in users if _REALTIME_DETAILS[user]}
 
-    try:
-        if realtime:
-            command = command % " ".join(shlex.quote(user) for user in pending)
-        user_details_command = shlex.split(command)
-        if not realtime:
-            user_details_command[-1] = os.path.expandvars(user_details_command[-1])
-        timeout = positive_timeout(config.get("scheduler_command_timeout", DEFAULT_SCHEDULER_COMMAND_TIMEOUT))
-        p = start_command(user_details_command, os.environ)
-        raw_output, raw_err = communicate_with_timeout(p, timeout)
-        output, err = (raw_output or b"").decode("utf-8", errors="replace"), raw_err.decode("utf-8", errors="replace")
-    except (OperationalError, OSError, ValueError, TypeError, IndexError, OverflowError, subprocess.TimeoutExpired) as error:
-        logger.warning("Cannot collect %s command %r: %s; skipping user details.", command_key, command, error)
+    output = _command_output(command_key, command, pending if realtime else None, config)
+    if output is None:
         return {}
-    if p.returncode and not (realtime and p.returncode == 2):  # getent exits 2 when some users are unknown
-        logger.warning("%s failed (exit %s): %s; skipping user details.", command_key, p.returncode, err.strip()[:300])
-        return {}
-    if err:
-        logger.warning("%s: %s", command_key, err.strip()[:300])
 
     detail_of_name = dict()
     for line in output.split("\n"):
         try:
-            user, field = line.strip().split(sep)[0 : field_idx : field_idx - 1]
+            user, field = line.strip().split(":")[0 : field_idx : field_idx - 1]
         except ValueError:
             continue
-        else:
-            try:
-                detail = extract_regex_detail(regex, field)
-            except (AttributeError, TypeError, ValueError):
-                detail = field.strip()
-            finally:
-                detail_of_name[user] = visible_text(detail)
+        try:
+            detail = extract_regex_detail(regex, field)
+        except (AttributeError, TypeError, ValueError):
+            detail = field.strip()
+        detail_of_name[user] = visible_text(detail)
     if realtime:
         _REALTIME_DETAILS.update((user, detail_of_name.get(user, "")) for user in pending)
         return {user: _REALTIME_DETAILS[user] for user in users if _REALTIME_DETAILS[user]}

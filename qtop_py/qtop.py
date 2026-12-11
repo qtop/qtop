@@ -23,7 +23,7 @@ import sys
 import tarfile
 import time
 import traceback
-from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Mapping, Optional, Set, Tuple, Type
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Set, Tuple, Type
 
 from qtop_py import __version__, configuration, fileutils, utils
 from qtop_py import core_sample as sample
@@ -44,7 +44,6 @@ from qtop_py.core_errors import SchedulerNotSpecified as SchedulerNotSpecified
 from qtop_py.core_safety import visible_text
 from qtop_py.core_serialiser import GenericBatchSystem
 from qtop_py.mvu import (
-    MVU_colorize_nodestate,
     MVU_Model,
     MVU_update,
 )
@@ -67,19 +66,12 @@ from qtop_py.ui.viewport import Viewport
 from qtop_py.user_details import MVU_resolve_user_details as MVU_resolve_user_details
 from qtop_py.web import Web
 
-if TYPE_CHECKING:
-    from typing import Final
-
 logger = logging.getLogger(__name__)
-
-colorize_nodestate = MVU_colorize_nodestate
 
 queue_to_color = colormap_queue_to_color  # re-exported; tools/validate_trace_export.py reads qtop.queue_to_color
 
 
 # Explicit compatibility bindings preserve old imports after implementation moves.
-SIGPIPE: "Final" = terminal_io.SIGPIPE
-SIGWINCH: "Final" = terminal_io.SIGWINCH
 calculate_term_size = terminal_io.calculate_term_size
 raw_mode = terminal_io.raw_mode
 wait_for_keypress_or_autorefresh = terminal_io.wait_for_keypress_or_autorefresh
@@ -167,10 +159,6 @@ def report_operational_error(error: BaseException, debug: bool = False) -> None:
         traceback.print_exc(file=sys.stderr)
 
 
-collect_snapshot = MVU_collect_snapshot
-export_snapshot = MVU_export_snapshot
-
-
 def cli_main() -> int:
     """Run qtop and return its exit status."""
     resources = None
@@ -211,6 +199,30 @@ def _start_view_from_flags(args: Any, dynamic_config: Dict[str, Any]) -> None:
             dynamic_config["sort_reverse"] = True
 
 
+def _load_sample(args: Any) -> Tuple[Any, Any]:
+    """Apply a --load-sample snapshot and its display options; return what process_args makes of them."""
+    if args.BATCH_SYSTEM or args.SOURCEDIR or args.CONFFILE or args.SAMPLE or args.WATCH or args.REPLAY or args.ANONYMIZE:
+        raise OperationalError("--load-sample cannot be combined with -b, -s, -f, -L, -w, -R or -A")
+    dropped: List[str] = []
+    try:
+        args.sample_snapshot = sample.load_snapshot(args.load_sample, best_effort=args.BEST_EFFORT, dropped=dropped)
+        if args.sample_snapshot["scheduler"] not in discover_qtop_batch_systems():
+            raise ValueError("unsupported snapshot scheduler")
+        for key in set(sample.DISPLAY_OPTIONS).intersection(args.sample_snapshot["options"]):
+            setattr(args, key, args.sample_snapshot["options"][key])
+        args, force_names = process_args(args)
+    except (OSError, tarfile.TarError, ValueError, TypeError, KeyError) as error:
+        hint = "" if args.BEST_EFFORT or not isinstance(error, (ValueError, TypeError, KeyError)) else "; --best-effort shows what can still be read"
+        raise OperationalError("Cannot load support snapshot: %s%s" % (error, hint)) from error
+    if dropped:
+        logger.warning("Best-effort read of %s dropped: %s", args.load_sample, "; ".join(dropped))
+        sys.stderr.write(
+            "qtop: warning: best effort: %d unreadable parts of the snapshot dropped (%s%s)\n"
+            % (len(dropped), visible_text("; ".join(dropped[:3])), "; ..." if len(dropped) > 3 else "")
+        )
+    return args, force_names
+
+
 def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
     """Parse and validate the command line, including a --load-sample snapshot's display options."""
     args = resources.options = utils.parse_qtop_cmdline_args()
@@ -231,26 +243,7 @@ def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
     if args.BEST_EFFORT and not args.load_sample:
         raise OperationalError("--best-effort applies to --load-sample")
     if args.load_sample:
-        if args.BATCH_SYSTEM or args.SOURCEDIR or args.CONFFILE or args.SAMPLE or args.WATCH or args.REPLAY or args.ANONYMIZE:
-            raise OperationalError("--load-sample cannot be combined with -b, -s, -f, -L, -w, -R or -A")
-        dropped: List[str] = []
-        try:
-            args.sample_snapshot = sample.load_snapshot(args.load_sample, best_effort=args.BEST_EFFORT, dropped=dropped)
-            if args.sample_snapshot["scheduler"] not in discover_qtop_batch_systems():
-                raise ValueError("unsupported snapshot scheduler")
-            for key in sample.DISPLAY_OPTIONS:
-                if key in args.sample_snapshot["options"]:
-                    setattr(args, key, args.sample_snapshot["options"][key])
-            args, dynamic_config["force_names"] = process_args(args)
-        except (OSError, tarfile.TarError, ValueError, TypeError, KeyError) as error:
-            hint = "" if args.BEST_EFFORT or not isinstance(error, (ValueError, TypeError, KeyError)) else "; --best-effort shows what can still be read"
-            raise OperationalError("Cannot load support snapshot: %s%s" % (error, hint)) from error
-        if dropped:
-            logger.warning("Best-effort read of %s dropped: %s", args.load_sample, "; ".join(dropped))
-            sys.stderr.write(
-                "qtop: warning: best effort: %d unreadable parts of the snapshot dropped (%s%s)\n"
-                % (len(dropped), visible_text("; ".join(dropped[:3])), "; ..." if len(dropped) > 3 else "")
-            )
+        args, dynamic_config["force_names"] = _load_sample(args)
     _start_view_from_flags(args, dynamic_config)
     return args, dynamic_config
 
@@ -282,7 +275,16 @@ def _prepare_replay(args: Any, available_batch_systems: Mapping[str, Any], paths
     return useful_frames
 
 
-def _start_web(web: Web, config: Dict[str, Any]) -> None:
+def _write_metrics(args: Any, snapshot: Any, backend: Any) -> None:
+    if args.METRICS_OUT:
+        from qtop_py import metrics
+
+        metrics.write_textfile(metrics.render(snapshot.to_cluster_state(), backend, users=args.METRICS_USERS), args.METRICS_OUT)
+
+
+def _start_web(args: Any, web: Web, config: Dict[str, Any]) -> None:
+    if not args.WEB or web.started:
+        return
     web.host = config.get("experimental_web_host", "127.0.0.1")
     web.port = int(config.get("experimental_web_port", 8080))
     web.start()
@@ -315,16 +317,12 @@ def main(resources: RunResources) -> None:
         try:
             while True:
                 config, user_to_color, nodestate_to_color = _load_config(args, paths)
-                if args.WEB and not web.started:
-                    _start_web(web, config)
+                _start_web(args, web, config)
                 savepath = config["savepath"]
                 timestr = time.strftime("%Y%m%dT%H%M%S")
                 args = init_dirs(args, savepath)
 
-                if args.LESS:
-                    viewport.set_term_size(500, 9999)
-                else:
-                    viewport.set_term_size(*terminal_io.calculate_term_size(config, FALLBACK_TERMSIZE, viewport))
+                viewport.set_term_size(*((500, 9999) if args.LESS else terminal_io.calculate_term_size(config, FALLBACK_TERMSIZE, viewport)))
                 with resources.frame(savepath, timestr) as output_fp:
                     try:
                         snapshot, config, backend, user_to_color, SAMPLE_FILENAME = _collect_frame(
@@ -333,10 +331,7 @@ def main(resources: RunResources) -> None:
                     finally:
                         args._input_progress.finish()
                     MVU_export_snapshot(snapshot, args, savepath, timestr, web)
-                    if args.METRICS_OUT:
-                        from qtop_py import metrics
-
-                        metrics.write_textfile(metrics.render(snapshot.to_cluster_state(), backend, users=args.METRICS_USERS), args.METRICS_OUT)
+                    _write_metrics(args, snapshot, backend)
                     if model is None:
                         model = MVU_Model(config, args, viewport, display_overrides=dynamic_config, package_path=paths.qtoppath, help_file=paths.help_fp)
                     model, _ = MVU_update(model, "snapshot", (snapshot, config, args, backend, user_to_color, nodestate_to_color))
@@ -358,9 +353,8 @@ def main(resources: RunResources) -> None:
                     break
                 # --watch
                 if args.REPLAY:
-                    try:
-                        output_partview_fp = next(useful_frames)
-                    except StopIteration:
+                    output_partview_fp = next(useful_frames, "")
+                    if not output_partview_fp:
                         logger.critical("No (more) recorded instances available to show! Exiting...")
                         break
                 else:

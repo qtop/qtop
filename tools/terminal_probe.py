@@ -14,7 +14,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -58,6 +58,38 @@ def _read_frames(master: int, transcript: bytearray, frame_times: List[float]) -
     frames = transcript.count(b"\x1b[2J")
     while len(frame_times) < frames:
         frame_times.append(time.monotonic())
+
+
+def _shut_down(process: "subprocess.Popen[bytes]", master: int, transcript: bytearray, shutdown: str) -> None:
+    """Ask the watch process to quit, by key or signal, and wait until it has."""
+    if shutdown == "q":
+        os.write(master, b"q")
+    else:
+        os.kill(process.pid, getattr(signal, shutdown))
+    # Drain during shutdown, so writing a final frame cannot fill the PTY.
+    deadline = time.monotonic() + 10
+    while process.poll() is None and time.monotonic() < deadline:
+        if select.select([master], [], [], 0.05)[0]:
+            transcript.extend(os.read(master, 65536))
+    assert process.poll() is not None, "watch did not exit within 10 seconds"
+
+
+def _check_captures(output: Path) -> Tuple[int, int]:
+    """Check the exported snapshots and support captures; return how many there are of each."""
+    snapshots = sorted(output.glob("qtop_json_*.json"))
+    assert snapshots, "watch did not export any snapshots"
+    for snapshot in snapshots:
+        state = json.loads(snapshot.read_text())
+        assert all(key in state for key in ("jobs", "nodes", "queues"))
+    archives = sorted(output.glob("*.tar"))
+    assert archives, "watch did not produce support captures"
+    # Raw captures are scheduler traces, not portable snapshots; inspect archive integrity.
+    import tarfile
+
+    for archive in archives:
+        with tarfile.open(str(archive)) as captured:
+            assert captured.getmembers(), "empty capture archive"
+    return len(snapshots), len(archives)
 
 
 def _probe(master: int, slave: int, directory: Path, duration: float, backend: str, source: Optional[str], shutdown: str) -> Dict[str, Any]:
@@ -109,33 +141,12 @@ def _probe(master: int, slave: int, directory: Path, duration: float, backend: s
                 break
         assert exercised and len(frame_times) >= 2, "watch did not acknowledge input and refresh: " + transcript[-4000:].decode("utf-8", "replace")
         assert b"Toggling full-name" in transcript, "single-key input did not reach the watch loop"
-        if shutdown == "q":
-            os.write(master, b"q")
-        else:
-            os.kill(process.pid, getattr(signal, shutdown))
-        # Drain during shutdown, so writing a final frame cannot fill the PTY.
-        deadline = time.monotonic() + 10
-        while process.poll() is None and time.monotonic() < deadline:
-            if select.select([master], [], [], 0.05)[0]:
-                transcript.extend(os.read(master, 65536))
-        assert process.poll() is not None, "watch did not exit within 10 seconds"
+        _shut_down(process, master, transcript, shutdown)
         expected = 128 + signal.SIGTERM if shutdown == "SIGTERM" else 0
         assert process.returncode == expected, transcript[-4000:].decode("utf-8", "replace")
         assert termios.tcgetattr(slave) == previous, "terminal attributes were not restored"
         assert b"Traceback" not in transcript, transcript[-4000:].decode("utf-8", "replace")
-        snapshots = sorted(output.glob("qtop_json_*.json"))
-        assert snapshots, "watch did not export any snapshots"
-        for snapshot in snapshots:
-            state = json.loads(snapshot.read_text())
-            assert all(key in state for key in ("jobs", "nodes", "queues"))
-        archives = sorted(output.glob("*.tar"))
-        assert archives, "watch did not produce support captures"
-        # Raw captures are scheduler traces, not portable snapshots; inspect archive integrity.
-        import tarfile
-
-        for archive in archives:
-            with tarfile.open(str(archive)) as captured:
-                assert captured.getmembers(), "empty capture archive"
+        snapshots, captures = _check_captures(output)
         return {
             "revision": _revision(),
             "python": sys.version,
@@ -147,8 +158,8 @@ def _probe(master: int, slave: int, directory: Path, duration: float, backend: s
             "max_frame_gap_seconds": max(b - a for a, b in zip(frame_times, frame_times[1:])),
             "peak_rss_kib": peak_rss_kib,
             "peak_output_files": peak_files,
-            "snapshots": len(snapshots),
-            "captures": len(archives),
+            "snapshots": snapshots,
+            "captures": captures,
             "terminal_restored": True,
         }
     finally:

@@ -11,9 +11,8 @@ import shutil
 import signal as _signal
 import subprocess  # nosec B404 - stty size via shutil.which, argv list, never a shell
 import sys
-from signal import SIG_DFL, signal
 from types import ModuleType
-from typing import TYPE_CHECKING, Any, Dict, Generator, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, Generator, Iterable, List, Optional, Sequence, Tuple, Union
 
 from qtop_py.constants import QTOPCONF_YAML
 from qtop_py.core_errors import OperationalError
@@ -27,7 +26,6 @@ if TYPE_CHECKING:  # typing.Final is Python 3.8+; the quoted annotations keep 3.
 
 logger = logging.getLogger(__name__)
 
-SIGPIPE: "Final" = getattr(_signal, "SIGPIPE", None)
 SIGWINCH: "Final" = getattr(_signal, "SIGWINCH", None)
 termios: Optional[ModuleType]
 try:
@@ -36,16 +34,17 @@ except ImportError:
     termios = None
 
 
-def reset_sigpipe() -> None:
-    """Restore the default SIGPIPE action, so piping into head exits quietly."""
-    if SIGPIPE is not None:
-        signal(SIGPIPE, SIG_DFL)
+_quitting: List[BaseException] = []  # raised by _quit, and raised again before the next key if Python dropped it
 
 
-def _set_terminal_attrs(attrs: Any) -> None:
-    """Apply terminal attributes when the platform exposes a real stdin TTY."""
-    if termios is not None and sys.__stdin__ is not None:
-        termios.tcsetattr(sys.__stdin__.fileno(), termios.TCSADRAIN, attrs)
+def _quit(signum: int, _frame: Any) -> None:
+    """Leave watch mode on a signal.
+
+    Python drops an exception raised while it finalizes an object, such as the Popen of a finished command,
+    so the exception is kept too: otherwise a Ctrl-C at that moment is lost.
+    """
+    _quitting.append(KeyboardInterrupt() if signum == _signal.SIGINT else SystemExit(128 + signum))
+    raise _quitting[-1]
 
 
 @contextlib.contextmanager
@@ -71,19 +70,28 @@ def raw_mode(file: Any, args: Any) -> Generator[Tuple[Any, Any], None, None]:
         return
     tty = termios
 
-    def leave(signum: int, _frame: Any) -> None:
-        raise SystemExit(128 + signum)
-
     def resume(_signum: int, _frame: Any) -> None:
         tty.tcsetattr(file.fileno(), tty.TCSADRAIN, new_attrs)
 
-    handlers = [(sig, _signal.signal(sig, handler)) for sig, handler in ((_signal.SIGTERM, leave), (_signal.SIGHUP, leave), (_signal.SIGCONT, resume))]
+    del _quitting[:]
+    wanted = [(_signal.SIGTERM, _quit), (_signal.SIGHUP, _quit), (_signal.SIGCONT, resume)]
+    if _signal.getsignal(_signal.SIGINT) is _signal.default_int_handler:  # not where the caller ignores Ctrl-C
+        wanted.append((_signal.SIGINT, _quit))
+    handlers = [(sig, _signal.signal(sig, handler)) for sig, handler in wanted]
     try:
         yield old_attrs, new_attrs
     finally:
         for sig, previous in handlers:
             _signal.signal(sig, previous)
         termios.tcsetattr(file.fileno(), termios.TCSAFLUSH, old_attrs)
+
+
+def _dimensions(values: Iterable[Any]) -> Tuple[int, int]:
+    """Return values as a height and width; raise ValueError unless they are two positive integers."""
+    height, columns = [int(value) for value in values]
+    if height <= 0 or columns <= 0:
+        raise ValueError("dimensions must be positive")
+    return height, columns
 
 
 def calculate_term_size(config: Dict[str, Any], FALLBACK_TERM_SIZE: Sequence[int], viewport: Viewport) -> Tuple[int, int]:
@@ -95,9 +103,7 @@ def calculate_term_size(config: Dict[str, Any], FALLBACK_TERM_SIZE: Sequence[int
     """
     fallback_term_size = config.get("term_size", FALLBACK_TERM_SIZE)
     try:
-        height, columns = [int(value) for value in fallback_term_size]
-        if height <= 0 or columns <= 0:
-            raise ValueError("dimensions must be positive")
+        _dimensions(fallback_term_size)
     except (TypeError, ValueError) as error:
         raise OperationalError("Invalid configuration: term_size must contain two positive integers.") from error
 
@@ -113,9 +119,7 @@ def calculate_term_size(config: Dict[str, Any], FALLBACK_TERM_SIZE: Sequence[int
 
     if not stty_error:
         try:
-            term_height, term_columns = [int(x) for x in tty_size.strip().split()]
-            if term_height <= 0 or term_columns <= 0:
-                raise ValueError("terminal dimensions must be positive")
+            term_height, term_columns = _dimensions(tty_size.split())
         except (TypeError, ValueError):
             logger.debug("Ignoring unusable terminal dimensions reported by stty: %r", tty_size)
         else:
@@ -124,11 +128,9 @@ def calculate_term_size(config: Dict[str, Any], FALLBACK_TERM_SIZE: Sequence[int
 
     logger.warning("Failed to autodetect terminal size. (Running in an IDE? in a pipe?) Falling back via %s / viewport.", QTOPCONF_YAML)
     try:
-        term_height, term_columns = [int(x) for x in viewport.get_term_size()]
-        if term_height <= 0 or term_columns <= 0:
-            raise ValueError("terminal dimensions must be positive")
+        term_height, term_columns = _dimensions(viewport.get_term_size())
     except (AttributeError, KeyError, OSError, TypeError, ValueError):
-        term_height, term_columns = [int(x) for x in fallback_term_size]
+        term_height, term_columns = _dimensions(fallback_term_size)
         logger.debug("(hardcoded) fallback terminal size v, h: %s, %s", term_height, term_columns)
     else:
         logger.debug("viewport-provided terminal size v, h: %s, %s", term_height, term_columns)
@@ -148,6 +150,8 @@ def wait_for_keypress_or_autorefresh(
     viewport: Viewport, config: Dict[str, Any], FALLBACK_TERMSIZE: Sequence[int], KEYPRESS_TIMEOUT: float = 1, keyboard: Optional[KeyboardInput] = None
 ) -> str:
     """Return the key pressed within the refresh interval, or a newline to redraw: at its end, or at once on a resize (SIGWINCH)."""
+    if _quitting:
+        raise _quitting[-1]
     previous = _signal.signal(SIGWINCH, _raise_resized) if SIGWINCH is not None else None  # only while waiting, never mid-frame
     try:
         reader = keyboard or KeyboardInput(sys.stdin)

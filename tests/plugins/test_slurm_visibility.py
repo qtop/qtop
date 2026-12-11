@@ -5,11 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from qtop_py import qtop
 from qtop_py.core_api import BackendOptions
 from qtop_py.core_cluster_state import cluster_state_totals, validate_cluster_state
 from qtop_py.core_sample import anonymize_state
-from qtop_py.mvu import MVU_Model
+from qtop_py.mvu import MVU_colorize_nodestate, MVU_Model
 from qtop_py.mvu_query import Cluster, WNOccupancy
 from qtop_py.plugins.slurm import SlurmBatchSystem, SlurmStatExtractor, slurm_json_node_state
 from qtop_py.snapshot import Snapshot
@@ -54,7 +53,7 @@ def test_slurm_state_suffix_reaches_matrix_and_snapshot(trace, raw_state, normal
     masked, _ = anonymize_state(state)
     assert validate_cluster_state(masked)["nodes"][0]["slurm_node_state"] == raw_state + suffix
     replayed = Snapshot.from_cluster_state(masked).to_cluster_state()
-    colored = qtop.colorize_nodestate(replayed["nodes"], {normalized: "Green"})
+    colored = MVU_colorize_nodestate(replayed["nodes"], {normalized: "Green"})
     occupancy = SimpleNamespace(cluster=SimpleNamespace(workernode_dict={1: colored[0]}))
     config = {"workernodes_matrix": [{"node state": {"max_len": 1}}]}
     lines = WNOccupancy.calc_general_mult_attr_line(occupancy, "node state", "state", config, SlurmBatchSystem)

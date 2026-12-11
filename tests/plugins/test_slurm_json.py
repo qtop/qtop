@@ -188,6 +188,34 @@ def test_job_fields_cannot_drop_allocations(json_files, field, value):
         backend(json_files)
 
 
+def damage_allocation(data, damage):
+    resource = data["jobs"][0]["job_resources"]
+    old = "allocated_nodes" in resource
+    allocations = resource["allocated_nodes"] if old else resource["nodes"]["allocation"]
+    if damage == "wrong-total":
+        if old:
+            resource["allocated_cores"] = 10
+        else:
+            resource["cpus"] = 10
+    elif damage == "incomplete-nodes":
+        allocations.pop()
+    elif damage == "unknown-core-state":
+        if old:
+            allocations[0]["sockets"]["1"]["cores"]["0"] = "invented"
+        else:
+            allocations[0]["sockets"][0]["cores"][0]["status"] = ["INVENTED"]
+    elif damage == "duplicate-cores":
+        if old:
+            allocations.append(allocations[0])
+        else:
+            socket = next(socket for socket in allocations[0]["sockets"] if any("ALLOCATED" in core["status"] for core in socket["cores"]))
+            socket["cores"].append(next(core for core in socket["cores"] if "ALLOCATED" in core["status"]))
+    elif old:
+        allocations[0]["sockets"] = {"99": {"cores": {"0": "allocated"}}}
+    else:
+        next(socket for socket in allocations[0]["sockets"] if any("ALLOCATED" in core["status"] for core in socket["cores"]))["index"] = 99
+
+
 @pytest.mark.parametrize(
     "damage", ["duplicate-node", "missing-node", "schema-mismatch", "bad-topology", "unknown-core-state", "duplicate-cores", "outside-topology", "wrong-total", "incomplete-nodes"]
 )
@@ -201,35 +229,7 @@ def test_allocation_inconsistencies_reject_the_whole_collection(json_files, dama
     elif damage == "bad-topology":
         mutate(json_files, "nodes", lambda data: data["nodes"][0].__setitem__("threads", 1000000000))
     else:
-
-        def change(data):
-            resource = data["jobs"][0]["job_resources"]
-            old = "allocated_nodes" in resource
-            allocations = resource["allocated_nodes"] if old else resource["nodes"]["allocation"]
-            if damage == "wrong-total":
-                if old:
-                    resource["allocated_cores"] = 10
-                else:
-                    resource["cpus"] = 10
-            elif damage == "incomplete-nodes":
-                allocations.pop()
-            elif damage == "unknown-core-state":
-                if old:
-                    allocations[0]["sockets"]["1"]["cores"]["0"] = "invented"
-                else:
-                    allocations[0]["sockets"][0]["cores"][0]["status"] = ["INVENTED"]
-            elif damage == "duplicate-cores":
-                if old:
-                    allocations.append(allocations[0])
-                else:
-                    socket = next(socket for socket in allocations[0]["sockets"] if any("ALLOCATED" in core["status"] for core in socket["cores"]))
-                    socket["cores"].append(next(core for core in socket["cores"] if "ALLOCATED" in core["status"]))
-            elif old:
-                allocations[0]["sockets"] = {"99": {"cores": {"0": "allocated"}}}
-            else:
-                next(socket for socket in allocations[0]["sockets"] if any("ALLOCATED" in core["status"] for core in socket["cores"]))["index"] = 99
-
-        mutate(json_files, "jobs", change)
+        mutate(json_files, "jobs", lambda data: damage_allocation(data, damage))
     with pytest.raises(ValueError):
         backend(json_files)
 

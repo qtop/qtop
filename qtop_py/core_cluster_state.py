@@ -224,6 +224,27 @@ def tolerate_newer_state(data: Dict[str, object]) -> None:
         logger.warning("State written by a newer qtop: ignoring %s; upgrade qtop to see them.", ", ".join(sorted(set(ignored))))
 
 
+def _validate_entry(key: str, fields: Sequence[str], entry: object, version: int, qid_prefix: Optional[str], qids: Set[str]) -> None:
+    """Validate one jobs, nodes or queues record; qids are those seen in its relation."""
+    record = _record(entry, key)
+    if any(not isinstance(record.get(field), str) for field in fields):
+        raise TypeError("%s record requires text fields: %s" % (key, ", ".join(fields)))
+    if "parent_qid" in record:
+        _validate_parent_reference(key, record, version, qid_prefix)
+    if key == "nodes":
+        _validate_node(record)
+    validate_record_extensions(key, record)
+    if "qid" in record or "kind" in record:
+        _validate_identity(key, record, qid_prefix, qids)
+    if key == "jobs" and "accounting_state" in record and record["accounting_state"] not in ("running", "queued", "other"):
+        raise SchedulerInputError("job accounting_state must be running, queued or other")
+    if key == "queues":
+        for field in ("running", "queued"):
+            count = record.get(field)
+            if type(count) is not int or count < 0:
+                raise SchedulerInputError("queue %s must be a nonnegative integer" % field)
+
+
 def validate_cluster_state(cluster_state: object, tolerant: bool = False) -> "ClusterState":
     """Validate imported records before claiming the static snapshot contract.
 
@@ -243,29 +264,40 @@ def validate_cluster_state(cluster_state: object, tolerant: bool = False) -> "Cl
         if not isinstance(entries, list):
             raise TypeError("cluster state %s must be a list" % key)
         for entry in cast(List[object], entries):
-            record = _record(entry, key)
-            if any(not isinstance(record.get(field), str) for field in fields):
-                raise TypeError("%s record requires text fields: %s" % (key, ", ".join(fields)))
-            if "parent_qid" in record:
-                _validate_parent_reference(key, record, version, qid_prefix)
-            if key == "nodes":
-                _validate_node(record)
-            validate_record_extensions(key, record)
-            if "qid" in record or "kind" in record:
-                _validate_identity(key, record, qid_prefix, qids[key])
-            if key == "jobs" and "accounting_state" in record and record["accounting_state"] not in ("running", "queued", "other"):
-                raise SchedulerInputError("job accounting_state must be running, queued or other")
-            if key == "queues":
-                for field in ("running", "queued"):
-                    count = record.get(field)
-                    if type(count) is not int or count < 0:
-                        raise SchedulerInputError("queue %s must be a nonnegative integer" % field)
+            _validate_entry(key, fields, entry, version, qid_prefix, qids[key])
     jobs = cast(List[Dict[str, object]], data["jobs"])
     if version == 3:
         _validate_workload_parents(jobs)
     if any("accounting_state" in job for job in jobs) and not all("accounting_state" in job for job in jobs):
         raise SchedulerInputError("job accounting_state must be present for all jobs or none")
     return cast("ClusterState", data)
+
+
+def _salvage_records(key: str, entries: object, envelope: Dict[str, object], dropped: List[str]) -> List[object]:
+    """Return the records of one relation that are valid on their own, noting the others in dropped."""
+    kept: List[object] = []
+    for index, record in enumerate(cast(List[object], entries) if isinstance(entries, list) else []):
+        trial: Dict[str, object] = dict(envelope, jobs=[], nodes=[], queues=[])
+        trial[key] = [record]
+        try:
+            validate_cluster_state(trial)
+            kept.append(record)
+        except (TypeError, ValueError) as error:
+            dropped.append("%s[%d] (%s)" % (key, index, error))
+    if not isinstance(entries, list):
+        dropped.append("%s (not a list)" % key)
+    return kept
+
+
+def _unique_by_qid(records: List[Dict[str, object]]) -> List[Dict[str, object]]:
+    """Return records without those whose qid was seen before."""
+    seen: Set[object] = set()
+    unique: List[Dict[str, object]] = []
+    for record in records:
+        if record.get("qid") is None or record["qid"] not in seen:
+            seen.add(record.get("qid"))
+            unique.append(record)
+    return unique
 
 
 def salvage_cluster_state(cluster_state: object) -> "Tuple[ClusterState, List[str]]":
@@ -290,19 +322,7 @@ def salvage_cluster_state(cluster_state: object) -> "Tuple[ClusterState, List[st
             del data[key]
     envelope = {key: value for key, value in data.items() if key in ENVELOPE_KEYS or key == "schema_revision"}
     for key in CLUSTER_STATE_KEYS:
-        entries = data.get(key)
-        kept: List[object] = []
-        for index, record in enumerate(cast(List[object], entries) if isinstance(entries, list) else []):
-            trial: Dict[str, object] = dict(envelope, jobs=[], nodes=[], queues=[])
-            trial[key] = [record]
-            try:
-                validate_cluster_state(trial)
-                kept.append(record)
-            except (TypeError, ValueError) as error:
-                dropped.append("%s[%d] (%s)" % (key, index, error))
-        if not isinstance(entries, list):
-            dropped.append("%s (not a list)" % key)
-        data[key] = kept
+        data[key] = _salvage_records(key, data.get(key), envelope, dropped)
     try:
         return validate_cluster_state(data), dropped
     except (TypeError, ValueError) as error:  # a rule across records
@@ -311,13 +331,7 @@ def salvage_cluster_state(cluster_state: object) -> "Tuple[ClusterState, List[st
         job.pop("accounting_state", None)
         job.pop("parent_qid", None)
     for key in CLUSTER_STATE_KEYS:
-        seen: Set[object] = set()
-        unique: List[Dict[str, object]] = []
-        for record in cast(List[Dict[str, object]], data[key]):
-            if record.get("qid") is None or record["qid"] not in seen:
-                seen.add(record.get("qid"))
-                unique.append(record)
-        data[key] = unique
+        data[key] = _unique_by_qid(cast(List[Dict[str, object]], data[key]))
     return validate_cluster_state(data), dropped
 
 

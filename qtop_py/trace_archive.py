@@ -11,7 +11,7 @@ import stat
 import tarfile
 from collections import defaultdict
 from pathlib import PurePosixPath
-from typing import TYPE_CHECKING, DefaultDict, Dict, Iterable, List, Mapping, Tuple
+from typing import TYPE_CHECKING, DefaultDict, Dict, Iterable, List, Mapping, Optional, Tuple
 
 if TYPE_CHECKING:  # typing.Final is Python 3.8+; the quoted annotations keep 3.6 working
     from typing import Final
@@ -87,6 +87,17 @@ def load_trace_archive(path: str, directory: str, configured: Mapping[str, str],
         os.close(workspace)
 
 
+def _best_match(name: str, patterns: Mapping[str, "re.Pattern[str]"], specificity: Mapping[str, int]) -> Optional[Tuple[int, str, str]]:
+    """Return the rank, trace key and capture suffix of the trace that name fits best, or None."""
+    matches: List[Tuple[int, str, str]] = []
+    for key, pattern in patterns.items():
+        match = pattern.fullmatch(name)
+        if match or name == key:
+            suffix = (match.groupdict().get("capture") or "") if match else ""
+            matches.append((len(name) + 1 if name == key else specificity[key], key, suffix))
+    return max(matches, default=None)
+
+
 def _extract_selected(
     archive: tarfile.TarFile,
     directory: str,
@@ -111,14 +122,9 @@ def _extract_selected(
             or any(":" in part for part in member_path.parts)
         ):
             continue
-        matches = []
-        for key, pattern in patterns.items():
-            match = pattern.fullmatch(member_path.name)
-            if match or member_path.name == key:
-                suffix = (match.groupdict().get("capture") or "") if match else ""
-                matches.append((len(member_path.name) + 1 if member_path.name == key else specificity[key], key, suffix))
-        if matches:
-            _, key, suffix = max(matches)
+        best = _best_match(member_path.name, patterns, specificity)
+        if best:
+            _, key, suffix = best
             cohorts[(str(member_path.parent), suffix)][key].append(member)
     eligible = [(len(files), cohort, files) for cohort, files in cohorts.items() if required <= set(files) and all(len(members) == 1 for members in files.values())]
     if not eligible:

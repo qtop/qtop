@@ -125,8 +125,7 @@ def find_diff_problems(lines):
             if filename.startswith('"'):
                 filename = ast.literal_eval(filename)
             filename = filename[2:] if filename.startswith("b/") else filename
-            if filename == "/dev/null":
-                filename = None
+            filename = None if filename == "/dev/null" else filename
             continue
         hunk = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", line)
         if hunk:
@@ -281,8 +280,7 @@ def scan_file(path, rel, findings):
     esc_count = 0
     cr_count = 0
     for lineno, line in enumerate(text.split("\n"), 1):
-        if line.endswith("\r"):
-            line = line[:-1]
+        line = line[:-1] if line.endswith("\r") else line
         for col, ch in enumerate(line):
             if ch == "\t" or 0x20 <= ord(ch) <= 0x7E:
                 continue

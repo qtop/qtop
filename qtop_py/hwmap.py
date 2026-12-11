@@ -329,8 +329,7 @@ def notes(nodes: Sequence[Mapping[str, Any]], path: str, marker: Callable[[Mappi
         jobs = {job_id for member in members for job_id in _node_jobs(member)}
         spanning = sorted((job_id for job_id in jobs if len(job_groups[job_id]) > 1), key=lambda job_id: (len(job_id), job_id))
         parts = ["%d nodes (%s)" % (len(hosts), ", ".join(counts))] + devices
-        if spanning:
-            parts.append("jobs across groups: " + " ".join(spanning))
+        parts += ["jobs across groups: " + " ".join(spanning)] if spanning else []
         for span, domain in _domains(line, name):
             split = sorted((job_id for job_id in jobs if len(job_domains[(span, job_id)]) > 1), key=lambda job_id: (len(job_id), job_id))
             across = ", jobs across %s domains: %s" % (span, " ".join(split)) if split and domain != name else ""

@@ -217,7 +217,7 @@ def test_the_policy_limits_real_scheduler_processes(frame, tmp_path, monkeypatch
         (bin_dir / name).chmod(0o755)
     monkeypatch.setenv("PATH", str(bin_dir) + os.pathsep + os.environ.get("PATH", ""))
     for _ in range(3):  # three -w frames in a row
-        (snapshot, *_), _args = run("-b", "slurm", "-w", "1", *policy)
+        snapshot = run("-b", "slurm", "-w", "1", *policy)[0][0]
     assert sorted(log.read_text().split()) == ["sinfo"] * launches + ["squeue"] * launches
     assert snapshot.to_cluster_state()["jobs"]
 

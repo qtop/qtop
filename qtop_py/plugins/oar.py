@@ -6,7 +6,7 @@ import logging
 import os
 import re
 from collections import OrderedDict
-from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Tuple
 
 from qtop_py import core_yaml_parser as yaml_parser
 from qtop_py.core_api import FileEmptyError, GenericBatchSystem, SchedulerInputError, check_empty_file, open_input
@@ -135,51 +135,57 @@ class OARBatchSystem(GenericBatchSystem):
             mask(match["queue"], "queue"),
         )
 
+    @staticmethod
+    def _mask_passive_row(line: str) -> Optional[str]:
+        """Return a blank, separator or comment row as it may be shown, or None for a row with content."""
+        if not line.strip() or line.strip() in ("---", "..."):
+            return line
+        return "# redacted" if line.lstrip().startswith("#") else None
+
+    def _mask_oarnodes_s_row(self, line: str, mask: "TraceMasker") -> str:
+        indent = line[: len(line) - len(line.lstrip())]
+        name, separator, value = line[len(indent) :].partition(":")
+        if not separator or not name or len(value.split()) > 1:
+            raise SchedulerInputError("unsupported node row")
+        if not indent:
+            return mask(name, "node") + ":"
+        return indent + mask.public(name, r"[0-9]+") + ": " + mask.public(value.strip(), "Alive|Dead|Suspected|Mixed|Unknown")
+
+    def _mask_oarnodes_y_row(self, line: str, mask: "TraceMasker", jobs_list: bool) -> Tuple[str, bool]:
+        """Return a masked oarnodes -Y row and whether job IDs may follow, one per row; jobs_list says whether they may here."""
+        if re.fullmatch(r"[0-9]+:\s*", line):
+            return line, False
+        indent = line[: len(line) - len(line.lstrip())]
+        if line.strip().startswith("jobs:"):
+            value = line.strip().split(":", 1)[1].strip()
+            # The IDs alone: value may end in a comment, which may hold names.
+            return indent + "jobs: " + ", ".join(mask(job, "job") for job in self._parse_job_ids(value)), not value
+        if jobs_list and re.fullmatch(r"\s+- [0-9]+\s*", line):
+            return re.sub(r"[0-9]+", lambda match: mask(match.group(), "job"), line), True
+        # Non-job resource attributes are not consumed by qtop.
+        if ":" not in line:
+            raise SchedulerInputError("unsupported resource row")
+        name, value = line.strip().split(":", 1)
+        return indent + mask(name, "field") + ": " + mask(value.strip()), False
+
     def mask_source_trace(self, key: str, text: str, mask: "TraceMasker") -> Tuple[str, str]:
         """Return the masked name and text of an oarstat or oarnodes trace."""
+        names = {"oarstat_file": "oarstat.txt", "oarnodes_s_file": "oarnodes_s_Y.txt", "oarnodes_y_file": "oarnodes_Y.txt"}
+        if key not in names:
+            raise SchedulerInputError("unsupported trace")
         rows = []
         jobs_list = False
         for index, line in enumerate(text.splitlines()):
             if key == "oarstat_file":
                 rows.append(self._mask_oarstat_row(index, line, mask))
-            elif key in ("oarnodes_s_file", "oarnodes_y_file"):
-                if not line.strip() or line.strip() in ("---", "..."):
-                    rows.append(line)
-                    continue
-                if line.lstrip().startswith("#"):
-                    rows.append("# redacted")
-                    continue
+                continue
+            row = self._mask_passive_row(line)
+            if row is None:
                 if key == "oarnodes_s_file":
-                    indent = line[: len(line) - len(line.lstrip())]
-                    name, separator, value = line[len(indent) :].partition(":")
-                    if not separator or not name or len(value.split()) > 1:
-                        raise SchedulerInputError("unsupported node row")
-                    value = value.strip()
-                    if not indent:
-                        rows.append(mask(name, "node") + ":")
-                    else:
-                        rows.append(indent + mask.public(name, r"[0-9]+") + ": " + mask.public(value, "Alive|Dead|Suspected|Mixed|Unknown"))
-                elif re.fullmatch(r"[0-9]+:\s*", line):
-                    rows.append(line)
-                    jobs_list = False
-                elif line.strip().startswith("jobs:"):
-                    value = line.strip().split(":", 1)[1].strip()
-                    self._parse_job_ids(value)
-                    rows.append(line[: len(line) - len(line.lstrip())] + "jobs: " + re.sub(r"[0-9]+", lambda match: mask(match.group(), "job"), value))
-                    jobs_list = not value
-                elif jobs_list and re.fullmatch(r"\s+- [0-9]+\s*", line):
-                    rows.append(re.sub(r"[0-9]+", lambda match: mask(match.group(), "job"), line))
+                    row = self._mask_oarnodes_s_row(line, mask)
                 else:
-                    # Non-job resource attributes are not consumed by qtop.
-                    if ":" not in line:
-                        raise SchedulerInputError("unsupported resource row")
-                    name, value = line.strip().split(":", 1)
-                    indent = line[: len(line) - len(line.lstrip())]
-                    rows.append(indent + mask(name, "field") + ": " + mask(value.strip()))
-                    jobs_list = False
-            else:
-                raise SchedulerInputError("unsupported trace")
-        names = {"oarstat_file": "oarstat.txt", "oarnodes_s_file": "oarnodes_s_Y.txt", "oarnodes_y_file": "oarnodes_Y.txt"}
+                    row, jobs_list = self._mask_oarnodes_y_row(line, mask, jobs_list)
+            rows.append(row)
         return names[key], "\n".join(rows) + "\n"
 
     @staticmethod

@@ -115,6 +115,9 @@ class SafeLogFormatter(logging.Formatter):
         return visible_text(super().format(record), escape_backslashes=False)
 
 
+_DEPTH_CHANGES: "Final" = {"[": 1, "{": 1, "(": 1, "]": -1, "}": -1, ")": -1, ",": 0}
+
+
 def check_nesting(text: str) -> None:
     """Raise ResourceLimitError if JSON or literal text nests deeper than MAX_DEPTH or holds over MAX_ITEMS items."""
     depth = items = skip = 0
@@ -132,12 +135,9 @@ def check_nesting(text: str) -> None:
         if token in ('"', "'"):
             quote = token
             continue
-        if token in ("[", "{", "("):
-            depth += 1
-        elif token in ("]", "}", ")"):
-            depth -= 1
-        elif token != ",":  # nosec B105 - a parser token, not a credential
+        if token not in _DEPTH_CHANGES:
             continue
+        depth += _DEPTH_CHANGES[token]
         items += 1
         if depth > MAX_DEPTH or items > MAX_ITEMS:
             raise ResourceLimitError("structured input exceeds nesting or item limits")

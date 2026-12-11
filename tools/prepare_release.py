@@ -81,10 +81,7 @@ def main():
                     path.write_text(content)
                     continue
                 renamed = re.sub(r"0\.9\.[0-9]{8}", VERSION, name)
-                moved = renamed != name and renamed in edits
-                if moved:
-                    moved = subprocess.call(["git", "mv", "--", name, renamed], cwd=str(ROOT)) == 0
-                if not moved:
+                if renamed == name or renamed not in edits or subprocess.call(["git", "mv", "--", name, renamed], cwd=str(ROOT)) != 0:
                     path.unlink()
             # Bare (October) and lightweight tags crept in by hand; print the one form release-tag-check accepts.
             print("next: after the release PR merges, tag its merge commit and push the tag to qtop/qtop:", file=sys.stderr)

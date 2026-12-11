@@ -26,7 +26,7 @@ from qtop_py import core_yaml_parser as yaml_parser
 from qtop_py import qtop as qtop_module
 from qtop_py import utils as qtop_utils
 from qtop_py.input_parsing import get_date_obj_from_str
-from qtop_py.mvu import MVU_compress_colored_line
+from qtop_py.mvu import MVU_colorize_nodestate, MVU_compress_colored_line
 from qtop_py.mvu_query import Cluster, WNFilter
 from qtop_py.qtop import (
     NoSchedulerFound,
@@ -139,7 +139,7 @@ def test_node_state_colorization_returns_new_nodes_without_mutating_input():
         }
     ]
 
-    result = qtop_module.colorize_nodestate(
+    result = MVU_colorize_nodestate(
         worker_nodes,
         {"-X": "red"},
     )

@@ -160,20 +160,25 @@ class FluxBatchSystem(GenericBatchSystem):
         logger.info("worker_nodes contains %s entries", len(nodes))
         return self.ensure_worker_nodes_have_qnames(list(nodes.values()), job_ids, job_queues)
 
-    def _inventory(self) -> Tuple[List[str], Dict[int, List[int]], Dict[int, List[int]]]:
-        """Return the host of each rank and each rank's core and GPU IDs, from flux resource R."""
-        data = self._json("resource_json")
-        execution = data.get("execution") if isinstance(data, dict) else None
-        if not isinstance(execution, dict) or not isinstance(execution.get("R_lite"), list) or not isinstance(execution.get("nodelist"), list):
-            raise SchedulerInputError("flux resource R lacks execution.R_lite or execution.nodelist")
+    @staticmethod
+    def _hosts(nodelist: List[Any]) -> List[str]:
         hosts: List[str] = []
-        for group in execution["nodelist"]:
+        for group in nodelist:
             expanded = HostlistParser.expand_nodelist(group) if isinstance(group, str) else []
             if not expanded:
                 raise SchedulerInputError("Invalid Flux nodelist %r" % (group,))
             hosts.extend(expanded)
         if len(set(hosts)) != len(hosts):
             raise SchedulerInputError("flux resource R names a host twice")
+        return hosts
+
+    def _inventory(self) -> Tuple[List[str], Dict[int, List[int]], Dict[int, List[int]]]:
+        """Return the host of each rank and each rank's core and GPU IDs, from flux resource R."""
+        data = self._json("resource_json")
+        execution = data.get("execution") if isinstance(data, dict) else None
+        if not isinstance(execution, dict) or not isinstance(execution.get("R_lite"), list) or not isinstance(execution.get("nodelist"), list):
+            raise SchedulerInputError("flux resource R lacks execution.R_lite or execution.nodelist")
+        hosts = self._hosts(execution["nodelist"])
         cores: Dict[int, List[int]] = {}
         gpus: Dict[int, List[int]] = {}
         for entry in execution["R_lite"]:

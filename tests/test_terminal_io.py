@@ -12,6 +12,7 @@
 import os
 import re
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -92,6 +93,28 @@ def test_raw_mode_restores_the_terminal_on_sigterm_and_reapplies_cbreak_on_sigco
     assert signal.getsignal(signal.SIGTERM) is previous
 
 
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning")
+@pytest.mark.parametrize(("name", "expected"), (("SIGINT", KeyboardInterrupt), ("SIGTERM", SystemExit)))
+def test_a_signal_python_drops_in_a_finalizer_still_leaves_watch_mode(monkeypatch, name, expected):
+    import signal
+
+    class Finalized:
+        def __del__(self):
+            os.kill(os.getpid(), getattr(signal, name))
+            time.sleep(0.01)  # the handler runs here, where Python ignores what it raises
+
+    monkeypatch.setattr(terminal_io, "termios", FakeTermios())
+    previous, dropped = signal.getsignal(signal.SIGINT), False
+    with pytest.raises(expected):
+        with terminal_io.raw_mode(TerminalFile(), WATCH_ARGS):
+            Finalized()
+            dropped = True
+            terminal_io.wait_for_keypress_or_autorefresh(qtop_module.Viewport(), {}, (40, 120), 0)
+    assert dropped and signal.getsignal(signal.SIGINT) is previous
+    with terminal_io.raw_mode(TerminalFile(), WATCH_ARGS):
+        assert not terminal_io._quitting  # a later watch starts afresh
+
+
 def test_raw_mode_degrades_when_the_terminal_refuses_new_attrs(monkeypatch):
     monkeypatch.setattr(terminal_io, "termios", FakeTermios(fail_set=True))
     caught = False
@@ -139,29 +162,6 @@ def test_terminal_resize_redraws_at_once_on_sigwinch(monkeypatch):
     previous = signal.getsignal(signal.SIGWINCH)
     assert terminal_io.wait_for_keypress_or_autorefresh(viewport, {}, (40, 120), 60) == "\n"
     assert viewport.get_term_size() == (50, 160) and signal.getsignal(signal.SIGWINCH) is previous
-
-
-def test_reset_sigpipe_is_noop_when_platform_has_no_sigpipe(monkeypatch):
-    calls = []
-
-    monkeypatch.setattr(terminal_io, "SIGPIPE", None)
-    monkeypatch.setattr(terminal_io, "signal", lambda *args: calls.append(args))
-
-    terminal_io.reset_sigpipe()
-
-    assert calls == []
-
-
-def test_reset_sigpipe_restores_default_when_available(monkeypatch):
-    calls = []
-
-    monkeypatch.setattr(terminal_io, "SIGPIPE", 13)
-    monkeypatch.setattr(terminal_io, "SIG_DFL", "default")
-    monkeypatch.setattr(terminal_io, "signal", lambda *args: calls.append(args))
-
-    terminal_io.reset_sigpipe()
-
-    assert calls == [(13, "default")]
 
 
 def test_raw_mode_is_noop_when_platform_has_no_termios(monkeypatch):

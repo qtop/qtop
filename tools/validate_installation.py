@@ -57,9 +57,7 @@ def exercise_wheel(wheel, expected_version, root, work):
     bindir = environment / ("Scripts" if os.name == "nt" else "bin")
     python = bindir / ("python.exe" if os.name == "nt" else "python")
     cli = bindir / ("qtop.exe" if os.name == "nt" else "qtop")
-    env = dict(os.environ, HOME=str(work))
-    for name in ("PYTHONPATH", "PYTHONHOME", "QTOP_SCHEDULER"):
-        env.pop(name, None)
+    env = {name: value for name, value in dict(os.environ, HOME=str(work)).items() if name not in ("PYTHONPATH", "PYTHONHOME", "QTOP_SCHEDULER")}
     checked([str(python), "-m", "pip", "install", "--no-deps", "--no-index", str(wheel)], work, env)
     installed_path = checked([str(python), "-I", "-c", "import qtop_py; print(qtop_py.__file__)"], work, env).strip()
     if environment.resolve() not in Path(installed_path).resolve().parents:
@@ -78,8 +76,7 @@ def exercise_wheel(wheel, expected_version, root, work):
     ):
         output = work / (backend + "-results")
         command = [str(cli), "-b", backend, "-E", "-O", "-o", "savepath=" + str(output)]
-        if source is not None:
-            command.extend(["-s", str(source)])
+        command += ["-s", str(source)] if source is not None else []
         checked(command, work, env)
         (export,) = output.glob("qtop_json_*.json")
         state = json.loads(export.read_text())

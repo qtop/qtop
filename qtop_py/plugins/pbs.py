@@ -120,23 +120,14 @@ class PBSStatExtractor(TabularStatExtractor):
                         all_qstat_values.append(qstat_values)
                     continue
 
-                if pattern is None:
-                    for candidate in (self.user_q_search, self.user_q_search_prior):
-                        try:
-                            qstat_values = self._process_qstat_line(candidate, line, re_match_positions)
-                        except AttributeError:
-                            continue
-                        else:
-                            pattern = candidate
-                            all_qstat_values.append(self._default_pending_queue(qstat_values))
-                            break
-                    continue
-
-                try:
-                    qstat_values = self._process_qstat_line(pattern, line, re_match_positions)
-                except AttributeError:
-                    continue
-                all_qstat_values.append(self._default_pending_queue(qstat_values))
+                for candidate in (self.user_q_search, self.user_q_search_prior) if pattern is None else (pattern,):
+                    try:
+                        qstat_values = self._process_qstat_line(candidate, line, re_match_positions)
+                    except AttributeError:
+                        continue
+                    pattern = candidate
+                    all_qstat_values.append(self._default_pending_queue(qstat_values))
+                    break
 
         return all_qstat_values
 
@@ -339,59 +330,56 @@ class PBSBatchSystem(GenericBatchSystem):
             name, value = mask(name, "field"), mask(value)
         return "     " + name + " = " + value
 
+    def _mask_qstat_row(self, index: int, line: str, mask: "TraceMasker") -> str:
+        if index < 2:
+            return "Job id Name User Time Use S Queue" if index == 0 else "---"
+        match = re.fullmatch(self.qstat_maker.user_q_search + r"\s*", line)
+        if not match:
+            raise SchedulerInputError("unsupported job row")
+        return "%s.server %s %s %s %s %s" % (
+            mask(match["job_id"], "job"),
+            mask(match["name"]),
+            mask(match["user"], "user"),
+            mask.public(match["time"], r"[0-9:*]+"),
+            mask.public(match["state"], "[A-Z]"),
+            mask(match["queue_name"], "queue"),
+        )
+
+    @staticmethod
+    def _mask_qstatq_row(index: int, line: str, mask: "TraceMasker") -> str:
+        if index < 5:
+            return "server: server" if index == 1 else ""
+        fields = line.split()
+        if len(fields) == 10:
+            fields[0] = mask(fields[0], "queue")
+            for i in range(1, 8):
+                fields[i] = mask.public(fields[i], r"(?:--|[0-9:]+|[0-9]+[mgtkp]b[a-z]*)")
+            fields[8] = mask.public(fields[8], "D|E")
+            fields[9] = mask.public(fields[9], "R|S")
+            return " ".join(fields)
+        return line if re.fullmatch(r"\s*[0-9]+\s+[0-9]+\s*", line) else mask.words(line)
+
+    def _mask_pbsnodes_row(self, _index: int, line: str, mask: "TraceMasker") -> str:
+        if not line[0].isspace():
+            return mask(line.strip(), "node")
+        if "=" not in line:
+            raise SchedulerInputError("unsupported continuation")
+        return self._mask_pbsnodes_attribute(line, mask)
+
     def mask_source_trace(self, key: str, text: str, mask: "TraceMasker") -> Tuple[str, str]:
         """Return the masked name and text of a pbsnodes, qstat or qstat -q trace."""
         if key in ("qstat_file", "qstatq_file") and text.lstrip().startswith("{"):
             return self._mask_json_trace(key, text, mask)
-        rows = []
-        for index, line in enumerate(text.splitlines()):
-            if not line.strip():
-                rows.append(line)
-                continue
-            if key == "qstat_file":
-                if index < 2:
-                    rows.append("Job id Name User Time Use S Queue" if index == 0 else "---")
-                    continue
-                match = re.fullmatch(self.qstat_maker.user_q_search + r"\s*", line)
-                if not match:
-                    raise SchedulerInputError("unsupported job row")
-                rows.append(
-                    "%s.server %s %s %s %s %s"
-                    % (
-                        mask(match["job_id"], "job"),
-                        mask(match["name"]),
-                        mask(match["user"], "user"),
-                        mask.public(match["time"], r"[0-9:*]+"),
-                        mask.public(match["state"], "[A-Z]"),
-                        mask(match["queue_name"], "queue"),
-                    )
-                )
-            elif key == "qstatq_file":
-                if index < 5:
-                    rows.append("server: server" if index == 1 else "")
-                    continue
-                fields = line.split()
-                if len(fields) == 10:
-                    fields[0] = mask(fields[0], "queue")
-                    for i in range(1, 8):
-                        fields[i] = mask.public(fields[i], r"(?:--|[0-9:]+|[0-9]+[mgtkp]b[a-z]*)")
-                    fields[8] = mask.public(fields[8], "D|E")
-                    fields[9] = mask.public(fields[9], "R|S")
-                    rows.append(" ".join(fields))
-                elif re.fullmatch(r"\s*[0-9]+\s+[0-9]+\s*", line):
-                    rows.append(line)
-                else:
-                    rows.append(mask.words(line))
-            elif key == "pbsnodes_file":
-                if not line[0].isspace():
-                    rows.append(mask(line.strip(), "node"))
-                elif "=" in line:
-                    rows.append(self._mask_pbsnodes_attribute(line, mask))
-                else:
-                    raise SchedulerInputError("unsupported continuation")
-            else:
-                raise SchedulerInputError("unsupported trace")
-        return {"qstat_file": "qstat.txt", "qstatq_file": "qstat_q.txt", "pbsnodes_file": "pbsnodes_a.txt"}[key], "\n".join(rows) + "\n"
+        traces = {
+            "qstat_file": ("qstat.txt", self._mask_qstat_row),
+            "qstatq_file": ("qstat_q.txt", self._mask_qstatq_row),
+            "pbsnodes_file": ("pbsnodes_a.txt", self._mask_pbsnodes_row),
+        }
+        if key not in traces:
+            raise SchedulerInputError("unsupported trace")
+        name, mask_row = traces[key]
+        rows = [mask_row(index, line, mask) if line.strip() else line for index, line in enumerate(text.splitlines())]
+        return name, "\n".join(rows) + "\n"
 
     @staticmethod
     def get_mnemonic() -> str:
@@ -428,12 +416,7 @@ class PBSBatchSystem(GenericBatchSystem):
             pbs_values["state"] = state
 
             # find attribute for number of cores, default is 0
-            if block.get("np"):
-                pbs_values["np"] = block["np"]
-            elif block.get("pcpus"):
-                pbs_values["np"] = block["pcpus"]
-            else:
-                pbs_values["np"] = block.get("resources_available.ncpus", 0)
+            pbs_values["np"] = block.get("np") or block.get("pcpus") or block.get("resources_available.ncpus", 0)
 
             raw_gpus = block.get("gpus", 0)
             try:

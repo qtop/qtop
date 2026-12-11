@@ -19,6 +19,7 @@ import pytest
 
 from qtop_py.core_api import SchedulerInputError
 from qtop_py.core_sample import anonymize_state
+from qtop_py.core_source_trace import TraceMasker
 from qtop_py.mvu import MVU_Model
 from qtop_py.mvu_query import Cluster, WNOccupancy
 from qtop_py.plugins.oar import DEFAULT_NODE_STATE_MAPPING, OARBatchSystem, OarStatExtractor
@@ -206,3 +207,19 @@ def test_a_non_numeric_resource_id_is_named_as_bad_input(oar_trace, tmp_path):
     (tmp_path / "oarnodes_s.txt").write_text("---\nnode1:\n    x: Alive\n")
     with pytest.raises(SchedulerInputError, match="Invalid OAR resource ID 'x'"):
         backend.get_cluster_state(backend.options)
+
+
+@pytest.mark.parametrize(
+    "jobs, masked",
+    [
+        ("123 # jdoe", "100000"),
+        ("[123, 45] # jdoe", "100000, 100001"),
+        ("123, 45", "100000, 100001"),
+        ("'' # jdoe", ""),
+        ("", ""),
+    ],
+)
+def test_masked_traces_keep_only_the_job_ids_of_a_job_list(jobs, masked):
+    backend = OARBatchSystem({}, {}, _Opts())
+    _, text = backend.mask_source_trace("oarnodes_y_file", "1:\n  jobs: %s\n" % jobs, TraceMasker({}))
+    assert text == "1:\n  jobs: %s\n" % masked

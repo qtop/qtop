@@ -9,12 +9,12 @@ import json
 import platform
 import re
 import tarfile
-from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple, cast, overload
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Sequence, Tuple, cast, overload
 
 if TYPE_CHECKING:
     from typing import Final
 
-    from qtop_py.core_state_types import ClusterState, Config, IdentifierMaps, Options, SampleSnapshot, Source
+    from qtop_py.core_state_types import ClusterState, Config, IdentifierMaps, Job, Options, SampleSnapshot, Source
 
 from qtop_py import core_safety as safety
 from qtop_py.core_cluster_state import salvage_cluster_state, validate_cluster_state
@@ -43,44 +43,52 @@ DISPLAY_OPTIONS: "Final" = (
 )
 
 
-def anonymize_state(state: object) -> "Tuple[ClusterState, IdentifierMaps]":
-    """Mask public identifiers consistently, including job/core references."""
-    state = copy.deepcopy(validate_cluster_state(state))
-    mappings: "IdentifierMaps" = {kind: {} for kind in ("user", "node", "queue", "job", "cluster", "block")}
+class _IdentifierMasker:
+    """Replace identifiers with stable placeholders, per kind."""
+
+    def __init__(self, jobs: "Sequence[Job]") -> None:
+        self.mappings: "IdentifierMaps" = {kind: {} for kind in ("user", "node", "queue", "job", "cluster", "block")}
+        self._structured_jobs = {job["id"]: job for job in jobs if job_identity(job) is not None}
 
     @overload
-    def mask(value: str, kind: str) -> str:
+    def __call__(self, value: str, kind: str) -> str:
         pass
 
     @overload
-    def mask(value: None, kind: str) -> None:
+    def __call__(self, value: None, kind: str) -> None:
         pass
 
-    def mask(value: Optional[str], kind: str) -> Optional[str]:
+    def __call__(self, value: Optional[str], kind: str) -> Optional[str]:
+        """Return the placeholder for value of this kind."""
         if value is None:
             return None
         value = str(value)
-        mapping = mappings[kind]
+        mapping = self.mappings[kind]
         if value not in mapping:
             index = len(mapping)
             mapping[value] = str(100000 + index) if kind == "job" else "%s_anon_%s_%s" % (kind[0], {"node": "wn", "queue": "q"}.get(kind, kind), index)
         return mapping[value]
 
-    structured_jobs = {job["id"]: job for job in state["jobs"] if job_identity(job) is not None}
-
-    def job_id(value: str) -> str:
-        identity = structured_jobs.get(str(value))
+    def job_id(self, value: str) -> str:
+        """Return the placeholder for a job ID, keeping its array or component suffix."""
+        identity = self._structured_jobs.get(str(value))
         if identity is not None:
             parent, child, separator = cast("Tuple[str, str, str]", job_identity(identity))
-            masked = mask(str(identity.get(parent, "")), "job") + separator + str(identity.get(child, ""))
-            mappings["job"][str(value)] = masked
+            masked = self(str(identity.get(parent, "")), "job") + separator + str(identity.get(child, ""))
+            self.mappings["job"][str(value)] = masked
             return masked
         # Bracketed array tasks share the base ID in the jobs collection.
         match = re.match(r"^(.*?)(\[[0-9,:%-]+\])?$", str(value))
         if match is None:
             raise ValueError("Invalid job ID")
-        return mask(match.group(1), "job") + (match.group(2) or "")
+        return self(match.group(1), "job") + (match.group(2) or "")
 
+
+def anonymize_state(state: object) -> "Tuple[ClusterState, IdentifierMaps]":
+    """Mask public identifiers consistently, including job/core references."""
+    state = copy.deepcopy(validate_cluster_state(state))
+    mask = _IdentifierMasker(state["jobs"])
+    job_id = mask.job_id
     original_jobs = state["jobs"]
     state["jobs"] = [{"id": job_id(job["id"]), "user": mask(job["user"], "user"), "state": job["state"], "queue": mask(job["queue"], "queue")} for job in original_jobs]
     for original_job, job in zip(original_jobs, state["jobs"]):
@@ -108,7 +116,7 @@ def anonymize_state(state: object) -> "Tuple[ClusterState, IdentifierMaps]":
         mask_node_extensions(original, node, job_id, mask)
     if "source" in state:  # schema 2: qids are rebuilt from the masked cluster ID and masked native IDs
         _mask_qids(state, state["source"], (original_jobs, original_nodes, original_queues), mask, job_id)
-    return state, mappings
+    return state, mask.mappings
 
 
 def _mask_qids(state: "ClusterState", source: "Source", originals: Tuple[object, object, object], mask: Callable[[str, str], str], job_id: Callable[[str], str]) -> None:
@@ -281,9 +289,10 @@ def load_snapshot(path: str, best_effort: bool = False, dropped: "Optional[List[
             if value is not None and not isinstance(value, bool):
                 raise TypeError("snapshot option %s must be boolean" % name)
             snapshot["options"][name] = bool(value)
-    for key in ("experimental_web_host", "experimental_web_port"):
-        cast("Config", snapshot["config"]).pop(key, None)
-    snapshot["config"]["extract_info"] = None
+    config = cast("Config", snapshot["config"])
+    config.pop("experimental_web_host", None)
+    config.pop("experimental_web_port", None)
+    config["extract_info"] = None
     snapshot["options"]["GET_GECOS"] = False
     snapshot["options"]["SHOW_GROUPS"] = False
     return cast("SampleSnapshot", snapshot)

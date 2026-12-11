@@ -333,15 +333,13 @@ def styled_rows(text, max_lines, max_columns):
         for char in segment:
             if char == "\n":
                 line_index += 1
-                if line_index < max_lines:
-                    rows.append([])
+                rows.append([])  # past max_lines they stay empty, and are cut off below
                 column = 0
             elif line_index < max_lines and column < max_columns:
                 expanded = " " * (8 - column % 8) if char == "\t" else char
-                for expanded_char in expanded:
-                    if column < max_columns:
-                        append_character(expanded_char)
-                        column += 1
+                for expanded_char in expanded[: max_columns - column]:
+                    append_character(expanded_char)
+                    column += 1
 
     for match in ANSI_SGR_RE.finditer(text):
         place(text[cursor : match.start()])

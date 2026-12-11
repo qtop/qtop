@@ -14,7 +14,6 @@ PALETTES_YAML: "Final" = "palettes.yaml"
 # Templates, expanded where they are used, so importing qtop never reads the environment.
 QTOP_LOGFILE: "Final" = "$HOME/.local/qtop/logs/qtop.log"
 USERPATH: "Final" = "$HOME/.local/qtop"
-MAX_UNIX_ACCOUNTS: "Final" = 87  # was : 62
 KEY_SEQUENCE_TIMEOUT: "Final" = 0.3
 KEYPRESS_TIMEOUT: "Final" = 2  # in sec, time to wait before autorefreshing display
 FALLBACK_TERMSIZE: "Final" = [53, 176]

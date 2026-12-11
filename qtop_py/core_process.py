@@ -67,6 +67,24 @@ def _join_readers(readers: List[threading.Thread], deadline: float, cancel: Opti
             reader.join(min(0.1, max(0, deadline - time.monotonic())))
 
 
+def _drain(command: "subprocess.Popen[bytes]", stream: IO[bytes], target: IO[bytes], limit: int, failures: List[BaseException]) -> None:
+    """Copy stream to target up to limit bytes; on failure, record it for the caller and stop the command."""
+    try:
+        with stream:
+            remaining = limit
+            while True:
+                chunk = os.read(stream.fileno(), min(65536, remaining + 1))
+                if not chunk:
+                    break
+                if len(chunk) > remaining:
+                    raise OperationalError("Scheduler command output exceeds %s-byte limit" % limit)
+                target.write(chunk)
+                remaining -= len(chunk)
+    except Exception as error:  # noqa: BLE001 - re-raise reader failures on the caller thread after killing and reaping the child.
+        failures.append(error)
+        terminate(command)
+
+
 def communicate_with_timeout(
     command: "subprocess.Popen[bytes]", timeout: float, stdout: Optional[IO[bytes]] = None, cancel: Optional[threading.Event] = None
 ) -> Tuple[Optional[bytes], bytes]:
@@ -75,24 +93,8 @@ def communicate_with_timeout(
     errors = io.BytesIO()
     failures: List[BaseException] = []
 
-    def drain(stream: IO[bytes], target: IO[bytes], limit: int) -> None:
-        try:
-            with stream:
-                remaining = limit
-                while True:
-                    chunk = os.read(stream.fileno(), min(65536, remaining + 1))
-                    if not chunk:
-                        break
-                    if len(chunk) > remaining:
-                        raise OperationalError("Scheduler command output exceeds %s-byte limit" % limit)
-                    target.write(chunk)
-                    remaining -= len(chunk)
-        except Exception as error:  # noqa: BLE001 - re-raise reader failures on the caller thread after killing and reaping the child.
-            failures.append(error)
-            terminate(command)
-
     readers = [
-        threading.Thread(target=drain, args=(stream, target, limit), daemon=True)
+        threading.Thread(target=_drain, args=(command, stream, target, limit, failures), daemon=True)
         for stream, target, limit in ((command.stdout, output, MAX_STDOUT_BYTES), (command.stderr, errors, MAX_STDERR_BYTES))
         if stream is not None
     ]
@@ -165,6 +167,13 @@ def start_command(argv: List[str], env: Mapping[str, str], cwd: Optional[str] = 
     )
 
 
+def _is_inside(directory: str, path: str) -> bool:
+    try:
+        return os.path.commonpath((directory, path)) == directory
+    except ValueError:
+        return False
+
+
 def execute_shell_batch_commands(
     batch_system_commands: Mapping[str, str],
     filenames: Dict[str, str],
@@ -186,11 +195,7 @@ def execute_shell_batch_commands(
     _batch_system_command = batch_system_commands[_file].strip()
     destination = os.path.abspath(filenames[_file])
     save_directory = os.path.realpath(_savepath)
-    try:
-        contained = os.path.commonpath((save_directory, os.path.realpath(os.path.dirname(destination)))) == save_directory
-    except ValueError:
-        contained = False
-    if not contained:
+    if not _is_inside(save_directory, os.path.realpath(os.path.dirname(destination))):
         raise OperationalError("Scheduler trace output must stay inside savepath")
     tempname = None
     try:

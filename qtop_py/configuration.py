@@ -234,9 +234,6 @@ def _validate_user_accounts_header(config: "Config") -> None:
     )
 
 
-ACCELERATOR_MAP_PLACEMENTS = ("before", "after", "off")
-
-
 def accelerator_map_placement(value: Any) -> str:
     """Return where the job-ID lines of the accelerator map go: before or after the node matrix, or off (the default).
 
