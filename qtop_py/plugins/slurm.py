@@ -776,27 +776,31 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
             fields[-1] = mask.public(fields[-1], r"(?:up|down|inactive|drain|unknown|\?)?")
         return fields
 
+    def _mask_scontrol(self, text: str, mask: "TraceMasker") -> str:
+        """Mask the name=value fields of scontrol records; raise ValueError on anything else."""
+
+        def field(match: Match[str]) -> str:
+            name, value = match.groups()
+            if name in ("JobId", "ArrayJobId", "HetJobId"):
+                value = mask(value, "job")
+            elif name in ("Nodes", "NodeList"):
+                value = ",".join(mask(host, "node") for host in self.expand_nodelist(value))
+            elif name in ("CPU_IDs", "NumCPUs", "CPUs/Task", "Mem"):
+                value = mask.public(value, r"[0-9,\-()]*")
+            else:
+                name, value = mask(name, "field"), mask(value)
+            return name + "=" + value
+
+        if re.sub(r"(?<!\S)\S[^\s=]*=\S*", "", text).strip():
+            raise SchedulerInputError("unsupported detail syntax")
+        return re.sub(r"(?<!\S)(\S[^\s=]*)=(\S*)", field, text)
+
     def mask_source_trace(self, key: str, text: str, mask: "TraceMasker") -> Tuple[str, str]:
         """Return the masked name and text of an squeue, sinfo, scontrol or topology trace."""
         if key == "topology_file":
             return "topology.txt", self._mask_topology(text, mask)
         if key == "scontrol_file":
-
-            def field(match: Match[str]) -> str:
-                name, value = match.groups()
-                if name in ("JobId", "ArrayJobId", "HetJobId"):
-                    value = mask(value, "job")
-                elif name in ("Nodes", "NodeList"):
-                    value = ",".join(mask(host, "node") for host in self.expand_nodelist(value))
-                elif name in ("CPU_IDs", "NumCPUs", "CPUs/Task", "Mem"):
-                    value = mask.public(value, r"[0-9,\-()]*")
-                else:
-                    name, value = mask(name, "field"), mask(value)
-                return name + "=" + value
-
-            if re.sub(r"(?<!\S)\S[^\s=]*=\S*", "", text).strip():
-                raise SchedulerInputError("unsupported detail syntax")
-            return "scontrol.txt", re.sub(r"(?<!\S)(\S[^\s=]*)=(\S*)", field, text)
+            return "scontrol.txt", self._mask_scontrol(text, mask)
         if key not in ("squeue_file", "sinfo_file"):
             raise SchedulerInputError("unsupported trace")
         rows = []
@@ -1059,10 +1063,8 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
             allocation = allocations.get(job_id, {})
             if not set(allocation).issubset(allocated):
                 continue
-            for host, resources in allocation.items():
-                if host in worker_nodes:
-                    bindings = worker_nodes[host].setdefault("gpu_bindings", [])
-                    bindings.extend(dict(resource, job_id=job_id) for resource in resources)
+            for host in set(allocation).intersection(worker_nodes):
+                worker_nodes[host].setdefault("gpu_bindings", []).extend(dict(resource, job_id=job_id) for resource in allocation[host])
 
     def _read_gpu_allocations(self) -> Tuple[Dict[str, Any], Set[str]]:
         """Return GPU allocations by job and host from the scontrol details, and the jobs whose details are invalid.
@@ -1156,15 +1158,12 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         exact: Dict[str, Dict[str, Any]] = {name: {} for name in worker_nodes}
         estimated = set()
         # Running jobs first: Slurm lends a suspended job's CPUs to others (sinfo does not count them as allocated).
-        for job in sorted(self._get_jobs(), key=lambda job: job["S"] == "S"):
-            if job["S"] not in self.ACTIVE_STATES:
-                continue
+        active = [job for job in self._get_jobs() if job["S"] in self.ACTIVE_STATES]
+        for job in sorted(active, key=lambda job: job["S"] == "S"):
             hosts = job_hosts(job) if job_hosts else self.expand_nodelist(job["Nodes"])
             allocation = details.get(job["JobId"]) or {}
             valid = allocation and set(allocation) == set(hosts) and sum(len(cpus) for cpus in allocation.values()) == job["CPUs"]
-            if valid:
-                valid = all(host in worker_nodes and max(allocation[host]) < int(worker_nodes[host]["np"]) for host in hosts)  # CPU lists are nonempty
-            if not valid:
+            if not valid or any(host not in worker_nodes or max(allocation[host]) >= int(worker_nodes[host]["np"]) for host in hosts):  # CPU lists are nonempty
                 estimated.update(hosts)
                 if job["JobId"] in details:
                     logger.warning("Incomplete or inconsistent Slurm CPU details for job %s; using estimates.", job["JobId"])
@@ -1300,13 +1299,10 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
             if job["S"] not in cls.ACTIVE_STATES:
                 continue
             allocated_nodes = job_hosts(job) if job_hosts else cls.expand_nodelist(job["Nodes"])
-            if diagnostics is not None:
-                key = "jobs_with_invalid_nodelists" if not allocated_nodes else "jobs_with_missing_nodes"
-                if not allocated_nodes or any(node not in worker_nodes_by_name for node in allocated_nodes):
-                    diagnostics[key] = diagnostics.get(key, 0) + 1
             nodes = [node for node in allocated_nodes if node in worker_nodes_by_name]
-            if not nodes:
-                continue
+            if diagnostics is not None and (not nodes or len(nodes) < len(allocated_nodes)):
+                key = "jobs_with_missing_nodes" if allocated_nodes else "jobs_with_invalid_nodelists"
+                diagnostics[key] = diagnostics.get(key, 0) + 1
 
             for node in nodes:
                 worker_nodes_by_name[node]["slurm_job_ids"].append(job["JobId"])

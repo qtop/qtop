@@ -120,23 +120,14 @@ class PBSStatExtractor(TabularStatExtractor):
                         all_qstat_values.append(qstat_values)
                     continue
 
-                if pattern is None:
-                    for candidate in (self.user_q_search, self.user_q_search_prior):
-                        try:
-                            qstat_values = self._process_qstat_line(candidate, line, re_match_positions)
-                        except AttributeError:
-                            continue
-                        else:
-                            pattern = candidate
-                            all_qstat_values.append(self._default_pending_queue(qstat_values))
-                            break
-                    continue
-
-                try:
-                    qstat_values = self._process_qstat_line(pattern, line, re_match_positions)
-                except AttributeError:
-                    continue
-                all_qstat_values.append(self._default_pending_queue(qstat_values))
+                for candidate in (self.user_q_search, self.user_q_search_prior) if pattern is None else (pattern,):
+                    try:
+                        qstat_values = self._process_qstat_line(candidate, line, re_match_positions)
+                    except AttributeError:
+                        continue
+                    pattern = candidate
+                    all_qstat_values.append(self._default_pending_queue(qstat_values))
+                    break
 
         return all_qstat_values
 
@@ -425,12 +416,7 @@ class PBSBatchSystem(GenericBatchSystem):
             pbs_values["state"] = state
 
             # find attribute for number of cores, default is 0
-            if block.get("np"):
-                pbs_values["np"] = block["np"]
-            elif block.get("pcpus"):
-                pbs_values["np"] = block["pcpus"]
-            else:
-                pbs_values["np"] = block.get("resources_available.ncpus", 0)
+            pbs_values["np"] = block.get("np") or block.get("pcpus") or block.get("resources_available.ncpus", 0)
 
             raw_gpus = block.get("gpus", 0)
             try:

@@ -253,9 +253,8 @@ class KubernetesBatchSystem(GenericBatchSystem):
                 node.setdefault("gpu_bindings", []).append(_resource(kind, gpu_type, profile, count, job["id"]))
                 host_used = used.setdefault(host, OrderedDict())
                 host_used[(kind, gpu_type, profile)] = host_used.get((kind, gpu_type, profile), 0) + count
-        for host, host_requests in requests.items():
-            nodes[host]["core_job_map"] = shared_cores(host_requests)
         for host, node in nodes.items():
+            node["core_job_map"].update(shared_cores(requests.get(host, [])))
             node["np"] = max(node["np"], len(node["core_job_map"]))
             if node["np"] > MAX_CORES_PER_NODE:
                 raise SchedulerInputError("Kubernetes node %s has more than %d cores" % (host, MAX_CORES_PER_NODE))

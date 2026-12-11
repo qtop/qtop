@@ -6,8 +6,8 @@ Notable changes by version, newest first. See the
 ## 0.9.20261205
 
 - Bugfix: --masked-traces masks all unrecognized text in LSF and OAR traces; names were left in
-- Refactor: bring 17 functions and two tests with a ruff complexity of 13-15 down to 10 or less
-- Tools: ruff rejects functions with a complexity above 12, down from 15
+- Refactor: bring 41 functions and three tests with a ruff complexity above 10 down to 10 or less
+- Tools: ruff rejects functions with a complexity above 10, down from 15
 - Release: update version metadata to 0.9.20261205
 
 ## 0.9.20261204

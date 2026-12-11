@@ -340,8 +340,8 @@ def _toggle_display(model: "MVU_Model", next_model: "MVU_Model", message: str) -
     if message == "?":
         next_model.viewport.reset_display()
         # UI state records only that help is shown; the runtime, which owns the files, opens help_file.
-        if next_model.display_overrides.pop("show_help", False) is False:
-            next_model.display_overrides["show_help"] = True
+        shown = next_model.display_overrides.pop("show_help", False)
+        next_model.display_overrides.update({} if shown else {"show_help": True})
         return "opening help..."
     if message == "r":
         mode = (next_model.display_overrides.get("rem_empty_corelines", next_model.config["rem_empty_corelines"]) + 1) % 3
@@ -350,41 +350,13 @@ def _toggle_display(model: "MVU_Model", next_model: "MVU_Model", message: str) -
     raise ValueError("not a display toggle key: %r" % message)
 
 
+PROMPT_KEYS = {"q": "quit", "s": "sort", "f": "filter", "\\": "filter", "H": "highlight", "*": "highlight", "u": "user_highlight"}
+PROMPT_KEYS.update({"/": "search", ":": "line", "n": "search_next", "N": "search_previous"})
+
+
 def MVU_update(model: "MVU_Model", message: str, payload: Any = None) -> Tuple["MVU_Model", Tuple[Tuple[str, Optional[str]], ...]]:
     """Return the next model and effect requests without performing terminal or scheduler I/O."""
-    keys = set(NAVIGATION_KEYS) | {
-        "snapshot",
-        "layout",
-        "terminal",
-        "t",
-        "S",
-        "Q",
-        "m",
-        "q",
-        "F",
-        "s",
-        "f",
-        "H",
-        "?",
-        "r",
-        "p",
-        "P",
-        "1",
-        "2",
-        "3",
-        "4",
-        "/",
-        ":",
-        "n",
-        "N",
-        "\\",
-        "*",
-        "\x1b",
-        "<",
-        ">",
-        "I",
-        "u",
-    }
+    keys = {"snapshot", "layout", "terminal", "\x1b", "<", ">", "I"}.union(NAVIGATION_KEYS, DISPLAY_TOGGLE_KEYS, PROMPT_KEYS)
     if message not in keys:
         return model, ()
     next_model = copy.copy(model)
@@ -404,8 +376,6 @@ def MVU_update(model: "MVU_Model", message: str, payload: Any = None) -> Tuple["
         method, text, bounded = NAVIGATION_KEYS[message]
         moved = getattr(next_model.viewport, method)()
         effects.append(("notice", text if not bounded or moved else "Staying put"))
-    elif message in ("/", ":", "n", "N"):
-        effects.append(({"/": "search", ":": "line", "n": "search_next", "N": "search_previous"}[message], None))
     elif message == "\x1b":
         effects.append(("notice", _clear_one_view_rule(next_model)))
     elif message in ("<", ">", "I"):
@@ -413,5 +383,5 @@ def MVU_update(model: "MVU_Model", message: str, payload: Any = None) -> Tuple["
     elif message in DISPLAY_TOGGLE_KEYS:
         effects.append(("notice", _toggle_display(model, next_model, message)))
     else:
-        effects.append(({"q": "quit", "s": "sort", "f": "filter", "\\": "filter", "H": "highlight", "*": "highlight", "u": "user_highlight"}[message], None))
+        effects.append((PROMPT_KEYS[message], None))
     return next_model, tuple(effects)

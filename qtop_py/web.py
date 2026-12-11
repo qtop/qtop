@@ -41,14 +41,11 @@ class Web(object):
         from http.server import SimpleHTTPRequestHandler
         from socketserver import TCPServer
         from threading import Thread
+        from types import SimpleNamespace
 
         os.chdir(web_dir)
 
-        class SharedVars(object):
-            def __init__(self) -> None:
-                self.filename = ""
-
-        shared = SharedVars()
+        shared = SimpleNamespace(filename="")
 
         class MyHandler(SimpleHTTPRequestHandler):
             """Serve only the page and api.json (PySCG-0055); never other files under web_dir."""

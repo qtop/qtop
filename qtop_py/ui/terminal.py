@@ -13,7 +13,7 @@ import subprocess  # nosec B404 - stty size via shutil.which, argv list, never a
 import sys
 from signal import SIG_DFL, signal
 from types import ModuleType
-from typing import TYPE_CHECKING, Any, Dict, Generator, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, Generator, Iterable, Optional, Sequence, Tuple, Union
 
 from qtop_py.constants import QTOPCONF_YAML
 from qtop_py.core_errors import OperationalError
@@ -86,6 +86,14 @@ def raw_mode(file: Any, args: Any) -> Generator[Tuple[Any, Any], None, None]:
         termios.tcsetattr(file.fileno(), termios.TCSAFLUSH, old_attrs)
 
 
+def _dimensions(values: Iterable[Any]) -> Tuple[int, int]:
+    """Return values as a height and width; raise ValueError unless they are two positive integers."""
+    height, columns = [int(value) for value in values]
+    if height <= 0 or columns <= 0:
+        raise ValueError("dimensions must be positive")
+    return height, columns
+
+
 def calculate_term_size(config: Dict[str, Any], FALLBACK_TERM_SIZE: Sequence[int], viewport: Viewport) -> Tuple[int, int]:
     """Gets the dimensions of the terminal window where qtop will be displayed.
 
@@ -95,9 +103,7 @@ def calculate_term_size(config: Dict[str, Any], FALLBACK_TERM_SIZE: Sequence[int
     """
     fallback_term_size = config.get("term_size", FALLBACK_TERM_SIZE)
     try:
-        height, columns = [int(value) for value in fallback_term_size]
-        if height <= 0 or columns <= 0:
-            raise ValueError("dimensions must be positive")
+        _dimensions(fallback_term_size)
     except (TypeError, ValueError) as error:
         raise OperationalError("Invalid configuration: term_size must contain two positive integers.") from error
 
@@ -113,9 +119,7 @@ def calculate_term_size(config: Dict[str, Any], FALLBACK_TERM_SIZE: Sequence[int
 
     if not stty_error:
         try:
-            term_height, term_columns = [int(x) for x in tty_size.strip().split()]
-            if term_height <= 0 or term_columns <= 0:
-                raise ValueError("terminal dimensions must be positive")
+            term_height, term_columns = _dimensions(tty_size.split())
         except (TypeError, ValueError):
             logger.debug("Ignoring unusable terminal dimensions reported by stty: %r", tty_size)
         else:
@@ -124,11 +128,9 @@ def calculate_term_size(config: Dict[str, Any], FALLBACK_TERM_SIZE: Sequence[int
 
     logger.warning("Failed to autodetect terminal size. (Running in an IDE? in a pipe?) Falling back via %s / viewport.", QTOPCONF_YAML)
     try:
-        term_height, term_columns = [int(x) for x in viewport.get_term_size()]
-        if term_height <= 0 or term_columns <= 0:
-            raise ValueError("terminal dimensions must be positive")
+        term_height, term_columns = _dimensions(viewport.get_term_size())
     except (AttributeError, KeyError, OSError, TypeError, ValueError):
-        term_height, term_columns = [int(x) for x in fallback_term_size]
+        term_height, term_columns = _dimensions(fallback_term_size)
         logger.debug("(hardcoded) fallback terminal size v, h: %s, %s", term_height, term_columns)
     else:
         logger.debug("viewport-provided terminal size v, h: %s, %s", term_height, term_columns)

@@ -211,6 +211,30 @@ def _start_view_from_flags(args: Any, dynamic_config: Dict[str, Any]) -> None:
             dynamic_config["sort_reverse"] = True
 
 
+def _load_sample(args: Any) -> Tuple[Any, Any]:
+    """Apply a --load-sample snapshot and its display options; return what process_args makes of them."""
+    if args.BATCH_SYSTEM or args.SOURCEDIR or args.CONFFILE or args.SAMPLE or args.WATCH or args.REPLAY or args.ANONYMIZE:
+        raise OperationalError("--load-sample cannot be combined with -b, -s, -f, -L, -w, -R or -A")
+    dropped: List[str] = []
+    try:
+        args.sample_snapshot = sample.load_snapshot(args.load_sample, best_effort=args.BEST_EFFORT, dropped=dropped)
+        if args.sample_snapshot["scheduler"] not in discover_qtop_batch_systems():
+            raise ValueError("unsupported snapshot scheduler")
+        for key in set(sample.DISPLAY_OPTIONS).intersection(args.sample_snapshot["options"]):
+            setattr(args, key, args.sample_snapshot["options"][key])
+        args, force_names = process_args(args)
+    except (OSError, tarfile.TarError, ValueError, TypeError, KeyError) as error:
+        hint = "" if args.BEST_EFFORT or not isinstance(error, (ValueError, TypeError, KeyError)) else "; --best-effort shows what can still be read"
+        raise OperationalError("Cannot load support snapshot: %s%s" % (error, hint)) from error
+    if dropped:
+        logger.warning("Best-effort read of %s dropped: %s", args.load_sample, "; ".join(dropped))
+        sys.stderr.write(
+            "qtop: warning: best effort: %d unreadable parts of the snapshot dropped (%s%s)\n"
+            % (len(dropped), visible_text("; ".join(dropped[:3])), "; ..." if len(dropped) > 3 else "")
+        )
+    return args, force_names
+
+
 def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
     """Parse and validate the command line, including a --load-sample snapshot's display options."""
     args = resources.options = utils.parse_qtop_cmdline_args()
@@ -231,26 +255,7 @@ def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
     if args.BEST_EFFORT and not args.load_sample:
         raise OperationalError("--best-effort applies to --load-sample")
     if args.load_sample:
-        if args.BATCH_SYSTEM or args.SOURCEDIR or args.CONFFILE or args.SAMPLE or args.WATCH or args.REPLAY or args.ANONYMIZE:
-            raise OperationalError("--load-sample cannot be combined with -b, -s, -f, -L, -w, -R or -A")
-        dropped: List[str] = []
-        try:
-            args.sample_snapshot = sample.load_snapshot(args.load_sample, best_effort=args.BEST_EFFORT, dropped=dropped)
-            if args.sample_snapshot["scheduler"] not in discover_qtop_batch_systems():
-                raise ValueError("unsupported snapshot scheduler")
-            for key in sample.DISPLAY_OPTIONS:
-                if key in args.sample_snapshot["options"]:
-                    setattr(args, key, args.sample_snapshot["options"][key])
-            args, dynamic_config["force_names"] = process_args(args)
-        except (OSError, tarfile.TarError, ValueError, TypeError, KeyError) as error:
-            hint = "" if args.BEST_EFFORT or not isinstance(error, (ValueError, TypeError, KeyError)) else "; --best-effort shows what can still be read"
-            raise OperationalError("Cannot load support snapshot: %s%s" % (error, hint)) from error
-        if dropped:
-            logger.warning("Best-effort read of %s dropped: %s", args.load_sample, "; ".join(dropped))
-            sys.stderr.write(
-                "qtop: warning: best effort: %d unreadable parts of the snapshot dropped (%s%s)\n"
-                % (len(dropped), visible_text("; ".join(dropped[:3])), "; ..." if len(dropped) > 3 else "")
-            )
+        args, dynamic_config["force_names"] = _load_sample(args)
     _start_view_from_flags(args, dynamic_config)
     return args, dynamic_config
 

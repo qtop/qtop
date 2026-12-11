@@ -32,9 +32,8 @@ def _type_only_imports_used_only_in_function_bodies(tree):
     imported = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.If) and "TYPE_CHECKING" in ast.dump(node.test):
-            for child in ast.walk(node):
-                if isinstance(child, (ast.Import, ast.ImportFrom)):
-                    imported |= {alias.asname or alias.name.split(".")[0] for alias in child.names}
+            imports = [child for child in ast.walk(node) if isinstance(child, (ast.Import, ast.ImportFrom))]
+            imported |= {alias.asname or alias.name.split(".")[0] for child in imports for alias in child.names}
     if not imported:
         return []
     in_bodies = set()

@@ -167,6 +167,13 @@ def start_command(argv: List[str], env: Mapping[str, str], cwd: Optional[str] = 
     )
 
 
+def _is_inside(directory: str, path: str) -> bool:
+    try:
+        return os.path.commonpath((directory, path)) == directory
+    except ValueError:
+        return False
+
+
 def execute_shell_batch_commands(
     batch_system_commands: Mapping[str, str],
     filenames: Dict[str, str],
@@ -188,11 +195,7 @@ def execute_shell_batch_commands(
     _batch_system_command = batch_system_commands[_file].strip()
     destination = os.path.abspath(filenames[_file])
     save_directory = os.path.realpath(_savepath)
-    try:
-        contained = os.path.commonpath((save_directory, os.path.realpath(os.path.dirname(destination)))) == save_directory
-    except ValueError:
-        contained = False
-    if not contained:
+    if not _is_inside(save_directory, os.path.realpath(os.path.dirname(destination))):
         raise OperationalError("Scheduler trace output must stay inside savepath")
     tempname = None
     try:

@@ -96,8 +96,6 @@ def main() -> int:
         if entry is None:
             continue
         manifest.append(entry)
-        if len(manifest) >= args.limit:
-            break
 
     (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2))
     print(f"validated={len(manifest)} output={args.output}")

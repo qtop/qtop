@@ -289,9 +289,10 @@ def load_snapshot(path: str, best_effort: bool = False, dropped: "Optional[List[
             if value is not None and not isinstance(value, bool):
                 raise TypeError("snapshot option %s must be boolean" % name)
             snapshot["options"][name] = bool(value)
-    for key in ("experimental_web_host", "experimental_web_port"):
-        cast("Config", snapshot["config"]).pop(key, None)
-    snapshot["config"]["extract_info"] = None
+    config = cast("Config", snapshot["config"])
+    config.pop("experimental_web_host", None)
+    config.pop("experimental_web_port", None)
+    config["extract_info"] = None
     snapshot["options"]["GET_GECOS"] = False
     snapshot["options"]["SHOW_GROUPS"] = False
     return cast("SampleSnapshot", snapshot)
