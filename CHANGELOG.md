@@ -853,357 +853,262 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20161130
 
-- Summary in the 1st section now shows `Total:, Up:, Free:` nodes
-- Added a nodes column per user in the 3rd section where user info is presented
-- Added -R feature to replay last frames; recording is automatic!
-- Added setup.py, `pip install --user qtop` should work
-- Added `--version`, in case anyone wondered about it
-- Bail out if python version is \<2.5
-- Supplied `qtop` launcher script, for better system integration
-- Create timestamped intermediate files, to improve ability to look back
-- Bugfix to avoid /tmp getting crowded with temporary files
-- Bugfix for grepping and pipelining qtop's output (1st attempt to treat #206)
-- Bugfixes on PBS (jobid arrays, node states etc)
-- Bugfixes on SGE (job states added, all jobs now visible, userid is correct)
-- Bugfixes on OAR (nodes per user are also visible)
-- Converted documentation files to `.rst` format
+- Bugfix: avoid /tmp getting crowded with temporary files
+- Bugfix: grepping and pipelining qtop's output (1st attempt to treat #206)
+- Bugfix: PBS (jobid arrays, node states etc)
+- Bugfix: SGE (job states added, all jobs now visible, userid is correct)
+- Bugfix: OAR (nodes per user are also visible)
+- Docs: convert documentation files to `.rst` format
+- Feature: Summary in the 1st section now shows `Total:, Up:, Free:` nodes
+- Feature: add a nodes column per user in the 3rd section where user info is presented
+- Feature: add `-R` to replay last frames; recording is automatic!
+- Feature: add `--version`, in case anyone wondered about it
+- Feature: bail out if python version is \<2.5
+- Feature: create timestamped intermediate files, to improve ability to look back
+- Tools: add setup.py, `pip install --user qtop` should work
+- Tools: supply `qtop` launcher script, for better system integration
 
 ## 0.8.9
 
-- watch mode `(-w)`
-  - `((s))` node sorting with custom presets/user-inserted RegEx sorts
-  - `((f))` node filtering
-  - `((t))` matrix transposition
-  - `((F))` toggle full nodename display/numbering
-  - `((m))` toggle coloring code (user-id based/queue name-based)
-- queue info can now be colored, three different queues with the same initials can be colored distinctly
-- a good first amount of documentation
-- small bugfixes
+- Bugfix: small bugfixes
+- Docs: a good first amount of documentation
+- Feature: add watch mode `-w`
+- Feature: watch mode key `s`: node sorting with custom presets/user-inserted RegEx sorts
+- Feature: watch mode key `f`: node filtering
+- Feature: watch mode key `t`: matrix transposition
+- Feature: watch mode key `F`: toggle full nodename display/numbering
+- Feature: watch mode key `m`: toggle coloring code (user-id based/queue name-based)
+- Feature: color queue info; three queues with the same initials can be colored distinctly
 
 ## 0.8.8
 
-- created a shiny new demo out of a demo mini-grid scheduler (!)
+- Feature: create a shiny new demo out of a demo mini-grid scheduler (!)
 
 ## 0.8.7
 
-- added support for queuename display for OAR and PBS (SGE already there!)
-- overspill feature (aka oversubscribe/overcommitment) for SGE systems
-- strict checking cmdline var (will compare reported nr. of jobs against displayed/found jobs)
-- id column is now more readable (put in brackets)
-- fixed long-standing bug that would report incorrectly the queues of jobs in a node, in some cases
-- restored deprecated document file deletion
-- huge refactoring of the codebase
+- Bugfix: long-standing bug that in some cases misreported the queues of jobs in a node
+- Bugfix: restore deprecated document file deletion
+- Feature: queuename display for OAR and PBS (SGE already there!)
+- Feature: overspill (aka oversubscribe/overcommitment) for SGE systems
+- Feature: strict checking cmdline var (compares reported nr. of jobs against displayed/found jobs)
+- Feature: id column is now more readable (put in brackets)
+- Refactor: huge refactoring of the codebase
 
 ## 0.8.6
 
-- Support for python 2.6 for early RHEL6/Centos6/ScientificLinux6 distros
-- Added tarball creation for better user reporting
-- Added Viewport class
-- Several bugfixes
+- Bugfix: several bugfixes
+- Feature: support python 2.6 for early RHEL6/Centos6/ScientificLinux6 distros
+- Feature: add tarball creation for better user reporting
+- Refactor: add Viewport class
 
 ## 0.8.5
 
-- initial support for data anonymisation
-- minor bugfixes
+- Bugfix: minor bugfixes
+- Feature: initial support for data anonymisation
 
 ## 0.8.4
 
-- Watch replacement with simple pager included (with full color functionality, compatible with older RHEL6 systems)
-- GECOS field completed by a less "intruding" command
-- Numerous enhancements and bug fixes
+- Bugfix: numerous bug fixes and enhancements
+- Feature: simple pager replaces watch (full color functionality, works on older RHEL6 systems)
+- Feature: complete GECOS field by a less "intruding" command
 
 ## 0.8.3
 
-- The worker node occupancy table can now be viewed horizontally (transposed)
-- Custom conf files createable by users
-- Filter/select nodes by name/regex
-- Numerous enhancements and bug fixes
+- Bugfix: numerous bug fixes and enhancements
+- Feature: the worker node occupancy table can now be viewed horizontally (transposed)
+- Feature: custom conf files creatable by users
+- Feature: filter/select nodes by name/regex
 
 ## 0.8.2
 
-- Ability to select which of the three qtop parts to display
-- GECOS field implemented
-- States can be assigned more than one lines
-- New node line displays the queue the job belongs to
-- (trivial) auto-detection of batch-system
-- Numerous enhancements and bug fixes
+- Bugfix: numerous bug fixes and enhancements
+- Feature: select which of the three qtop parts to display
+- Feature: implement GECOS field
+- Feature: states can be assigned more than one lines
+- Feature: new node line displays the queue the job belongs to
+- Feature: (trivial) auto-detection of batch-system
 
 ## 0.8.1
 
-- Overwrote PyYAML dependency with custom YAML parser
+- Refactor: replace the PyYAML dependency with a custom YAML parser
 
 ## 0.8.0
 
-- Wrapping together support for `PBS`, `OAR`, `SGE`
+- Feature: wrap together support for `PBS`, `OAR`, `SGE`
 
 ## 0.7.3
 
-- Support for `OAR`
+- Feature: support `OAR`
 
 ## 0.7.2
 
-- Introduce support for `SGE`
+- Feature: introduce support for `SGE`
 
 ## 0.7.1
 
-- Finalise support for `PBS`
+- Feature: finalise support for `PBS`
 
 ## 0.7
 
-Enhancements:
-
-- Input files now use YAML for dumping and loading.
+- Feature: input files now use YAML for dumping and loading
 
 ## 0.6.7
 
-Enhancements:
-
-- Created YAML files now have the pid appended to the filename.
-- PBS-related functions, which create the respective YAML files, have moved to a dedicated module.
-- Removed `state_dict['highest_core_busy']`, which seemed useless and unused.
-
-Bugfixes:
-
-- Added a separate `read_qstatq_yaml` function for consistency, removed from `qstatq2yaml`.
-- Changed `qstatq_list` from list of tuples to list of dictionaries.
-- Moved `offline_down_nodes` from `pbs.pbsnodes2yaml` to `read_pbsnodes_yaml`.
+- Feature: created YAML files now have the pid appended to the filename
+- Refactor: move PBS functions, which create the respective YAML files, to a dedicated module
+- Refactor: remove `state_dict['highest_core_busy']`, which seemed useless and unused
+- Refactor: move `read_qstatq_yaml` out of `qstatq2yaml` into its own function, for consistency
+- Refactor: change `qstatq_list` from list of tuples to list of dictionaries
+- Refactor: move `offline_down_nodes` from `pbs.pbsnodes2yaml` to `read_pbsnodes_yaml`
 
 ## 0.6.6
 
-Bugfixes:
-
-- Got rid of all global variables (experimental).
+- Refactor: get rid of all global variables (experimental)
 
 ## 0.6.5
 
-Enhancements:
-
-- `PBS` now supported.
+- Feature: `PBS` now supported
 
 ## 0.6.4
 
-Bugfixes:
-
-- Lines that don't contain *any* actual core are now not printed in the matrices.
+- Bugfix: lines that don't contain *any* actual core are now not printed in the matrices
 
 ## 0.6.3
 
-Enhancements:
-
-- Optional stopping of vertical separators every `n` positions for a configured number of repetitions.
-- Additional vertical separator in the beginning.
+- Feature: optionally stop vertical separators every `n` positions for a set number of repetitions
+- Feature: additional vertical separator in the beginning
 
 ## 0.6.2
 
-Bugfixes:
-
-- WN matrix width bug ironed out.
+- Bugfix: WN matrix width bug ironed out
 
 ## 0.6.1
 
-Enhancements:
-
-- Custom-cut matrices horizontally, too, via the `-o` switch.
+- Feature: custom-cut matrices horizontally, too, via the `-o` switch
 
 ## 0.5.2
 
-Enhancements:
-
-- Custom-cut matrices vertically, not horizontally, with width set by the user.
+- Feature: custom-cut matrices vertically, not horizontally, with width set by the user
 
 ## 0.5.1
 
-Enhancements:
-
-- If more than 20% of the WNs are empty, perform a blind remap.
-- Code cleanup.
+- Feature: if more than 20% of the WNs are empty, perform a blind remap
+- Refactor: code cleanup
 
 ## 0.5.0
 
-Bugfixes:
-
-- Major rewrite of matrices calculation fixed.
-
-New features:
-
-- True blind remapping.
-
-Enhancements:
-
-- Exotic cases of very high numbering schemes now handled.
-- More qstat entries successfully parsed.
-- Cases with many Unix accounts, `>62`, now handled.
+- Bugfix: major rewrite of matrices calculation fixed
+- Feature: true blind remapping
+- Feature: exotic cases of very high numbering schemes now handled
+- Feature: more qstat entries successfully parsed
+- Feature: cases with many Unix accounts, `>62`, now handled
 
 ## 0.4.1
 
-Bugfixes:
-
-- Now understands additional probable names for `pbsnodes`, `qstat` and `qstat-q` data files.
+- Bugfix: understand additional probable names for `pbsnodes`, `qstat` and `qstat-q` data files
 
 ## 0.4.0
 
-Bugfixes:
-
-- Corrected colorless switch to have an ON/OFF option, default ON.
-- `qstat_q` didn't recognize some faulty cpu time entries.
-- Descriptions are now in white, as before.
-
-Enhancements:
-
-- Queues in the job accounting summary section are now coloured.
+- Bugfix: correct colorless switch to have an ON/OFF option, default ON
+- Bugfix: `qstat_q` didn't recognize some faulty cpu time entries
+- Bugfix: descriptions are now in white, as before
+- Feature: queues in the job accounting summary section are now coloured
 
 ## 0.3.0
 
-Enhancements:
-
-- Command-line arguments, mostly empty for now.
-- Non-numbered WNs can now be displayed instead of numbered WN IDs.
-
-New features:
-
-- Implement colorless switch `(-c)`.
-
-Bugfixes:
-
-- Fixed issue with single named WN.
-- Better regex pattern and algorithm for catching complicated numbered WN domain names.
+- Bugfix: issue with single named WN
+- Bugfix: better regex pattern and algorithm for catching complicated numbered WN domain names
+- Feature: command-line arguments, mostly empty for now
+- Feature: non-numbered WNs can now be displayed instead of numbered WN IDs
+- Feature: implement colorless switch `-c`
 
 ## 0.2.9
 
-New features:
-
-- Handles cases of non-numbered WNs, for example fruit names.
-- Parses more complex domain names with more than one dash.
-
-Bugfixes:
-
-- Correction in WN ID numbers display, where tens were problematic for larger numbers.
+- Bugfix: WN ID numbers display, where tens were problematic for larger numbers
+- Feature: handle cases of non-numbered WNs, for example fruit names
+- Feature: parse more complex domain names with more than one dash
 
 ## 0.2.8
 
-Bugfixes:
-
-- Colour implementation for all of the tables.
+- Bugfix: colour implementation for all of the tables
 
 ## 0.2.7
 
-Bugfixes:
-
-- Exiting when there are two jobs on the same core reported on pbsnodes, with remapping functionality to be added.
-- Number of WNs `>1000` is now handled.
+- Bugfix: exit when pbsnodes reports two jobs on the same core, with remapping to be added
+- Bugfix: number of WNs `>1000` is now handled
 
 ## 0.2.6
 
-Bugfixes:
-
-- Fixed some names not being detected, with `%` and `=` characters missing from the regex.
-
-Enhancements:
-
-- Changed name to `qtop`, introduced configuration file `qtop.conf` and colormap file `qtop.colormap`.
+- Bugfix: some names were not detected, with `%` and `=` characters missing from the regex
+- Feature: rename to `qtop`; add configuration file `qtop.conf` and colormap file `qtop.colormap`
 
 ## 0.2.5
 
-New features:
-
-- Working cores added in usage totals.
-- Map now splits into two if terminal width is smaller than the Worker Node number.
+- Feature: add working cores in usage totals
+- Feature: map now splits into two if terminal width is smaller than the Worker Node number
 
 ## 0.2.4
 
-Enhancements:
-
-- Implemented some stuff from PEP8.
-- Un-hardwired the file paths.
-- Refactored code around `cpu_core_dict` functionality, responsible for drawing the map.
+- Refactor: implement some stuff from PEP8
+- Refactor: un-hardwire the file paths
+- Refactor: code around `cpu_core_dict` functionality, responsible for drawing the map
 
 ## 0.2.3
 
-Bugfixes:
-
-- Corrected regex search pattern in `make_qstat` to recognize usernames like spec101u1, number followed by number followed by letter.
-- Now handles non-uniform setups.
-- Fixed R + Q / all display of E status.
+- Bugfix: `make_qstat` regex recognizes usernames like spec101u1 (number, number, letter)
+- Bugfix: handle non-uniform setups
+- Bugfix: R + Q / all display of E status
 
 ## 0.2.2
 
-Enhancements:
-
-- Masking/clipping functionality, when nodes start from e.g. wn101 and empty columns 1-100 are omitted.
+- Feature: masking/clipping, when nodes start from e.g. wn101 and empty columns 1-100 are omitted
 
 ## 0.2.1
 
-Enhancements:
-
-- Hashes are displayed when the node has fewer cores than the maximum declared by a WN, its np variable.
+- Feature: show hashes when a node has fewer cores than the maximum np declared by a WN
 
 ## 0.2.0
 
-Bugfixes:
-
-- Unix accounts are now correctly ordered.
+- Bugfix: Unix accounts are now correctly ordered
 
 ## 0.1.9
 
-Bugfixes:
-
-- All CPU lines displaying correctly.
+- Bugfix: all CPU lines displaying correctly
 
 ## 0.1.8
 
-Enhancements:
-
-- Unix account id assignment to CPU0/CPU1 implemented.
+- Feature: implement Unix account id assignment to CPU0/CPU1
 
 ## 0.1.7
 
-Enhancements:
-
-- `ReadQstatQ` function writes in YAML format using PyYAML.
-- Output up to Node state.
+- Feature: `ReadQstatQ` function writes in YAML format using PyYAML
+- Feature: output up to Node state
 
 ## 0.1.6
 
-Bugfixes:
-
-- `ReadPbsNodes` function writes in YAML format using PyYAML.
+- Bugfix: `ReadPbsNodes` function writes in YAML format using PyYAML
 
 ## 0.1.5
 
-Bugfixes:
-
-- Implemented saving to 3 separate files: `QSTAT_ORIG_FILE`, `QSTATQ_ORIG_FILE`, `PBSNODES_ORIG_FILE`.
+- Bugfix: save to 3 separate files: `QSTAT_ORIG_FILE`, `QSTATQ_ORIG_FILE`, `PBSNODES_ORIG_FILE`
 
 ## 0.1.4
 
-Bugfixes:
-
-- Some "wiremelting" concerning the save directory.
+- Bugfix: some "wiremelting" concerning the save directory
 
 ## 0.1.3
 
-Bugfixes:
-
-- Fixed tabs-to-spaces. Formatting should be correct now.
-
-Enhancements:
-
-- Now each state is saved in a separate file in a results folder
+- Bugfix: tabs-to-spaces; formatting should be correct now
+- Feature: save each state in a separate file in a results folder
 
 ## 0.1.2
 
-Enhancements:
-
-- Script reads qtop-input.out files from each job and displays status for each job.
+- Feature: read qtop-input.out files from each job and display the status of each job
 
 ## 0.1.1
 
-Enhancements:
-
-- Changed implementation in `get_state()`.
+- Refactor: change implementation in `get_state()`
 
 ## 0.1.0
 
-Enhancements:
-
-- Initial reader for a `pbsnodes -a` output file gathers the results in a single line.
+- Feature: initial reader for a `pbsnodes -a` output file gathers the results in a single line
