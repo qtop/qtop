@@ -24,7 +24,7 @@ Map, in file order:
 import logging
 import re
 from collections import OrderedDict
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Match, Optional, Sequence, Set, Tuple, cast
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Iterator, List, Mapping, Match, Optional, Sequence, Set, Tuple, cast
 
 from qtop_py.core_api import FileEmptyError, GenericBatchSystem, SchedulerInputError, StatExtractor, check_empty_file, open_input
 from qtop_py.core_hostlist import HostlistParser
@@ -249,6 +249,31 @@ class SlurmStatExtractor(StatExtractor):
             return
         raise SchedulerInputError("Conflicting Slurm records for job %s; collect a fresh squeue trace with -r/--array." % job["JobId"])
 
+    def _squeue_rows(self, lines: Iterable[str]) -> Iterator[Tuple[List[str], Tuple[str, ...], List[str]]]:
+        """Yield the fields, partitions and task IDs of each usable squeue row."""
+        expanded_count = 0
+        partition_lists: Dict[str, Optional[Tuple[str, ...]]] = {}  # per trace: few are distinct
+        for line in lines:
+            line = line.strip()
+            if not line:
+                continue
+            fields = [field.strip() for field in line.split("|")]
+            partitions_seen = self._row_partitions(fields, partition_lists)
+            if partitions_seen is None:
+                self.rejected_squeue_rows += 1
+                logger.warning("Line: %s not properly parsed as Slurm squeue output.", line)
+                continue
+
+            job_id = fields[0]
+            task_ids = self._row_task_ids(line, job_id, fields)
+            if task_ids is None:
+                continue
+            if "_[" in job_id or len(task_ids) > 1:
+                expanded_count += len(task_ids)
+                if expanded_count > self.MAX_EXPANDED_TASKS:
+                    raise SchedulerInputError("Too many grouped Slurm array tasks; collect squeue with -r/--array.")
+            yield fields, partitions_seen, task_ids
+
     def extract_squeue(self, orig_file: str) -> List[Dict[str, Any]]:
         """Parse squeue output; live collection also passes --states=all.
 
@@ -262,31 +287,12 @@ class SlurmStatExtractor(StatExtractor):
             return []
 
         jobs: Dict[str, Any] = OrderedDict()
-        expanded_count = 0
         # Per-trace caches: a large squeue repeats few distinct users, states, partitions and CPU counts.
         states: Dict[str, Tuple[str, str]] = {}
-        partition_lists: Dict[str, Optional[Tuple[str, ...]]] = {}
         cpu_counts: Dict[str, int] = {}
         with open_input(orig_file, "r", encoding="utf-8", errors="replace", options=self.options) as fin:
-            for line in fin:
-                line = line.strip()
-                if not line:
-                    continue
-                fields = [field.strip() for field in line.split("|")]
-                partitions_seen = self._row_partitions(fields, partition_lists)
-                if partitions_seen is None:
-                    self.rejected_squeue_rows += 1
-                    logger.warning("Line: %s not properly parsed as Slurm squeue output.", line)
-                    continue
-
-                job_id, user, state, _, cpus, nodes = fields[:6]
-                task_ids = self._row_task_ids(line, job_id, fields)
-                if task_ids is None:
-                    continue
-                if "_[" in job_id or len(task_ids) > 1:
-                    expanded_count += len(task_ids)
-                    if expanded_count > self.MAX_EXPANDED_TASKS:
-                        raise SchedulerInputError("Too many grouped Slurm array tasks; collect squeue with -r/--array.")
+            for fields, partitions_seen, task_ids in self._squeue_rows(fin):
+                user, state, _, cpus, nodes = fields[1:6]
                 if state not in states:
                     mapped = self._map_job_state(state)
                     states[state] = (mapped, slurm_accounting_state(mapped))
@@ -907,6 +913,44 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
             ],
         )
 
+    def _merge_node_row(self, worker_node: Dict[str, Any], node: Mapping[str, Any]) -> None:
+        """Merge a node's sinfo row, one per partition, into its record."""
+        if node["qname"] not in worker_node["qname"]:
+            worker_node["qname"].append(node["qname"])
+        merged_state = self._merge_node_state(worker_node["state"], node["state"])
+        raw_state = node.get("slurm_node_state", "")
+        previous_raw = worker_node.get("slurm_node_state", "")
+        if raw_state and (
+            "slurm_node_state" not in worker_node
+            or (
+                merged_state == node["state"]
+                and (merged_state != worker_node["state"] or (raw_state.endswith(tuple("*+#~$@%!^-")) and not previous_raw.endswith(tuple("*+#~$@%!^-"))))
+            )
+        ):
+            worker_node["slurm_node_state"] = raw_state
+        worker_node["state"] = merged_state
+        worker_node["np"] = str(max(int(worker_node["np"]), int(node["np"])))
+        for key in ("slurm_gres", "slurm_gres_used"):
+            if key in node:
+                worker_node[key] = node[key]
+
+    def _count_unmapped_cpus(self, worker_nodes_by_name: Dict[str, Dict[str, Any]], job_hosts: Callable[[Mapping[str, Any]], List[str]]) -> None:
+        """Note on each active job's first node the CPUs that no node's core map shows."""
+        for node in worker_nodes_by_name.values():
+            node.pop("slurm_unmapped_cpus", None)
+        mapped: Dict[str, Any] = {}
+        for node in worker_nodes_by_name.values():
+            for job_id in node["core_job_map"].values():
+                mapped[job_id] = mapped.get(job_id, 0) + 1
+        for job in self._get_jobs():
+            if job["S"] not in self.ACTIVE_STATES:
+                continue
+            hosts = [host for host in job_hosts(job) if host in worker_nodes_by_name]
+            missing = job["CPUs"] - mapped.get(job["JobId"], 0)
+            if hosts and missing > 0:
+                node = worker_nodes_by_name[hosts[0]]
+                node["slurm_unmapped_cpus"] = node.get("slurm_unmapped_cpus", 0) + missing
+
     def get_worker_nodes(self, job_ids: List[str], job_queues: List[str], options: "Options") -> "List[Node]":
         """Return the nodes from sinfo, merged across partitions, with their jobs, CPUs and GPUs."""
         worker_nodes_by_name: Dict[str, Dict[str, Any]] = OrderedDict()
@@ -923,24 +967,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
                     "core_job_map": {},
                 },
             )
-            if node["qname"] not in worker_node["qname"]:
-                worker_node["qname"].append(node["qname"])
-            merged_state = self._merge_node_state(worker_node["state"], node["state"])
-            raw_state = node.get("slurm_node_state", "")
-            previous_raw = worker_node.get("slurm_node_state", "")
-            if raw_state and (
-                "slurm_node_state" not in worker_node
-                or (
-                    merged_state == node["state"]
-                    and (merged_state != worker_node["state"] or (raw_state.endswith(tuple("*+#~$@%!^-")) and not previous_raw.endswith(tuple("*+#~$@%!^-"))))
-                )
-            ):
-                worker_node["slurm_node_state"] = raw_state
-            worker_node["state"] = merged_state
-            worker_node["np"] = str(max(int(worker_node["np"]), int(node["np"])))
-            for key in ("slurm_gres", "slurm_gres_used"):
-                if key in node:
-                    worker_node[key] = node[key]
+            self._merge_node_row(worker_node, node)
 
         expanded: Dict[Any, List[str]] = {}  # this collection's job node lists, expanded once per distinct text
 
@@ -957,20 +984,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         self._apply_cpu_allocations(worker_nodes_by_name, job_hosts)
         self._apply_gpu_allocations(worker_nodes_by_name, job_hosts)
         self._apply_blocks(worker_nodes_by_name)
-        for node in worker_nodes_by_name.values():
-            node.pop("slurm_unmapped_cpus", None)
-        mapped: Dict[str, Any] = {}
-        for node in worker_nodes_by_name.values():
-            for job_id in node["core_job_map"].values():
-                mapped[job_id] = mapped.get(job_id, 0) + 1
-        for job in self._get_jobs():
-            if job["S"] not in self.ACTIVE_STATES:
-                continue
-            hosts = [host for host in job_hosts(job) if host in worker_nodes_by_name]
-            missing = job["CPUs"] - mapped.get(job["JobId"], 0)
-            if hosts and missing > 0:
-                node = worker_nodes_by_name[hosts[0]]
-                node["slurm_unmapped_cpus"] = node.get("slurm_unmapped_cpus", 0) + missing
+        self._count_unmapped_cpus(worker_nodes_by_name, job_hosts)
         worker_nodes = list(worker_nodes_by_name.values())
         logger.info("worker_nodes contains %s entries", len(worker_nodes))
         return cast("List[Node]", worker_nodes)  # built field by field as Node records
@@ -1088,6 +1102,30 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
             return {}, set()
         return allocations, invalid
 
+    def _cpu_list(self, text: str, parsed: Dict[str, Tuple[int, ...]]) -> Any:
+        """Return the CPUs of a CPU_IDs list, as distinct numbers kept in parsed if it is valid."""
+        cpus: Any = parsed.get(text)
+        if cpus is None:  # invalid lists are reparsed, so they warn and fail exactly as before
+            cpus = self.expand_nodelist("[" + text + "]")
+            if cpus and len(parsed) < 4096 and all(cpu.isdecimal() for cpu in cpus) and len(set(map(int, cpus))) == len(cpus):
+                cpus = parsed[text] = tuple(map(int, cpus))
+        return cpus
+
+    def _record_cpus(self, allocations: Dict[str, Any], job_id: str, detail: Mapping[str, str], parsed: Dict[str, Tuple[int, ...]]) -> None:
+        """Add one Nodes/CPU_IDs pair to the job's allocation, or set it to None if the pair is invalid or repeats a node."""
+        hosts = self.expand_nodelist(detail["Nodes"])
+        cpus = self._cpu_list(detail["CPU_IDs"], parsed)
+        if not hosts or not cpus or len(hosts) * len(cpus) > self.MAX_EXPANDED_NODES or (type(cpus) is not tuple and len(set(map(int, cpus))) != len(cpus)):
+            allocations[job_id] = None
+        allocation = allocations[job_id]
+        if allocation is None:
+            return
+        for host in hosts:
+            if host in allocation:
+                allocations[job_id] = None
+                return
+            allocation[host] = cpus if type(cpus) is tuple else tuple(map(int, cpus))
+
     def _read_cpu_allocations(self) -> Dict[str, Any]:
         allocations: Dict[str, Any] = {}
         if not self.scontrol_file:
@@ -1107,22 +1145,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
                         continue
                     detail = dict(re.findall(r"(?:^|\s)(Nodes|CPU_IDs)=(\S+)", line))
                     if "Nodes" in detail and "CPU_IDs" in detail and job_id is not None:
-                        hosts = self.expand_nodelist(detail["Nodes"])
-                        cpus: Any = parsed.get(detail["CPU_IDs"])
-                        if cpus is None:  # invalid lists are reparsed, so they warn and fail exactly as before
-                            cpus = self.expand_nodelist("[" + detail["CPU_IDs"] + "]")
-                            if cpus and len(parsed) < 4096 and all(cpu.isdecimal() for cpu in cpus) and len(set(map(int, cpus))) == len(cpus):
-                                cpus = parsed[detail["CPU_IDs"]] = tuple(map(int, cpus))
-                        if not hosts or not cpus or len(hosts) * len(cpus) > self.MAX_EXPANDED_NODES or (type(cpus) is not tuple and len(set(map(int, cpus))) != len(cpus)):
-                            allocations[job_id] = None
-                        else:
-                            allocation = allocations[job_id]
-                            if allocation is not None:
-                                for host in hosts:
-                                    if host in allocation:
-                                        allocations[job_id] = None
-                                        break
-                                    allocation[host] = cpus if type(cpus) is tuple else tuple(map(int, cpus))
+                        self._record_cpus(allocations, job_id, detail, parsed)
         except (OSError, UnicodeError, ValueError) as error:
             logger.warning("Cannot read optional Slurm CPU details: %s; using estimates.", error)
             return {}
