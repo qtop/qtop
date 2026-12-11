@@ -52,6 +52,15 @@ class UnsupportedSlurmJSON(SchedulerInputError):
     """The Slurm client cannot provide a supported JSON response."""
 
 
+def field(record: Dict[str, Any], name: str, kind: Any, error: str, default: Any = None) -> Any:
+    """Return a field of the given type, or default when it is absent or null; raise SchedulerInputError otherwise."""
+    value = record.get(name)
+    value = default if value is None else value
+    if not isinstance(value, kind):
+        raise SchedulerInputError(error)
+    return value
+
+
 def integer(value: Any, default: Optional[int] = None) -> int:
     """Read Slurm integer wrappers without treating unset values as allocations."""
     if isinstance(value, dict):
@@ -134,11 +143,8 @@ def read_response(path: str, key: str, options: Any = None) -> Tuple[str, List[D
         logger.warning("%s in %s: found %s; non-finite numbers read as unset (--strict stops instead)", NOT_STRICT, os.path.basename(path), ", ".join(found))
     if not isinstance(data, dict):
         raise SchedulerInputError("Slurm JSON response must be an object")
-    meta = data.get("meta")
-    plugin = meta.get("plugin") if isinstance(meta, dict) else None
-    version = plugin.get("data_parser") if isinstance(plugin, dict) else None
-    if not isinstance(version, str):
-        raise SchedulerInputError("missing Slurm JSON parser metadata")
+    missing = "missing Slurm JSON parser metadata"
+    version = field(field(field(data, "meta", dict, missing), "plugin", dict, missing), "data_parser", str, missing)
     if version.startswith("data_parser/"):
         version = version[len("data_parser/") :]
     if version not in SUPPORTED_PARSERS:
@@ -303,21 +309,17 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
             capacity = integer(row["cpus"])
             if safety.cores_per_node(capacity) is None:
                 raise SchedulerInputError("Slurm node exceeds CPU budget")
-            partitions = row.get("partitions")
-            partitions = [] if partitions is None else partitions
+            partitions = field(row, "partitions", (str, list), "invalid Slurm node partitions", [])
             if isinstance(partitions, str):
                 partitions = partitions.split(",") if partitions else []
-            if not isinstance(partitions, list) or any(not isinstance(partition, str) or not partition for partition in partitions):
+            if any(not isinstance(partition, str) or not partition for partition in partitions):
                 raise SchedulerInputError("invalid Slurm node partitions")
             state = flags(row["state"])
             marker = slurm_json_node_state(state)
             self._gpu_inventory[name] = {}
             for source, target in (("gres", "gpu_configured"), ("gres_used", "gpu_used")):
-                gres = row.get(source)
-                if gres is not None:
-                    if not isinstance(gres, str):
-                        raise SchedulerInputError("invalid Slurm node GRES")
-                    self._gpu_inventory[name][target] = parse_accelerator_gres(gres)
+                if row.get(source) is not None:
+                    self._gpu_inventory[name][target] = parse_accelerator_gres(field(row, source, str, "invalid Slurm node GRES"))
             for partition in partitions or [""]:
                 nodes.append(
                     {
@@ -355,10 +357,7 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
 
     def _job_hosts(self, row: Dict[str, Any]) -> Tuple[str, List[str]]:
         """Return a job row's node-list text and its expanded hosts; raise SchedulerInputError on a bad or repeated list."""
-        node_list = row.get("nodes")
-        node_list = "" if node_list is None else node_list
-        if not isinstance(node_list, str):
-            raise SchedulerInputError("invalid Slurm JSON node-list type")
+        node_list = field(row, "nodes", str, "invalid Slurm JSON node-list type", "")
         hosts = self.expand_nodelist(node_list)
         if len(set(hosts)) != len(hosts):
             raise SchedulerInputError("duplicate Slurm JSON allocated hosts")
@@ -391,9 +390,7 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
                 "Nodes": node_list,
             }
             for source, target in (("tres_alloc_str", "slurm_tres_alloc"), ("tres_per_node", "slurm_tres_per_node"), ("tres_per_task", "slurm_tres_per_task")):
-                job[target] = "" if row.get(source) is None else row[source]
-                if not isinstance(job[target], str):
-                    raise SchedulerInputError("invalid Slurm job TRES")
+                job[target] = field(row, source, str, "invalid Slurm job TRES", "")
             if len(task_ids) > 1 and primary in self.ACTIVE_STATES:
                 raise SchedulerInputError("grouped active array allocations are ambiguous")
             expanded_count += len(task_ids) if task_ids else 0
@@ -414,10 +411,10 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
         """Record which accelerators a job holds on each of its hosts, all of which must be known."""
         if any(host not in self._topology for host in hosts):
             raise SchedulerInputError("Slurm allocation references missing node; try --all")
-        gres = row.get("gres_detail")
-        gres = [] if gres is None else gres
-        if not isinstance(gres, list) or gres and len(gres) != len(hosts):
-            raise SchedulerInputError("Slurm GRES detail does not match allocated hosts")
+        mismatch = "Slurm GRES detail does not match allocated hosts"
+        gres = field(row, "gres_detail", list, mismatch, [])
+        if gres and len(gres) != len(hosts):
+            raise SchedulerInputError(mismatch)
         self._bindings[job_id] = {host: parse_accelerator_gres(value) for host, value in zip(hosts, gres) if value is not None}
 
     def _node_allocation(self, host: str, allocation: Dict[str, Any]) -> Tuple[List[int], int, bool]:
@@ -435,11 +432,9 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
 
     def _parse_allocation(self, job: Dict[str, Any], row: Dict[str, Any], hosts: List[str]) -> None:
         self._bind_gres(job["JobId"], row, hosts)
-        resources = row.get("job_resources")
-        if resources is None:
+        if row.get("job_resources") is None:
             return  # unavailable detail is explicitly estimated by the legacy policy
-        if not isinstance(resources, dict):
-            raise SchedulerInputError("invalid Slurm job_resources")
+        resources = field(row, "job_resources", dict, "invalid Slurm job_resources")
         allocations = self._layout.allocations(resources)
         if not isinstance(allocations, list):
             raise SchedulerInputError("missing Slurm per-node allocation list")
