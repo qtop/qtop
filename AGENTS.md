@@ -70,6 +70,7 @@ These rules fail a check rather than a review; the check names the rule and what
 | Booleans in qtop YAML files and `-o` values are Python literals | `_flag()` in `configuration.py` | `True`, `False`, `0` or `1`; a new flag needs a `_flag()` call, as the text `false` counts as true |
 | `-o` sets only keys qtop reads | `tests/test_configuration.py` | add a key the code reads to `OPTION_KEYS` |
 | No `eval`, `exec` or `shell=True` (3.2) | `make ruff-check` | `ast.literal_eval`, argument lists |
+| No function has a ruff complexity above 10 | `make ruff-check`, which ignores `noqa` and `pyproject.toml` here | simplify it or split it; never raise the limit |
 | Typed core contracts hold | `make type-contracts` (mypy, Pyright) | annotations that Python 3.6 can read (2.1) |
 | Patterns CodeQL reports and ruff misses | `tests/test_codeql_patterns.py`, `make codeql` | the patterns that test names |
 | Every backend meets the shared contract and has sample traces | `tests/test_plugin_conformance.py`, `make sample-gate` | `qtop_py/plugins/AGENTS.md` |

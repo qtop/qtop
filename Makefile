@@ -274,6 +274,7 @@ type-check:: type-contracts ## Check core contracts and production/tooling with 
 ruff-check:: ## Run ruff against the source tree
 	$(PYTHON) -m ruff check .
 	$(PYTHON) -m ruff check --select F403,S307 --ignore-noqa .
+	$(PYTHON) -m ruff check --isolated --select C901 --config 'lint.mccabe.max-complexity=10' --ignore-noqa .  # whatever pyproject.toml or a noqa says
 	$(PYTHON) -m ruff check --preview --select B909 .  # preview-only rule; PySCG pyscg-0031
 
 lint:: ruff-check fortifications repo-sanity ## Run dependency-light source and diff health checks
