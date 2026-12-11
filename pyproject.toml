@@ -78,9 +78,9 @@ lint.extend-select = [
 lint.ignore = ["D105", "D107"]
 lint.per-file-ignores = { "tests/**" = ["D", "S101"], "tools/**" = ["S101"] }
 lint.pydocstyle.convention = "google"
-# C90 (mccabe): the limit passes today; lower it as functions are split. 15 since 0.9.20261128;
-# FIXME: 10 (mccabe's default) needs 40 functions split.
-lint.mccabe.max-complexity = 15
+# C90 (mccabe): the limit passes today; lower it as functions are split. 12 since 0.9.20261205;
+# FIXME: 10 (mccabe's default) needs 25 functions split.
+lint.mccabe.max-complexity = 12
 
 # Ruff still exposes py37 as its lowest target; Python 3.6 runtime
 # compatibility stays covered by the separate compat-py36 gate.
