@@ -3,12 +3,12 @@
 
 import multiprocessing
 import socket
-import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
 
 import pytest
+from support import wait_until
 
 from qtop_py import web as web_module
 
@@ -28,16 +28,16 @@ def test_spawned_web_worker_serves_filename_with_spaces_and_stops(tmp_path, monk
     try:
         web.start()
         web.set_filename(str(source))
-        deadline = time.monotonic() + 8
-        while True:
+
+        def served():
             try:
                 with opener.open("http://127.0.0.1:%s/api.json" % port, timeout=0.5) as response:
-                    assert response.read() == source.read_bytes()
-                    break
+                    return response.read()
             except URLError:
-                if time.monotonic() >= deadline or web.server.exitcode is not None:
-                    raise
-                time.sleep(0.02)
+                assert web.server.exitcode is None
+                return None
+
+        assert wait_until(served, 8) == source.read_bytes()
     finally:
         web.stop()
     assert web.server.exitcode == 0
@@ -76,15 +76,14 @@ def test_web_serves_only_the_page_and_api_json(tmp_path):
 
     try:
         web.start()
-        deadline = time.monotonic() + 8
-        while True:
+
+        def started():
             try:
-                assert status("/") == (200, b"custom page")
-                break
+                return status("/")
             except URLError:
-                if time.monotonic() >= deadline:
-                    raise
-                time.sleep(0.02)
+                return None
+
+        assert wait_until(started, 8) == (200, b"custom page")
         assert status("/index.html") == (200, b"custom page")
         assert status("/", "HEAD")[0] == 200
         for path in ("/notes.txt", "/linked", "/sub/", "/sub/deep.txt", "/api.json", "/../outside.txt"):
