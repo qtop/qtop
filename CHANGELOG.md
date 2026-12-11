@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261206
+
+- Release: update version metadata to 0.9.20261206
+
 ## 0.9.20261205
 
 - Bugfix: --masked-traces masks all unrecognized text in LSF and OAR traces; names were left in
