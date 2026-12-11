@@ -10,6 +10,7 @@ from support import nodes_by_name, sample_backend
 
 from qtop_py.core_api import BackendOptions
 from qtop_py.core_sample import anonymize_state
+from qtop_py.core_source_trace import TraceMasker
 from qtop_py.plugins.lsf import HOST_STATES, LSFBatchSystem, parse_exec_host
 
 SAMPLE = Path(__file__).resolve().parent / "lsf_samples" / "basic"
@@ -127,3 +128,21 @@ def test_anonymize_maps_hosts_users_and_queues_consistently():
 def test_every_mapped_state_is_a_known_symbol():
     assert set(HOST_STATES.values()) <= {"-", "j", "b", "o", "d"}
     assert all(key == key.lower() for key in HOST_STATES)
+
+
+@pytest.mark.parametrize(
+    "key, text, masked",
+    [
+        pytest.param("bjobs_file", "No unfinished job found for user jdoe\n", "No unfinished job found\n", id="name-after-no-jobs"),
+        pytest.param("bhosts_file", "lsfmaster01: LSF is down\n", "field_trace_0 field_trace_1 field_trace_2 field_trace_3\n", id="message-for-header"),
+        pytest.param(
+            "bjobs_file",
+            "JOBID|STAT|USER|USER|QUEUE|EXEC_HOST|JOB_NAME\n7|RUN|jdoe|jdoe|secret|2*node9|merger plan\n",
+            "JOBID|STAT|USER|USER|QUEUE|EXEC_HOST|field_trace_0\n100000|RUN|user_trace_0|user_trace_0|queue_trace_0|2*node_trace_0|text_trace_0\n",
+            id="extra-and-repeated-columns",
+        ),
+    ],
+)
+def test_masked_traces_show_no_text_they_do_not_know(key, text, masked):
+    _, result = LSFBatchSystem({}, {}, BackendOptions()).mask_source_trace(key, text, TraceMasker({}))
+    assert result == masked

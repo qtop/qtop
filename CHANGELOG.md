@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261205
 
+- Bugfix: --masked-traces masks all unrecognized text in LSF traces; some names were left readable
 - Release: update version metadata to 0.9.20261205
 
 ## 0.9.20261204

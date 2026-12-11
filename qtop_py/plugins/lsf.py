@@ -38,6 +38,14 @@ HOST_STATES: "Final" = {
 BJOBS_COLUMNS: "Final" = ("JOBID", "STAT", "USER", "QUEUE", "EXEC_HOST")
 NO_JOBS: "Final" = ("No unfinished job found", "No job found")
 EXEC_SLOT = re.compile(r"(?:([0-9]+)\*)?([^\s:*]+)")
+JOB_COLUMN_KINDS: "Final" = {"JOBID": "job", "USER": "user", "QUEUE": "queue"}
+## The columns whose names a masked trace may show; any other is masked, as it may be no header at all.
+TRACE_COLUMNS: "Final" = frozenset(
+    ("JOBINDEX",)
+    + BJOBS_COLUMNS
+    + ("HOST_NAME", "STATUS", "JL/U", "MAX", "NJOBS", "RUN", "SSUSP", "USUSP", "RSV")  # bhosts -w
+    + ("QUEUE_NAME", "PRIO", "JL/P", "JL/H", "PEND", "SUSP")  # bqueues -w, besides those above
+)
 TRACE_NAMES: "Final" = {"bhosts_file": "bhosts.txt", "bqueues_file": "bqueues.txt", "bjobs_file": "bjobs.txt"}
 
 
@@ -140,38 +148,46 @@ class LSFBatchSystem(GenericBatchSystem):
         logger.info("worker_nodes contains %s entries", len(nodes))
         return self.ensure_worker_nodes_have_qnames(list(nodes.values()), job_ids, job_queues)
 
+    @staticmethod
+    def _mask_job_field(column: str, value: str, mask: "TraceMasker") -> str:
+        if column == "JOBINDEX":
+            return mask.public(value, "[0-9]+")
+        if column == "STAT":
+            return mask.public(value, "[A-Z]+")
+        if column == "EXEC_HOST":
+            return ":".join("%s*%s" % (count, mask(host, "node")) for host, count in parse_exec_host(value).items()) or "-"
+        return mask(value, JOB_COLUMN_KINDS.get(column, "text"))
+
+    @staticmethod
+    def _mask_table_row(key: str, fields: List[str], mask: "TraceMasker") -> str:
+        """Return a masked bhosts or bqueues row: its name masked, its status and counts checked."""
+        status, kind, states = (1, "node", r"ok|closed_\w+|unavail|unreach|unlicensed") if key == "bhosts_file" else (2, "queue", r"(?:Open|Closed):(?:Active|Inact)")
+        rest = [mask.public(field, states if index == status else r"[0-9]+|-") for index, field in enumerate(fields[1:], 1)]
+        return " ".join([mask(fields[0], kind)] + rest)
+
     def mask_source_trace(self, key: str, text: str, mask: "TraceMasker") -> Tuple[str, str]:
-        """Return the masked name and text of a bhosts, bqueues or bjobs trace."""
+        """Return the masked name and text of a bhosts, bqueues or bjobs trace; text it does not know is masked."""
         if key not in TRACE_NAMES:
             raise SchedulerInputError("unsupported trace")
-        lines = text.splitlines()
-        rows = lines[:1]
-        for line in lines[1:]:
-            if not line.strip() or line.strip().startswith(NO_JOBS):
-                rows.append(line)
+        separator = "|" if key == "bjobs_file" else None  # None: any run of spaces
+        header: List[str] = []
+        rows = []
+        for line in text.splitlines():
+            no_jobs = next((message for message in NO_JOBS if line.strip().startswith(message)), None)
+            if no_jobs or not line.strip():
+                rows.append(no_jobs or "")  # the message alone: names may follow it
                 continue
+            fields = line.strip().split(separator)
+            if not header:
+                header = fields
+                rows.append((separator or " ").join(name if name in TRACE_COLUMNS else mask(name, "field") for name in header))
+                continue
+            if len(fields) != len(header):
+                raise SchedulerInputError("unsupported row")
             if key == "bjobs_file":
-                fields = line.split("|")
-                if len(fields) != len(lines[0].split("|")):
-                    raise SchedulerInputError("unsupported job row")
-                columns = dict(zip(lines[0].strip().split("|"), range(len(fields))))
-                for column, kind in (("JOBID", "job"), ("USER", "user"), ("QUEUE", "queue")):
-                    fields[columns[column]] = mask(fields[columns[column]], kind)
-                if "JOBINDEX" in columns:
-                    fields[columns["JOBINDEX"]] = mask.public(fields[columns["JOBINDEX"]], "[0-9]+")
-                fields[columns["STAT"]] = mask.public(fields[columns["STAT"]], "[A-Z]+")
-                slots = parse_exec_host(fields[columns["EXEC_HOST"]])
-                fields[columns["EXEC_HOST"]] = ":".join("%s*%s" % (count, mask(host, "node")) for host, count in slots.items()) or "-"
-                rows.append("|".join(fields))
+                rows.append("|".join(self._mask_job_field(column, field, mask) for column, field in zip(header, fields)))
             else:
-                fields = line.split()
-                if len(fields) != len(lines[0].split()):
-                    raise SchedulerInputError("unsupported %s row" % ("host" if key == "bhosts_file" else "queue"))
-                fields[0] = mask(fields[0], "node" if key == "bhosts_file" else "queue")
-                status = 1 if key == "bhosts_file" else 2
-                fields[status] = mask.public(fields[status], r"ok|closed_\w+|unavail|unreach|unlicensed" if status == 1 else r"(?:Open|Closed):(?:Active|Inact)")
-                fields[1:] = [field if index + 1 == status else mask.public(field, r"[0-9]+|-") for index, field in enumerate(fields[1:])]
-                rows.append(" ".join(fields))
+                rows.append(self._mask_table_row(key, fields, mask))
         return TRACE_NAMES[key], "\n".join(rows) + "\n"
 
     def _jobs(self) -> List[Dict[str, Any]]:
