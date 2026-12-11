@@ -3,6 +3,19 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261204
+
+- Bugfix: -T no longer hides a bad -o transpose_wn_matrices, such as false or no, which counted true
+- Docs: AGENTS.md notes YAML booleans and zsh; tests/AGENTS.md keeps helpers from starting with test
+- Docs: older CHANGELOG items named Feature enhancement are now named Feature
+- Feature: -o rejects keys qtop does not read and suggests the closest one
+- Tests: test_qtop.py and test_cli.py are split by topic; run_cli moves to support.py
+- Tests: support.wait_until replaces hand-written polling loops and a fixed 0.4 s sleep
+- Tools: make codeql falls back to gh codeql and says how to install it
+- Tools: make check-commits runs the pinned ruff and pytest, whatever python3 has installed
+- Tools: make mutation-sample lists mutants of a random core sample that no test catches
+- Release: update version metadata to 0.9.20261204
+
 ## 0.9.20261203
 
 - Docs: changelog-style.md sets the closed list of commit and CHANGELOG prefixes, Release included
@@ -739,8 +752,8 @@ Notable changes by version, newest first. See the
 
 - Bugfix: preserve Slurm partition order from `sinfo`, label the summary "Queueing" and add collapsed/expanded views, fixing #560.
 - Bugfix: tolerate concurrent removal of stale output files, fixing #308.
-- Feature enhancement: accept a scheduler output file for `-s` by using its parent directory, fixing #291.
-- Feature enhancement: add opt-in primary Unix group display with `--show-groups`, addressing #299.
+- Feature: accept a scheduler output file for `-s` by using its parent directory, fixing #291.
+- Feature: add opt-in primary Unix group display with `--show-groups`, addressing #299.
 - CI: test Python 3.9 and stable 3.15, restore legacy lanes, retry stale APT metadata and add PyPy 3.11 v8.0.0 (#546).
 
 ## 0.9.20261001
@@ -748,7 +761,7 @@ Notable changes by version, newest first. See the
 - Bugfix: improve the contrast of the simulated-data notice in demo mode.
 - Bugfix: fix account coloring when the UID is numeric.
 - Bugfix: prioritize Slurm during automatic scheduler detection, fixing #552.
-- Feature enhancement: require `-e`/`--experimental` when enabling the web interface with `-B`/`--web`, fixing #550.
+- Feature: require `-e`/`--experimental` when enabling the web interface with `-B`/`--web`, fixing #550.
 - Documentation: modernize the README, interactive help and changelog formatting.
 - Documentation: convert the roadmap and changelog to Markdown.
 - Documentation: refresh README Python support and CI badge wording.
@@ -761,20 +774,20 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20260610
 
-- Feature enhancement: add general-purpose Slurm scheduler support. Bingo.
-- Feature enhancement: add develop-aligned sample gates; Merged PR #444.
-- Feature enhancement: Completion of ci/cd baseline, with ground-truth validation.
+- Feature: add general-purpose Slurm scheduler support. Bingo.
+- Feature: add develop-aligned sample gates; Merged PR #444.
+- Feature: Completion of ci/cd baseline, with ground-truth validation.
 
 ## 0.9.20260515
 
 - Documentation: update CONTRIBUTING.md for AI-assisted PRs
 - Bugfix: typecasting in qtop_py/plugins/pbs.py
 - Bugfix: several bugs in relation to historic PBS samples input processing
-- Feature enhancement: introduce logic for regression & golden output PBS tests
+- Feature: introduce logic for regression & golden output PBS tests
 
 ## 0.9.20241027
 
-- Feature enhancement: codebase improved via deepsource: pass #1, imports fixed
+- Feature: codebase improved via deepsource: pass #1, imports fixed
 
 ## 0.9.20241013
 
@@ -782,16 +795,16 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20240422
 
-- Feature enhancement: codebase improved via ruff: pass #1
+- Feature: codebase improved via ruff: pass #1
 
 ## 0.9.20231110
 
 - Removed: support for Python 2, fixes #108
-- Feature enhancement: Migrate to Python 3, fixes #108
-- Feature enhancement: Use argparse instead of optparse, fixes #311
-- Feature enhancement: Migrate to pyproject.toml, fixes #313
-- Feature enhancement: Add CI Pipeline, fixes #313
-- Feature enhancement: Use JSON output for PBS Plugin, fixes #315
+- Feature: Migrate to Python 3, fixes #108
+- Feature: Use argparse instead of optparse, fixes #311
+- Feature: Migrate to pyproject.toml, fixes #313
+- Feature: Add CI Pipeline, fixes #313
+- Feature: Use JSON output for PBS Plugin, fixes #315
 - Bugfix: Fix parsing of CPU cores in PBS plugin, fixes #312
 - Bugfix: Add full width output for piping into less, fixes #316
 
@@ -801,9 +814,9 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20161221
 
-- Feature enhancement: Need for speed: compression of ansi codes #279
-- Feature enhancement: report version #276
-- Feature enhancement: some more fixes on help page, visible with `?` #273
+- Feature: Need for speed: compression of ansi codes #279
+- Feature: report version #276
+- Feature: some more fixes on help page, visible with `?` #273
 - Bugfix: fix for Anonymisation feature temporarily unavailable until completely implemented (use `--experimental`) #170
 - Bugfix: fix for stacktrace while collecting anonymized sample (which by then worked fine otherwise) #280, #281
 - Bugfix: fix for when in filtered view, summary now reflects filtered jobs/cores #276
@@ -813,9 +826,9 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20161216
 
-- Feature enhancement: key `H`: highlight users and queues by string or regex #272
-- Feature enhancement: add -`rr` option: filter out unused core lines #270, #271
-- Feature enhancement: harmonize output filenames for window/full view and JSON exports #269
+- Feature: key `H`: highlight users and queues by string or regex #272
+- Feature: add -`rr` option: filter out unused core lines #270, #271
+- Feature: harmonize output filenames for window/full view and JSON exports #269
 - Bugfix: -r Option to remove empty core lines now works as advertised #267
 - Bugfix: fix for more arcane pbs node names in pbsnodes #266
 - Bugfix: fix for PBS plugin fails when jobs use non-consecutive CPUs #265
@@ -823,9 +836,9 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20161207
 
-- Feature enhancement: online help available with `?` ; #257
-- Feature enhancement: unhardwire `__version__`, make it visible across code; #259
-- Feature enhancement: Remove `WORKDIR` from banner, it was no longer serving a purpose; #243
+- Feature: online help available with `?` ; #257
+- Feature: unhardwire `__version__`, make it visible across code; #259
+- Feature: Remove `WORKDIR` from banner, it was no longer serving a purpose; #243
 - Bugfix around missing `core_job_map`, when not remapping; #253
 - Bugfix unhardwire `/tmp`, make the choice of intermediate directory liberal; #254, #255
 - Bugfix under linux watch mode, fix watch issues of various types; #206, #248, #256

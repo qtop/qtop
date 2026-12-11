@@ -3,6 +3,7 @@
 """Load and prepare qtop configuration without runtime-global dependencies."""
 
 import copy
+import difflib
 import logging
 import os
 import re
@@ -126,13 +127,18 @@ def validate_config(config: Any) -> None:
     _validate_commands(config)
 
 
+def _flag(value: Any, path: str) -> None:
+    """Require a Python boolean: literal() keeps false, no and off as text, and nonempty text is true."""
+    value = literal(value)
+    _require(type(value) in (bool, int) and value in (False, True), path, "True, False, 0 or 1, not %r" % (value,))
+
+
 def _validate_scalars(config: Any) -> None:
     """Required text, flag and counter settings."""
     for key in ("scheduler", "savepath", "vertical_separator", "non_existent_node_symbol"):
         _text(config.get(key), key)
     for key in ("transpose_wn_matrices", "fill_with_user_firstletter", "overwrite_sample_file", "stack_jobs_per_node"):
-        value = literal(config.get(key, False) if key == "stack_jobs_per_node" else config.get(key))
-        _require(type(value) in (bool, int) and value in (False, True), key, "True, False, 0 or 1")
+        _flag(config.get(key, False) if key == "stack_jobs_per_node" else config.get(key), key)
     for key in ("vertical_separator_every_X_columns", "rem_empty_corelines", "exotic_starting_wn_nr"):
         _integer(config.get(key, 0), key)
 
@@ -141,8 +147,7 @@ def _validate_runtime(config: Any) -> None:
     """Command timeout, polling policy, experimental web endpoint, node id symbols and sorting."""
     collection_settings(config)
     _seconds(config.get("poll_min_interval", 0), "poll_min_interval")
-    enforced = literal(config.get("poll_min_interval_enforced", False))
-    _require(type(enforced) in (bool, int) and enforced in (False, True), "poll_min_interval_enforced", "True, False, 0 or 1")
+    _flag(config.get("poll_min_interval_enforced", False), "poll_min_interval_enforced")
     host = config.get("experimental_web_host", "127.0.0.1")
     _require(
         isinstance(host, str) and bool(host) and ":" not in host and not any(char.isspace() or ord(char) < 32 for char in host),
@@ -155,8 +160,7 @@ def _validate_runtime(config: Any) -> None:
     _require(isinstance(ids, (str, list, tuple)) and bool(ids), "possible_ids", "a nonempty sequence of single characters")
     _require(all(isinstance(symbol, str) and len(symbol) == 1 for symbol in ids), "possible_ids", "single characters")
     sorting = _mapping(config.get("sorting"), "sorting")
-    reverse = literal(sorting.get("reverse", False))
-    _require(type(reverse) in (bool, int) and reverse in (False, True), "sorting.reverse", "True, False, 0 or 1")
+    _flag(sorting.get("reverse", False), "sorting.reverse")
     order = sorting.get("user_sort")
     _require(order is None or isinstance(order, list) and all(isinstance(item, str) for item in order), "sorting.user_sort", "a list of sort names or null")
 
@@ -458,6 +462,34 @@ def normalize_config(raw_config: Dict[str, Any]) -> Dict[str, Any]:
     return config
 
 
+# Keys qtop reads, for -o. Not taken from the loaded configuration alone: a replayed snapshot may predate some.
+OPTION_KEYS: "Final" = frozenset(
+    """
+    accelerator_map accounts_states auto_delete_old_output_files_after core_coloring detection_order
+    exotic_starting_wn_nr experimental_gpu_pairs experimental_hardware_map
+    experimental_nvlink_blocks experimental_queue_nodes experimental_web_host experimental_web_port
+    extract_info fill_with_user_firstletter filtering highlight horizontal_separator
+    kubernetes_cpu_accounting kubernetes_ignore_pods matrix_accelerators nodestate_backgrounds
+    nodestate_color_mappings non_existent_node_symbol oar_node_state_mappings occupancy_column_order
+    overwrite_sample_file palettes percentage poll_min_interval poll_min_interval_enforced
+    possible_ids queue_color_mappings rem_empty_corelines remapping replay_last savepath scheduler
+    scheduler_command_timeout schedulers sge_whole_queues signature_commands sorting
+    stack_jobs_per_node state_abbreviations summary_colours summary_states term_size
+    transpose_wn_matrices user_accounts_header user_color_mappings user_display_parts
+    user_id_ranking vertical_separator vertical_separator_every_X_columns workernodes_matrix
+    """.split()
+)
+DERIVED_KEYS: "Final" = frozenset(("ALT_LABEL_COLORS", "SEPARATOR", "USER_CUT_MATRIX_WIDTH"))  # computed by normalize_config
+
+
+def check_option_key(key: str, config: Mapping[str, Any]) -> None:
+    """Raise OperationalError for a -o key qtop does not read, suggesting the closest known key."""
+    known = (set(config) - DERIVED_KEYS) | OPTION_KEYS
+    if key not in known:
+        close = difflib.get_close_matches(key, sorted(known), n=1)
+        raise OperationalError("Unknown -o key %r%s." % (key, "; did you mean %r?" % close[0] if close else ""))
+
+
 def get_key_val_from_option_string(string: str) -> Tuple[str, Any]:
     """Split a -o KEY=VALUE option; raise OperationalError if it is malformed."""
     key, separator, val = string.partition("=")
@@ -471,11 +503,13 @@ def update_config_with_cmdline_vars(args: Any, config: Dict[str, Any]) -> Dict[s
     config["rem_empty_corelines"] = int(config.get("rem_empty_corelines", 0))
     for opt in getattr(args, "OPTION", ()):
         key, val = get_key_val_from_option_string(opt)
+        check_option_key(key, config)
         config[key] = literal(val)
     try:  # -o comes after normalize_config: read these settings the same way, e.g. -o experimental_nvlink_blocks=true
         config["accelerator_map"] = accelerator_map_placement(config.get("accelerator_map", "off"))
         config["experimental_nvlink_blocks"] = switch(config.get("experimental_nvlink_blocks", False), "experimental_nvlink_blocks")
         config["matrix_accelerators"] = matrix_accelerators(config.get("matrix_accelerators", "all"))
+        _flag(config.get("transpose_wn_matrices", False), "transpose_wn_matrices")  # before -T negates it: not "false" is False
     except ValueError as error:
         raise OperationalError("Invalid -o option: %s" % error) from error
     if config.get("experimental_hardware_map"):  # from qtopconf.yaml or -o: check it once, before the first frame

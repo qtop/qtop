@@ -35,6 +35,8 @@ the network, the real scheduler commands or the user's `$HOME`.
 - A test SHOULD pin behaviour through the public path (a backend over a committed trace,
   `runtime(*args)`, a `make` target) rather than private helpers, so one test covers the
   whole chain and survives refactoring.
+- `make mutation-sample` lists mutants no test catches: a surviving one points at an
+  assertion to add to an existing test, not at a new test file.
 - When a failure seen in the session (a CI job, a reviewer's finding, a retry) could have
   been caught by a cheap targeted test or check, the agent SHOULD offer to add it, naming
   the failure it would have caught, where it would go and its size in lines of code. It
@@ -49,6 +51,8 @@ the network, the real scheduler commands or the user's `$HOME`.
   `tests/test_poll_policy.py` does; nothing MUST execute `squeue`, `qstat` and the like.
 - Test names SHOULD read as the behaviour they pin
   (`test_a_cancelled_wait_raises_and_does_not_stamp`); a docstring is optional.
+- Helpers in test modules and `tools/` MUST NOT start with `test`: pytest collects them
+  as tests (`tests_for` did); name them by what they return (`covering_tests`).
 - Tests SHOULD NOT sleep. Inject a clock (`clock=lambda: now[0]`) where the code takes
   one; a real wait MUST stay well under a second.
 - Test files follow the source rules: ASCII only (`"\u2192"`, not the character),

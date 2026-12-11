@@ -4,6 +4,7 @@
 
 import copy
 import os
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -38,6 +39,11 @@ def config():
         ("possible_ids", ["too long"]),
         ("sorting", []),
         ("sorting.reverse", "maybe"),
+        ("sorting.reverse", "false"),
+        ("stack_jobs_per_node", "true"),
+        ("overwrite_sample_file", "no"),
+        ("fill_with_user_firstletter", "on"),
+        ("poll_min_interval_enforced", "off"),
         ("sorting.user_sort", "sort by all numbers"),
         ("user_color_mappings", ["Red"]),
         ("user_display_parts", ["unknown"]),
@@ -174,6 +180,28 @@ def test_snapshot_configuration_is_isolated_from_file_layers_and_mutation(config
     prepared["sorting"]["user_sort"].append("sort by node state")
     colors["custom"] = "Red"
     assert config == original
+
+
+@pytest.mark.parametrize("key,value,expected", [("accelerator_map", "true", "before"), ("accelerator_map", "off", "off"), ("matrix_accelerators", "false", [])])
+def test_settings_that_take_yaml_words_still_do(config, key, value, expected):
+    config[key] = value
+    configuration.validate_config(config)
+    assert list(configuration.normalize_config(config)[key]) == list(expected)
+
+
+def test_every_key_qtop_reads_may_be_set_with_o():
+    package = Path(__file__).resolve().parents[1] / "qtop_py"
+    pattern = re.compile(r'\bconfig(?:\.get\(|\[)"([a-z_][A-Za-z_]*)"')
+    loop = re.compile(r'for (\w+) in \(("[^()]*)\):(.{,400})', re.DOTALL)  # for key in ("a", "b"): ... config.get(key)
+    read = set()
+    for text in (path.read_text(encoding="utf-8") for path in package.rglob("*.py")):
+        read.update(pattern.findall(text))
+        for name, keys, body in loop.findall(text):
+            if re.search(r"\bconfig(?:\.get\(|\[)%s\b" % name, body):
+                read.update(re.findall(r'"(\w+)"', keys))
+    assert "summary_states" in read  # reached only through a loop
+    for key in sorted(read):  # a key added to the code goes in OPTION_KEYS: a replayed snapshot may predate it
+        configuration.check_option_key(key, {})
 
 
 def test_cli_validation_precedes_output_directory_creation(config, monkeypatch):

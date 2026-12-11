@@ -19,10 +19,14 @@ make test-changed     # only the tests that cover files changed since origin/dev
 make check-commits    # before pushing: each branch commit passes ruff and its tests on its own
 make ci-deps          # once, in a Linux x86-64 CPython 3.12 venv (pinned toolchain)
 make lint test        # inner loop inside that venv: ruff, text/diff fortifications, pytest
-make codeql           # the CI CodeQL suite, when the codeql CLI is installed; skipped otherwise
+make mutation-sample  # 10 random mutants of the core; a survivor is behaviour no test pins
+make codeql           # the CI CodeQL suite, with the codeql CLI or gh codeql; skipped otherwise
 make pre-pr           # coverage, scheduler samples, both fuzzers, lint/format, all type checks
 make compat-py36 PYTHON=python3.6   # if a 3.6 interpreter exists; otherwise rely on the CI rhel8 lane
 ```
+
+The shell MAY be zsh (macOS): `$CMD` holding several words runs as one word, so use a shell
+function or `make` target, and an unmatched glob stops the command, so quote patterns.
 
 `lint` and `format-check` diff against `origin/develop`; in a shallow or
 fork clone, fetch it or set `FORTIFY_BASE_REF`.
@@ -63,6 +67,8 @@ These rules fail a check rather than a review; the check names the rule and what
 | Python 3.6 syntax and standard library (1.2) | `make compat-py36`, CI rhel8 lane | the constructs 1.2 allows |
 | The core neither prints, exits, reads the environment or home, logs through the root logger, nor imports the application (1.1) | `tests/test_core_boundary.py` | arguments, callbacks (`PollGate(notify=...)`), `logging.getLogger(__name__)` |
 | Commit subjects and CHANGELOG items use the closed prefix list, items at most 100 characters, sorted | `make fortifications`, `tests/test_prepare_release.py` | `docs/changelog-style.md` |
+| Booleans in qtop YAML files and `-o` values are Python literals | `_flag()` in `configuration.py` | `True`, `False`, `0` or `1`; a new flag needs a `_flag()` call, as the text `false` counts as true |
+| `-o` sets only keys qtop reads | `tests/test_configuration.py` | add a key the code reads to `OPTION_KEYS` |
 | No `eval`, `exec` or `shell=True` (3.2) | `make ruff-check` | `ast.literal_eval`, argument lists |
 | Typed core contracts hold | `make type-contracts` (mypy, Pyright) | annotations that Python 3.6 can read (2.1) |
 | Patterns CodeQL reports and ruff misses | `tests/test_codeql_patterns.py`, `make codeql` | the patterns that test names |

@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from qtop_py.core_api import BackendOptions
+from qtop_py.core_errors import SchedulerInputError
 from qtop_py.plugins.slurm import SLURM_JOB_STATES, SlurmBatchSystem, SlurmStatExtractor
 
 
@@ -245,6 +246,10 @@ def test_host_expansion_limit(monkeypatch, caplog):
     for value in ("node[1-4]", "rack[1-2]node[1-2]", "node[1-2],other[1-2]"):
         assert SlurmBatchSystem.expand_nodelist(value) == []
     assert "too many expanded hosts" in caplog.text
+    # each range is refused before it is built, counting the hosts listed ahead of it
+    assert SlurmBatchSystem._expand_first_range("node[9,1-2]") == ["node9", "node1", "node2"]
+    with pytest.raises(SchedulerInputError):
+        SlurmBatchSystem._expand_first_range("node[9,1-3]")
 
 
 @pytest.mark.parametrize("sample_name", ("cpu_allocations", "partial_and_malformed"))
