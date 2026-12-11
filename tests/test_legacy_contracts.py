@@ -33,26 +33,31 @@ def _annotations(node):
     return [node.annotation] if isinstance(node, ast.AnnAssign) else []
 
 
+def _newer_construct(node):
+    """Return the Python 3.7+ construct a node is, or None."""
+    if type(node).__name__ == "NamedExpr":
+        return "assignment expression (:=)"
+    if isinstance(node, ast.arguments) and getattr(node, "posonlyargs", None):
+        return "positional-only parameters"
+    if isinstance(node, ast.ImportFrom) and node.module == "__future__" and any(alias.name == "annotations" for alias in node.names):
+        return "from __future__ import annotations"
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        modules = [alias.name for alias in node.names] if isinstance(node, ast.Import) else [node.module or ""]
+        return next(("import of %s" % module for module in modules if module.split(".")[0] in NEWER_MODULES), None)
+    if isinstance(node, ast.Call):
+        func = node.func
+        if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id == "subprocess":
+            return next(("subprocess %s=" % keyword.arg for keyword in node.keywords if keyword.arg in NEWER_KEYWORDS), None)
+        if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and (func.value.id, func.attr) == ("asyncio", "run"):
+            return "asyncio.run"
+    return None
+
+
 def py36_problems(source, name):
     """Return the Python 3.7+ constructs in source that ruff's py37 target lets through, as 'name:line: what'."""
     found = []
     for node in ast.walk(ast.parse(source, name)):
-        what = None
-        if type(node).__name__ == "NamedExpr":
-            what = "assignment expression (:=)"
-        elif isinstance(node, ast.arguments) and getattr(node, "posonlyargs", None):
-            what = "positional-only parameters"
-        elif isinstance(node, ast.ImportFrom) and node.module == "__future__" and any(alias.name == "annotations" for alias in node.names):
-            what = "from __future__ import annotations"
-        elif isinstance(node, (ast.Import, ast.ImportFrom)):
-            modules = [alias.name for alias in node.names] if isinstance(node, ast.Import) else [node.module or ""]
-            what = next(("import of %s" % module for module in modules if module.split(".")[0] in NEWER_MODULES), None)
-        elif isinstance(node, ast.Call):
-            func = node.func
-            if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id == "subprocess":
-                what = next(("subprocess %s=" % keyword.arg for keyword in node.keywords if keyword.arg in NEWER_KEYWORDS), None)
-            elif isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and (func.value.id, func.attr) == ("asyncio", "run"):
-                what = "asyncio.run"
+        what = _newer_construct(node)
         for part in (part for annotation in _annotations(node) if annotation is not None for part in ast.walk(annotation)):
             if isinstance(part, ast.BinOp) and isinstance(part.op, ast.BitOr):
                 found.append("%s:%s: X | Y annotation (PEP 604); quote it or use Optional/Union" % (name, part.lineno))
