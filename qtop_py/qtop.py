@@ -282,7 +282,16 @@ def _prepare_replay(args: Any, available_batch_systems: Mapping[str, Any], paths
     return useful_frames
 
 
-def _start_web(web: Web, config: Dict[str, Any]) -> None:
+def _write_metrics(args: Any, snapshot: Any, backend: Any) -> None:
+    if args.METRICS_OUT:
+        from qtop_py import metrics
+
+        metrics.write_textfile(metrics.render(snapshot.to_cluster_state(), backend, users=args.METRICS_USERS), args.METRICS_OUT)
+
+
+def _start_web(args: Any, web: Web, config: Dict[str, Any]) -> None:
+    if not args.WEB or web.started:
+        return
     web.host = config.get("experimental_web_host", "127.0.0.1")
     web.port = int(config.get("experimental_web_port", 8080))
     web.start()
@@ -315,16 +324,12 @@ def main(resources: RunResources) -> None:
         try:
             while True:
                 config, user_to_color, nodestate_to_color = _load_config(args, paths)
-                if args.WEB and not web.started:
-                    _start_web(web, config)
+                _start_web(args, web, config)
                 savepath = config["savepath"]
                 timestr = time.strftime("%Y%m%dT%H%M%S")
                 args = init_dirs(args, savepath)
 
-                if args.LESS:
-                    viewport.set_term_size(500, 9999)
-                else:
-                    viewport.set_term_size(*terminal_io.calculate_term_size(config, FALLBACK_TERMSIZE, viewport))
+                viewport.set_term_size(*((500, 9999) if args.LESS else terminal_io.calculate_term_size(config, FALLBACK_TERMSIZE, viewport)))
                 with resources.frame(savepath, timestr) as output_fp:
                     try:
                         snapshot, config, backend, user_to_color, SAMPLE_FILENAME = _collect_frame(
@@ -333,10 +338,7 @@ def main(resources: RunResources) -> None:
                     finally:
                         args._input_progress.finish()
                     MVU_export_snapshot(snapshot, args, savepath, timestr, web)
-                    if args.METRICS_OUT:
-                        from qtop_py import metrics
-
-                        metrics.write_textfile(metrics.render(snapshot.to_cluster_state(), backend, users=args.METRICS_USERS), args.METRICS_OUT)
+                    _write_metrics(args, snapshot, backend)
                     if model is None:
                         model = MVU_Model(config, args, viewport, display_overrides=dynamic_config, package_path=paths.qtoppath, help_file=paths.help_fp)
                     model, _ = MVU_update(model, "snapshot", (snapshot, config, args, backend, user_to_color, nodestate_to_color))
@@ -358,9 +360,8 @@ def main(resources: RunResources) -> None:
                     break
                 # --watch
                 if args.REPLAY:
-                    try:
-                        output_partview_fp = next(useful_frames)
-                    except StopIteration:
+                    output_partview_fp = next(useful_frames, "")
+                    if not output_partview_fp:
                         logger.critical("No (more) recorded instances available to show! Exiting...")
                         break
                 else:

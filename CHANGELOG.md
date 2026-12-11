@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261205
 
 - Bugfix: --masked-traces masks all unrecognized text in LSF traces; some names were left readable
+- Refactor: bring ten functions with a ruff complexity of 13-15 down to 10 or less
 - Release: update version metadata to 0.9.20261205
 
 ## 0.9.20261204

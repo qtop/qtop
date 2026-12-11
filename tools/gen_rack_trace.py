@@ -482,9 +482,7 @@ class Simulator(object):
         job.end, job.state = now, state
         for outage in self.outages:
             if outage["kind"] == "maint" and outage["drained_at"] is None and not self.used_cores[outage["node"]]:
-                outage["drained_at"] = now
-                outage["end"] = now + self.rng.uniform(1.5, 3.0) * 3600
-                self.push(outage["end"], "repair", outage)
+                self.plan_repair(outage, now, self.rng.uniform(1.5, 3.0))
                 self.note(now, "maintenance: %s drained, back at %s" % (outage["node"], fmt_time(outage["end"])[11:16]))
 
     def requeue(self, job: Job, now: float) -> None:
@@ -565,16 +563,32 @@ class Simulator(object):
                 return (job.start or 0.0) + job.limit
         return float("inf")
 
+    def plan_repair(self, outage: Dict[str, Any], now: float, hours: float) -> None:
+        """Note that an outage's node is free of jobs, and bring it back after some hours."""
+        outage["drained_at"], outage["end"] = now, now + hours * 3600
+        self.push(outage["end"], "repair", outage)
+
+    def take_down(self, now: float, kind: str, node: str) -> None:
+        """Fail a node, which ends its jobs, or drain it, which waits for them."""
+        self.unavailable.add(node)
+        outage: Dict[str, Any] = dict(node=node, kind="gpufail" if kind == "fail" else "maint", start=now, end=None, drained_at=None)
+        self.outages.append(outage)
+        if kind == "fail":
+            killed = [job for job in self.running.values() if node in job.alloc]
+            for job in killed:
+                self.finish(job, now, "NODE_FAIL")
+            self.plan_repair(outage, now, self.rng.uniform(3, 10))
+            self.note(now, "GPU failure on %s: drained, NODE_FAIL %s" % (node, ", ".join(job.label for job in killed) or "no jobs"))
+            return
+        self.note(now, "maintenance: draining %s (firmware update)" % node)
+        if not self.used_cores[node]:
+            self.plan_repair(outage, now, 2)
+
     def handle(self, now: float, kind: str, payload: Any) -> None:
-        """Apply one event."""
-        if kind == "campaign":
-            self.submit_campaign_link(now)
-        elif kind == "submit":
-            self.submit(now)
-        elif kind == "urgent":
-            self.submit_urgent(now)
-        elif kind == "dedup":
-            self.submit_dedup(now)
+        """Apply one event; one that changes nothing ("eligible") only lets run() schedule again."""
+        arrivals = {"campaign": self.submit_campaign_link, "submit": self.submit, "urgent": self.submit_urgent, "dedup": self.submit_dedup}
+        if kind in arrivals:
+            arrivals[kind](now)
         elif kind == "end":
             if payload.end is None and payload.start is not None and abs(payload.start + payload.runtime - now) < 1e-6:
                 self.finish(payload, now, payload.outcome)
@@ -582,23 +596,9 @@ class Simulator(object):
             if payload in self.pending:
                 self.pending.remove(payload)
                 payload.state, payload.end = "CANCELLED", now
-        elif kind == "fail" and payload not in self.unavailable:
-            self.unavailable.add(payload)
-            killed = [job for job in self.running.values() if payload in job.alloc]
-            for job in killed:
-                self.finish(job, now, "NODE_FAIL")
-            outage: Dict[str, Any] = dict(node=payload, kind="gpufail", start=now, end=now + self.rng.uniform(3, 10) * 3600, drained_at=now)
-            self.outages.append(outage)
-            self.push(outage["end"], "repair", outage)
-            self.note(now, "GPU failure on %s: drained, NODE_FAIL %s" % (payload, ", ".join(job.label for job in killed) or "no jobs"))
-        elif kind == "drain" and payload not in self.unavailable:
-            self.unavailable.add(payload)
-            outage = dict(node=payload, kind="maint", start=now, end=None, drained_at=None)
-            self.outages.append(outage)
-            self.note(now, "maintenance: draining %s (firmware update)" % payload)
-            if not self.used_cores[payload]:
-                outage["drained_at"], outage["end"] = now, now + 2 * 3600
-                self.push(outage["end"], "repair", outage)
+        elif kind in ("fail", "drain"):
+            if payload not in self.unavailable:
+                self.take_down(now, kind, payload)
         elif kind == "repair":
             self.unavailable.discard(payload["node"])
             self.note(now, "%s is back in service" % payload["node"])

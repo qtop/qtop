@@ -208,10 +208,33 @@ class TextDisplay(object):
         shown = "  ".join("%s %s" % (self.MVU_model.MVU_colorize(name + ":", "Gray_D"), visible_text(text)) for name, text in parts)
         return shown + (self.MVU_model.MVU_colorize("  (Esc clears)", "Gray_D") if self.args.WATCH and clearable else "")
 
+    def _queue_entry(self, name: str, queue: Any) -> str:
+        label = self.MVU_model.MVU_colorize(name, color_func=self.MVU_model.queue_to_color.get(name, ""))
+        star = self.MVU_model.MVU_colorize("*", "Red_L") if self.MVU_model.backend.queue_is_blocked(queue.state) else ""
+        counts = [queue.run, queue.queued]
+        running, queued = self.count_cells(["running_of_user", "queued_of_user"], counts) if self.args.COLOR == "ON" else map(str, counts)
+        return "%s%s: %s %s| " % (label, star, running, "+ " + queued + " " if str(queue.queued) != "0" else "")
+
+    def _print_queue_totals(self, queues: Mapping[str, Any], snapshot: Any) -> None:
+        """Print the Queueing line, in the layout that the Q key and the options select."""
+        layout = MVU_queue_layout(self.MVU_model, queues)
+        if layout == "hidden":  # Q's last step: no Queueing line and no blocked-queue legend
+            return
+        heading = self.MVU_model.MVU_colorize("Queueing", "Cyan_L") + " :"
+        note = self.MVU_model.MVU_colorize("* implies blocked", "Red") + self.MVU_model.backend.blocked_queue_note
+        if layout == "expanded":
+            print(heading)
+            self.display_expanded_queues(queues, snapshot)
+            print(note + "\n")
+            return
+        line = heading + " " + "".join(self._queue_entry(name, queue) for name, queue in queues.items())
+        if layout == "clipped":
+            line = next(terminal_rows([line], self.viewport.h_term_size)).rstrip("\n") if self.viewport else line
+            line += "\n"
+        print(line + note + "\n")
+
     def display_job_accounting_summary(self, cluster: Any, snapshot: Any) -> None:
         """Displays qtop's first section."""
-        total_running_jobs = cluster.total_running_jobs
-        total_queued_jobs = cluster.total_queued_jobs
         queues = cluster.queues_dict
 
         if cluster.remap:
@@ -233,10 +256,10 @@ class TextDisplay(object):
             msg = "This data is simulated. As soon as you connect to one of the supported scheduling systems,\nyou will see live data from your cluster. Press q to Quit."
             print(self.MVU_model.MVU_colorize(msg, "Blue_L"))
 
-        if not self.args.WATCH:
-            print("Please try it with watch: qtop -s <SOURCEDIR> -w [<every_nr_of_sec>]")  # the command, not a file path
         if self.args.WATCH:  # any scheduler, not just the demo
             print(self.watch_keys_line())
+        else:
+            print("Please try it with watch: qtop -s <SOURCEDIR> -w [<every_nr_of_sec>]")  # the command, not a file path
         view_state = self.view_state_line()
         if view_state:
             print(view_state)
@@ -251,7 +274,7 @@ class TextDisplay(object):
         job_states = [job.job_state for job in snapshot.jobs_dict.values()] if snapshot is not None else []
         totals = WNOccupancy.job_state_totals(job_states, self.config.get("state_abbreviations", {}).get(self.MVU_model.scheduler, {}))
         if summary_states is None and queues:  # scheduler-reported R and Q; Other is the rest of the job list
-            running, queued = int(total_running_jobs), int(total_queued_jobs)  # PBS's qstat -q also counts W and H jobs as queued
+            running, queued = int(cluster.total_running_jobs), int(cluster.total_queued_jobs)  # PBS's qstat -q also counts W and H jobs as queued
             job_counts, job_labels = [running, queued, max(len(job_states) - running - queued, 0)], ["R", "Q", "Other"]
             job_keys = ["running_of_user", "queued_of_user", "other_of_user"]
         else:  # summary_states, or no queue totals to report (e.g. an empty qstat -q): count the job list
@@ -297,31 +320,7 @@ class TextDisplay(object):
             }
         )
 
-        layout = MVU_queue_layout(self.MVU_model, queues)
-        heading = self.MVU_model.MVU_colorize("Queueing", "Cyan_L") + " :"
-        note = self.MVU_model.MVU_colorize("* implies blocked", "Red") + self.MVU_model.backend.blocked_queue_note
-        if layout == "hidden":  # Q's last step: no Queueing line and no blocked-queue legend
-            pass
-        elif layout == "expanded":
-            print(heading)
-            self.display_expanded_queues(queues, snapshot)
-            print(note + "\n")
-        else:
-            entries = []
-            for name, queue in queues.items():
-                label = self.MVU_model.MVU_colorize(name, color_func=self.MVU_model.queue_to_color.get(name, ""))
-                star = self.MVU_model.MVU_colorize("*", "Red_L") if self.MVU_model.backend.queue_is_blocked(queue.state) else ""
-                running_cell = self.count_cells(["running_of_user"], [queue.run])[0] if self.args.COLOR == "ON" else str(queue.run)
-                queued_cell = self.count_cells(["queued_of_user"], [queue.queued])[0] if self.args.COLOR == "ON" else str(queue.queued)
-                entries.append("%s%s: %s %s|" % (label, star, running_cell, "+ " + queued_cell + " " if str(queue.queued) != "0" else ""))
-            line = heading + " " + "".join(entry + " " for entry in entries)
-            if layout == "clipped":
-                if self.viewport:
-                    line = next(terminal_rows([line], self.viewport.h_term_size)).rstrip("\n")
-                print(line)
-                print(note + "\n")
-            else:
-                print(line + note + "\n")
+        self._print_queue_totals(queues, snapshot)
         if getattr(self.args, "SHOW_QUEUE_NODES", False):
             from qtop_py.core_queue_nodes import queue_node_counts
 

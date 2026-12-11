@@ -198,54 +198,33 @@ def _add_same_level(parent_container: Dict[str, Any], key_value: Dict[str, Any])
 def read_yaml_config_block(line: List[Any], fin: Iterable[str], get_lines: Iterator[List[Any]]) -> Tuple[Dict[str, Any], Any]:
     """Read one top-level block starting at line; return it and the next line."""
     block: Dict[str, Any] = dict()
-    parent_container = block
-    open_containers = list()
-    open_containers.append(block)
+    open_containers: List[Any] = [block]
     key_value: Dict[str, Any] = {}
 
-    while len(line) == 1:  # skip empty lines
-        try:
-            line = next(get_lines)
-        except StopIteration:  # EO(config)F
-            return {}, ""
+    while len(line) == 1:  # skip empty lines; [] at the end of the file
+        line = next(get_lines, [])
 
     while len(line) > 1:  # as long as a blank line is not reached (i.e. block is not complete)
-        # key_value used below belongs to previous line. It will work for first block line because of short circuit logic
-        if line[0] == 0 or (line[0] == 1 and key_value and (next(iter(key_value)) == "-")) or (line[0] == -1 and line[1] == "-"):  # same level or entry level
-            key_value, container = process_line(line, fin, get_lines, parent_container)
-            _add_same_level(parent_container, key_value)
-            if container == {}:
-                open_containers.append(container)
-                parent_container = open_containers[-1]  # point towards latest container (key_value's value)
-
-        elif (line[0] == 1) or (line[0] > 1):  # go down one level
-            key_value, container = process_line(line, fin, get_lines, parent_container)
-            _add_or_extend(parent_container, key_value, parent_container == {})  # {}: a key above waits for values
-            if container == {}:
-                open_containers.append(container)
-                parent_container = open_containers[-1]  # point towards latest container (key_value's value)
-
-        elif line[0] == -2 and line[1] == "-" or line[0] == -1:  # go up two levels
-            key_value, container = process_line(line, fin, get_lines, parent_container)
+        step, dashed, parent = line[0], line[1] == "-", open_containers[-1]
+        if step < -2 or (step == -2 and not dashed):
+            raise ValueError("Unsupported YAML indentation transition: %s" % step)
+        # key_value still belongs to the previous line here; for the first block line, short circuit logic skips it
+        same_level = step == 0 or (step == 1 and key_value and next(iter(key_value)) == "-") or (step == -1 and dashed)  # or entry level
+        key_value, container = process_line(line, fin, get_lines, parent)
+        if same_level:
+            _add_same_level(parent, key_value)
+        elif step > 0:  # go down one level
+            _add_or_extend(parent, key_value, parent == {})  # {}: a key above waits for values
+        else:  # go up two levels
             if len(open_containers) > 1:
                 open_containers.pop()
             _add_or_extend(open_containers[-1], key_value, not open_containers[-1].get("-"), list_key="-")
-            if container == {}:
-                open_containers.append(container)
-                parent_container = open_containers[-1]  # point towards latest container (key_value's value)
-            else:
-                parent_container = open_containers[-1]
-
-        else:
-            raise ValueError("Unsupported YAML indentation transition: %s" % line[0])
-        try:
-            line = next(get_lines)
-        except StopIteration:
-            return block, ""
-        else:
-            if line[-1] == "...":
-                return block, line
-    return block, line
+        if container == {}:
+            open_containers.append(container)  # the next line goes into this key's value
+        line = next(get_lines, [])
+        if line[-1:] == ["..."]:
+            break
+    return block, line or ""
 
 
 def process_line(list_line: List[Any], fin: Iterable[str], get_lines: Iterator[List[Any]], parent_container: Any) -> Tuple[Dict[str, Any], Any]:
