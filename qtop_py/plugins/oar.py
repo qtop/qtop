@@ -164,8 +164,8 @@ class OARBatchSystem(GenericBatchSystem):
                     jobs_list = False
                 elif line.strip().startswith("jobs:"):
                     value = line.strip().split(":", 1)[1].strip()
-                    self._parse_job_ids(value)
-                    rows.append(line[: len(line) - len(line.lstrip())] + "jobs: " + re.sub(r"[0-9]+", lambda match: mask(match.group(), "job"), value))
+                    # The IDs alone: value may end in a comment, which may hold names.
+                    rows.append(line[: len(line) - len(line.lstrip())] + "jobs: " + ", ".join(mask(job, "job") for job in self._parse_job_ids(value)))
                     jobs_list = not value
                 elif jobs_list and re.fullmatch(r"\s+- [0-9]+\s*", line):
                     rows.append(re.sub(r"[0-9]+", lambda match: mask(match.group(), "job"), line))
