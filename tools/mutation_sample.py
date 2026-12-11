@@ -68,7 +68,7 @@ def apply(source, mutant):
 
 
 def main(argv=None, cwd=ROOT):
-    """Run a sample of mutants; print the survivors and return 1 if any survived and --strict."""
+    """Run a sample of mutants; return 1 if any survived and --strict, 2 if the tests fail unmutated."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("paths", nargs="*", help="files to mutate (default: the core modules and configuration.py)")
     parser.add_argument("--count", type=int, default=10, help="mutants to run; 0 runs them all")
@@ -78,28 +78,40 @@ def main(argv=None, cwd=ROOT):
     parser.add_argument("--timeout", type=float, default=300, help="seconds per mutant; a timeout counts as killed")
     parser.add_argument("--strict", action="store_true", help="exit 1 when a mutant survives")
     args = parser.parse_args(argv)
-    paths = args.paths or sorted(str(path.relative_to(cwd)) for path in Path(cwd).glob("qtop_py/core_*.py")) + ["qtop_py/configuration.py"]
     seed = random.randrange(10**6) if args.seed is None else args.seed
-    pool = [mutant for path in paths for mutant in mutants(path, (Path(cwd) / path).read_text(encoding="utf-8"))]
-    sample = pool if args.count <= 0 or args.count >= len(pool) else random.Random(seed).sample(pool, args.count)
-    print("mutation-sample: %d of %d mutants, seed %d" % (len(sample), len(pool), seed))
     survivors = []
+    checked = set()
     with tempfile.TemporaryDirectory(prefix="qtop-mutants-") as parent:
         tree = os.path.join(parent, "tree")
         subprocess.check_call(["git", "worktree", "add", "--detach", "--quiet", tree, "HEAD"], cwd=str(cwd))
         try:
             tests = {str(path.relative_to(tree)): path.read_text(encoding="utf-8") for path in Path(tree).glob("tests/**/test_*.py")}
-            env = dict(os.environ, PYTHONPATH=tree)
+            # no bytecode: a mutant of the same size and second as the last one would run its stale .pyc
+            env = dict(os.environ, PYTHONPATH=tree, PYTHONDONTWRITEBYTECODE="1")
+
+            def tests_pass(selected):
+                command = [*shlex.split(args.python), "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", *shlex.split(args.pytest_args), *selected]
+                try:
+                    return subprocess.call(command, cwd=tree, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=args.timeout) == 0
+                except subprocess.TimeoutExpired:
+                    return False
+
+            paths = args.paths or sorted(str(path.relative_to(tree)) for path in Path(tree).glob("qtop_py/core_*.py")) + ["qtop_py/configuration.py"]
+            pool = [mutant for path in paths for mutant in mutants(path, (Path(tree) / path).read_text(encoding="utf-8"))]
+            sample = pool if args.count <= 0 or args.count >= len(pool) else random.Random(seed).sample(pool, args.count)
+            print("mutation-sample: %d of %d mutants, seed %d" % (len(sample), len(pool), seed))
             for mutant in sorted(sample):
                 target = Path(tree) / mutant[0]
                 original = target.read_text(encoding="utf-8")
                 selected = covering_tests([mutant[0]], tests) or ["tests"]  # no test names the file: run them all
+                if tuple(selected) not in checked:  # a test that fails anyway would count every mutant as killed
+                    if not tests_pass(selected):
+                        print("mutation-sample: the tests fail before any mutation: " + " ".join(selected))
+                        return 2
+                    checked.add(tuple(selected))
                 target.write_text(apply(original, mutant), encoding="utf-8")
                 try:
-                    command = [*shlex.split(args.python), "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", *shlex.split(args.pytest_args), *selected]
-                    passed = subprocess.call(command, cwd=tree, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=args.timeout) == 0
-                except subprocess.TimeoutExpired:
-                    passed = False
+                    passed = tests_pass(selected)
                 finally:
                     target.write_text(original, encoding="utf-8")
                 label = "%s:%d: %s -> %s" % (mutant[0], mutant[1], mutant[3], mutant[4])

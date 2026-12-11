@@ -22,9 +22,12 @@ def test_the_mutant_no_test_notices_survives_and_the_tree_is_left_alone(tmp_path
     git("init", "-q")
     git("add", ".")
     git("commit", "-q", "-m", "base")
+    (tmp_path / "qtop_py" / "a.py").write_text("# uncommitted\n" + SOURCE)  # mutants come from HEAD, where over() returns on line 2
+    assert mutation_sample.main(["qtop_py/a.py", "--python", "false"], cwd=tmp_path) == 2  # no pytest: nothing is killed
+    assert "killed" not in capsys.readouterr().out
     assert mutation_sample.main(["qtop_py/a.py", "--count", "0", "--python", sys.executable, "--strict"], cwd=tmp_path) == 1
     out = capsys.readouterr().out
     assert "2 of 2 mutants" in out  # total = False is read by type checkers only
     assert "killed   qtop_py/a.py:2: > -> <=" in out
     assert "SURVIVED qtop_py/a.py:2: 1 -> 0" in out  # over(1) is never asked
-    assert (tmp_path / "qtop_py" / "a.py").read_text() == SOURCE
+    assert (tmp_path / "qtop_py" / "a.py").read_text() == "# uncommitted\n" + SOURCE
