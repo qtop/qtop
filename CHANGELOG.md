@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261205
+
+- Release: update version metadata to 0.9.20261205
+
 ## 0.9.20261204
 
 - Bugfix: -T no longer hides a bad -o transpose_wn_matrices, such as false or no, which counted true
