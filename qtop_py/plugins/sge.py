@@ -21,6 +21,8 @@ from qtop_py import core_safety as safety
 from qtop_py.core_api import GenericBatchSystem, OperationalError, SchedulerInputError, StatExtractor, check_empty_file, open_input
 
 if TYPE_CHECKING:
+    from typing import Final
+
     from qtop_py.core_api import TraceMasker
     from qtop_py.core_state_types import Config, JobsInfo, Node, Options, QueuesInfo
 
@@ -42,6 +44,28 @@ def _job_id(parent: etree.Element) -> str:
     job_id = _required_text(parent, "./JB_job_number")
     tasks = (parent.findtext("./tasks") or "").strip()
     return "%s.%s" % (job_id, tasks) if tasks else job_id
+
+
+# What mask_source_trace keeps or masks in a qstat -xml trace.
+_TRACE_NUMERIC_TAGS: "Final" = {"slots_used", "slots_resv", "slots_total", "slots", "tasks", "JAT_prio", "JB_job_number"}
+_TRACE_RESOURCES: "Final" = {"num_proc", "slots", "slots_total", "slots_used", "slots_resv"}
+_TRACE_TAG_KINDS: "Final" = {"JB_job_number": "job", "JB_owner": "user"}
+_TRACE_RESOURCE_KINDS: "Final" = {"hostname": "node", "qname": "queue"}
+_TRACE_TAGS: "Final" = _TRACE_NUMERIC_TAGS | {
+    "job_info",
+    "queue_info",
+    "Queue-List",
+    "job_list",
+    "name",
+    "qtype",
+    "arch",
+    "state",
+    "resource",
+    "JB_owner",
+    "JB_name",
+    "JB_submission_time",
+    "JAT_start_time",
+}
 
 
 class NoDTDTreeBuilder(etree.TreeBuilder):
@@ -228,54 +252,39 @@ class SGEBatchSystem(GenericBatchSystem):
         """Return True if the queue state carries any SGE alarm, suspend, disable, error or unknown flag."""
         return any(flag in str(state) for flag in "aAcCdDEosSu")
 
+    @staticmethod
+    def _mask_xml_text(tag: str, resource: str, value: str, mask: "TraceMasker") -> str:
+        """Return the masked text of an element, whose resource name is "" if it is no resource."""
+        kind = _TRACE_TAG_KINDS.get(tag) or _TRACE_RESOURCE_KINDS.get(resource)
+        if kind:
+            return mask(value, kind)
+        if tag == "name" and "@" in value:
+            queue, host = value.split("@", 1)
+            return mask(queue, "queue") + "@" + mask(host, "node")
+        if tag in _TRACE_NUMERIC_TAGS or resource in _TRACE_RESOURCES:
+            return mask.public(value, r"[0-9.,:\- ]+")
+        if tag == "state":
+            return mask.public(value, r"[rRqQwWhHsStTEdauocACD+-]*")
+        return mask(value)
+
     def mask_source_trace(self, key: str, text: str, mask: "TraceMasker") -> Tuple[str, str]:
         """Return the masked name and XML text of a qstat -xml trace."""
         if key != "sge_file":
             raise SchedulerInputError("unsupported trace")
         parser = _xml_parser()
         root = etree.fromstring(text, parser=parser)  # nosec B314
-        numeric = {"slots_used", "slots_resv", "slots_total", "slots", "tasks", "JAT_prio", "JB_job_number"}
-        resources = {"num_proc", "slots", "slots_total", "slots_used", "slots_resv"}
-        tag_kinds, resource_kinds = {"JB_job_number": "job", "JB_owner": "user"}, {"hostname": "node", "qname": "queue"}
-        tags = numeric | {
-            "job_info",
-            "queue_info",
-            "Queue-List",
-            "job_list",
-            "name",
-            "qtype",
-            "arch",
-            "state",
-            "resource",
-            "JB_owner",
-            "JB_name",
-            "JB_submission_time",
-            "JAT_start_time",
-        }
         for element in root.iter():
-            if element.tag not in tags or set(element.attrib) - {"name", "state", "type"}:
+            if element.tag not in _TRACE_TAGS or set(element.attrib) - {"name", "state", "type"}:
                 raise SchedulerInputError("unsupported XML field")
             resource = element.attrib.get("name", "") if element.tag == "resource" else ""
-            value = element.text or ""
-            kind = tag_kinds.get(element.tag) or resource_kinds.get(resource)
-            if value.strip():
-                if kind:
-                    element.text = mask(value, kind)
-                elif element.tag == "name" and "@" in value:
-                    queue, host = value.split("@", 1)
-                    element.text = mask(queue, "queue") + "@" + mask(host, "node")
-                elif element.tag in numeric or resource in resources:
-                    element.text = mask.public(value, r"[0-9.,:\- ]+")
-                elif element.tag == "state":
-                    element.text = mask.public(value, r"[rRqQwWhHsStTEdauocACD+-]*")
-                else:
-                    element.text = mask(value)
+            content = element.text or ""
+            if content.strip():
+                element.text = self._mask_xml_text(element.tag, resource, content, mask)
             for name, value in list(element.attrib.items()):
-                if name == "name" and resource in resources | {"hostname", "qname"}:
-                    continue
-                if name == "state" and value in ("running", "pending", "finished"):
-                    continue
-                element.attrib[name] = mask(value)
+                public_name = name == "name" and resource in _TRACE_RESOURCES | set(_TRACE_RESOURCE_KINDS)
+                public_state = name == "state" and value in ("running", "pending", "finished")
+                if not public_name and not public_state:
+                    element.attrib[name] = mask(value)
             if element.tail and element.tail.strip():
                 element.tail = mask(element.tail)
         return "qstat.F.xml.stdout", etree.tostring(root, encoding="unicode")
