@@ -322,8 +322,8 @@ Notable changes by version, newest first. See the
 - Feature: writable parents of savepath and the log no longer stop qtop unless --strict-parents
 - Refactor: per-backend extension specs; a conformance test checks every registered backend
 - Refactor: snapshots complete when built; the view reads no clock or environment
-- Refactor: retire the deprecated qtop.py adapters (colorize, control_qtop, wrapper classes)
 - Refactor: lazy logging arguments (ruff G rules) and "Final" on module constants
+- Removed: the deprecated qtop.py adapters (colorize, control_qtop, wrapper classes)
 - Release: update version metadata to 0.9.20261119
 
 ## 0.9.20261118
@@ -552,8 +552,8 @@ Notable changes by version, newest first. See the
 ## 0.9.20261108
 
 - Tests: cover sample-filename branches (#507).
-- Refactor: drop the `qtop_py/cli.py` shim; use `python -m qtop_py.qtop`.
-- Refactor: remove dead `fileutils` helpers.
+- Removed: the `qtop_py/cli.py` shim; use `python -m qtop_py.qtop`.
+- Removed: dead `fileutils` helpers.
 - Refactor: SonarQube-style cleanups; behaviour unchanged.
 - Refactor: rename variables; retire `quintuplet` and `re_search` names.
 - Refactor: mark module constants `Final` (PEP 591), Python 3.6-safe.
