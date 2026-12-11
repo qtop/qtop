@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261205
 
 - Bugfix: --masked-traces masks all unrecognized text in LSF and OAR traces; names were left in
+- Bugfix: watch-mode notices of h, l, 0, $, g, G and similar keys say Scrolling, not Going
 - Refactor: bring 41 functions and three tests with a ruff complexity above 10 down to 10 or less
 - Tools: ruff rejects functions with a complexity above 10, down from 15, even with noqa
 - Release: update version metadata to 0.9.20261205

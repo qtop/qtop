@@ -449,16 +449,16 @@ Watch mode supports:
 
 | shortcut | function |
 | --- | --- |
-| j / Space | go down one screen |
-| k / Backspace | go up one screen |
-| h / l | go left / right one screen |
-| g / K / Home | go to the first displayed line |
-| G / J / End | go to the last page |
-| 0 / $ | go to the left / right edge |
+| j / Space | scroll down one screen |
+| k / Backspace | scroll up one screen |
+| h / l | scroll left / right one screen |
+| g / K / Home | scroll to the first displayed line |
+| G / J / End | scroll to the last page |
+| 0 / $ | scroll to the left / right edge |
 | R | reset the viewport |
-| Up / Down arrows | move one displayed row |
-| Left / Right arrows | move horizontally |
-| PageUp / PageDown | move one page |
+| Up / Down arrows | scroll one displayed row |
+| Left / Right arrows | scroll horizontally |
+| PageUp / PageDown | scroll one page |
 | /text, Enter | search forward for literal text; wrap at the end |
 | n / N | next / previous search match |
 | :42, Enter | jump to displayed line 42 (one-based) |
