@@ -61,7 +61,11 @@ def test_replay_masks_identifiers_under_anonymize(tmp_path):
     assert "alice" not in json.dumps(snapshot.to_cluster_state())
 
 
-@pytest.mark.parametrize("content", (b"not gzip", gzip.compress(b"{"), gzip.compress(b'{"scheduler": "gone", "state": {}}'), gzip.compress(b"[]"), gzip.compress(b"{}" * 50)[:20]))
+@pytest.mark.parametrize(
+    "content",
+    (b"not gzip", gzip.compress(b"{"), gzip.compress(b'{"scheduler": "gone", "state": {}}'), gzip.compress(b"[]"), gzip.compress(b"{}" * 50)[:20]),
+    ids=("not-gzip", "bad-json", "unknown-scheduler", "not-an-object", "truncated"),  # gzip output holds the time, so xdist workers would disagree
+)
 def test_an_unreadable_state_is_one_line_error(tmp_path, content):
     (tmp_path / "qtop_state_20261118T182310_pid7_x.json.gz").write_bytes(content)
     with pytest.raises(OperationalError, match="Cannot replay .*qtop_state_"):
