@@ -10,6 +10,7 @@ It is a sample for review, not a gate: the seed is printed so a run can be repea
 """
 
 import argparse
+import ast
 import io
 import os
 import random
@@ -45,10 +46,14 @@ SWAPS = {
 
 
 def mutants(path, source):
-    """Return (path, line, column, old, new) for every token of source that SWAPS can flip."""
+    """Return (path, line, column, old, new) for every token of source that SWAPS can flip and that runs."""
     found = []
+    typing_only = set()  # lines under if TYPE_CHECKING:, which only type checkers read
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.If) and isinstance(node.test, ast.Name) and node.test.id == "TYPE_CHECKING":
+            typing_only.update(range(node.lineno, 1 + max(getattr(part, "lineno", 0) for child in node.body for part in ast.walk(child))))
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
-        if token.type in (tokenize.OP, tokenize.NAME, tokenize.NUMBER) and token.string in SWAPS:
+        if token.type in (tokenize.OP, tokenize.NAME, tokenize.NUMBER) and token.string in SWAPS and token.start[0] not in typing_only:
             found.append((path, token.start[0], token.start[1], token.string, SWAPS[token.string]))
     return found
 
