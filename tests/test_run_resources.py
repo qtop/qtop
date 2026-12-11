@@ -151,22 +151,21 @@ def _frames(savepath, names):
 
 
 def test_replay_plays_frames_in_time_order_whatever_the_directory_order(tmp_path):
-    _frames(tmp_path, ["qtop_partview_20261118T182330_pid7_c.out", "qtop_partview_20261118T182310_pid7_a.out", "qtop_partview_20261118T182320_pid7_b.out"])
+    _frames(tmp_path, ["qtop_state_20261118T182330_pid7_c.json.gz", "qtop_state_20261118T182310_pid7_a.json.gz", "qtop_state_20261118T182320_pid7_b.json.gz"])
     frames, _ = runtime.pick_frames_to_replay(str(tmp_path), SimpleNamespace(REPLAY=["20261118T182300", "1m"]), {})
-    assert [Path(path).name[23:] for path in frames] == ["182310_pid7_a.out", "182320_pid7_b.out", "182330_pid7_c.out"]
+    assert [Path(path).name[20:] for path in frames] == ["182310_pid7_a.json.gz", "182320_pid7_b.json.gz", "182330_pid7_c.json.gz"]
 
 
 def test_replay_shows_one_qtop_instance_when_several_recorded(tmp_path, caplog):
-    ## the instance with most frames wins; frames from before 0.9.20261128 (no pid) count as one instance
+    ## the instance with most frames wins
     _frames(
         tmp_path,
         [
-            "qtop_partview_20261118T182310_pid7_a.out",
-            "qtop_partview_20261118T182312_pid9_a.out",
-            "qtop_partview_20261118T182320_pid7_b.out",
-            "qtop_partview_20261118T182325_x1.out",
+            "qtop_state_20261118T182310_pid7_a.json.gz",
+            "qtop_state_20261118T182312_pid9_a.json.gz",
+            "qtop_state_20261118T182320_pid7_b.json.gz",
         ],
     )
     frames, _ = runtime.pick_frames_to_replay(str(tmp_path), SimpleNamespace(REPLAY=["20261118T182300", "1m"]), {})
-    assert [Path(path).name for path in frames] == ["qtop_partview_20261118T182310_pid7_a.out", "qtop_partview_20261118T182320_pid7_b.out"]
-    assert "3 qtop instances recorded in this window; replaying the 2 frames of process 7" in caplog.text
+    assert [Path(path).name for path in frames] == ["qtop_state_20261118T182310_pid7_a.json.gz", "qtop_state_20261118T182320_pid7_b.json.gz"]
+    assert "2 qtop instances recorded in this window; replaying the 2 frames of process 7" in caplog.text

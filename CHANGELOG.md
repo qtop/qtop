@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261206
 
+- Feature: -R replays the whole cluster state: scroll, filter, pause (c) and step (, .); not with -L
 - Release: update version metadata to 0.9.20261206
 
 ## 0.9.20261205

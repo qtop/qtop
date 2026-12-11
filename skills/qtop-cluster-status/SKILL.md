@@ -72,7 +72,7 @@ when asked.
 
 ## Earlier states (instant replay)
 
-qtop keeps what it showed in `savepath` for 24 hours by default
+In watch mode, qtop keeps each polled cluster state in `savepath` for 24 hours by default
 (`auto_delete_old_output_files_after`). To see an earlier moment:
 
 ```sh

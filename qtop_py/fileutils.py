@@ -382,7 +382,7 @@ def deprecate_old_output_files(config: Mapping[str, Any]) -> None:
     time_alive = get_timedelta(parse_time_input(config["auto_delete_old_output_files_after"]))
     _savepath = config["savepath"]
     for f in os.listdir(_savepath):
-        if (not f.endswith(("json", ".out"))) or f.endswith("rec.out"):
+        if (not f.endswith(("json", ".json.gz", ".out"))) or f.endswith("rec.out"):
             continue
         curpath = os.path.join(_savepath, f)
         try:

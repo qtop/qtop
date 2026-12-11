@@ -1,5 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
+import gzip
 import json
 import os
 import re
@@ -233,14 +234,20 @@ def test_replay_rejects_a_third_value(monkeypatch, capsys):
 def test_replay_shows_a_saved_frame_and_reports_missing_ones(tmp_path):
     savepath = tmp_path / "results"
     savepath.mkdir()
-    (savepath / "qtop_partview_20261118T182310_abcd1234.out").write_text("REPLAYED-FRAME-MARKER\n")
+    state = {
+        "jobs": [{"id": "1", "user": "replayeduser", "state": "Q", "queue": "batch"}],
+        "nodes": [],
+        "queues": [{"name": "replayedqueue", "limit": "--", "queued": 1, "running": 0, "state": "E"}],
+    }
+    saved = json.dumps({"scheduler": "pbs", "state": state}).encode()
+    (savepath / "qtop_state_20261118T182310_pid7_abcd1234.json.gz").write_bytes(gzip.compress(saved))
     options = ["-o", "savepath=%s" % savepath, "-c", "OFF"]
     replayed = run_cli(tmp_path, "qtop_py.qtop", "-R", "20261118T182300", "1m", *options)
     assert replayed.returncode == 0, replayed.stderr
-    assert "REPLAYED-FRAME-MARKER" in replayed.stdout
+    assert "replayeduser" in replayed.stdout
     missing = run_cli(tmp_path, "qtop_py.qtop", "-R", "20261118T190000", *options)
     assert missing.returncode == 0, missing.stderr
-    assert "REPLAYED-FRAME-MARKER" not in missing.stdout
+    assert "replayeduser" not in missing.stdout
     assert "No (more) recorded instances available to show" in missing.stdout + missing.stderr
 
 

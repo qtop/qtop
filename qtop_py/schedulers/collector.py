@@ -249,6 +249,7 @@ def _collect_frame(
             if args.WATCH:
                 resources.poller.start()
         collected, collection_error = resources.poller.read()
+        resources.observation = collected
         backend = collected.backend
         trace_paths = {}
         for trace_key, (name, content) in collected.traces.items():
@@ -261,6 +262,7 @@ def _collect_frame(
             trace_paths[trace_key] = destination
     else:
         resources.stop_collection()
+        resources.observation = None
         trace_paths = {} if args.load_sample else fetch_scheduler_files(args, config, backend)
     sample_filename = fileutils.get_sample_filename(sample_filename, config)
     resources.start_capture(savepath, sample_filename, trace_paths, config, paths.qtoppath)

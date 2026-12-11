@@ -226,7 +226,7 @@ Offline inputs (\-s, \-\-load\-sample, \-R) and the demo backends are not
 affected. See POLLING POLICY.
 .TP
 .BR \-R ", " \-\-replay " \fIdatetime\fP [\fIduration\fP]"
-Replay saved output from
+Replay the cluster states that watch mode recorded from
 .IR datetime ,
 given as
 .I yyyymmddTHHMMSS
@@ -242,6 +242,14 @@ is
 or
 .IR N s
 (default 2m).
+All viewing keys work, plus
+.B c
+(pause or continue) and
+.B ,
+and
+.B .
+(step back or forward). Cannot be combined with
+.BR \-L .
 .TP
 .BR \-O ", " \-\-onlysavetofile
 Save results without printing them.

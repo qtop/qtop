@@ -79,13 +79,13 @@ flowchart TB
         colors["Color mappings: colormap.py"]
         json["JSON export: snapshot.py"]
         capture["Sample archives: fileutils.py"]
-        replay["Saved-frame replay: runtime.py"]
+        replay["Recorded-state replay: replay.py"]
         web["Experimental web interface: web.py"]
         render --> terminal
         render --> viewport
         render --> colors
         json -.-> web
-        replay --> terminal
+        replay --> snapshot
     end
     calculations --> render
     snapshot -.-> json
@@ -137,7 +137,7 @@ flowchart TB
    Both stages receive an explicit model rather than reading runtime globals;
    derived layout does not modify the canonical snapshot.
 4. `-E` exports the snapshot as JSON. `-L` creates a support sample archive.
-   `-R` replays saved rendered frames. The experimental `-B` web interface
+   `-R` redraws recorded cluster states. The experimental `-B` web interface
    serves exported JSON and requires `-e`; these are distinct output paths.
 
 `RunResources` owns redirected output, temporary frames, web shutdown and replay
@@ -173,7 +173,8 @@ runtime globals, while the new query/view pipeline does not depend on them.
 | Shared state/configuration types and backend protocol | [core_state_types.py](../qtop_py/core_state_types.py) |
 | Canonical snapshot and legacy adapter | [snapshot.py](../qtop_py/snapshot.py) |
 | Replay time and account expression parsing | [input_parsing.py](../qtop_py/input_parsing.py) |
-| Run resources, frame/export I/O, replay and extraction workspaces | [runtime.py](../qtop_py/runtime.py) |
+| Run resources, frame/export I/O and extraction workspaces | [runtime.py](../qtop_py/runtime.py) |
+| Recording cluster states in watch mode; stepping through them with `-R` | [replay.py](../qtop_py/replay.py) |
 | Common snapshot construction, validation and totals | [core_cluster_state.py](../qtop_py/core_cluster_state.py) |
 | Navigation and color definitions | [controls.py](../qtop_py/ui/controls.py), [viewport.py](../qtop_py/ui/viewport.py), [colormap.py](../qtop_py/colormap.py) |
 | Scheduler input reading for backends (core) | [core_inputs.py](../qtop_py/core_inputs.py) |

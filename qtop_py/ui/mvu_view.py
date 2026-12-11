@@ -811,7 +811,7 @@ class TextDisplay(object):
         """Save one screen of wrapped rows, reserving the last row for notices."""
         columns = getattr(getattr(self, "viewport", None), "h_term_size", 0)
         with open(file, encoding="utf-8") as source, tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", delete=False, suffix=".out", prefix="qtop_partview_%s_pid%d_" % (_timestr, os.getpid()), dir=self.config["savepath"]
+            mode="w", encoding="utf-8", delete=False, suffix=".out", prefix="qtop_partview_%s_" % _timestr, dir=self.config["savepath"]
         ) as output:
             output.writelines(islice(terminal_rows(source, columns), x, x + max(y - 1, 1)))
         return output.name

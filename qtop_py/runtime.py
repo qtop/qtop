@@ -13,13 +13,14 @@ import tarfile
 import tempfile
 from collections import OrderedDict
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Callable, Dict, Generator, Iterable, Iterator, List, Mapping, NamedTuple, Optional, Tuple, Type
+from typing import TYPE_CHECKING, Any, Callable, Dict, Generator, Iterable, List, Mapping, NamedTuple, Optional, Tuple, Type
 
 from qtop_py import core_sample as sample
 from qtop_py import fileutils
 from qtop_py.constants import QTOPCONF_YAML
 from qtop_py.core_warnings import first_time
 from qtop_py.input_parsing import get_date_obj_from_str
+from qtop_py.replay import STATE_NAME, TIME_FORMAT
 from qtop_py.snapshot import Snapshot
 from qtop_py.ui.viewport import terminal_rows
 
@@ -48,6 +49,8 @@ class RunResources(object):
         self.closed = False
         self.poller: Any = None
         self.poller_key: Any = None
+        self.observation: Any = None  # the poll behind the current frame; None if each frame collects anew
+        self.recorded: Any = None  # the last observation saved for -R
         self.poll_gate: Any = None  # outlives pollers, so a new one cannot query early
 
     def __enter__(self) -> "RunResources":
@@ -213,36 +216,32 @@ def init_dirs(args: Any, _savepath: str) -> Any:
     return args
 
 
-## qtop_partview_<YYYYmmddTHHMMSS>_pid<PID>_<random>.out; frames from before 0.9.20261128 have no pid part.
-FRAME_NAME = re.compile(r"qtop_partview_([0-9]{8}T[0-9]{6})_(?:pid([0-9]+)_)?")
-
-
-def pick_frames_to_replay(_savepath: str, args: Any, config: Dict[str, Any]) -> Tuple[Iterator[str], Any]:
-    """Return the saved frames in savepath that -R asks to replay."""
+def pick_frames_to_replay(_savepath: str, args: Any, config: Dict[str, Any]) -> Tuple[List[str], Any]:
+    """Return the cluster states saved in savepath that -R asks to replay."""
     if args.REPLAY[0] == 0:  # add default arg, if no replay start time is set in the cmdline
         time_delta = fileutils.get_timedelta(fileutils.parse_time_input(config["replay_last"]))
         some_time_ago = datetime.datetime.now() - time_delta
-        args.REPLAY[0] = some_time_ago.strftime("%Y%m%dT%H%M%S")
+        args.REPLAY[0] = some_time_ago.strftime(TIME_FORMAT)
     if len(args.REPLAY) == 1:  # add default arg, if no replay duration is set in the cmdline
         args.REPLAY.append("2m")
 
     time_delta = fileutils.get_timedelta(fileutils.parse_time_input(args.REPLAY[1]))
     watch_start_datetime_obj = get_date_obj_from_str(args.REPLAY[0], datetime.datetime.now())
     frames: List[Tuple[datetime.datetime, str, str]] = []
-    for rec_file in glob.iglob(os.path.join(_savepath, "*_partview*.out")):
-        match = FRAME_NAME.match(os.path.basename(rec_file))
+    for rec_file in glob.iglob(os.path.join(_savepath, "qtop_state_*")):
+        match = STATE_NAME.match(os.path.basename(rec_file))
         if match is None:
             continue
-        recorded = datetime.datetime.strptime(match.group(1), "%Y%m%dT%H%M%S")
+        recorded = datetime.datetime.strptime(match.group(1), TIME_FORMAT)
         if datetime.timedelta(seconds=0) < recorded - watch_start_datetime_obj < time_delta:
-            frames.append((recorded, match.group(2) or "", rec_file))
+            frames.append((recorded, match.group(2), rec_file))
     frames.sort()  # glob order is the file system's, not time order
     chosen = _replayed_instance(frames)
-    return iter([path for _, pid, path in frames if pid == chosen]), args.REPLAY
+    return [path for _, pid, path in frames if pid == chosen], args.REPLAY
 
 
 def _replayed_instance(frames: List[Tuple[datetime.datetime, str, str]]) -> str:
-    """Return the PID ("" for frames from before 0.9.20261128) whose frames -R shows: the one with most, then latest."""
+    """Return the PID whose frames -R shows: the one with most, then latest."""
     counts: Dict[str, int] = {}
     latest: Dict[str, datetime.datetime] = {}
     for recorded, pid, _ in frames:
@@ -250,7 +249,7 @@ def _replayed_instance(frames: List[Tuple[datetime.datetime, str, str]]) -> str:
         latest[pid] = recorded
     chosen = max(counts, key=lambda pid: (counts[pid], latest[pid]), default="")
     if len(counts) > 1 and first_time("replay-instances", tuple(sorted(counts))):
-        logger.warning("%d qtop instances recorded in this window; replaying the %d frames of %s", len(counts), counts[chosen], "process " + chosen if chosen else "the older qtop")
+        logger.warning("%d qtop instances recorded in this window; replaying the %d frames of process %s", len(counts), counts[chosen], chosen)
     return chosen
 
 
