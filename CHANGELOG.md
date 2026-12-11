@@ -11,7 +11,7 @@ Notable changes by version, newest first. See the
 - Docs: the guide and man page say that h and l scroll half a screen, not one
 - Docs: CHANGELOG entries up to 0.9.20161130 follow the current style; later prefixes are unified
 - Refactor: bring 41 functions and three tests with a ruff complexity above 10 down to 10 or less
-- Refactor: drop unused helpers, constants and qtop.py's old aliases, such as collect_snapshot
+- Removed: unused helpers, constants and qtop.py's old aliases, such as collect_snapshot
 - Tools: ruff rejects functions with a complexity above 10, down from 15, even with noqa
 - Release: update version metadata to 0.9.20261205
 
@@ -176,7 +176,7 @@ Notable changes by version, newest first. See the
 - Bugfix: bad scheduler command entries name their key; backend bugs no longer pass as config errors
 - Bugfix: htcondor rejects CPU counts over 65536 instead of hanging; oar names a bad resource ID
 - Bugfix: node cores outside 0..np-1 are rejected as bad input, not a display crash (PBS fuzzing)
-- Refactor: drop fileutils.safe_exit_with_file_close, which nothing called but its own test
+- Removed: fileutils.safe_exit_with_file_close, which nothing called but its own test
 - Docs: documentation.md and qtop.1 cover Slurm 26.11 serializer/xjson and --strict for slurm_json
 - Feature: --strict replaces --demanding (kept as an alias) and also stops on non-strict Slurm JSON
 - Feature: backends raise SchedulerInputError; other ValueErrors are reported as possible qtop bugs
@@ -500,7 +500,7 @@ Notable changes by version, newest first. See the
 - Bugfix: matrix columns follow node numbers, -m keeps early empty nodes as documented, and -T masks them too.
 - Bugfix: SGE Summary R and Q classify jobs by their state, as the accounts table does; held jobs count as Other.
 - Bugfix: the Summary no longer counts PBS W/H jobs twice (qstat -q queues them) and counts the job list when qstat -q is empty.
-- Refactor: drop the unused navigate_viewport, yaml_parser.load_all and assign_color_to_each_qname.
+- Removed: the unused navigate_viewport, yaml_parser.load_all and assign_color_to_each_qname.
 - Tools: make test-slurm-samples uses the sample gate, which also refuses unsafe artifact directories; validate_slurm_samples.py removed.
 - Tests: drop a duplicate import re in test_mvu.py (CodeQL).
 - Release: update version metadata to 0.9.20261111
