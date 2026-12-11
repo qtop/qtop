@@ -410,14 +410,31 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
                 jobs.append(task_job)
         return jobs
 
-    def _parse_allocation(self, job: Dict[str, Any], row: Dict[str, Any], hosts: List[str]) -> None:
+    def _bind_gres(self, job_id: str, row: Dict[str, Any], hosts: List[str]) -> None:
+        """Record which accelerators a job holds on each of its hosts, all of which must be known."""
         if any(host not in self._topology for host in hosts):
             raise SchedulerInputError("Slurm allocation references missing node; try --all")
         gres = row.get("gres_detail")
         gres = [] if gres is None else gres
         if not isinstance(gres, list) or gres and len(gres) != len(hosts):
             raise SchedulerInputError("Slurm GRES detail does not match allocated hosts")
-        self._bindings[job["JobId"]] = {host: parse_accelerator_gres(value) for host, value in zip(hosts, gres) if value is not None}
+        self._bindings[job_id] = {host: parse_accelerator_gres(value) for host, value in zip(hosts, gres) if value is not None}
+
+    def _node_allocation(self, host: str, allocation: Dict[str, Any]) -> Tuple[List[int], int, bool]:
+        """Return the CPUs of one per-node allocation, their count and whether the two agree."""
+        node = self._topology.get(host)
+        if node is None:
+            raise SchedulerInputError("Slurm allocation references missing node; try --all")
+        cpus = self._cpu_ids(allocation, node)
+        count = self._layout.cpu_count(allocation, cpus)
+        if count > len(cpus):
+            raise SchedulerInputError("Slurm CPU count exceeds the reported allocation bitmap")
+        if count > integer(node["cpus"]):
+            raise SchedulerInputError("Slurm per-node allocation exceeds capacity")
+        return cpus, count, bool(cpus) and count == len(cpus)
+
+    def _parse_allocation(self, job: Dict[str, Any], row: Dict[str, Any], hosts: List[str]) -> None:
+        self._bind_gres(job["JobId"], row, hosts)
         resources = row.get("job_resources")
         if resources is None:
             return  # unavailable detail is explicitly estimated by the legacy policy
@@ -435,16 +452,7 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
             host = self._layout.host(allocation)
             if host in details or host not in hosts:
                 raise SchedulerInputError("conflicting Slurm allocation node")
-            node = self._topology.get(host)
-            if node is None:
-                raise SchedulerInputError("Slurm allocation references missing node; try --all")
-            cpus = self._cpu_ids(allocation, node)
-            count = self._layout.cpu_count(allocation, cpus)
-            if count > len(cpus):
-                raise SchedulerInputError("Slurm CPU count exceeds the reported allocation bitmap")
-            if count > integer(node["cpus"]):
-                raise SchedulerInputError("Slurm per-node allocation exceeds capacity")
-            details[host] = (cpus, count, bool(cpus) and count == len(cpus))
+            details[host] = self._node_allocation(host, allocation)
         self._layout.fit_to_job(details, job["CPUs"])
         counted = sum(detail[1] for detail in details.values())
         if job["CPUs"] < counted == requested_cpus:
