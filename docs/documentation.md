@@ -529,10 +529,10 @@ synchronous scheduler collection/rendering still takes time within each cycle.
 Instant Replay
 --------------
 
-The output of qtop is kept in ``/tmp/qtop_results_$USER`` (configurable
-in ``qtopconf.yaml``), so that users can "replay" the state of their
-system from a particular point in time. By default, the output is kept
-for the last 24 hours, but this is also configurable in
+In watch mode, qtop keeps the whole cluster state of each scheduler poll in
+``/tmp/qtop_results_$USER`` (configurable in ``qtopconf.yaml``), so that users
+can "replay" the state of their system from a particular point in time. By
+default, the states are kept for the last 24 hours, but this is also configurable in
 ``qtopconf.yaml``.
 
 To replay from a specific point in time, the User must invoke:
@@ -561,13 +561,26 @@ can either be ``h``, ``m``, ``s``. Example:
 
 A default duration of ``2m`` is used, if no value is given.
 
-*Important*: What is displayed on screen during instant replay is what
-was displayed at that particular moment. If the User was navigating up
-and down while using filters, this is what is going to be displayed.
+Replay draws each state anew, with the header showing when it was recorded, so
+scrolling, searching, filters, highlights and sorting work as in watch mode,
+whatever was on screen back then. Each state shows for 2 seconds; any key
+restarts that time, and these keys control the playback:
 
-Frames play in the order they were recorded. If several qtop instances
+| key | function |
+| --- | --- |
+| c | pause / continue |
+| , and . | pause, and step to the previous / next state |
+
+The states hold usernames and job IDs unmasked unless ``-A`` was used; ``-R -A``
+masks them on screen. ``-R`` cannot be combined with ``-L``.
+
+From a source checkout, try it with ``make replay-demo`` (watch a simulated
+cluster until ``q``, then replay it) or ``make replay-last REPLAY_SECONDS=300``
+(your own last 5 minutes; ``make replay-masked`` hides names).
+
+States play in the order they were recorded. If several qtop instances
 recorded into the same savepath in that window, replay shows the one with
-the most frames and says so in a warning.
+the most states and says so in a warning.
 
 Customisation
 -------------
@@ -1921,6 +1934,15 @@ generator's `--partitions`, `--racks`, `--hours`, `--interval` and `--seed`, and
 ```console
 python3 qtop_py/contrib/gpu_rack_cast.py --out gpu-rack.cast --play
 ```
+
+`--accounts lhc` turns the simulated users into pool accounts of the four LHC
+experiments and the ops VO, as on the WLCG sites qtop was first written for:
+each is coloured by experiment and shown with a GECOS name (`-G`).
+`make demo-gif` records such a cast in `artifacts/demo/` and turns it into the
+README's demo GIF, `qtop_py/contrib/qtop_demo.gif`, with asciinema's `agg`.
+The README links the GIF by the commit that added it, so a pull request and
+each PyPI release show their own GIF: after committing a new one, point the
+README's link at that commit.
 
 # Experimental configured GPU pairs (Slurm)
 

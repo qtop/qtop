@@ -42,5 +42,6 @@ Session
 
   ?              toggle this help screen
   q              quit qtop
+  c , .          during replay (-R): pause/continue, step back, step forward
 
 Press ? to return to the cluster view. Run qtop --help for CLI options.

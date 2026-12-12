@@ -43,6 +43,11 @@ FUZZ_CASES ?= 5000
 FUZZ_ARTIFACT_DIR ?= artifacts/fuzz
 ATHERIS_ARGS ?=
 NIGHTLY_SOAK_ARGS ?= --duration 600 --max-files 1500 --backend slurm --source tests/plugins/slurm_samples/basic
+REPLAY_BACKEND ?= demo72
+REPLAY_SECONDS ?= 600
+REPLAY_ARGS ?=
+REPLAY_SOAK_SECONDS ?= 600
+REPLAY_SOAK_ARGS ?=
 FORTIFY_BASE_REF ?= origin/develop
 COVERAGE_XML ?= artifacts/coverage/coverage.xml
 COVERAGE_MIN ?= 95
@@ -408,6 +413,26 @@ soak:: ## Exercise real watch terminal, capture and refresh budgets (SOAK_ARGS f
 nightly-soak:: ## Run soak for 10 minutes on the Slurm basic fixture (savepath keeps ~2 files per frame)
 	$(PYTHON) -m tools.terminal_probe $(NIGHTLY_SOAK_ARGS)
 
+
+replay-demo:: ## Watch a simulated cluster until q, then replay what was recorded (REPLAY_BACKEND=demo72)
+	@dir="$$(mktemp -d)" && trap 'rm -rf "$$dir"' EXIT && begin="$$(date +%s)" && start="$$(date +%Y%m%dT%H%M%S)" && sleep 1 && \
+	$(PYTHON) -m qtop_py.qtop -b $(REPLAY_BACKEND) -w 2 -o savepath="$$dir" $(REPLAY_ARGS) && \
+	$(PYTHON) -m qtop_py.qtop -R "$$start" "$$(( $$(date +%s) - begin + 1 ))s" -o savepath="$$dir" $(REPLAY_ARGS)
+
+replay-last:: ## Replay the last REPLAY_SECONDS=600 that your own watch-mode qtop recorded
+	@start="$$($(PYTHON) -c 'import sys, time; print(time.strftime("%Y%m%dT%H%M%S", time.localtime(time.time() - int(sys.argv[1]))))' $(REPLAY_SECONDS))" && \
+	$(PYTHON) -m qtop_py.qtop -R "$$start" $(REPLAY_SECONDS)s $(REPLAY_ARGS)
+
+replay-masked:: ## As replay-last, with users, nodes and jobs masked on screen, to show others
+	@$(MAKE) --no-print-directory replay-last REPLAY_ARGS="-A $(REPLAY_ARGS)"
+
+replay-soak:: ## Watch and replay over and over for REPLAY_SOAK_SECONDS=600; a failure captures one anonymized sample
+	$(PYTHON) -m tools.replay_soak --duration $(REPLAY_SOAK_SECONDS) $(REPLAY_SOAK_ARGS)
+
+demo-gif:: ## Re-record the README's demo GIF: a simulated GPU rack with LHC pool accounts (needs agg)
+	@mkdir -p artifacts/demo && \
+	$(PYTHON) qtop_py/contrib/gpu_rack_cast.py --accounts lhc --hours 24 --interval 3600 --frame 0.6 --hold 1.5 --out artifacts/demo/qtop_demo.cast && \
+	agg --theme asciinema --font-size 12 --idle-time-limit 3 --last-frame-duration 4 artifacts/demo/qtop_demo.cast qtop_py/contrib/qtop_demo.gif
 
 nightly-properties:: ## Run the extended 1,000-example Hypothesis profile
 	HYPOTHESIS_PROFILE=nightly $(MAKE) property-test

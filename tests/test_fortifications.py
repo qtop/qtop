@@ -149,3 +149,12 @@ def test_main_checks_pending_fixes_and_pending_violations(monkeypatch, tmp_path,
     assert "manual review required for generated/binary-looking path: blob.bin" in diagnostic
     (tmp_path / ".gitignore").write_text("new.md\nblob.bin\n.gitignore\n")
     assert fortifications.check_diff(base) == 0  # ignored files are not checked
+
+
+def test_a_reviewed_binary_passes_only_with_its_pinned_bytes(monkeypatch, tmp_path):
+    (tmp_path / "demo.gif").write_bytes(b"GIF89a reviewed")
+    monkeypatch.setattr(fortifications, "ROOT", tmp_path)
+    monkeypatch.setattr(fortifications, "REVIEWED_BINARIES", {"demo.gif": fortifications.hashlib.sha256(b"GIF89a reviewed").hexdigest()})
+    assert not fortifications.needs_review("demo.gif") and not fortifications.needs_review("README.md")
+    (tmp_path / "demo.gif").write_bytes(b"GIF89a changed")
+    assert fortifications.needs_review("demo.gif") and fortifications.needs_review("other.gif") and fortifications.needs_review("gone.gif")

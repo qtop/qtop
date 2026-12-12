@@ -77,3 +77,15 @@ def test_a_missing_or_unloadable_generator_stops_with_a_reason(tmp_path, monkeyp
     monkeypatch.setattr(cast_script.importlib.util, "spec_from_file_location", lambda *args: None)
     with pytest.raises(SystemExit, match="cannot load"):
         cast_script.load_generator()
+
+
+def test_lhc_accounts_rename_users_and_give_gecos_names(tmp_path):
+    (tmp_path / "snapshots").mkdir()
+    (tmp_path / "snapshots" / "squeue.txt").write_text("1|alice|R|gpu\n2|carol|PD|gpu\n3|malice|R|gpu\n", encoding="utf-8")
+    passwd = cast_script.use_lhc_accounts(str(tmp_path))
+    assert (tmp_path / "snapshots" / "squeue.txt").read_text(encoding="utf-8") == "1|atlasprd|R|gpu\n2|cmsprd|PD|gpu\n3|malice|R|gpu\n"
+    rows = Path(passwd).read_text(encoding="utf-8").splitlines()
+    assert len(rows) == len(cast_script.LHC_ACCOUNTS) and rows[0] == "atlasprd:x:20001:2000:ATLAS VO production pool account:/home/atlasprd:/bin/bash"
+    conf = tmp_path / "conf.yaml"
+    cast_script.write_conf(str(conf), passwd)
+    assert "  - atlas.*: Red_L" in conf.read_text(encoding="utf-8") and "user_details_cache: cat " + passwd in conf.read_text(encoding="utf-8")

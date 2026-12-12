@@ -3,6 +3,15 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261206
+
+- Docs: the README's demo GIF shows qtop on a simulated GPU rack with LHC pool accounts
+- Feature: -R replays the whole cluster state: scroll, filter, pause (c) and step (, .); not with -L
+- Tools: make replay-demo, replay-last, replay-masked and replay-soak try out -R
+- Tools: gpu_rack_cast.py --accounts lhc records LHC pool accounts with GECOS names; make demo-gif
+- Tools: fortifications pass a reviewed binary whose SHA-256 is pinned in tools/repo_sanity.py
+- Release: update version metadata to 0.9.20261206
+
 ## 0.9.20261205
 
 - Bugfix: --masked-traces masks all unrecognized text in LSF and OAR traces; names were left in

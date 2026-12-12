@@ -23,7 +23,7 @@ import sys
 import tarfile
 import time
 import traceback
-from typing import Any, Dict, Iterator, List, Mapping, Optional, Set, Tuple, Type
+from typing import Any, Dict, List, Mapping, Optional, Set, Tuple, Type
 
 from qtop_py import __version__, configuration, fileutils, utils
 from qtop_py import core_sample as sample
@@ -48,6 +48,7 @@ from qtop_py.mvu import (
     MVU_update,
 )
 from qtop_py.mvu_query import MVU_query
+from qtop_py.replay import Replay, record_state
 from qtop_py.runtime import MVU_export_snapshot as MVU_export_snapshot
 from qtop_py.runtime import RunPaths as RunPaths
 from qtop_py.runtime import RunResources
@@ -61,12 +62,15 @@ from qtop_py.schedulers.registry import discover_qtop_batch_systems as discover_
 from qtop_py.ui import terminal as terminal_io
 from qtop_py.ui.controls import KeyboardInput
 from qtop_py.ui.effects import MVU_effects as MVU_effects
+from qtop_py.ui.effects import write_notice
 from qtop_py.ui.mvu_view import MVU_view
 from qtop_py.ui.viewport import Viewport
 from qtop_py.user_details import MVU_resolve_user_details as MVU_resolve_user_details
 from qtop_py.web import Web
 
 logger = logging.getLogger(__name__)
+
+REPLAY_OVER = "No (more) recorded instances available to show! Exiting..."
 
 queue_to_color = colormap_queue_to_color  # re-exported; tools/validate_trace_export.py reads qtop.queue_to_color
 
@@ -240,6 +244,8 @@ def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
     require_experimental_opt_in(args)
     if (args.raw_companion or args.masked_traces) and not (args.SAMPLE and args.ANONYMIZE and args.EXPERIMENTAL):
         raise OperationalError("--raw-companion and --masked-traces require -L -A -e")
+    if args.REPLAY and args.SAMPLE:
+        raise OperationalError("-R cannot be combined with -L")
     if args.BEST_EFFORT and not args.load_sample:
         raise OperationalError("--best-effort applies to --load-sample")
     if args.load_sample:
@@ -267,16 +273,52 @@ def _load_config(args: Any, paths: RunPaths) -> Tuple[Dict[str, Any], Dict[str, 
         raise OperationalError("Invalid configuration in %s: %s" % (args.CONFFILE or QTOPCONF_YAML, error or type(error).__name__)) from error
 
 
-def _prepare_replay(args: Any, available_batch_systems: Mapping[str, Any], paths: RunPaths) -> Iterator[str]:
+def _prepare_replay(args: Any, paths: RunPaths) -> Optional[Replay]:
+    """Return the states -R asks for, or None without -R; exit if there are none."""
+    if not args.REPLAY:
+        return None
     args.WATCH = 2  # enforce that --watch mode is on, even if not in cmdline switch
-    args.BATCH_SYSTEM = next(name for name, backend in available_batch_systems.items() if backend.is_simulated)
     config, _, _ = _load_config(args, paths)
-    useful_frames, args.REPLAY = pick_frames_to_replay(config["savepath"], args, config)
-    return useful_frames
+    states, args.REPLAY = pick_frames_to_replay(config["savepath"], args, config)
+    if not states:
+        logger.critical(REPLAY_OVER)
+        raise SystemExit(0)
+    return Replay(states)
+
+
+def _next_frame(
+    replay: Optional[Replay], timestr: str, resources: RunResources, args: Any, config: Dict[str, Any], user_to_color: Dict[str, str], backends: Mapping[str, Any], *rest: Any
+) -> Tuple[Any, ...]:
+    """Collect a frame's snapshot, recording it in watch mode, or load it from the replay; return as _collect_frame does."""
+    if replay is not None:
+        snapshot, backend = replay.load(backends, args.ANONYMIZE)
+        return snapshot, config, backend, user_to_color, rest[-1]
+    collected = _collect_frame(resources, args, config, user_to_color, backends, *rest)
+    if args.WATCH:
+        record_state(resources, collected[0], collected[2].get_mnemonic(), config["savepath"], timestr)
+    return collected
+
+
+def _capture_terminal(replay: Optional[Replay]) -> Any:
+    terminal = terminal_io.capture_terminal()
+    return terminal if replay is None else replay.at_recorded_time(terminal)
+
+
+def _show_page(display: Any, replay: Optional[Replay], timestr: str, shown_fp: str, viewport: Viewport, stdout: Any) -> None:
+    """Clear the screen and show the viewport's part of the rendered frame."""
+    page = display.show_part_view(timestr, file=shown_fp, x=viewport.v_start, y=viewport.v_term_size)
+    logger.debug("Shown file in main loop: %s", shown_fp)
+    try:
+        for command in (["/usr/bin/clear"], ["/bin/cat", page]):
+            subprocess.call(command, stdout=stdout, stderr=stdout)  # nosec B603 # nosemgrep - fixed argv
+    finally:
+        os.unlink(page)
+    if replay is not None:
+        write_notice(replay.notice(), viewport)
 
 
 def _write_metrics(args: Any, snapshot: Any, backend: Any) -> None:
-    if args.METRICS_OUT:
+    if args.METRICS_OUT and not args.REPLAY:  # past states are not current metrics
         from qtop_py import metrics
 
         metrics.write_textfile(metrics.render(snapshot.to_cluster_state(), backend, users=args.METRICS_USERS), args.METRICS_OUT)
@@ -308,8 +350,7 @@ def main(resources: RunResources) -> None:
     paths = _run_paths()
     SAMPLE_FILENAME = "qtop_sample_${USER}%(datetime)s.tar"
     SAMPLE_FILENAME = "qtop_sample_anonymous%(datetime)s.tar" if args.ANONYMIZE else os.path.expandvars(SAMPLE_FILENAME)
-    if args.REPLAY:
-        useful_frames = _prepare_replay(args, available_batch_systems, paths)
+    replay = _prepare_replay(args, paths)
 
     model = None
     web = resources.web = Web(paths.initial_cwd)
@@ -325,8 +366,8 @@ def main(resources: RunResources) -> None:
                 viewport.set_term_size(*((500, 9999) if args.LESS else terminal_io.calculate_term_size(config, FALLBACK_TERMSIZE, viewport)))
                 with resources.frame(savepath, timestr) as output_fp:
                     try:
-                        snapshot, config, backend, user_to_color, SAMPLE_FILENAME = _collect_frame(
-                            resources, args, config, user_to_color, available_batch_systems, savepath, paths, SAMPLE_FILENAME
+                        snapshot, config, backend, user_to_color, SAMPLE_FILENAME = _next_frame(
+                            replay, timestr, resources, args, config, user_to_color, available_batch_systems, savepath, paths, SAMPLE_FILENAME
                         )
                     finally:
                         args._input_progress.finish()
@@ -335,7 +376,7 @@ def main(resources: RunResources) -> None:
                     if model is None:
                         model = MVU_Model(config, args, viewport, display_overrides=dynamic_config, package_path=paths.qtoppath, help_file=paths.help_fp)
                     model, _ = MVU_update(model, "snapshot", (snapshot, config, args, backend, user_to_color, nodestate_to_color))
-                    model, _ = MVU_update(model, "terminal", terminal_io.capture_terminal())
+                    model, _ = MVU_update(model, "terminal", _capture_terminal(replay))
                     view_data = MVU_query(model)
                     cluster = view_data.cluster
                     MVU_resolve_user_details(view_data.model, view_data.occupancy)
@@ -352,21 +393,13 @@ def main(resources: RunResources) -> None:
                     _ = subprocess.call(cat_command, stdout=stdout, stderr=stdout)  # nosec B603 # nosemgrep - fixed /bin/cat argv
                     break
                 # --watch
-                if args.REPLAY:
-                    output_partview_fp = next(useful_frames, "")
-                    if not output_partview_fp:
-                        logger.critical("No (more) recorded instances available to show! Exiting...")
-                        break
-                else:
-                    shown_fp = paths.help_fp if dynamic_config.get("show_help") else output_fp
-                    output_partview_fp = display.show_part_view(timestr, file=shown_fp, x=viewport.v_start, y=viewport.v_term_size)
-                    logger.debug("Shown file in main loop: %s", shown_fp)
-                clear_command = ["/usr/bin/clear"]
-                cat_command = ["/bin/cat", output_partview_fp]
-                _ = subprocess.call(clear_command, stdout=stdout, stderr=stdout)  # nosec B603 # nosemgrep - fixed /usr/bin/clear argv
-                _ = subprocess.call(cat_command, stdout=stdout, stderr=stdout)  # nosec B603 # nosemgrep - fixed /bin/cat argv
+                shown_fp = paths.help_fp if dynamic_config.get("show_help") else output_fp
+                _show_page(display, replay, timestr, shown_fp, viewport, stdout)
 
                 read_char = terminal_io.wait_for_keypress_or_autorefresh(viewport, config, FALLBACK_TERMSIZE, int(args.WATCH) or KEYPRESS_TIMEOUT, keyboard)
+                if replay is not None and not replay.key(read_char):
+                    logger.critical(REPLAY_OVER)
+                    break
                 model, effects = MVU_update(model, read_char)
                 viewport, dynamic_config = model.viewport, model.display_overrides
                 MVU_effects(model, effects, cluster, old_attrs, new_attrs, keyboard, paths.help_fp if dynamic_config.get("show_help") else output_fp)
