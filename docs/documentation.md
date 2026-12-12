@@ -1940,6 +1940,9 @@ experiments and the ops VO, as on the WLCG sites qtop was first written for:
 each is coloured by experiment and shown with a GECOS name (`-G`).
 `make demo-gif` records such a cast in `artifacts/demo/` and turns it into the
 README's demo GIF, `qtop_py/contrib/qtop_demo.gif`, with asciinema's `agg`.
+The README links the GIF by the commit that added it, so a pull request and
+each PyPI release show their own GIF: after committing a new one, point the
+README's link at that commit.
 
 # Experimental configured GPU pairs (Slurm)
 

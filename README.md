@@ -13,7 +13,7 @@ qtop is a scheduler-independent observability layer for HPC & AI clusters, with 
 
 See your whole cluster in one terminal. Capture it. Replay it. Compare it.
 
-![qtop on a simulated GPU rack with LHC pool accounts](https://raw.githubusercontent.com/qtop/qtop/main/qtop_py/contrib/qtop_demo.gif)
+![qtop on a simulated GPU rack with LHC pool accounts](https://raw.githubusercontent.com/qtop/qtop/831171228a7e1795aed5cfc1fa3d4314b75a5bf1/qtop_py/contrib/qtop_demo.gif)
 
 ## Why qtop?
 
