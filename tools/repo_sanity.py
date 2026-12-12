@@ -15,6 +15,7 @@ Ruff separately checks Python syntax, eval, exec, shell execution and imports.
 
 import argparse
 import ast
+import hashlib
 import json
 import os
 import re
@@ -61,6 +62,22 @@ GENERATED_OR_BINARY = re.compile(
     r"(?:(^|/)(m4|autogen|configure|Makefile\.in|cmake|tests?/files|fixtures?)/)|(?:\.(xz|lzma|gz|bin|dat|png|jpg|jpeg|gif|webp)$)",
     re.IGNORECASE,
 )
+# Binary files a maintainer has reviewed, by the SHA-256 of the exact bytes reviewed: any other
+# content of these paths still needs manual review. Pin a new hash only after looking at the file.
+REVIEWED_BINARIES = {
+    "qtop_py/contrib/qtop_demo.gif": "44ef36bd375798e85a6e2dd2b8d02a8d9212ba7b2f4eff2d205f59d177e209a0",  # make demo-gif
+}
+
+
+def needs_review(name):
+    """Whether a changed path looks generated or binary and is not a reviewed binary with its pinned bytes."""
+    if not GENERATED_OR_BINARY.search(name):
+        return False
+    pinned = REVIEWED_BINARIES.get(name)
+    try:
+        return pinned is None or hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != pinned
+    except OSError:  # deleted or unreadable: let a person look
+        return True
 
 
 def run_git(args):
@@ -160,9 +177,9 @@ def check_diff(base_ref):
         return 2
     try:
         base = run_git(["merge-base", base_ref, "HEAD"]).strip()
-        problems = ["manual review required for generated/binary-looking path: %s" % name for name in changed_files(base) if GENERATED_OR_BINARY.search(name)]
+        problems = ["manual review required for generated/binary-looking path: %s" % name for name in changed_files(base) if needs_review(name)]
         untracked = untracked_files()
-        problems.extend("manual review required for generated/binary-looking path: %s" % name for name in untracked if GENERATED_OR_BINARY.search(name))
+        problems.extend("manual review required for generated/binary-looking path: %s" % name for name in untracked if needs_review(name))
         problems.extend(find_diff_problems(diff_lines(base) + untracked_lines(untracked)))
         problems.extend("commit subject " + problem for problem in subject_problems(commit_subjects(base)))
     except subprocess.CalledProcessError as exc:
