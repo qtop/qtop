@@ -7,6 +7,7 @@ Notable changes by version, newest first. See the
 
 - Feature: -R replays the whole cluster state: scroll, filter, pause (c) and step (, .); not with -L
 - Tools: make replay-demo, replay-last, replay-masked and replay-soak try out -R
+- Tools: gpu_rack_cast.py --accounts lhc records LHC pool accounts with GECOS names; make demo-gif
 - Release: update version metadata to 0.9.20261206
 
 ## 0.9.20261205

@@ -53,6 +53,21 @@ ANSI: "Final" = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 # qtopconf queue_color_mappings for the recording: GPU partitions green, CPU batch partitions blue.
 QUEUE_COLOURS: "Final" = (("gpu.*", "Green_L"), ("batch.*", "Blue_L"))
 WALL_CLOCK: "Final" = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d")
+# --accounts lhc: the simulated users become pool accounts of the four LHC experiments (and the ops VO), as
+# on the WLCG sites qtop was first written for, each with a GECOS name and its experiment's colour.
+LHC_ACCOUNTS: "Final" = {
+    "alice": ("atlasprd", "ATLAS VO production pool account"),
+    "bob": ("atlas042", "ATLAS VO pool account user"),
+    "ivan": ("atlas107", "ATLAS VO pool account user"),
+    "carol": ("cmsprd", "CMS VO production pool account"),
+    "dave": ("cms017", "CMS VO pool account user"),
+    "erin": ("alicesgm", "ALICE VO software manager"),
+    "frank": ("alice023", "Alice VO pool account user"),
+    "grace": ("lhcbprd", "LHCb VO production pool account"),
+    "heidi": ("lhcb008", "LHCb VO pool account user"),
+    "oncall": ("ops001", "OPS VO monitoring pool account"),
+}
+LHC_COLOURS: "Final" = (("atlas.*", "Red_L"), ("cms.*", "Green_L"), ("alice.*", "Cyan"), ("lhcb.*", "Purple"), ("ops.*", "Gray_L"))
 
 
 class Cast(object):
@@ -108,11 +123,11 @@ def generate(trace: str, ARGS: Sequence[str]) -> str:
     return summary.getvalue().strip()
 
 
-def render(snapshot: str, stamp: str, SAVEPATH: str, CONFFILE: str) -> str:
+def render(snapshot: str, stamp: str, SAVEPATH: str, CONFFILE: str, EXTRA: Sequence[str] = ()) -> str:
     """Return qtop's coloured frame for one snapshot, dated with the simulated time; its stderr is left out."""
     env = dict(os.environ, COLUMNS=str(QTOP_COLUMNS), LINES=str(CAST_HEIGHT), PYTHONPATH=REPO_ROOT)
     command = [sys.executable, "-m", "qtop_py.qtop", "-b", "slurm", "-s", snapshot, "-c", "ON", "-F"]
-    command += ["-f", CONFFILE, "-o", "experimental_nvlink_blocks=true", "-o", "savepath=" + SAVEPATH]
+    command += ["-f", CONFFILE, "-o", "experimental_nvlink_blocks=true", "-o", "savepath=" + SAVEPATH] + list(EXTRA)
     result = subprocess.run(  # nosec B603 # nosemgrep - fixed argv: this interpreter running qtop
         command, cwd=REPO_ROOT, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, check=True
     )
@@ -147,6 +162,33 @@ def read_trace(trace: str) -> Tuple[Dict[str, Tuple[int, int, int]], List[Tuple[
     return utilization, events, partitions
 
 
+def use_lhc_accounts(trace: str) -> str:
+    """Rename the trace's users to LHC pool accounts; return the getent passwd file that gives their GECOS names."""
+    names = re.compile(r"\b(%s)\b" % "|".join(LHC_ACCOUNTS))
+    for folder, _, files in os.walk(trace):
+        for name in files:
+            path = os.path.join(folder, name)
+            with open(path, encoding="utf-8") as stream:
+                text = stream.read()
+            with open(path, "w", encoding="utf-8") as stream:
+                stream.write(names.sub(lambda match: LHC_ACCOUNTS[match.group(1)][0], text))
+    passwd = os.path.join(trace, "getent_passwd.txt")
+    with open(passwd, "w", encoding="utf-8") as stream:
+        for index, (account, gecos) in enumerate(LHC_ACCOUNTS.values()):
+            stream.write("%s:x:%d:2000:%s:/home/%s:/bin/bash\n" % (account, 20001 + index, gecos, account))
+    return passwd
+
+
+def write_conf(conffile: str, PASSWD: Optional[str]) -> None:
+    """Write the recording's qtopconf: queue colours, and with LHC accounts their colours and GECOS names."""
+    lines = ["queue_color_mappings:"] + ["  - %s: %s" % pair for pair in QUEUE_COLOURS]
+    if PASSWD:
+        lines += ["user_color_mappings:"] + ["  - %s: %s" % pair for pair in LHC_COLOURS]
+        lines += ["extract_info:", "  user_details_cache: cat %s" % PASSWD, "  user_details_realtime: 'false %s'", "  field_to_use: 5"]
+    with open(conffile, "w", encoding="utf-8") as stream:
+        stream.write("\n".join(lines) + "\n")
+
+
 def build(trace: str, summary: str, ARGS: argparse.Namespace) -> Cast:
     """Turn a trace into a cast: an introduction, the typed commands, then one frame per snapshot."""
     utilization, events, partitions = read_trace(trace)
@@ -158,18 +200,20 @@ def build(trace: str, summary: str, ARGS: argparse.Namespace) -> Cast:
         "# Partitions, by Slurm PriorityTier: " + ", ".join(partitions),
         "# Each node row: one cell per GPU (gpu_map), then one per core, with the user IDs listed below the matrix.",
         "# Queue names: gpu* partitions in green, batch* in blue (queue_color_mappings).",
+        "# Users: pool accounts of ATLAS, CMS, ALICE, LHCb and ops, coloured by experiment, with GECOS names (-G)." if ARGS.ACCOUNTS == "lhc" else "",
         "# No real cluster: tools/gen_rack_trace.py simulates %s h, one frame per %d simulated minutes." % (ARGS.HOURS, ARGS.INTERVAL // 60),
     ]
-    for line in intro:
+    for line in filter(None, intro):
         cast.out(DIM + line + RESET + "\r\n", 0.25)
     cast.type("python3 tools/gen_rack_trace.py " + " ".join(generator_args(ARGS)) + " --out rack-trace")
     cast.out(crlf(summary) + "\r\n", 0.6)
-    cast.type('for snap in rack-trace/snapshots/*; do clear; qtop -b slurm -s "$snap" -c ON -F -o experimental_nvlink_blocks=true; sleep 1; done')
+    gecos = " -G" if ARGS.ACCOUNTS == "lhc" else ""
+    cast.type('for snap in rack-trace/snapshots/*; do clear; qtop -b slurm -s "$snap" -c ON -F%s -o experimental_nvlink_blocks=true; sleep 1; done' % gecos)
     savepath = os.path.join(trace, "qtop-output")
     os.makedirs(savepath, exist_ok=True)
     conffile = os.path.join(savepath, "cast-colours.yaml")
-    with open(conffile, "w", encoding="utf-8") as stream:
-        stream.write("queue_color_mappings:\n" + "".join("  - %s: %s\n" % pair for pair in QUEUE_COLOURS))
+    passwd = use_lhc_accounts(trace) if ARGS.ACCOUNTS == "lhc" else None
+    write_conf(conffile, passwd)
     previous, held, last = "", False, None
     for index, stamp in enumerate(snapshots):
         when = "%s-%s-%s %s:%s UTC" % (stamp[0:4], stamp[4:6], stamp[6:8], stamp[9:11], stamp[11:13])
@@ -181,7 +225,7 @@ def build(trace: str, summary: str, ARGS: argparse.Namespace) -> Cast:
             notes = [BOLD_YELLOW + "  >> %s %s" % (event[1], event[2]) + RESET for event in fresh[-4:]]
         else:
             notes = [DIM + ("     last: %s %s" % (last[1], last[2]) if last else "     (no scheduler events yet)") + RESET]
-        frame = render(os.path.join(trace, "snapshots", stamp), when, savepath, conffile)
+        frame = render(os.path.join(trace, "snapshots", stamp), when, savepath, conffile, ["-G"] if passwd else [])
         cast.out(CLEAR + banner + "\r\n" + "\r\n".join(notes) + "\r\n" + crlf(frame) + "\r\n", 0.0 if index == 0 else (ARGS.HOLD if held else ARGS.FRAME))
         held, previous = bool(fresh), stamp
     cast.out(DIM + "# end of the simulated run" + RESET + "\r\n" + PROMPT, ARGS.HOLD)
@@ -198,6 +242,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n", 1)[0])
     parser.add_argument("--out", default="gpu-rack.cast", dest="OUT", help="cast file to write")
     parser.add_argument("--partitions", choices=("simple", "tiered"), default="tiered", dest="PARTITIONS", help="gen_rack_trace.py partition scheme")
+    parser.add_argument("--accounts", choices=("simple", "lhc"), default="simple", dest="ACCOUNTS", help="simple user names, or LHC pool accounts with GECOS names")
     parser.add_argument("--racks", type=int, default=1, dest="RACKS")
     parser.add_argument("--hours", type=float, default=24, dest="HOURS", help="simulated hours shown")
     parser.add_argument("--interval", type=int, default=600, dest="INTERVAL", help="simulated seconds per frame")
@@ -216,7 +261,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         trace = ARGS.TRACE or cleanup.enter_context(tempfile.TemporaryDirectory(prefix="qtop-rack-cast-"))
         summary = generate(trace, generator_args(ARGS))
         cast = build(trace, summary, ARGS)
-    cast.write(ARGS.OUT, "qtop on a synthetic rack-scale GPU system (%s partitions)" % ARGS.PARTITIONS)
+    cast.write(ARGS.OUT, "qtop on a synthetic rack-scale GPU system (%s partitions, %s accounts)" % (ARGS.PARTITIONS, ARGS.ACCOUNTS))
     print("%s: %d events, %.0f s" % (ARGS.OUT, len(cast.events), cast.clock))
     if not ARGS.PLAY:
         return 0

@@ -1935,6 +1935,12 @@ generator's `--partitions`, `--racks`, `--hours`, `--interval` and `--seed`, and
 python3 qtop_py/contrib/gpu_rack_cast.py --out gpu-rack.cast --play
 ```
 
+`--accounts lhc` turns the simulated users into pool accounts of the four LHC
+experiments and the ops VO, as on the WLCG sites qtop was first written for:
+each is coloured by experiment and shown with a GECOS name (`-G`).
+`make demo-gif` records such a cast in `artifacts/demo/` and turns it into the
+README's demo GIF, `qtop_py/contrib/qtop_demo.gif`, with asciinema's `agg`.
+
 # Experimental configured GPU pairs (Slurm)
 
 Add this optional mapping to your user `qtopconf.yaml` to display job ownership

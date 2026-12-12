@@ -429,6 +429,11 @@ replay-masked:: ## As replay-last, with users, nodes and jobs masked on screen, 
 replay-soak:: ## Watch and replay over and over for REPLAY_SOAK_SECONDS=600; a failure captures one anonymized sample
 	$(PYTHON) -m tools.replay_soak --duration $(REPLAY_SOAK_SECONDS) $(REPLAY_SOAK_ARGS)
 
+demo-gif:: ## Re-record the README's demo GIF: a simulated GPU rack with LHC pool accounts (needs agg)
+	@mkdir -p artifacts/demo && \
+	$(PYTHON) qtop_py/contrib/gpu_rack_cast.py --accounts lhc --hours 24 --interval 3600 --frame 0.6 --hold 1.5 --out artifacts/demo/qtop_demo.cast && \
+	agg --theme asciinema --font-size 12 --idle-time-limit 3 --last-frame-duration 4 artifacts/demo/qtop_demo.cast qtop_py/contrib/qtop_demo.gif
+
 nightly-properties:: ## Run the extended 1,000-example Hypothesis profile
 	HYPOTHESIS_PROFILE=nightly $(MAKE) property-test
 
