@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261207
+
+- Release: update version metadata to 0.9.20261207
+
 ## 0.9.20261206
 
 - Docs: the README's demo GIF shows qtop on a simulated GPU rack with LHC pool accounts
