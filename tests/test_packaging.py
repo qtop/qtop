@@ -1,5 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
+import re
 import shutil
 import subprocess
 import sys
@@ -155,3 +156,12 @@ def test_failed_release_check_removes_stale_passed_evidence(tmp_path):
     )
     assert result.returncode != 0
     assert not report.exists()
+
+
+def test_citation_authors_and_keywords_match_pyproject():
+    citation = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    cited = [" ".join(pair) for pair in re.findall(r"given-names: (.+)\n\s+family-names: (.+)", citation)]
+    assert cited == re.findall(r'\{ name="([^"]+)"', pyproject)
+    keywords = re.search(r"^keywords = \[(.*)\]$", pyproject, re.M).group(1)
+    assert re.findall(r"^  - (.+)$", citation.split("keywords:", 1)[1], re.M) == re.findall(r'"([^"]+)"', keywords)
