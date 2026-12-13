@@ -51,6 +51,7 @@ def runtime(tmp_path, monkeypatch):
     monkeypatch.setenv("USER", "runtime-test")
     monkeypatch.delenv("QTOP_SCHEDULER", raising=False)
     monkeypatch.delenv("QTOP_COLOR", raising=False)
+    monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.setattr(qtop, "USERPATH", str(home / ".local/qtop"))
     monkeypatch.setattr(qtop, "SYSTEMCONFDIR", str(tmp_path / "etc"))
     log = str(tmp_path / "logs/qtop.log")

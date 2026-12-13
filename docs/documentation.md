@@ -634,7 +634,9 @@ such as color mappings. For example:
 Scheduler selection has its own precedence: ``-b``, then ``QTOP_SCHEDULER``,
 then the configured ``scheduler``. A selected value of ``auto`` triggers
 command discovery at that point. ``QTOP_COLOR`` supplies the color preference
-when ``-c AUTO`` is used.
+when ``-c AUTO`` is used; otherwise a non-empty ``NO_COLOR`` turns color off
+(https://no-color.org). ``python -m qtop_py`` runs qtop like the ``qtop`` command,
+and ``pip install qtop`` also installs the ``qtop(1)`` man page.
 
 Use one setting for all qtop intermediate files, including background collection
 and archive-extraction workspaces, rendered frames, traces, exports and captures:

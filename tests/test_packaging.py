@@ -127,7 +127,7 @@ def test_release_directory_rejects_ambiguous_inputs(tmp_path, layout):
 
 
 @pytest.mark.packaging
-@pytest.mark.parametrize("tampering", ["version", "defaults", "entrypoint"])
+@pytest.mark.parametrize("tampering", ["version", "defaults", "entrypoint", "manpage"])
 def test_release_metadata_and_assets_are_checked_before_installation(release_artifacts, tmp_path, tampering):
     (original,) = release_artifacts.glob("*.whl")
     wheel = tmp_path / original.name
@@ -140,6 +140,8 @@ def test_release_metadata_and_assets_are_checked_before_installation(release_art
                 data = b"tampered"
             elif tampering == "entrypoint" and member.filename.endswith("entry_points.txt"):
                 data = data.replace(b"qtop_py.qtop:cli_main", b"qtop_py.qtop:main")
+            elif tampering == "manpage" and member.filename.endswith("/man1/qtop.1"):
+                data = b"tampered"
             target.writestr(member, data)
     with pytest.raises(RuntimeError, match="package identity|installed defaults|console script"):
         exercise_wheel(wheel, __version__, ROOT, tmp_path)

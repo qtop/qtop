@@ -27,6 +27,7 @@ if sys.version_info < (3, 9):
         python_requires=">=3.6",
         packages=find_packages(include=["qtop_py", "qtop_py.*"]),
         include_package_data=True,
+        data_files=[("share/man/man1", ["docs/qtop.1"])],
         cmdclass={"build_py": BuildPy},
         entry_points={"console_scripts": ["qtop = qtop_py.qtop:cli_main"]},
         project_urls={

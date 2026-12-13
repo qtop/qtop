@@ -35,8 +35,8 @@ def digest(path):
     return result.hexdigest()
 
 
-def exercise_wheel(wheel, expected_version, root, work):
-    """Check the wheel's metadata and defaults, then install it in a fresh venv and run its CLI."""
+def check_wheel_contents(wheel, expected_version, root):
+    """Check the wheel's metadata, entry point, defaults and man page; return its metadata."""
     with zipfile.ZipFile(str(wheel)) as archive:
         metadata_path = next(name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
         metadata = Parser().parsestr(archive.read(metadata_path).decode("utf-8"))
@@ -52,6 +52,15 @@ def exercise_wheel(wheel, expected_version, root, work):
                 raise RuntimeError("Missing or altered installed defaults: %s" % filename)
         if "qtop_py/py.typed" not in archive.namelist():
             raise RuntimeError("The wheel must carry the PEP 561 py.typed marker")
+        man = [name for name in archive.namelist() if name.endswith(".data/data/share/man/man1/qtop.1")]
+        if len(man) != 1 or archive.read(man[0]) != (root / "docs/qtop.1").read_bytes():
+            raise RuntimeError("Missing or altered installed defaults: man page")
+    return metadata
+
+
+def exercise_wheel(wheel, expected_version, root, work):
+    """Check the wheel's metadata and defaults, then install it in a fresh venv and run its CLI."""
+    metadata = check_wheel_contents(wheel, expected_version, root)
     environment = work / "installed"
     checked([sys.executable, "-m", "venv", str(environment)], work)
     bindir = environment / ("Scripts" if os.name == "nt" else "bin")
@@ -66,6 +75,8 @@ def exercise_wheel(wheel, expected_version, root, work):
     if metadata["Version"] not in version:
         raise RuntimeError("Installed CLI version does not match distribution metadata")
     checked([str(cli), "--help"], work, env)
+    if metadata["Version"] not in checked([str(python), "-m", "qtop_py", "--version"], work, env):
+        raise RuntimeError("python -m qtop_py does not run the installed qtop")
     for backend, source in (
         ("demo", None),
         ("pbs", root / "qtop_py/contrib"),
@@ -100,6 +111,8 @@ def validate_installation(root=ROOT, artifacts=None, wheel_only=False):
             for filename in ("pyproject.toml", "setup.py", "README.md", "LICENSE", "qtopconf.yaml", "palettes.yaml", "helpfile.txt", "MANIFEST.in"):
                 shutil.copyfile(root / filename, source / filename)
             shutil.copytree(str(root / "qtop_py"), str(source / "qtop_py"), ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            (source / "docs").mkdir()
+            shutil.copyfile(root / "docs" / "qtop.1", source / "docs" / "qtop.1")
             (source / "tools").mkdir()
             shutil.copyfile(root / "tools" / "build_py.py", source / "tools" / "build_py.py")
             checked([sys.executable, "-c", "from setuptools.build_meta import build_sdist; build_sdist('dist')"], source)

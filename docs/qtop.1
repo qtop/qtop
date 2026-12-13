@@ -536,7 +536,16 @@ With
 .BR "\-c AUTO" :
 .B ON
 forces color; any other value disables it; when unset, color is used on a
-terminal.
+terminal unless
+.B NO_COLOR
+is set.
+.TP
+.B NO_COLOR
+When set to a non-empty value and
+.B QTOP_COLOR
+is unset,
+.B "\-c AUTO"
+does not use color (https://no-color.org).
 .TP
 .B QTOP_FALLBACK_DIR
 Directory for the best-effort
