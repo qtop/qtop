@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261207
 
+- Refactor: qtop.py no longer imports MVU_collect_snapshot, unused since 0.9.20261205 (CodeQL)
 - Release: update version metadata to 0.9.20261207
 
 ## 0.9.20261206

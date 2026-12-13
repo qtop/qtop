@@ -55,7 +55,6 @@ from qtop_py.runtime import RunResources
 from qtop_py.runtime import get_output_size as get_output_size
 from qtop_py.runtime import init_dirs as init_dirs
 from qtop_py.runtime import pick_frames_to_replay as pick_frames_to_replay
-from qtop_py.schedulers.collector import MVU_collect_snapshot as MVU_collect_snapshot
 from qtop_py.schedulers.collector import _collect_frame as _collect_frame
 from qtop_py.schedulers.registry import PLUGIN_BATCH_SYSTEMS, describe_backends
 from qtop_py.schedulers.registry import discover_qtop_batch_systems as discover_qtop_batch_systems

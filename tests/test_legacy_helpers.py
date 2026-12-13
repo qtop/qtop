@@ -84,7 +84,6 @@ class RuntimeImportCompatibility(unittest.TestCase):
             ("qtop_py.user_details", "MVU_resolve_user_details"),
             ("qtop_py.ui.effects", "MVU_effects"),
             ("qtop_py.schedulers.registry", "discover_qtop_batch_systems"),
-            ("qtop_py.schedulers.collector", "MVU_collect_snapshot"),
             ("qtop_py.runtime", "RunPaths get_output_size init_dirs pick_frames_to_replay MVU_export_snapshot"),
             ("qtop_py.core_errors", "NoSchedulerFound SchedulerNotSpecified InvalidScheduler"),
         )
@@ -101,3 +100,4 @@ class RuntimeImportCompatibility(unittest.TestCase):
         for name in ("fetch_scheduler_files", "execute_shell_batch_commands", "navigate_prompt", "get_primary_group_names", "termios"):
             with self.subTest(helper=name):
                 self.assertFalse(hasattr(qtop, name))
+        self.assertFalse(hasattr(qtop, "MVU_collect_snapshot"))  # removed in 0.9.20261207; use qtop_py.schedulers.collector
