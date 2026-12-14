@@ -498,3 +498,14 @@ def test_python_dash_m_qtop_py_runs_the_cli():
     env = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
     output = subprocess.run([sys.executable, "-m", "qtop_py", "--version"], cwd=str(root), env=env, stdout=subprocess.PIPE, check=True)
     assert ("qtop current version: " + qtop_module.__version__).encode() in output.stdout
+
+
+def test_summary_free_counts_nodes_not_state_letters():
+    """A node with a free state and a flag letter (e.g. -r) is one free node, so Free never exceeds Total."""
+    states = [["-"], ["-", "r"], ["b"]]
+    nodes = [{"domainname": "node0%d" % index, "state": [qtop_utils.ColorStr(letter) for letter in state], "np": 2, "core_job_map": {}} for index, state in enumerate(states, 1)]
+    config = {"filtering": [], "sorting": {}, "remapping": [], "percentage": 0.8, "exotic_starting_wn_nr": 9000, "workernodes_matrix": [{"wn id lines": {"max_len": 0}}]}
+    snapshot = SimpleNamespace(jobs_dict={}, queues_dict={}, total_running_jobs=0, total_queued_jobs=0)
+    args = SimpleNamespace(ANONYMIZE=False, BLINDREMAP=False)
+    cluster = Cluster(snapshot, nodes, WNFilter, config, args, MVU_model=explicit_model(config, args))
+    assert (cluster.total_wn, cluster.available_wn) == (3, 2)

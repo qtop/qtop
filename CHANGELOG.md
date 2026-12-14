@@ -5,6 +5,9 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261207
 
+- Bugfix: LSF, HTCondor and SGE mark CPU placement estimated: qtop lays out their slot counts
+- Bugfix: metric HELP names scheduler CPUs, estimated placement and allocation, not cores or use
+- Bugfix: the Summary's Free counts each node once, not once per state letter
 - Docs: CITATION.cff lets GitHub, Zenodo and research software indexes cite qtop
 - Feature: absolute XDG_CONFIG_HOME and XDG_STATE_HOME move qtop's user config and log under them
 - Feature: bash and zsh complete qtop's options when the optional argcomplete package is installed

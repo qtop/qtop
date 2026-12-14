@@ -35,13 +35,13 @@ METRICS: "Final" = OrderedDict(
         ("qtop_last_collection_timestamp_seconds", ("gauge", "Unix time at which qtop wrote this cluster state.")),
         ("qtop_nodes", ("gauge", "Nodes per availability tier (the tiers of --node-state-bg).")),
         ("qtop_node_tier", ("gauge", "Always 1; the node's availability tier and scheduler state letters.")),
-        ("qtop_node_cpus", ("gauge", "CPU cores the scheduler reports on the node.")),
-        ("qtop_node_cpus_allocated", ("gauge", "CPU cores allocated to jobs on the node.")),
+        ("qtop_node_cpus", ("gauge", "Scheduler CPUs on the node: logical CPUs, or slots or resources where the backend counts those; 0 if not reported.")),
+        ("qtop_node_cpus_allocated", ("gauge", "CPUs held by jobs in qtop's CPU map of the node, including estimated placement and unknown owners (?).")),
         ("qtop_node_accelerators", ("gauge", "Accelerators configured on the node, by kind, type and MIG profile.")),
-        ("qtop_node_accelerators_allocated", ("gauge", "Accelerators the scheduler reports in use on the node.")),
+        ("qtop_node_accelerators_allocated", ("gauge", "Accelerators allocated to jobs on the node (allocation, not measured utilization).")),
         ("qtop_job_accelerators", ("gauge", "Accelerators bound to a job on a node; join DCGM metrics on (Hostname, hpc_job).")),
-        ("qtop_accelerator_allocated", ("gauge", "Always 1 for each device index bound to a job; join DCGM metrics on (Hostname, gpu).")),
-        ("qtop_queue_jobs", ("gauge", "Running and queued jobs per queue, partition or accounting group.")),
+        ("qtop_accelerator_allocated", ("gauge", "Always 1 for each whole device with a known index bound to a job; join DCGM metrics on (Hostname, gpu).")),
+        ("qtop_queue_jobs", ("gauge", "Running and queued jobs per queue, partition or accounting group, as the backend's queue totals count them.")),
         ("qtop_user_jobs", ("gauge", "Jobs per user and scheduler state letter (only with --metrics-users).")),
     ]
 )

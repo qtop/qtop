@@ -39,6 +39,7 @@ def test_machines_count_partitionable_and_static_cores_and_fill_slots():
     nodes = nodes_by_name(backend())
     node01 = nodes["node01.example.org"]
     assert node01["np"] == 32  # TotalSlotCpus, not the 8 unclaimed Cpus
+    assert {name for name, node in nodes.items() if node.get("cpu_allocation_source") == "estimated"} == {name for name, node in nodes.items() if node["core_job_map"]}
     assert [node01["core_job_map"][core] for core in range(24)] == ["100.0"] * 8 + ["100.1"] * 16
     assert nodes["node04.example.org"]["np"] == 4 and nodes["node04.example.org"]["core_job_map"] == {0: "103.0", 1: "104.0"}
     assert [nodes["node0%s.example.org" % index]["state"] for index in range(1, 6)] == ["-", "-", "o", "-", "o"]

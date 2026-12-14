@@ -268,7 +268,7 @@ def parse_qtop_cmdline_args() -> Namespace:
         dest="REM_EMPTY_CORELINES",
         action="count",
         default=False,
-        help="If a whole row consists of not-really-there ('#') core lines, remove the row.If doubled (-rr), remove the row even if it also consists of free, unused cores ('_').",
+        help="If a whole row consists of not-really-there ('#') CPU lines, remove the row. If doubled (-rr), remove the row even if it also consists of free, unused CPUs ('_').",
     )
     parser.add_argument(
         "-R",

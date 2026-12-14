@@ -126,3 +126,12 @@ def test_the_grafana_dashboard_queries_only_metrics_qtop_writes():
     used = {name for expr in expressions for name in re.findall(r"\bqtop_[a-z_]+", expr)}
     assert used and used <= set(metrics.METRICS)
     assert any("DCGM_FI_DEV_GPU_UTIL" in expr and "on (Hostname, gpu)" in expr for expr in expressions)
+
+
+def test_help_names_what_each_value_measures():
+    """Scheduler CPUs may be threads, slots or OAR resources; allocations are not measured utilization."""
+    help_text = dict((name, text) for name, (_, text) in metrics.METRICS.items())
+    assert "core" not in help_text["qtop_node_cpus"] and "0 if not reported" in help_text["qtop_node_cpus"]
+    assert "estimated" in help_text["qtop_node_cpus_allocated"] and "?" in help_text["qtop_node_cpus_allocated"]
+    assert "allocated" in help_text["qtop_node_accelerators_allocated"] and "in use" not in help_text["qtop_node_accelerators_allocated"]
+    assert "known index" in help_text["qtop_accelerator_allocated"]

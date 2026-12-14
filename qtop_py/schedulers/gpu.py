@@ -1,6 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""Slurm accelerator metadata (GPU, TPU, NPU); resource indices are not CUDA or physical device IDs.
+"""Scheduler-neutral accelerator metadata (GPU, TPU, NPU), first modelled on Slurm GRES; resource indices are not CUDA or physical device IDs.
 
 A resource's optional "kind" names a TPU or NPU; without it the resource is a GPU, so snapshots
 from before TPU/NPU support keep their meaning.
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from qtop_py.core_state_types import GPUResource
 
 MAX_GPU_INDICES: "Final" = 100000
-ACCELERATOR_KINDS: "Final" = ("gpu", "tpu", "npu")  # Slurm GRES names, in display order
+ACCELERATOR_KINDS: "Final" = ("gpu", "tpu", "npu")  # kinds as Slurm GRES names them, in display order
 
 
 def resource_kind(resource: "Mapping[str, Any]") -> str:
