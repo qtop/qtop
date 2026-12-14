@@ -9,6 +9,7 @@
 ##
 """Command-line options, logging set-up and the ColorStr and CountCalls helpers."""
 
+import importlib
 import io
 import logging
 import math
@@ -19,7 +20,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional
 
 from qtop_py import fileutils
 from qtop_py.colormap import nodestate_backgrounds_default
-from qtop_py.constants import QTOP_LOGFILE
+from qtop_py.constants import QTOP_LOGFILE, xdg_path
 from qtop_py.core_safety import SafeLogFormatter, visible_text
 
 logger = logging.getLogger(__name__)
@@ -56,7 +57,7 @@ def init_logging(options: Any) -> None:
 
     strict = bool(getattr(options, "STRICT_PARENTS", False))
     try:
-        fh = PrivateFileHandler(os.path.expandvars(QTOP_LOGFILE), strict, encoding="utf-8")
+        fh = PrivateFileHandler(xdg_path("XDG_STATE_HOME", QTOP_LOGFILE, "logs", "qtop.log"), strict, encoding="utf-8")
     except OSError as error:
         if strict:
             raise
@@ -113,6 +114,18 @@ def _query_type(name: str) -> Callable[[str], Any]:
 
     parse.__name__ = name.replace("parse_", "")  # argparse names it in "invalid <name> value"
     return parse
+
+
+def enable_completion(parser: ArgumentParser) -> None:
+    """Complete qtop's options in bash or zsh when the optional argcomplete package is installed.
+
+    Activate with: eval "$(register-python-argcomplete qtop)"; without argcomplete this does nothing.
+    """
+    try:
+        argcomplete = importlib.import_module("argcomplete")
+    except ImportError:
+        return
+    argcomplete.autocomplete(parser)
 
 
 def parse_qtop_cmdline_args() -> Namespace:
@@ -368,6 +381,7 @@ def parse_qtop_cmdline_args() -> Namespace:
         action="store_true",
         help="With --load-sample: show what can still be read from a damaged or much newer snapshot, dropping the rest",
     )
+    enable_completion(parser)
     args = parser.parse_args()
     if args.EXPAND_QUEUES:
         args.NO_WRAP_QUEUES = False

@@ -2,6 +2,7 @@
 ## SPDX-License-Identifier: MIT
 """Shared defaults, paths and file names for qtop."""
 
+import os
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # typing.Final is Python 3.8+; the quoted annotations keep 3.6 working
@@ -26,3 +27,12 @@ DEFAULT_USER_ID_RANKING: "Final" = ("all", "R", "name_desc")
 DEFAULT_USER_ACCOUNTS_HEADER: "Final" = "(ranked by {ranking})"
 MAX_USER_ACCOUNTS_HEADER_LEN: "Final" = 200
 SYMBOL_UNKNOWN_NODE_STATE: "Final" = "?"
+
+
+def xdg_path(variable: str, template: str, *parts: str) -> str:
+    """Return $variable/qtop/parts if the XDG base directory variable is an absolute path, else the expanded template.
+
+    The XDG Base Directory spec ignores relative values; unset, qtop keeps its $HOME/.local/qtop layout.
+    """
+    base = os.environ.get(variable, "")
+    return os.path.join(base, "qtop", *parts) if os.path.isabs(base) else os.path.expandvars(template)

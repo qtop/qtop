@@ -38,6 +38,13 @@ def fresh_warnings():
     user_details._REALTIME_DETAILS.clear()
 
 
+@pytest.fixture(autouse=True)
+def no_xdg_dirs(monkeypatch):
+    """Tests use qtop's own $HOME/.local/qtop layout, whatever XDG directories the developer has set."""
+    for name in ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def runtime(tmp_path, monkeypatch):
     """Run qtop's CLI inside the test process: runtime(*args) -> (exit code, output directory).

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# PYTHON_ARGCOMPLETE_OK: argcomplete completes the qtop console script, whose entry point lives here
 
 ##################################################
 ##                     qtop                     ##
@@ -36,6 +37,7 @@ from qtop_py.constants import (
     QTOPCONF_YAML,
     SYSTEMCONFDIR,
     USERPATH,
+    xdg_path,
 )
 from qtop_py.core_errors import InvalidScheduler as InvalidScheduler
 from qtop_py.core_errors import NoSchedulerFound as NoSchedulerFound
@@ -133,7 +135,7 @@ def cli_error_message(error: BaseException) -> str:
 
 def scheduler_error_lines(error: BaseException) -> List[str]:
     """Return the critical log lines that explain a scheduler the CLI could not select."""
-    log = fileutils.active_log_path() or os.path.expandvars(QTOP_LOGFILE)
+    log = fileutils.active_log_path() or xdg_path("XDG_STATE_HOME", QTOP_LOGFILE, "logs", "qtop.log")
     if isinstance(error, InvalidScheduler):
         reason = "Selected scheduler system not supported. Available choices are %s." % ", ".join(error.choices)
     elif isinstance(error, NoSchedulerFound):
@@ -268,7 +270,7 @@ def _run_paths() -> RunPaths:
 
 def _load_config(args: Any, paths: RunPaths) -> Tuple[Dict[str, Any], Dict[str, str], Dict[str, str]]:
     try:
-        return configuration.load_yaml_config(args, paths.qtoppath, paths.curpath, SYSTEMCONFDIR, USERPATH)
+        return configuration.load_yaml_config(args, paths.qtoppath, paths.curpath, SYSTEMCONFDIR, xdg_path("XDG_CONFIG_HOME", USERPATH))
     except CONFIG_ERRORS as error:
         raise OperationalError("Invalid configuration in %s: %s" % (args.CONFFILE or QTOPCONF_YAML, error or type(error).__name__)) from error
 

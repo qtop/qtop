@@ -559,6 +559,17 @@ then the temporary directory.
 .BR HOME ", " USER
 Locate the per-user configuration and log, and expand the default
 .IR savepath .
+.TP
+.B XDG_CONFIG_HOME
+When an absolute path,
+.I $XDG_CONFIG_HOME/qtop
+replaces
+.I $HOME/.local/qtop
+as the user configuration directory.
+.TP
+.B XDG_STATE_HOME
+When an absolute path, the log file is
+.IR $XDG_STATE_HOME/qtop/logs/qtop.log .
 .SH FILES
 .TP
 .I /etc/qtop.conf
@@ -566,10 +577,12 @@ site configuration, the same YAML keys as qtopconf.yaml; contrib/etc/qtop.conf
 is a one-line example that makes 30 seconds the default poll interval
 .TP
 .I $HOME/.local/qtop/qtopconf.yaml
-user configuration
+user configuration; see
+.B XDG_CONFIG_HOME
 .TP
 .I $HOME/.local/qtop/logs/qtop.log
-log file (mode 0600)
+log file (mode 0600); see
+.B XDG_STATE_HOME
 .TP
 .I /tmp/qtop_results_$USER
 default

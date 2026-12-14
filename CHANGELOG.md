@@ -6,6 +6,9 @@ Notable changes by version, newest first. See the
 ## 0.9.20261207
 
 - Docs: CITATION.cff lets GitHub, Zenodo and research software indexes cite qtop
+- Feature: absolute XDG_CONFIG_HOME and XDG_STATE_HOME move qtop's user config and log under them
+- Feature: bash and zsh complete qtop's options when the optional argcomplete package is installed
+- Feature: contrib/systemd timer and service write --metrics-out for node_exporter every minute
 - Feature: NO_COLOR turns colour off with -c AUTO unless QTOP_COLOR is set (no-color.org)
 - Feature: python -m qtop_py runs qtop; pip and pipx installs also install the qtop(1) man page
 - Refactor: qtop.py no longer imports MVU_collect_snapshot, unused since 0.9.20261205 (CodeQL)

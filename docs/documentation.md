@@ -605,6 +605,14 @@ qtop applies settings in this order; later values replace earlier ones:
    qtop does not read is an error that names the closest known key.
    Dedicated CLI switches also apply their documented display behavior.
 
+When ``XDG_CONFIG_HOME`` is an absolute path, ``$XDG_CONFIG_HOME/qtop`` takes
+the place of ``$HOME/.local/qtop`` in steps 3 and 4; likewise an absolute
+``XDG_STATE_HOME`` moves the log to ``$XDG_STATE_HOME/qtop/logs/qtop.log``.
+Unset or relative values keep the ``$HOME/.local/qtop`` layout.
+
+With the optional ``argcomplete`` package installed, bash and zsh complete
+qtop's options after ``eval "$(register-python-argcomplete qtop)"``.
+
 File overrides replace whole top-level values rather than recursively merging
 nested mappings, with three exceptions: ``schedulers``, ``signature_commands``
 and ``state_abbreviations`` merge per backend and, within one backend, per key.
@@ -1268,6 +1276,12 @@ exporter serves it. The usual reader is node_exporter's
 # a systemd timer or cron job, once a minute, as an unprivileged user that can run the scheduler commands
 qtop -b slurm -O --metrics-out /var/lib/node_exporter/textfile_collector/qtop.prom
 ```
+
+``contrib/systemd/qtop-metrics.service`` and ``qtop-metrics.timer`` run that
+command every minute as an unprivileged ``qtop`` account, with the log under
+``/var/lib/qtop/logs``; adjust ``User=``, ``-b`` and the qtop path, then
+``systemctl enable --now qtop-metrics.timer``. A failed poll leaves the old
+file in place, so alert on ``time() - qtop_last_collection_timestamp_seconds``.
 
 For a Pushgateway, push the same file:
 ``curl --data-binary @qtop.prom http://pushgateway:9091/metrics/job/qtop``.
