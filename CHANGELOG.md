@@ -12,6 +12,7 @@ Notable changes by version, newest first. See the
 - Feature: NO_COLOR turns colour off with -c AUTO unless QTOP_COLOR is set (no-color.org)
 - Feature: python -m qtop_py runs qtop; pip and pipx installs also install the qtop(1) man page
 - Refactor: qtop.py no longer imports MVU_collect_snapshot, unused since 0.9.20261205 (CodeQL)
+- Tools: PyPI classifiers name the tested Python versions, Beta status and Typing :: Typed
 - Release: update version metadata to 0.9.20261207
 
 ## 0.9.20261206

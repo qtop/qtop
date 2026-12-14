@@ -165,3 +165,10 @@ def test_citation_authors_and_keywords_match_pyproject():
     assert cited == re.findall(r'\{ name="([^"]+)"', pyproject)
     keywords = re.search(r"^keywords = \[(.*)\]$", pyproject, re.M).group(1)
     assert re.findall(r"^  - (.+)$", citation.split("keywords:", 1)[1], re.M) == re.findall(r'"([^"]+)"', keywords)
+
+
+def test_setup_py_fallback_lists_the_pyproject_classifiers():
+    def classifiers(path):
+        return re.findall(r'^\s+"([A-Z][^"]* :: [^"]*)",$', (ROOT / path).read_text(encoding="utf-8"), re.M)
+
+    assert classifiers("setup.py") == classifiers("pyproject.toml") != []
