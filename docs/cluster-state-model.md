@@ -98,7 +98,8 @@ after upgrading.
 4. **Neutral by default.** A field that more than one scheduler could fill gets an
    unprefixed name defined in core; a backend prefix marks facts only one
    scheduler has.
-5. **Change the contract in one PR:** `schema/cluster-state.cue`,
+5. **Change the contract in one PR:** `schema/cluster-state.cue` and its JSON
+   Schema mirror `schema/cluster-state.schema.json`,
    `tests/schema_cases.json`, the Python validator, this file's compatibility
    table, and a CHANGELOG line that says what older qtop does with the new states.
 6. **Check both directions:** `make state-compat` collects every committed sample

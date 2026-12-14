@@ -10,6 +10,7 @@ Notable changes by version, newest first. See the
 - Bugfix: the Summary's Free counts each node once, not once per state letter
 - Docs: CPU units per backend, Summary Up and Free, capacity vs allocation vs consumption (FOCUS)
 - Docs: CITATION.cff lets GitHub, Zenodo and research software indexes cite qtop
+- Feature: schema/cluster-state.schema.json is the JSON Schema of -E exports, kept in step with CUE
 - Feature: absolute XDG_CONFIG_HOME and XDG_STATE_HOME move qtop's user config and log under them
 - Feature: bash and zsh complete qtop's options when the optional argcomplete package is installed
 - Feature: contrib/systemd timer and service write --metrics-out for node_exporter every minute

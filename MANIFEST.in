@@ -18,6 +18,7 @@ include .gitlab-ci.yml
 recursive-include .github/workflows *.yml
 recursive-include docs *.md *.png *.1 *.json
 recursive-include tools *.py
+recursive-include schema *.cue *.json
 include contrib/slurm/dcgm-job-map
 include contrib/etc/qtop.conf
 recursive-include contrib/systemd *.service *.timer

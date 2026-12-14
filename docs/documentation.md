@@ -1220,6 +1220,17 @@ The export contains three top-level arrays:
 | ``nodes`` | Backend records such as ``domainname``, ``np``, ``state``, ``qname`` and ``core_job_map``. Extra fields and ``np`` types vary by backend. JSON core-map keys are strings. |
 | ``queues`` | Records with ``name``, string ``limit``, integer ``queued`` and ``running`` counts, and ``state``. Unknown limits may be ``"--"``. |
 
+[schema/cluster-state.schema.json](../schema/cluster-state.schema.json) is the
+export's JSON Schema (draft 2020-12), so tools outside qtop can check an export
+before reading it; it mirrors the CUE contract
+[schema/cluster-state.cue](../schema/cluster-state.cue):
+
+```sh
+check-jsonschema --schemafile schema/cluster-state.schema.json "$qtop_export_dir"/qtop_json_*.json
+```
+
+Exports carry no ``$schema`` key, so older qtop releases still read them.
+
 Export happens before presentation filtering, ID assignment and colorization;
 it does not represent the current filtered viewport. The current payload has
 no schema-version or capture-timestamp field; the filename supplies a local
