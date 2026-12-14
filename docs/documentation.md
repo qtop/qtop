@@ -1298,8 +1298,8 @@ python3 -m qtop_py.metrics qtop_json_20261201T120000_x1y2.json -b slurm
 | ``qtop_last_collection_timestamp_seconds`` | | Unix time of the poll |
 | ``qtop_nodes`` | ``tier`` | nodes per [``--node-state-bg``](#node-state-backgrounds) tier: free, partial, full, reserved, unavailable |
 | ``qtop_node_tier`` | ``Hostname``, ``tier``, ``state`` | 1 |
-| ``qtop_node_cpus``, ``qtop_node_cpus_allocated`` | ``Hostname`` | cores |
-| ``qtop_node_accelerators``, ``qtop_node_accelerators_allocated`` | ``Hostname``, ``kind``, ``type``, ``mig_profile`` | devices configured, and in use |
+| ``qtop_node_cpus``, ``qtop_node_cpus_allocated`` | ``Hostname`` | scheduler CPUs (see below), and those held by jobs in qtop's CPU map |
+| ``qtop_node_accelerators``, ``qtop_node_accelerators_allocated`` | ``Hostname``, ``kind``, ``type``, ``mig_profile`` | devices configured, and allocated to jobs |
 | ``qtop_job_accelerators`` | ``Hostname``, ``hpc_job``, ``namespace``, ``pod``, ``user``, ``kind``, ``type``, ``mig_profile`` | devices bound to the job on the node |
 | ``qtop_accelerator_allocated`` | ``Hostname``, ``gpu``, ``hpc_job``, ``namespace``, ``pod``, ``user``, ``kind`` | 1 per whole device index bound to a job |
 | ``qtop_queue_jobs`` | ``queue``, ``state`` (running, queued) | jobs |
@@ -1320,6 +1320,17 @@ qtop_accelerator_allocated
     (max_over_time(DCGM_FI_DEV_GPU_UTIL[30m]) < 5)
 ```
 
+- All values are capacities and allocations as the scheduler reports them,
+  not measured utilization or consumption. ``qtop_node_cpus`` counts the
+  backend's own unit: logical CPUs for Slurm (threads under SMT), PBS and
+  SGE (``num_proc``); job slots for LSF; slot CPUs for HTCondor; allocatable
+  CPUs for Kubernetes; and one per OAR resource, whatever the site's resource
+  hierarchy makes it. 0 means the scheduler reported none.
+  ``qtop_node_cpus_allocated`` includes placement qtop estimated and, for OAR,
+  resources whose owner is unknown (``?``). Accelerators ``allocated`` come
+  from Slurm ``GresUsed``, Flux allocations or, on Kubernetes, the sum of pod
+  device requests. ``qtop_queue_jobs`` counts states as the backend's queue
+  totals do (PBS ``queued`` includes ``W`` and ``H``).
 - ``gpu`` is the scheduler's device index (Slurm's GRES ``IDX``). It matches
   dcgm-exporter's NVML index when ``gres.conf`` uses ``AutoDetect=nvml``;
   compare one node's ``scontrol show node -d`` with ``nvidia-smi -L`` before
@@ -1838,6 +1849,20 @@ The CPU lines are the scheduler's allocatable CPUs: logical CPUs, so hardware
 threads when SMT is on (Slurm `CPUs`, PBS `np`), which is why they are labelled
 `Cpu0`, `Cpu1`, ... and the Summary counts `cpus`, not cores. Configuration keys
 keep their names (`core_map`, `core_coloring`, `rem_empty_corelines`).
+Other backends fill the lines with their own unit: LSF job slots, HTCondor
+slot CPUs, SGE slots on `num_proc` lines, Kubernetes allocatable CPUs and OAR
+resources. Where the scheduler names counts but not CPU IDs (LSF, HTCondor,
+SGE, Kubernetes, Slurm without `CPU_IDs`), qtop lays the jobs out itself and
+the placement note says `estimated`. Device lines for accelerators without a
+scheduler index are numbered by position, not by device ID.
+
+In the Summary, `Up` counts nodes whose state is not only down (`d`), offline
+(`o`) or unknown (`?`), and `Free` counts nodes whose first state letter is
+the scheduler's free state (`-`): PBS `free`, Slurm `idle`, LSF `ok`, or any
+HTCondor machine that is not off, so a `Free` node may already run jobs. The
+`--node-state-bg` tier `free` (no CPU in use) is the stricter count.
+`working/total cpus` divides CPUs held by jobs by all CPUs, including those of
+unavailable nodes.
 
 To leave some kinds out, or show CPUs only, list the kinds to show:
 
