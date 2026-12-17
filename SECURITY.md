@@ -49,3 +49,31 @@ primary contact is unavailable, contact Evangelos privately at the address
 above. Include the date and channel of the previous attempt, without posting
 vulnerability details publicly. This project does not promise a fixed
 acknowledgement or remediation deadline.
+
+## Vulnerable dependencies
+
+qtop has no runtime dependencies. This policy covers what builds and tests it:
+the CI tools in `requirements-ci.txt` and the Go modules of
+`tools/schema-compat`. The `dependency-audit` CI job checks them on every pull
+request against [OSV](https://osv.dev), which also lists known malicious packages.
+
+- Any advisory, whatever its severity, fails the job. Update or remove the
+  dependency; remove a malicious package at once.
+- If an advisory cannot be fixed yet or does not affect qtop, record its ID in
+  an `osv-scanner.toml` beside the affected file, with a `reason` and an
+  `ignoreUntil` date. An independent maintainer reviews it like any other change.
+- Do not merge a change or publish a release while the job fails on its commit.
+
+## Secrets and credentials
+
+- Never commit secrets. GitHub push protection blocks known token formats, and
+  the optional pre-commit hook runs `detect-secrets`.
+- Prefer credentials that expire by themselves: CI uses the per-job
+  `GITHUB_TOKEN`, and PyPI releases use Trusted Publishing (OIDC), so neither
+  needs a stored password or token.
+- If a stored secret is unavoidable, keep it in the CI provider's secret store,
+  with the least access and an expiry date, limited to the jobs that need it.
+- Only maintainers who hold the matching service role may manage secrets.
+  Rotate them when a holder leaves that role and at least once a year.
+- Revoke an exposed secret first, then investigate and report it privately as
+  described above. Removing it from Git history is not enough.
