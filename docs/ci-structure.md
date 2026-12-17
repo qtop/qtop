@@ -24,8 +24,9 @@ Project-owned test, build, coverage, and reporting logic lives in Makefile
 targets, `tools/`, or `ci/scripts/`, called by thin platform wrappers. Provider
 setup, permissions, artifacts, and publishing stay in platform configuration.
 CodeQL's initialization/analysis actions, Scorecard's restricted publishing
-action and GitLab CLI entry point, and included GitLab security analyzers are
-explicit provider-native exceptions. Scorecard's branch scan uses the shared
+action and GitLab CLI entry point, the `dependency-audit` job's osv-scanner
+action, and included GitLab security analyzers are explicit provider-native
+exceptions. Scorecard's branch scan uses the shared
 `make scorecard-scan` target. These exceptions do not permit duplicating qtop's
 own validation logic in YAML.
 The weekly `osps-baseline-qtop` workflow is GitHub-only because its OSPS

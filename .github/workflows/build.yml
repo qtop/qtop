@@ -98,6 +98,22 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: make schema-ci
 
+  # Fails on any OSV advisory, malicious packages included, in the pinned CI tools or Go modules; the
+  # policy is in SECURITY.md. Scorecard counts uncalled Go code too, hence no call analysis.
+  dependency-audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        with:
+          scan-args: |-
+            --recursive
+            --no-resolve
+            --no-call-analysis=go
+            ./
+
   # Every committed sample's state must load in the last release and vice versa (docs/cluster-state-model.md, rule 6).
   state-compat:
     runs-on: ubuntu-24.04

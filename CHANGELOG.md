@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261208
 
 - CI: schema-compat uses Go 1.26.12 and x/net 0.64.0 (GO-2026-7051, -7052); Dependabot covers it
+- CI: dependency-audit fails a pull request when a pinned CI tool or Go module has an OSV advisory
 - Release: update version metadata to 0.9.20261208
 
 ## 0.9.20261207
