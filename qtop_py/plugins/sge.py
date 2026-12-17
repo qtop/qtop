@@ -18,6 +18,7 @@ from xml.etree import ElementTree as etree  # nosec B405 # nosemgrep - NoDTDTree
 
 from qtop_py import core_safety as safety
 from qtop_py.core_api import GenericBatchSystem, OperationalError, SchedulerInputError, StatExtractor, check_empty_file, open_input
+from qtop_py.schedulers.resources import mark_estimated_placement
 
 if TYPE_CHECKING:
     from typing import Final
@@ -370,6 +371,7 @@ class SGEBatchSystem(GenericBatchSystem):
             self._expand_whole_queue_node(existing_wn, whole_queue_jobs.get(existing_wn["domainname"]))
 
         logger.debug("Closing %s", self.sge_file)
+        mark_estimated_placement(existing_wns)  # qstat lists jobs per queue instance, not CPU IDs
         logger.info("existing_wns contains %s entries", len(existing_wns))
         return cast("List[Node]", existing_wns)  # built field by field as Node records
 

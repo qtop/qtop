@@ -605,6 +605,14 @@ qtop applies settings in this order; later values replace earlier ones:
    qtop does not read is an error that names the closest known key.
    Dedicated CLI switches also apply their documented display behavior.
 
+When ``XDG_CONFIG_HOME`` is an absolute path, ``$XDG_CONFIG_HOME/qtop`` takes
+the place of ``$HOME/.local/qtop`` in steps 3 and 4; likewise an absolute
+``XDG_STATE_HOME`` moves the log to ``$XDG_STATE_HOME/qtop/logs/qtop.log``.
+Unset or relative values keep the ``$HOME/.local/qtop`` layout.
+
+With the optional ``argcomplete`` package installed, bash and zsh complete
+qtop's options after ``eval "$(register-python-argcomplete qtop)"``.
+
 File overrides replace whole top-level values rather than recursively merging
 nested mappings, with three exceptions: ``schedulers``, ``signature_commands``
 and ``state_abbreviations`` merge per backend and, within one backend, per key.
@@ -634,7 +642,9 @@ such as color mappings. For example:
 Scheduler selection has its own precedence: ``-b``, then ``QTOP_SCHEDULER``,
 then the configured ``scheduler``. A selected value of ``auto`` triggers
 command discovery at that point. ``QTOP_COLOR`` supplies the color preference
-when ``-c AUTO`` is used.
+when ``-c AUTO`` is used; otherwise a non-empty ``NO_COLOR`` turns color off
+(https://no-color.org). ``python -m qtop_py`` runs qtop like the ``qtop`` command,
+and ``pip install qtop`` also installs the ``qtop(1)`` man page.
 
 Use one setting for all qtop intermediate files, including background collection
 and archive-extraction workspaces, rendered frames, traces, exports and captures:
@@ -1210,6 +1220,17 @@ The export contains three top-level arrays:
 | ``nodes`` | Backend records such as ``domainname``, ``np``, ``state``, ``qname`` and ``core_job_map``. Extra fields and ``np`` types vary by backend. JSON core-map keys are strings. |
 | ``queues`` | Records with ``name``, string ``limit``, integer ``queued`` and ``running`` counts, and ``state``. Unknown limits may be ``"--"``. |
 
+[schema/cluster-state.schema.json](../schema/cluster-state.schema.json) is the
+export's JSON Schema (draft 2020-12), so tools outside qtop can check an export
+before reading it; it mirrors the CUE contract
+[schema/cluster-state.cue](../schema/cluster-state.cue):
+
+```sh
+check-jsonschema --schemafile schema/cluster-state.schema.json "$qtop_export_dir"/qtop_json_*.json
+```
+
+Exports carry no ``$schema`` key, so older qtop releases still read them.
+
 Export happens before presentation filtering, ID assignment and colorization;
 it does not represent the current filtered viewport. The current payload has
 no schema-version or capture-timestamp field; the filename supplies a local
@@ -1267,6 +1288,12 @@ exporter serves it. The usual reader is node_exporter's
 qtop -b slurm -O --metrics-out /var/lib/node_exporter/textfile_collector/qtop.prom
 ```
 
+``contrib/systemd/qtop-metrics.service`` and ``qtop-metrics.timer`` run that
+command every minute as an unprivileged ``qtop`` account, with the log under
+``/var/lib/qtop/logs``; adjust ``User=``, ``-b`` and the qtop path, then
+``systemctl enable --now qtop-metrics.timer``. A failed poll leaves the old
+file in place, so alert on ``time() - qtop_last_collection_timestamp_seconds``.
+
 For a Pushgateway, push the same file:
 ``curl --data-binary @qtop.prom http://pushgateway:9091/metrics/job/qtop``.
 An ``-E`` export converts offline, which is also how to test a dashboard
@@ -1282,8 +1309,8 @@ python3 -m qtop_py.metrics qtop_json_20261201T120000_x1y2.json -b slurm
 | ``qtop_last_collection_timestamp_seconds`` | | Unix time of the poll |
 | ``qtop_nodes`` | ``tier`` | nodes per [``--node-state-bg``](#node-state-backgrounds) tier: free, partial, full, reserved, unavailable |
 | ``qtop_node_tier`` | ``Hostname``, ``tier``, ``state`` | 1 |
-| ``qtop_node_cpus``, ``qtop_node_cpus_allocated`` | ``Hostname`` | cores |
-| ``qtop_node_accelerators``, ``qtop_node_accelerators_allocated`` | ``Hostname``, ``kind``, ``type``, ``mig_profile`` | devices configured, and in use |
+| ``qtop_node_cpus``, ``qtop_node_cpus_allocated`` | ``Hostname`` | scheduler CPUs (see below), and those held by jobs in qtop's CPU map |
+| ``qtop_node_accelerators``, ``qtop_node_accelerators_allocated`` | ``Hostname``, ``kind``, ``type``, ``mig_profile`` | devices configured, and allocated to jobs |
 | ``qtop_job_accelerators`` | ``Hostname``, ``hpc_job``, ``namespace``, ``pod``, ``user``, ``kind``, ``type``, ``mig_profile`` | devices bound to the job on the node |
 | ``qtop_accelerator_allocated`` | ``Hostname``, ``gpu``, ``hpc_job``, ``namespace``, ``pod``, ``user``, ``kind`` | 1 per whole device index bound to a job |
 | ``qtop_queue_jobs`` | ``queue``, ``state`` (running, queued) | jobs |
@@ -1304,6 +1331,17 @@ qtop_accelerator_allocated
     (max_over_time(DCGM_FI_DEV_GPU_UTIL[30m]) < 5)
 ```
 
+- All values are capacities and allocations as the scheduler reports them,
+  not measured utilization or consumption. ``qtop_node_cpus`` counts the
+  backend's own unit: logical CPUs for Slurm (threads under SMT), PBS and
+  SGE (``num_proc``); job slots for LSF; slot CPUs for HTCondor; allocatable
+  CPUs for Kubernetes; and one per OAR resource, whatever the site's resource
+  hierarchy makes it. 0 means the scheduler reported none.
+  ``qtop_node_cpus_allocated`` includes placement qtop estimated and, for OAR,
+  resources whose owner is unknown (``?``). Accelerators ``allocated`` come
+  from Slurm ``GresUsed``, Flux allocations or, on Kubernetes, the sum of pod
+  device requests. ``qtop_queue_jobs`` counts states as the backend's queue
+  totals do (PBS ``queued`` includes ``W`` and ``H``).
 - ``gpu`` is the scheduler's device index (Slurm's GRES ``IDX``). It matches
   dcgm-exporter's NVML index when ``gres.conf`` uses ``AutoDetect=nvml``;
   compare one node's ``scontrol show node -d`` with ``nvidia-smi -L`` before
@@ -1822,6 +1860,20 @@ The CPU lines are the scheduler's allocatable CPUs: logical CPUs, so hardware
 threads when SMT is on (Slurm `CPUs`, PBS `np`), which is why they are labelled
 `Cpu0`, `Cpu1`, ... and the Summary counts `cpus`, not cores. Configuration keys
 keep their names (`core_map`, `core_coloring`, `rem_empty_corelines`).
+Other backends fill the lines with their own unit: LSF job slots, HTCondor
+slot CPUs, SGE slots on `num_proc` lines, Kubernetes allocatable CPUs and OAR
+resources. Where the scheduler names counts but not CPU IDs (LSF, HTCondor,
+SGE, Kubernetes, Slurm without `CPU_IDs`), qtop lays the jobs out itself and
+the placement note says `estimated`. Device lines for accelerators without a
+scheduler index are numbered by position, not by device ID.
+
+In the Summary, `Up` counts nodes whose state is not only down (`d`), offline
+(`o`) or unknown (`?`), and `Free` counts nodes whose first state letter is
+the scheduler's free state (`-`): PBS `free`, Slurm `idle`, LSF `ok`, or any
+HTCondor machine that is not off, so a `Free` node may already run jobs. The
+`--node-state-bg` tier `free` (no CPU in use) is the stricter count.
+`working/total cpus` divides CPUs held by jobs by all CPUs, including those of
+unavailable nodes.
 
 To leave some kinds out, or show CPUs only, list the kinds to show:
 

@@ -1,6 +1,6 @@
 .\" Copyright (c) 2026 qtop contributors
 .\" SPDX-License-Identifier: MIT
-.TH QTOP 1 "2026-12-06" "qtop 0.9.20261206" "User Commands"
+.TH QTOP 1 "2026-12-07" "qtop 0.9.20261207" "User Commands"
 .nh
 .SH NAME
 qtop \- text-mode monitor of batch-cluster utilization and job status
@@ -178,11 +178,11 @@ Do not hide leading empty worker nodes (by default, if the first 30 nodes
 are unused, numbering starts at 31).
 .TP
 .BR \-r ", " \-\-removeemptycorelines
-Remove matrix rows consisting only of non-existent cores
+Remove matrix rows consisting only of non-existent CPUs
 .RB ( # ).
 Given twice
 .RB ( \-rr ),
-also remove rows of free cores
+also remove rows of free CPUs
 .RB ( _ ).
 .TP
 .BR \-T ", " \-\-Transpose
@@ -536,7 +536,16 @@ With
 .BR "\-c AUTO" :
 .B ON
 forces color; any other value disables it; when unset, color is used on a
-terminal.
+terminal unless
+.B NO_COLOR
+is set.
+.TP
+.B NO_COLOR
+When set to a non-empty value and
+.B QTOP_COLOR
+is unset,
+.B "\-c AUTO"
+does not use color (https://no-color.org).
 .TP
 .B QTOP_FALLBACK_DIR
 Directory for the best-effort
@@ -550,6 +559,17 @@ then the temporary directory.
 .BR HOME ", " USER
 Locate the per-user configuration and log, and expand the default
 .IR savepath .
+.TP
+.B XDG_CONFIG_HOME
+When an absolute path,
+.I $XDG_CONFIG_HOME/qtop
+replaces
+.I $HOME/.local/qtop
+as the user configuration directory.
+.TP
+.B XDG_STATE_HOME
+When an absolute path, the log file is
+.IR $XDG_STATE_HOME/qtop/logs/qtop.log .
 .SH FILES
 .TP
 .I /etc/qtop.conf
@@ -557,10 +577,12 @@ site configuration, the same YAML keys as qtopconf.yaml; contrib/etc/qtop.conf
 is a one-line example that makes 30 seconds the default poll interval
 .TP
 .I $HOME/.local/qtop/qtopconf.yaml
-user configuration
+user configuration; see
+.B XDG_CONFIG_HOME
 .TP
 .I $HOME/.local/qtop/logs/qtop.log
-log file (mode 0600)
+log file (mode 0600); see
+.B XDG_STATE_HOME
 .TP
 .I /tmp/qtop_results_$USER
 default

@@ -65,6 +65,8 @@ def test_hosts_fill_slots_in_job_order_including_suspended_jobs():
     nodes = nodes_by_name(backend())
     hosta01 = nodes["hosta01"]
     assert hosta01["np"] == 32
+    # bjobs names slot counts, not CPU IDs: the layout is qtop's estimate, and only nodes with jobs say so
+    assert {name for name, node in nodes.items() if node.get("cpu_allocation_source") == "estimated"} == {name for name, node in nodes.items() if node["core_job_map"]}
     assert [hosta01["core_job_map"][index] for index in range(16)] == ["1001"] * 8 + ["1002"] * 4 + ["1006[1]"] * 2 + ["1007"] * 2
     assert sorted(hosta01["qname"]) == ["normal", "short"]
     assert [nodes[name]["state"] for name in ("hosta01", "hosta02", "hostb01", "hostb02", "hostc01")] == ["-", "j", "o", "d", "-"]

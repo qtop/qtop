@@ -15,6 +15,7 @@ import pytest
 from qtop_py import core_process as process_io
 from qtop_py import qtop
 from qtop_py.core_sample import SNAPSHOT_NAME
+from qtop_py.schedulers import collector
 from qtop_py.snapshot import Snapshot
 from qtop_py.ui import terminal as terminal_io
 
@@ -163,7 +164,7 @@ def test_replay_collection_uses_snapshot_without_constructing_a_scheduler(tmp_pa
 
     options = SimpleNamespace(load_sample="snapshot.tar", sample_snapshot={"state": state})
     config = {"savepath": str(tmp_path)}
-    snapshot, prepared = qtop.MVU_collect_snapshot(options, config, OfflineBackend, {}, None)
+    snapshot, prepared = collector.MVU_collect_snapshot(options, config, OfflineBackend, {}, None)
     assert snapshot.to_cluster_state() == state
     assert prepared is config
 

@@ -470,3 +470,42 @@ def test_init_logging_sets_file_level(tmp_path, monkeypatch, verbose, expected):
                 handler.close()
         logger.setLevel(old_level)
         logger.disabled = old_disabled
+
+
+@pytest.mark.parametrize(
+    "tty, env, expected",
+    [
+        (True, {}, "ON"),
+        (False, {}, "OFF"),
+        (True, {"NO_COLOR": "1"}, "OFF"),
+        (True, {"NO_COLOR": ""}, "ON"),
+        (True, {"NO_COLOR": "1", "QTOP_COLOR": "ON"}, "ON"),
+        (False, {"QTOP_COLOR": "ON"}, "ON"),
+    ],
+)
+def test_color_auto_honours_no_color_and_qtop_color(monkeypatch, tty, env, expected):
+    for name in ("NO_COLOR", "QTOP_COLOR"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(sys, "stdout", SimpleNamespace(isatty=lambda: tty))
+    args, _ = qtop_module.process_args(SimpleNamespace(COLOR="AUTO", FORCE_NAMES=False))
+    assert args.COLOR == expected
+
+
+def test_python_dash_m_qtop_py_runs_the_cli():
+    root = Path(__file__).resolve().parents[1]
+    env = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
+    output = subprocess.run([sys.executable, "-m", "qtop_py", "--version"], cwd=str(root), env=env, stdout=subprocess.PIPE, check=True)
+    assert ("qtop current version: " + qtop_module.__version__).encode() in output.stdout
+
+
+def test_summary_free_counts_nodes_not_state_letters():
+    """A node with a free state and a flag letter (e.g. -r) is one free node, so Free never exceeds Total."""
+    states = [["-"], ["-", "r"], ["b"]]
+    nodes = [{"domainname": "node0%d" % index, "state": [qtop_utils.ColorStr(letter) for letter in state], "np": 2, "core_job_map": {}} for index, state in enumerate(states, 1)]
+    config = {"filtering": [], "sorting": {}, "remapping": [], "percentage": 0.8, "exotic_starting_wn_nr": 9000, "workernodes_matrix": [{"wn id lines": {"max_len": 0}}]}
+    snapshot = SimpleNamespace(jobs_dict={}, queues_dict={}, total_running_jobs=0, total_queued_jobs=0)
+    args = SimpleNamespace(ANONYMIZE=False, BLINDREMAP=False)
+    cluster = Cluster(snapshot, nodes, WNFilter, config, args, MVU_model=explicit_model(config, args))
+    assert (cluster.total_wn, cluster.available_wn) == (3, 2)

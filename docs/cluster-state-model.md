@@ -98,7 +98,8 @@ after upgrading.
 4. **Neutral by default.** A field that more than one scheduler could fill gets an
    unprefixed name defined in core; a backend prefix marks facts only one
    scheduler has.
-5. **Change the contract in one PR:** `schema/cluster-state.cue`,
+5. **Change the contract in one PR:** `schema/cluster-state.cue` and its JSON
+   Schema mirror `schema/cluster-state.schema.json`,
    `tests/schema_cases.json`, the Python validator, this file's compatibility
    table, and a CHANGELOG line that says what older qtop does with the new states.
 6. **Check both directions:** `make state-compat` collects every committed sample
@@ -156,17 +157,28 @@ A backend that cannot name its cluster or its records stably omits `source`
 and `qid` and stays at version 1. A consumer must not treat equal qids in two
 observations as the same entity beyond what the backend guarantees.
 
-## Requests, allocations and utilization
+## Requests, allocations, utilization, consumption and cost
 
 - **Request:** what a workload asked for (CPUs, GPUs, memory, constraints).
   It is not modelled yet; backend text such as `slurm_tres_per_node` is carried
   verbatim.
+- **Capacity:** what a node offers in the backend's own unit (`np`: logical
+  CPUs, slots, allocatable CPUs or OAR resources; `gpu_configured`).
 - **Allocation:** what the scheduler assigned. Today that is
-  per-core (`core_job_map`, either exact from `scontrol` or `estimated`) and
-  per-GPU (`gpu_bindings`). Allocation granularity is the finest unit the
-  backend reports, and `cpu_allocation_source` says whether it is exact.
-- **Utilization:** what was actually consumed over time. It is not part of an
-  observation; it needs intervals and lives in FinOps adapters.
+  per-CPU (`core_job_map`) and per-accelerator (`gpu_used`, `gpu_bindings`).
+  `cpu_allocation_source` says whether the placement is exact (`scheduler`:
+  Slurm `CPU_IDs`, single-owner Flux nodes) or `estimated` (qtop laid out
+  counts: LSF, HTCondor, SGE, Kubernetes requests, Slurm without `CPU_IDs`).
+  Allocation granularity is the finest unit the backend reports. The `gpu_*`
+  fields hold every accelerator kind (`kind`: gpu, tpu, npu); their names are
+  kept for compatibility.
+- **Utilization:** how busy the allocated resources actually were, measured
+  on the node (for example DCGM). qtop does not observe it.
+- **Consumption and cost:** resource quantity over time (for example
+  `ConsumedQuantity` in `ConsumedUnit` such as CPU-hours) and its price, as
+  FOCUS defines them. They need intervals and live in FinOps adapters, not in
+  an observation. FOCUS "allocated" columns (split cost allocation) share
+  costs among consumers; they are not scheduler allocations.
 
 ## Extending the schema
 
@@ -290,7 +302,8 @@ Future betas may require migration; unsupported revisions and collections fail.
 
 ## Legacy view projection
 
-The current validator requires integer CPU capacity (`np`), `core_job_map`
+The current validator requires CPU capacity (`np`, a nonnegative integer or
+integer string in the backend's unit), `core_job_map`
 and legacy job/node/domain fields. Adding `pod`, `vm` or `task` as a job kind
 does not itself implement a backend or general resource accounting. Current
 built-in plugins still emit schema 1; schema-2 production needs an agreed

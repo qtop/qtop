@@ -3,6 +3,23 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261207
+
+- Bugfix: LSF, HTCondor and SGE mark CPU placement estimated: qtop lays out their slot counts
+- Bugfix: metric HELP names scheduler CPUs, estimated placement and allocation, not cores or use
+- Bugfix: the Summary's Free counts each node once, not once per state letter
+- Docs: CPU units per backend, Summary Up and Free, capacity vs allocation vs consumption (FOCUS)
+- Docs: CITATION.cff lets GitHub, Zenodo and research software indexes cite qtop
+- Feature: schema/cluster-state.schema.json is the JSON Schema of -E exports, kept in step with CUE
+- Feature: absolute XDG_CONFIG_HOME and XDG_STATE_HOME move qtop's user config and log under them
+- Feature: bash and zsh complete qtop's options when the optional argcomplete package is installed
+- Feature: contrib/systemd timer and service write --metrics-out for node_exporter every minute
+- Feature: NO_COLOR turns colour off with -c AUTO unless QTOP_COLOR is set (no-color.org)
+- Feature: python -m qtop_py runs qtop; pip and pipx installs also install the qtop(1) man page
+- Refactor: qtop.py no longer imports MVU_collect_snapshot, unused since 0.9.20261205 (CodeQL)
+- Tools: PyPI classifiers name the tested Python versions, Beta status and Typing :: Typed
+- Release: update version metadata to 0.9.20261207
+
 ## 0.9.20261206
 
 - Docs: the README's demo GIF shows qtop on a simulated GPU rack with LHC pool accounts

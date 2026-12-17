@@ -8,6 +8,7 @@ from collections import OrderedDict
 from typing import TYPE_CHECKING, Any, Dict, List, Tuple
 
 from qtop_py.core_api import GenericBatchSystem, SchedulerInputError, open_input
+from qtop_py.schedulers.resources import mark_estimated_placement
 
 if TYPE_CHECKING:
     from typing import Final
@@ -145,6 +146,7 @@ class LSFBatchSystem(GenericBatchSystem):
                 node["core_job_map"].update((first + slot, job["id"]) for slot in range(count))
         for node in nodes.values():
             node["np"] = max(node["np"], len(node["core_job_map"]))  # MAX '-' or an oversubscribed host
+        mark_estimated_placement(list(nodes.values()))  # bjobs names hosts and slot counts, not CPU IDs
         logger.info("worker_nodes contains %s entries", len(nodes))
         return self.ensure_worker_nodes_have_qnames(list(nodes.values()), job_ids, job_queues)
 

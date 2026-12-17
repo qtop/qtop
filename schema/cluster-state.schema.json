@@ -1,0 +1,425 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/qtop/qtop/blob/main/schema/cluster-state.schema.json",
+  "title": "qtop cluster state",
+  "description": "What one backend reported about one cluster at one poll, as qtop -E writes it (qtop_json_*.json). Structural contract only, mirrored from schema/cluster-state.cue; qtop's Python validator also checks QID equality, uniqueness, containment and scheduler-specific fields.",
+  "type": "object",
+  "required": [
+    "jobs",
+    "nodes",
+    "queues"
+  ],
+  "properties": {
+    "schema_version": {
+      "enum": [
+        1,
+        2,
+        3
+      ]
+    },
+    "schema_revision": {
+      "const": "beta1"
+    },
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "jobs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/job"
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "queues": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/queue"
+      }
+    },
+    "slurm_diagnostics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rejected_squeue_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rejected_sinfo_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "jobs_with_missing_nodes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "jobs_with_invalid_nodelists": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "all_partitions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "jobs_from_scontrol": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "oar_diagnostics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "missing_resources": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "extra_resources": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unlisted_jobs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shared_resources": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "flux_diagnostics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "unowned_cores": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unplaced_cores": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "$ref": "#/$defs/v1"
+    },
+    {
+      "$ref": "#/$defs/v2"
+    },
+    {
+      "$ref": "#/$defs/v3beta1"
+    }
+  ],
+  "$defs": {
+    "v1": {
+      "description": "No schema_version (or 1): no source and no qualified IDs.",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "jobs": {
+          "items": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "qid"
+                  ]
+                },
+                {
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "required": [
+                    "parent_qid"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "nodes": {
+          "items": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "qid"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "queues": {
+          "items": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "qid"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "source"
+                ]
+              },
+              {
+                "required": [
+                  "schema_revision"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "v2": {
+      "description": "Version 2: source names the backend and cluster; jobs have no parent_qid.",
+      "required": [
+        "schema_version",
+        "source"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "jobs": {
+          "items": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "parent_qid"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "schema_revision"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "v3beta1": {
+      "description": "Experimental version 3 beta1: imported observations only.",
+      "required": [
+        "schema_version",
+        "schema_revision",
+        "source"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 3
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "backend",
+        "cluster_id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "type": "string",
+          "pattern": "^[^:]+$"
+        },
+        "cluster_id": {
+          "type": "string",
+          "pattern": "^[^:]+$"
+        }
+      }
+    },
+    "job": {
+      "type": "object",
+      "required": [
+        "id",
+        "user",
+        "state",
+        "queue"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "queue": {
+          "type": "string"
+        },
+        "qid": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "job",
+            "pod",
+            "vm",
+            "task"
+          ]
+        },
+        "parent_qid": {
+          "type": "string"
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": [
+        "domainname",
+        "state",
+        "np",
+        "qname",
+        "core_job_map"
+      ],
+      "properties": {
+        "domainname": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "np": {
+          "description": "CPU capacity in the backend's unit: logical CPUs, slots, allocatable CPUs or OAR resources.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65536
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "qname": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "core_job_map": {
+          "description": "Allocation: CPU index -> job ID.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "qid": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "required": [
+                  "parent_qid"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "queue": {
+      "type": "object",
+      "required": [
+        "name",
+        "limit",
+        "state",
+        "queued",
+        "running"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "queued": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "running": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "qid": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "required": [
+                  "parent_qid"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

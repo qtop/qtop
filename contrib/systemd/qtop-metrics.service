@@ -1,0 +1,25 @@
+## Copyright (c) 2026 qtop contributors
+## SPDX-License-Identifier: MIT
+##
+## One qtop poll that writes Prometheus metrics for node_exporter's textfile collector;
+## qtop-metrics.timer runs it every minute. Install both in /etc/systemd/system, adjust
+## User=, -b and the qtop path below, then: systemctl enable --now qtop-metrics.timer
+## Alert on time() - qtop_last_collection_timestamp_seconds: a failed poll leaves the old file.
+[Unit]
+Description=qtop cluster metrics for node_exporter's textfile collector
+Documentation=man:qtop(1) https://github.com/qtop/qtop/blob/main/docs/documentation.md#prometheus-metrics
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+## an unprivileged account that can run the scheduler's commands and write the textfile directory
+User=qtop
+## the log goes to /var/lib/qtop/logs/qtop.log, as qtop honours XDG_STATE_HOME
+StateDirectory=qtop
+Environment=XDG_STATE_HOME=/var/lib
+ExecStart=/usr/local/bin/qtop -b slurm -O --metrics-out /var/lib/node_exporter/textfile_collector/qtop.prom
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=read-only
+ProtectSystem=full

@@ -190,6 +190,7 @@ def test_allocated_slots_survive_multiple_queue_instances(same_host):
     assert len(nodes) == (1 if same_host else 2)
     assert allocations.count("100") == 2
     assert allocations.count("200") == 3
+    assert all(node["cpu_allocation_source"] == "estimated" for node in nodes)  # qstat gives slots, not CPU IDs
 
 
 @pytest.mark.parametrize("first,second,expected", [(None, "E", "?E"), ("E", None, "?E"), ("d", "S", "Sd"), ("a", "u", "au"), (None, None, "?"), ("E", "E", "E")])

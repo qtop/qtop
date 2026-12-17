@@ -1,5 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
+import re
 import shutil
 import subprocess
 import sys
@@ -127,7 +128,7 @@ def test_release_directory_rejects_ambiguous_inputs(tmp_path, layout):
 
 
 @pytest.mark.packaging
-@pytest.mark.parametrize("tampering", ["version", "defaults", "entrypoint"])
+@pytest.mark.parametrize("tampering", ["version", "defaults", "entrypoint", "manpage"])
 def test_release_metadata_and_assets_are_checked_before_installation(release_artifacts, tmp_path, tampering):
     (original,) = release_artifacts.glob("*.whl")
     wheel = tmp_path / original.name
@@ -140,6 +141,8 @@ def test_release_metadata_and_assets_are_checked_before_installation(release_art
                 data = b"tampered"
             elif tampering == "entrypoint" and member.filename.endswith("entry_points.txt"):
                 data = data.replace(b"qtop_py.qtop:cli_main", b"qtop_py.qtop:main")
+            elif tampering == "manpage" and member.filename.endswith("/man1/qtop.1"):
+                data = b"tampered"
             target.writestr(member, data)
     with pytest.raises(RuntimeError, match="package identity|installed defaults|console script"):
         exercise_wheel(wheel, __version__, ROOT, tmp_path)
@@ -153,3 +156,19 @@ def test_failed_release_check_removes_stale_passed_evidence(tmp_path):
     )
     assert result.returncode != 0
     assert not report.exists()
+
+
+def test_citation_authors_and_keywords_match_pyproject():
+    citation = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    cited = [" ".join(pair) for pair in re.findall(r"given-names: (.+)\n\s+family-names: (.+)", citation)]
+    assert cited == re.findall(r'\{ name="([^"]+)"', pyproject)
+    keywords = re.search(r"^keywords = \[(.*)\]$", pyproject, re.M).group(1)
+    assert re.findall(r"^  - (.+)$", citation.split("keywords:", 1)[1], re.M) == re.findall(r'"([^"]+)"', keywords)
+
+
+def test_setup_py_fallback_lists_the_pyproject_classifiers():
+    def classifiers(path):
+        return re.findall(r'^\s+"([A-Z][^"]* :: [^"]*)",$', (ROOT / path).read_text(encoding="utf-8"), re.M)
+
+    assert classifiers("setup.py") == classifiers("pyproject.toml") != []

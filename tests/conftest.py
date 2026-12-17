@@ -38,6 +38,13 @@ def fresh_warnings():
     user_details._REALTIME_DETAILS.clear()
 
 
+@pytest.fixture(autouse=True)
+def no_xdg_dirs(monkeypatch):
+    """Tests use qtop's own $HOME/.local/qtop layout, whatever XDG directories the developer has set."""
+    for name in ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def runtime(tmp_path, monkeypatch):
     """Run qtop's CLI inside the test process: runtime(*args) -> (exit code, output directory).
@@ -51,6 +58,7 @@ def runtime(tmp_path, monkeypatch):
     monkeypatch.setenv("USER", "runtime-test")
     monkeypatch.delenv("QTOP_SCHEDULER", raising=False)
     monkeypatch.delenv("QTOP_COLOR", raising=False)
+    monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.setattr(qtop, "USERPATH", str(home / ".local/qtop"))
     monkeypatch.setattr(qtop, "SYSTEMCONFDIR", str(tmp_path / "etc"))
     log = str(tmp_path / "logs/qtop.log")

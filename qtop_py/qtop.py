@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# PYTHON_ARGCOMPLETE_OK: argcomplete completes the qtop console script, whose entry point lives here
 
 ##################################################
 ##                     qtop                     ##
@@ -36,6 +37,7 @@ from qtop_py.constants import (
     QTOPCONF_YAML,
     SYSTEMCONFDIR,
     USERPATH,
+    xdg_path,
 )
 from qtop_py.core_errors import InvalidScheduler as InvalidScheduler
 from qtop_py.core_errors import NoSchedulerFound as NoSchedulerFound
@@ -55,7 +57,6 @@ from qtop_py.runtime import RunResources
 from qtop_py.runtime import get_output_size as get_output_size
 from qtop_py.runtime import init_dirs as init_dirs
 from qtop_py.runtime import pick_frames_to_replay as pick_frames_to_replay
-from qtop_py.schedulers.collector import MVU_collect_snapshot as MVU_collect_snapshot
 from qtop_py.schedulers.collector import _collect_frame as _collect_frame
 from qtop_py.schedulers.registry import PLUGIN_BATCH_SYSTEMS, describe_backends
 from qtop_py.schedulers.registry import discover_qtop_batch_systems as discover_qtop_batch_systems
@@ -109,7 +110,8 @@ def check_python_version() -> None:
 def process_args(args: Any) -> Tuple[Any, int]:
     """Resolve -c AUTO and the names option; return the options and NAMED_WNS."""
     if args.COLOR == "AUTO":
-        args.COLOR = "ON" if (os.environ.get("QTOP_COLOR", sys.stdout.isatty()) in ("ON", True)) else "OFF"
+        default = sys.stdout.isatty() and not os.environ.get("NO_COLOR")  # https://no-color.org
+        args.COLOR = "ON" if (os.environ.get("QTOP_COLOR", default) in ("ON", True)) else "OFF"
     logger.debug("args.COLOR is now set to: %s", args.COLOR)
     NAMED_WNS = 1 if args.FORCE_NAMES else 0
     return args, NAMED_WNS
@@ -133,7 +135,7 @@ def cli_error_message(error: BaseException) -> str:
 
 def scheduler_error_lines(error: BaseException) -> List[str]:
     """Return the critical log lines that explain a scheduler the CLI could not select."""
-    log = fileutils.active_log_path() or os.path.expandvars(QTOP_LOGFILE)
+    log = fileutils.active_log_path() or xdg_path("XDG_STATE_HOME", QTOP_LOGFILE, "logs", "qtop.log")
     if isinstance(error, InvalidScheduler):
         reason = "Selected scheduler system not supported. Available choices are %s." % ", ".join(error.choices)
     elif isinstance(error, NoSchedulerFound):
@@ -268,7 +270,7 @@ def _run_paths() -> RunPaths:
 
 def _load_config(args: Any, paths: RunPaths) -> Tuple[Dict[str, Any], Dict[str, str], Dict[str, str]]:
     try:
-        return configuration.load_yaml_config(args, paths.qtoppath, paths.curpath, SYSTEMCONFDIR, USERPATH)
+        return configuration.load_yaml_config(args, paths.qtoppath, paths.curpath, SYSTEMCONFDIR, xdg_path("XDG_CONFIG_HOME", USERPATH))
     except CONFIG_ERRORS as error:
         raise OperationalError("Invalid configuration in %s: %s" % (args.CONFFILE or QTOPCONF_YAML, error or type(error).__name__)) from error
 

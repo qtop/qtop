@@ -23,13 +23,26 @@ authors = [
 ]
 requires-python = ">=3.6"
 classifiers = [
+    "Development Status :: 4 - Beta",
     "Environment :: Console",
+    "Intended Audience :: Science/Research",
     "Intended Audience :: System Administrators",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.6",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Programming Language :: Python :: Implementation :: CPython",
     "Topic :: System :: Clustering",
+    "Topic :: System :: Distributed Computing",
     "Topic :: System :: Monitoring",
+    "Typing :: Typed",
 ]
 
 [project.urls]
@@ -53,6 +66,9 @@ include = ["qtop_py*"]
 
 [tool.setuptools.package-data]
 qtop_py = ["py.typed"]  # PEP 561: type checkers read qtop's annotations in code that imports it
+
+[tool.setuptools.data-files]
+"share/man/man1" = ["docs/qtop.1"]  # man qtop after pip or pipx install
 
 [tool.ruff]
 # pycodestyle (`E`, `W`), Pyflakes (`F`), isort (`I`), eradicate (`ERA`: no commented-out code)

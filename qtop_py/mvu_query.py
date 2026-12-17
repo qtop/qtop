@@ -700,7 +700,7 @@ class Cluster(object):
         self.workernode_dict: Dict[Any, Dict[str, Any]] = {}
         self.remap = False  # decided by analyse(): node numbers are replaced by their order
 
-        self.available_wn = sum([len(node["state"]) for node in self.worker_nodes if str(node["state"][0]) == "-"])
+        self.available_wn = sum(1 for node in self.worker_nodes if str(node["state"][0]) == "-")  # nodes, not state letters
         self.total_wn = len(self.worker_nodes)  # == existing_nodes
         self.workernode_list: Sequence[Any] = []
 
@@ -1019,7 +1019,7 @@ class WNFilter(object):
             if nodes:
                 self.worker_nodes = list(dict((v["domainname"], v) for v in nodes).values())
                 offdown_nodes = sum([1 if "".join(([n.str for n in node["state"]])) in "do?" else 0 for node in self.worker_nodes])
-                avail_nodes = self.available_wn = sum([len(node["state"]) for node in self.worker_nodes if str(node["state"][0]) == "-"])
+                avail_nodes = self.available_wn = sum(1 for node in self.worker_nodes if str(node["state"][0]) == "-")  # nodes, not state letters
                 working_cores = sum(len(node.get("core_job_map", dict())) for node in self.worker_nodes)
                 total_cores = sum(int(node.get("np")) for node in self.worker_nodes)
             else:

@@ -55,6 +55,13 @@ def mask_node(original: Mapping[str, Any], node: Dict[str, Any], mask_job_id: Ca
                     resource["job_id"] = mask_job_id(resource["job_id"])
 
 
+def mark_estimated_placement(nodes: Sequence[Dict[str, Any]]) -> None:
+    """Mark nodes whose jobs qtop laid out on CPUs itself (the scheduler named counts, not CPU IDs)."""
+    for node in nodes:
+        if node.get("core_job_map"):
+            node["cpu_allocation_source"] = "estimated"
+
+
 def node_busy(node: Mapping[str, Any]) -> bool:
     """True if any of the node's accelerators is in use."""
     return any(resource["count"] for resource in node.get("gpu_used", []))
