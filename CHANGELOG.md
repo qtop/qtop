@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261208
+
+- Release: update version metadata to 0.9.20261208
+
 ## 0.9.20261207
 
 - Bugfix: LSF, HTCondor and SGE mark CPU placement estimated: qtop lays out their slot counts
