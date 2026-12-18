@@ -387,9 +387,9 @@ build-deps::
 build:: build-deps ## Build source and wheel distributions with only the hash-pinned build set (Python 3.12+)
 	"$(BUILD_VENV)/bin/python" -m build --no-isolation --outdir "$(DIST_DIR)"
 
-github-build:: validated-build ci-deps test-packaging ## GitHub Actions entry point for validated package builds
+github-build:: ci-deps validated-build test-packaging ## GitHub Actions entry point for validated package builds
 
-gitlab-build:: validated-build ci-deps test-packaging ## GitLab CI entry point for validated package builds
+gitlab-build:: ci-deps validated-build test-packaging ## GitLab CI entry point for validated package builds
 
 dist:: build ## Alias for build, matching common release target names
 
