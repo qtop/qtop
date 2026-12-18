@@ -114,6 +114,19 @@ jobs:
             --no-call-analysis=go
             ./
 
+  # zizmor audits workflow changes before they merge, not only in the weekly OSPS audit.
+  workflow-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.3'
+      - run: make zizmor-ci PYTHON=python
+
   # Every committed sample's state must load in the last release and vice versa (docs/cluster-state-model.md, rule 6).
   state-compat:
     runs-on: ubuntu-24.04

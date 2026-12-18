@@ -64,6 +64,7 @@ ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/release.yml
 CYCLONEDX_BOM ?= cyclonedx-bom==9.0.0
 OSPS_DIR ?= artifacts/osps
 OSPS_VENV ?= build/osps-venv
+ZIZMOR_VENV ?= build/zizmor-venv
 OSPS_TOOLS ?= darnit-mcp==0.1.1 zizmor==1.32.0
 # agent-check: the pinned requirements-ci.txt tools on any OS with uv, cached, no venv and no uv.lock;
 # pyright[nodejs] bundles node (same pinned pyright), where nodeenv cannot download one.
@@ -299,6 +300,12 @@ normalize-crlf:: ## Convert tracked text files to LF using /tmp, preserving file
 
 zizmor:: ## Audit GitHub Actions workflows independently
 	@$(ZIZMOR) $(ZIZMOR_FLAGS) .github/
+
+# CI runners have no uv: the zizmor pin of OSPS_TOOLS, wheels only, in its own venv.
+zizmor-ci:: ## Audit GitHub Actions workflows with the pinned zizmor, without uv
+	$(PYTHON) -m venv "$(ZIZMOR_VENV)"
+	"$(ZIZMOR_VENV)/bin/python" -m pip install --disable-pip-version-check -q --only-binary=:all: $(filter zizmor==%,$(OSPS_TOOLS))
+	@"$(ZIZMOR_VENV)/bin/zizmor" $(ZIZMOR_FLAGS) .github/
 
 zizmor-fix:: ## Apply zizmor's safe workflow fixes independently
 	@$(ZIZMOR) $(ZIZMOR_FLAGS) --fix=safe .github/

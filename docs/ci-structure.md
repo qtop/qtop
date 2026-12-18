@@ -160,6 +160,8 @@ Pull requests also run the core `debian:bookworm` lane (job `nightly-lane` in
 a checkout owned by another user, it meets the conditions behind most nightly
 failures before merge. It needs a Linux container runtime, so on macOS rely on
 the PR job rather than reproducing it locally.
+The GitHub-only `workflow-audit` job runs `make zizmor-ci`, the zizmor pin of
+the weekly OSPS audit, so a workflow change is audited before it merges.
 
 Scheduled runs test `develop`: GitHub schedules the default branch, `main`, which
 only moves at releases, so the checkout switches to `develop`, and the GitLab
