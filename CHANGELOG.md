@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261210
 
+- CI: pytest-xdist 3.9.0 in CI
 - Release: update version metadata to 0.9.20261210
 
 ## 0.9.20261209
