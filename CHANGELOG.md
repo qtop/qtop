@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261209
 
+- CI: Python 3.6 jobs run in the weekly-rebuilt BASELINE image, no dnf: ~25 s faster each
 - CI: workflow-audit runs the pinned zizmor on each pull request, not only in the weekly OSPS audit
 - CI: 3.12+ tool pins: pip 26.3.1, ty 1.4.0, mypy 2.4.1, hypothesis 6.170.41 and their deps
 - CI: Go 1.27.5 for schema-compat, in its go.mod and in the GitHub and GitLab job images

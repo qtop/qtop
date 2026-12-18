@@ -1,24 +1,24 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
 ##
-## Builds BASELINE (ci/baseline/Dockerfile) and publishes it to GHCR as
-## ghcr.io/<owner>/qtop-baseline:almalinux8-py36 (moving) and :YYYYMMDD-HHMM
-## (one per build, UTC, kept as a trail), then runs make compat-py36 in it,
-## pulling with the job's GITHUB_TOKEN. Proof of concept, run by hand only
-## (Actions > baseline-image > Run workflow, once this file is on the default branch).
+## Builds BASELINE (ci/baseline/Dockerfile), publishes it to the public GHCR package
+## ghcr.io/<owner>/qtop-baseline as :YYYYMMDD-HHMM (one per build, UTC, kept as a trail),
+## runs make compat-py36 in that build, and only then moves :almalinux8-py36 to it.
+## The AlmaLinux 8 / Python 3.6 jobs of build.yml and ci/*.gitlab-ci.yml run in :almalinux8-py36,
+## so a build that fails its checks never reaches them (rollback: docs/ci-structure.md#baseline-image).
 
 name: baseline-image
 
 on:
-  workflow_dispatch:  # manual only for now; the weekly schedule and develop trigger are parked:
-  # schedule:
-  #   - cron: '17 4 * * 1'  # weekly, Monday: picks up AlmaLinux 8 security updates
-  # push:
-  #   branches:
-  #     - develop
-  #   paths:
-  #     - ci/baseline/**
-  #     - .github/workflows/baseline-image.yml
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'  # weekly, Monday: picks up AlmaLinux 8 security updates
+  push:
+    branches:
+      - develop
+    paths:
+      - ci/baseline/**
+      - .github/workflows/baseline-image.yml
 
 permissions:
   contents: read
@@ -34,6 +34,8 @@ jobs:
     permissions:
       contents: read
       packages: write  # push BASELINE to this repository owner's GHCR namespace
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/qtop-baseline
       SOURCE: ${{ github.server_url }}/${{ github.repository }}
@@ -47,39 +49,56 @@ jobs:
           NOW="$(date -u +%s)"
           STAMP="$(date -u -d "@$NOW" +%Y%m%d-%H%M)"  # trail tag: one per build, sorted by date, never moved
           printf 'IMAGE=%s\nSTAMP=%s\n' "$IMAGE" "$STAMP" >> "$GITHUB_ENV"
-          docker build --pull -t "$IMAGE:almalinux8-py36" -t "$IMAGE:$STAMP" \
+          docker build --pull -t "$IMAGE:$STAMP" \
             --label "org.opencontainers.image.source=$SOURCE" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.opencontainers.image.created=$(date -u -d "@$NOW" +%Y-%m-%dT%H:%M:%SZ)" \
             ci/baseline
       - name: Smoke test
-        run: docker run --rm "$IMAGE:almalinux8-py36" sh -c 'python3.6 --version && make --version && find --version' | head -3
+        run: docker run --rm "$IMAGE:$STAMP" sh -c 'python3.6 --version && make --version && find --version' | head -3
       - name: Publish
+        id: publish
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: |
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
           docker push "$IMAGE:$STAMP"
-          docker push "$IMAGE:almalinux8-py36"
-          echo "$IMAGE:$STAMP = $(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$STAMP")" | tee -a "$GITHUB_STEP_SUMMARY"
+          DIGEST_REF="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$STAMP")"
+          echo "$IMAGE:$STAMP = $DIGEST_REF" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "image=$DIGEST_REF" >> "$GITHUB_OUTPUT"  # the pushed build, by digest
           docker logout ghcr.io
 
-  # The almalinux-python36 checks in BASELINE, with no dnf. Pulled by tag while it is a PoC.
+  # The almalinux-python36 checks in the new build, before CI pulls it (the package is public).
   almalinux-python36-baseline:
     needs: publish
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      packages: read  # pull BASELINE while its GHCR package is private
     container:
-      image: ghcr.io/${{ github.repository_owner }}/qtop-baseline:almalinux8-py36
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
+      image: ${{ needs.publish.outputs.image }}  # zizmor: ignore[unpinned-images] the digest pushed above
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: make compat-py36 PYTHON="$(command -v python3.6)"
+
+  # Moves :almalinux8-py36 to the checked build, registry-side: no pull, no rebuild.
+  promote:
+    needs: [publish, almalinux-python36-baseline]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write  # retag BASELINE in this repository owner's GHCR namespace
+    steps:
+      - env:
+          BUILD: ${{ needs.publish.outputs.image }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker buildx imagetools create --tag "${BUILD%@*}:almalinux8-py36" "$BUILD"
+          echo "${BUILD%@*}:almalinux8-py36 -> $BUILD" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker logout ghcr.io

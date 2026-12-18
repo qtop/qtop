@@ -93,25 +93,29 @@ When the coverage gate passes, it produces a Cobertura report. GitHub stores it 
 a workflow artifact, while GitLab reads the percentage and report natively.
 Neither path requires an external coverage service.
 
-### BASELINE image (proof of concept)
+### BASELINE image
 
 BASELINE is `almalinux:8` with `make`, `findutils` and `python36` preinstalled
-(`ci/baseline/Dockerfile`), so a Python 3.6 job runs no `dnf` and a slow mirror
-can break only the image rebuild, never a push. For now it runs only by hand:
-`.github/workflows/baseline-image.yml` (`workflow_dispatch`, available once the
-file is on the default branch) builds it, publishes
-`ghcr.io/<owner>/qtop-baseline:almalinux8-py36` plus a `YYYYMMDD-HHMM` (UTC) tag
-per build, listed with its digest in the run summary, and then runs
-`make compat-py36` in it, pulling with the job's `GITHUB_TOKEN`. Publishing
-needs `packages: write`. Dependabot bumps the Dockerfile's base image digest.
+(`ci/baseline/Dockerfile`), so the Python 3.6 jobs `almalinux-python36` and
+`almalinux-python36-install` run no `dnf` (about 25 s each) and a slow mirror can
+break only the image rebuild, never a push. Both platforms pull the public
+`ghcr.io/qtop/qtop-baseline:almalinux8-py36`; GitLab runs it as root, which owns
+its checkout, and GitHub as the image's user 1001, the runner's own UID.
 
-Before it can replace `almalinux-python36`:
+`.github/workflows/baseline-image.yml` rebuilds it weekly, on `develop` changes to
+`ci/baseline/`, or by hand. Each build is pushed as a `YYYYMMDD-HHMM` (UTC) tag,
+listed with its digest in the run summary; `make compat-py36` runs in that build,
+and only then does the `promote` job move `almalinux8-py36` to it, registry-side.
+A failing rebuild therefore leaves CI on the previous image. To roll back, point
+`almalinux8-py36` at an older date tag with `docker buildx imagetools create`.
+Publishing and promoting need `packages: write`. Dependabot bumps the
+Dockerfile's base image digest.
 
-- re-enable the parked weekly schedule and `develop` trigger;
-- check pulls from fork pull requests, or make the GHCR package public;
-- pull it by digest rather than tag (Scorecard flags tags), and automate the
-  digest bump after each rebuild, for example as a bot pull request;
-- give GitLab the same job (`ci/test.gitlab-ci.yml`), as both platforms run the same checks.
+CI pulls the moving tag rather than a digest: Scorecard's Pinned-Dependencies
+check counts the Dockerfile's `FROM`, not workflow `container:` images, and a
+digest would need a write-token bot pull request after every weekly rebuild.
+The nightly `almalinux:8` lanes still install `python36` with `dnf`, so a
+Python 3.6 package change in AlmaLinux 8 shows up there even before a rebuild.
 
 ## Release preparation
 

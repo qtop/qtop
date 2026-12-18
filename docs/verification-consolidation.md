@@ -35,7 +35,7 @@ old entry point and updates its callers; it does not remove its guarantees.
 | ci/scripts/matrix_lane.sh | Keep | Both nightly matrices; distro setup and git-free Make dispatch | 0 |
 | ci/scripts/schema_compat.sh | Merge into Make schema-ci | Make only; merge-base contract and first-introduction handling | 3 |
 | ci/scripts/scorecard-scan.sh | Keep | Make scorecard-scan; exact-commit container scan and token handling | 0 |
-| ci/baseline/Dockerfile | Keep | Manual baseline workflow; reusable Python 3.6 environment | 0 |
+| ci/baseline/Dockerfile | Keep | Weekly baseline workflow; the Python 3.6 CI jobs run in it | 0 |
 
 ## Workflow and configuration decisions
 
@@ -48,7 +48,7 @@ old entry point and updates its callers; it does not remove its guarantees.
 | .github/workflows/release.yml | Keep publishing boundary and exact-artifact guarantees | 0 |
 | .github/workflows/codeql.yml | Keep provider-owned security-and-quality analyzer | 0 |
 | .github/workflows/scorecard.yml | Keep provider-owned analyzer and security permissions | 0 |
-| .github/workflows/baseline-image.yml | Keep manual container publication and compatibility proof | 0 |
+| .github/workflows/baseline-image.yml | Keep weekly container publication, compatibility proof and promotion | 0 |
 | ci/test.gitlab-ci.yml | Keep; pre-pr/Cobertura/code-quality in modern job; keep 3.6/schema jobs | -10 |
 | ci/coverage.gitlab-ci.yml | Delete; move Cobertura declaration to modern test job | 42 |
 | ci/security.gitlab-ci.yml | Keep native scanners/license report; absorb Ruff and text-audit jobs into tests | 40 |

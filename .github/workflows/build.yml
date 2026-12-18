@@ -62,15 +62,12 @@ jobs:
             artifacts/repo-sanity/
 
   # No git in the AlmaLinux jobs: it pulled in 55 packages, and checkout falls back to a REST download.
+  # BASELINE (ci/baseline): AlmaLinux 8 with make, findutils and python36, rebuilt weekly by baseline-image.yml.
   almalinux-python36:
     runs-on: ubuntu-24.04
-    container: almalinux:8
-    timeout-minutes: 10  # a slow mirror once took dnf 4 minutes
+    container: ghcr.io/qtop/qtop-baseline:almalinux8-py36
+    timeout-minutes: 10
     steps:
-      # Primary repo.almalinux.org instead of the mirror list, no Extras, and dnf drops a source slower than 50 kB/s after 10 s.
-      - run: |
-          sed -i -e 's|^mirrorlist=|#mirrorlist=|' -e 's|^# *baseurl=|baseurl=|' /etc/yum.repos.d/almalinux*.repo
-          dnf -y --disablerepo='extras*' --setopt=minrate=50k --setopt=timeout=10 --setopt=install_weak_deps=False --nodocs install make findutils python36
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -193,13 +190,9 @@ jobs:
   almalinux-python36-install:
     needs: build
     runs-on: ubuntu-24.04
-    container: almalinux:8
+    container: ghcr.io/qtop/qtop-baseline:almalinux8-py36
     timeout-minutes: 10
     steps:
-      # Primary repo.almalinux.org instead of the mirror list, no Extras, and dnf drops a source slower than 50 kB/s after 10 s.
-      - run: |
-          sed -i -e 's|^mirrorlist=|#mirrorlist=|' -e 's|^# *baseurl=|baseurl=|' /etc/yum.repos.d/almalinux*.repo
-          dnf -y --disablerepo='extras*' --setopt=minrate=50k --setopt=timeout=10 --setopt=install_weak_deps=False --nodocs install make findutils python36
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
