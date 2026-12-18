@@ -3,6 +3,20 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261209
+
+- CI: the 3.12 lane and the coverage job cache pip downloads; build and release stay uncached
+- CI: a newer push to a pull request cancels its older build, coverage and CodeQL runs
+- CI: the coverage run is GitHub's only Python 3.15 suite; build-qtop no longer repeats it
+- CI: Python 3.6 jobs run in the weekly-rebuilt BASELINE image, no dnf: ~25 s faster each
+- CI: workflow-audit runs the pinned zizmor on each pull request, not only in the weekly OSPS audit
+- CI: 3.12+ tool pins: pip 26.3.1, ty 1.4.0, mypy 2.4.1, hypothesis 6.170.41 and their deps
+- CI: Go 1.27.5 for schema-compat, in its go.mod and in the GitHub and GitLab job images
+- CI: ruff 0.17.7 in CI and pre-commit; github/codeql-action 4.39.6
+- CI: CUE 0.18.0 for schema-compat; the schema spreads #Data... as strict embedding now requires
+- Docs: README credits the Python 2 and Python 3 ports and what each author contributed
+- Release: update version metadata to 0.9.20261209
+
 ## 0.9.20261208
 
 - CI: schema-compat uses Go 1.26.12 and x/net 0.64.0 (GO-2026-7051, -7052); Dependabot covers it

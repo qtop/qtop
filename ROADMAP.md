@@ -61,8 +61,8 @@ or a release is prepared.
   - [x] Distinguish runtime compatibility from developer-tool requirements in [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and CI dependency markers.
   - [x] State native Windows/WSL scope and POSIX-only test limits in
     [local testing](docs/local-testing.md); no native Windows CI is claimed.
-  - [x] Newer Python compatibility ([#546](https://github.com/qtop/qtop/issues/546)): CPython 3.15 runs in the
-    `modern-python` GitHub job, and the GitLab nightly matrix adds PyPy lanes.
+  - [x] Newer Python compatibility ([#546](https://github.com/qtop/qtop/issues/546)): CPython 3.15 runs the suite in
+    the GitHub `coverage-qtop` job, and the GitLab nightly matrix adds PyPy lanes.
 
 ### Scheduler Validation and Soak Testing
 

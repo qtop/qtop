@@ -159,8 +159,9 @@ gates, including coverage, type checks and both parser fuzzers. See
 Bug reports with captured scheduler samples are especially valuable. New scheduler plugins, sample fixtures, documentation improvements and portability fixes are welcome.
 
 AUTHORS:
-Original Bash version by Fotis Georgatos. Python port by Sotiris Fragkiskos.
-Additional authors: Evangelos Papadopoulos (push for 1.0) and Nicola Trozzi (admitted slurm support).
+Original Bash version by Fotis Georgatos, doubling as maintainer and architect of the current Python codebase.
+Python2 port by Sotiris Fragkiskos and Python3 port by Sebastian Schnorbus.
+Additional authors: Evangelos Papadopoulos (2026q4 push for 1.0 roadmap) and Nicola Trozzi (admitted summary slurm support).
 
 Full contributor credits: [GitHub contributors](https://github.com/qtop/qtop/graphs/contributors).
 

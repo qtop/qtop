@@ -56,8 +56,8 @@ reports only the coverage gate: `.github/workflows/coverage.yml` runs
 `make coverage-xml`, and the 3.12 lane of `build.yml` runs the other `pre-pr`
 prerequisites. `tests/test_ci_matrix.py` fails if the split drifts from `pre-pr`.
 GitLab emits its Ruff code-quality report in `after_script`, including on
-validation failures. `make ci` remains the portable shared test gate and the
-additional modern GitHub interpreter lane.
+validation failures. `make ci` remains the portable shared test gate, run by the
+nightly lanes; on GitHub the coverage run is also the Python 3.15 suite.
 
 | Concern | Makefile target | GitHub Actions | GitLab CI |
 |---|---|---|---|
@@ -93,25 +93,29 @@ When the coverage gate passes, it produces a Cobertura report. GitHub stores it 
 a workflow artifact, while GitLab reads the percentage and report natively.
 Neither path requires an external coverage service.
 
-### BASELINE image (proof of concept)
+### BASELINE image
 
 BASELINE is `almalinux:8` with `make`, `findutils` and `python36` preinstalled
-(`ci/baseline/Dockerfile`), so a Python 3.6 job runs no `dnf` and a slow mirror
-can break only the image rebuild, never a push. For now it runs only by hand:
-`.github/workflows/baseline-image.yml` (`workflow_dispatch`, available once the
-file is on the default branch) builds it, publishes
-`ghcr.io/<owner>/qtop-baseline:almalinux8-py36` plus a `YYYYMMDD-HHMM` (UTC) tag
-per build, listed with its digest in the run summary, and then runs
-`make compat-py36` in it, pulling with the job's `GITHUB_TOKEN`. Publishing
-needs `packages: write`. Dependabot bumps the Dockerfile's base image digest.
+(`ci/baseline/Dockerfile`), so the Python 3.6 jobs `almalinux-python36` and
+`almalinux-python36-install` run no `dnf` (about 25 s each) and a slow mirror can
+break only the image rebuild, never a push. Both platforms pull the public
+`ghcr.io/qtop/qtop-baseline:almalinux8-py36`; GitLab runs it as root, which owns
+its checkout, and GitHub as the image's user 1001, the runner's own UID.
 
-Before it can replace `almalinux-python36`:
+`.github/workflows/baseline-image.yml` rebuilds it weekly, on `develop` changes to
+`ci/baseline/`, or by hand. Each build is pushed as a `YYYYMMDD-HHMM` (UTC) tag,
+listed with its digest in the run summary; `make compat-py36` runs in that build,
+and only then does the `promote` job move `almalinux8-py36` to it, registry-side.
+A failing rebuild therefore leaves CI on the previous image. To roll back, point
+`almalinux8-py36` at an older date tag with `docker buildx imagetools create`.
+Publishing and promoting need `packages: write`. Dependabot bumps the
+Dockerfile's base image digest.
 
-- re-enable the parked weekly schedule and `develop` trigger;
-- check pulls from fork pull requests, or make the GHCR package public;
-- pull it by digest rather than tag (Scorecard flags tags), and automate the
-  digest bump after each rebuild, for example as a bot pull request;
-- give GitLab the same job (`ci/test.gitlab-ci.yml`), as both platforms run the same checks.
+CI pulls the moving tag rather than a digest: Scorecard's Pinned-Dependencies
+check counts the Dockerfile's `FROM`, not workflow `container:` images, and a
+digest would need a write-token bot pull request after every weekly rebuild.
+The nightly `almalinux:8` lanes still install `python36` with `dnf`, so a
+Python 3.6 package change in AlmaLinux 8 shows up there even before a rebuild.
 
 ## Release preparation
 
@@ -160,6 +164,12 @@ Pull requests also run the core `debian:bookworm` lane (job `nightly-lane` in
 a checkout owned by another user, it meets the conditions behind most nightly
 failures before merge. It needs a Linux container runtime, so on macOS rely on
 the PR job rather than reproducing it locally.
+The GitHub-only `workflow-audit` job runs `make zizmor-ci`, the zizmor pin of
+the weekly OSPS audit, so a workflow change is audited before it merges.
+The 3.12 `modern-python` lane and the coverage job cache pip's downloads of the
+`requirements-ci.txt` pins; they produce only test and coverage reports. The
+`build` job, whose SBOM and release evidence feed reviews, installs uncached, as
+zizmor's cache-poisoning audit asks; the release workflow never caches.
 
 Scheduled runs test `develop`: GitHub schedules the default branch, `main`, which
 only moves at releases, so the checkout switches to `develop`, and the GitLab
@@ -348,8 +358,8 @@ inherited by instrumented subprocesses and contaminate their stderr. GitHub
 and GitLab therefore use the same branch-capable default, keeping exact-output
 assertions intact. Explicit local core overrides remain available.
 
-The GitHub coverage-qtop job is the exception: it runs on CPython 3.15.2, like
-build.yml's newest lane, where the sysmon core measures branches, with
+The GitHub coverage-qtop job is the exception: it runs on CPython 3.15.2, GitHub's
+only Python 3.15 suite run on pull requests, where the sysmon core measures branches, with
 `COVERAGE_CORE=sysmon`. That cuts the
 instrumented suite by about a quarter. The gate covers `qtop_py/` only, so the
 Atheris tests skipped there (atheris is pinned to 3.12) do not affect it.
