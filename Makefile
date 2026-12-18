@@ -61,7 +61,8 @@ SBOM_VENV ?= build/sbom-venv
 SBOM_TOOL_VENV ?= build/sbom-tool
 BUILD_VENV ?= build/build-venv
 ATTEST_REPO ?= qtop/qtop
-ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/release.yml
+# Releases up to 0.9.20261209 were signed by release.yml itself: pass ATTEST_SIGNER=$(ATTEST_REPO)/.github/workflows/release.yml.
+ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml
 CYCLONEDX_BOM ?= cyclonedx-bom==9.0.0
 OSPS_DIR ?= artifacts/osps
 OSPS_VENV ?= build/osps-venv

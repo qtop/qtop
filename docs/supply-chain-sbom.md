@@ -90,7 +90,8 @@ formats immediately.
    [artifact-attestation integration](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
    with an action pinned to a reviewed commit, binding provenance to the exact
    `dist/*` files. This requires `contents: read`, `id-token: write` and
-   `attestations: write` in the generating job. The release `attest` job runs
+   `attestations: write` in the generating job. The release `attest` job, the
+   reusable `.github/workflows/attest.yml`, runs
    `actions/attest-build-provenance` and `actions/attest-sbom` over `dist/*`,
    commit-pinned, once the digests match those the `build` job recorded; the
    CI tools ran in the read-only `verify` job (docs/ci-structure.md). Both produce in-toto
@@ -122,11 +123,15 @@ See [OpenSSF readiness](openssf-readiness.md) for related metadata and assessmen
 
   ```sh
   gh attestation verify qtop-<version>-py3-none-any.whl --repo qtop/qtop \
-    --signer-workflow qtop/qtop/.github/workflows/release.yml
+    --signer-workflow qtop/qtop/.github/workflows/attest.yml
   gh attestation verify qtop-<version>-py3-none-any.whl --repo qtop/qtop \
     --predicate-type https://cyclonedx.org/bom --format json \
     --jq '.[].verificationResult.statement.predicate'
   ```
+
+  Releases up to 0.9.20261209 were signed by `release.yml` itself: verify them
+  with `--signer-workflow qtop/qtop/.github/workflows/release.yml` (in make,
+  `ATTEST_SIGNER=qtop/qtop/.github/workflows/release.yml`).
 
   The first checks build provenance; the second checks and prints the attested
   SBOM, also attached to the release as `qtop.cdx.json`. With the release files

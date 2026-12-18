@@ -139,8 +139,11 @@ venvs. `ci.cdx.json` inventories that build venv.
 `release.yml` splits the release into jobs by what each may do. `build`
 (read-only) builds and records the `dist/` digests. `verify` (read-only) runs
 the CI tools: the suite, `test-packaging`, `release-check` and both SBOMs, on
-the downloaded distributions. `attest`, the only job that can sign, runs no pip
-or project tool: it checks the digests against `build`'s before attesting.
+the downloaded distributions. `attest`, the only job that can sign, is the
+reusable `attest.yml`: it runs no pip or project tool, and checks the digests
+against `build`'s before attesting. Consumers verify that workflow as the signer
+(`ATTEST_SIGNER`), so `release.yml`'s own steps cannot produce a valid
+attestation; this is GitHub's route to SLSA Build L3, as in slsa-github-generator.
 `publish` and `release-assets` follow `attest`. A broken or hostile tool can
 therefore fail a release, but cannot change or sign what ships; the SBOM it
 writes is still signed as written, so the attestation vouches for its origin,

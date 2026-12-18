@@ -171,7 +171,8 @@ def test_attested_sbom_keeps_the_serial_number_attest_sbom_requires():
 def test_release_attests_the_published_distributions_and_their_sbom():
     workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
     jobs = workflow["jobs"]
-    steps = jobs["attest"]["steps"]
+    signer = yaml.safe_load((ROOT / ".github/workflows/attest.yml").read_text())
+    steps = signer["jobs"]["attest"]["steps"]
     positions = {step.get("id") or step.get("name") or step.get("run", "").split(" ATTEST")[0]: index for index, step in enumerate(steps)}
     attest = {step["uses"].split("@")[0]: step for step in steps if step.get("uses", "").startswith("actions/attest")}
     # Only build writes dist/ (with the build set alone); CI tools run in verify, which cannot sign.
@@ -179,7 +180,10 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert make_recipe("build-deps")[-4:] == ["--require-hashes", "--only-binary=:all:", "-r", "requirements-build.txt"]
     assert {"ci-deps", "github-ci", "release-check", "sbom", "sbom-ci"} <= set(jobs["verify"]["steps"][-2]["run"].split())
     assert jobs["build"]["permissions"] == jobs["verify"]["permissions"] == {"contents": "read"}
-    # attest signs only what build hashed, and runs no pip or CI tool.
+    # The reusable attest.yml, the verified signer, signs only what build hashed and runs no pip or CI tool.
+    assert jobs["attest"]["uses"] == "./.github/workflows/attest.yml"
+    assert jobs["attest"]["with"] == {"digests": "${{ needs.build.outputs.digests }}"}
+    assert "ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml" in (ROOT / "Makefile").read_text()
     assert positions["Check the build job's digests"] < positions["provenance"] < positions["sbom-attestation"]
     assert positions["sbom-attestation"] < positions["make verify-attestations"]
     assert not any(word in step.get("run", "") for step in steps for word in ("pip", "ci-deps", "PYTHON"))
@@ -187,7 +191,7 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert all(step["with"]["subject-path"] == "dist/*" for step in attest.values())
     assert attest["actions/attest-sbom"]["with"]["sbom-path"] == "artifacts/sbom/qtop.cdx.json"
     assert "SBOM_DIR ?= artifacts/sbom" in (ROOT / "Makefile").read_text()
-    assert jobs["attest"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
+    assert jobs["attest"]["permissions"] == signer["jobs"]["attest"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
     assert jobs["release-assets"]["permissions"] == {"contents": "write"}
     assert jobs["release-assets"]["needs"] == jobs["publish"]["needs"] == "attest"
     # The offline recipe reads the bundles under the names the release attaches them as.
@@ -196,8 +200,8 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     for name in ("qtop-provenance.intoto.jsonl", "qtop-sbom.intoto.jsonl"):
         assert name in assets and name in offline
     assert "qtop-release-evidence.json" in assets and "qtop.cdx.json" in assets and "ci.cdx.json" in assets
-    for job in jobs.values():
-        for step in job["steps"]:
+    for job in list(jobs.values()) + [signer["jobs"]["attest"]]:
+        for step in job.get("steps", []):
             if "uses" in step:
                 assert len(step["uses"].split("@")[1]) == 40, "pin %s to a commit SHA" % step["uses"]
 
