@@ -1,6 +1,6 @@
 module qtop.local/schema-compat
 
-go 1.26.12
+go 1.27.5
 
 require cuelang.org/go v0.18.0
 
