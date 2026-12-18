@@ -166,6 +166,10 @@ failures before merge. It needs a Linux container runtime, so on macOS rely on
 the PR job rather than reproducing it locally.
 The GitHub-only `workflow-audit` job runs `make zizmor-ci`, the zizmor pin of
 the weekly OSPS audit, so a workflow change is audited before it merges.
+The 3.12 `modern-python` lane and the coverage job cache pip's downloads of the
+`requirements-ci.txt` pins; they produce only test and coverage reports. The
+`build` job, whose SBOM and release evidence feed reviews, installs uncached, as
+zizmor's cache-poisoning audit asks; the release workflow never caches.
 
 Scheduled runs test `develop`: GitHub schedules the default branch, `main`, which
 only moves at releases, so the checkout switches to `develop`, and the GitLab

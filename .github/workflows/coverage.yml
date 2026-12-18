@@ -45,6 +45,8 @@ jobs:
         with:
           # 3.14+ measures branches with sys.monitoring, much cheaper than the ctrace tracer.
           python-version: '3.15.2'
+          cache: pip  # zizmor: ignore[cache-poisoning] coverage and test reports only, never a release artifact
+          cache-dependency-path: requirements-ci.txt
       - run: make ci-deps PYTHON=python
       - run: make coverage-xml PYTHON=python
         env:

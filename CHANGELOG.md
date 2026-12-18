@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261209
 
+- CI: the 3.12 lane and the coverage job cache pip downloads; build and release stay uncached
 - CI: a newer push to a pull request cancels its older build, coverage and CodeQL runs
 - CI: the coverage run is GitHub's only Python 3.15 suite; build-qtop no longer repeats it
 - CI: Python 3.6 jobs run in the weekly-rebuilt BASELINE image, no dnf: ~25 s faster each

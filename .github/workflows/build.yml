@@ -52,6 +52,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
+          cache: pip  # zizmor: ignore[cache-poisoning] test reports only; build, unlike this lane, runs uncached
+          cache-dependency-path: requirements-ci.txt
       - run: make ci-deps PYTHON=python
       - run: make $MAKE_CHECKS PYTHON=python
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
