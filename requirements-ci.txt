@@ -15,7 +15,7 @@ pygments==2.21.0
 # Developer-only parsing of provider matrices for the parity gate.
 PyYAML==6.0.4
 pytest==9.2.0
-pytest-xdist==3.8.0
+pytest-xdist==3.9.0
 ruff==0.17.7
 setuptools==84.2.1
 wheel==0.48.0; python_version < "3.12"
