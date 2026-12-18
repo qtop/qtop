@@ -56,21 +56,26 @@ def test_only_wide_lanes_may_fail_without_failing_their_run():
 
 def make_prerequisites(target):
     """Return the prerequisite targets of a double-colon Makefile rule."""
-    for line in (ROOT / "Makefile").read_text().splitlines():
+    for line in make_text().splitlines():
         if line.startswith(target + "::"):
             return line.split("::", 1)[1].split("##", 1)[0].split()
     raise AssertionError("Makefile has no %s:: rule" % target)
 
 
+def make_text():
+    """Return the Makefile and the ci-kit fragment it includes, as make reads them."""
+    return (ROOT / "Makefile").read_text() + (ROOT / "ci-kit/kit.mk").read_text()
+
+
 def make_variable(name):
     """Return the words of a simple Makefile variable assignment."""
-    line = next(line for line in (ROOT / "Makefile").read_text().splitlines() if line.startswith(name + " = "))
+    line = next(line for line in make_text().splitlines() if line.startswith(name + " = "))
     return line.split(" = ", 1)[1].split()
 
 
 def make_recipe(target):
     """Return the words of a double-colon Makefile rule's recipe lines."""
-    lines = (ROOT / "Makefile").read_text().splitlines()
+    lines = make_text().splitlines()
     start = next(index for index, line in enumerate(lines) if line.startswith(target + "::"))
     recipe = []
     for line in lines[start + 1 :]:
@@ -177,13 +182,14 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     attest = {step["uses"].split("@")[0]: step for step in steps if step.get("uses", "").startswith("actions/attest")}
     # Only build writes dist/ (with the build set alone); CI tools run in verify, which cannot sign.
     assert [step["run"] for step in jobs["build"]["steps"] if "make" in step.get("run", "")] == ["make release-tag-check build PYTHON=python"]
-    assert make_recipe("build-deps")[-4:] == ["--require-hashes", "--only-binary=:all:", "-r", "requirements-build.txt"]
+    assert make_recipe("build-deps")[-4:] == ["--require-hashes", "--only-binary=:all:", "-r", "$(KIT_BUILD_REQUIREMENTS)"]
+    assert "KIT_BUILD_REQUIREMENTS ?= requirements-build.txt" in make_text()
     assert {"ci-deps", "github-ci", "release-check", "sbom", "sbom-ci"} <= set(jobs["verify"]["steps"][-2]["run"].split())
     assert jobs["build"]["permissions"] == jobs["verify"]["permissions"] == {"contents": "read"}
     # The reusable attest.yml, the verified signer, signs only what build hashed and runs no pip or CI tool.
     assert jobs["attest"]["uses"] == "./.github/workflows/attest.yml"
     assert jobs["attest"]["with"] == {"digests": "${{ needs.build.outputs.digests }}"}
-    makefile = (ROOT / "Makefile").read_text()
+    makefile = make_text()
     assert "ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml" in makefile
     # Consumers and the release reject self-hosted signers; the release also binds its own tag.
     assert "--deny-self-hosted-runners" in makefile.split("ATTEST_CHECKS = ", 1)[1].splitlines()[0]
@@ -196,13 +202,13 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert set(attest) == {"actions/attest-build-provenance", "actions/attest-sbom"}
     assert all(step["with"]["subject-path"] == "dist/*" for step in attest.values())
     assert attest["actions/attest-sbom"]["with"]["sbom-path"] == "artifacts/sbom/qtop.cdx.json"
-    assert "SBOM_DIR ?= artifacts/sbom" in (ROOT / "Makefile").read_text()
+    assert "SBOM_DIR ?= artifacts/sbom" in make_text()
     assert jobs["attest"]["permissions"] == signer["jobs"]["attest"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
     assert jobs["release-assets"]["permissions"] == {"contents": "write"}
     assert jobs["release-assets"]["needs"] == jobs["publish"]["needs"] == "attest"
     # The offline recipe reads the bundles under the names the release attaches them as.
     assets = next(step["run"] for step in steps if "artifacts/release-assets" in step.get("run", ""))
-    offline = " ".join(make_recipe("verify-attestations-offline"))
+    offline = " ".join(make_recipe("verify-attestations-offline")).replace("$(KIT_DIST)", make_variable("KIT_DIST")[0])
     for name in ("qtop-provenance.intoto.jsonl", "qtop-sbom.intoto.jsonl"):
         assert name in assets and name in offline
     assert "qtop-release-evidence.json" in assets and "qtop.cdx.json" in assets and "ci.cdx.json" in assets
@@ -221,4 +227,5 @@ def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
     assert {".github/workflows/build.yml", "ci/build.gitlab-ci.yml", "ci/test.gitlab-ci.yml"} == set(consumers)
     assert "imagetools" not in (ROOT / ".github/workflows/baseline-image.yml").read_text()
     pin = " ".join(make_recipe("baseline-pin"))
-    assert "gh attestation verify 'oci://$(BASELINE)'" in pin and "/.github/workflows/baseline-image.yml'" in pin
+    assert "gh attestation verify 'oci://$(BASELINE)'" in pin and "--signer-workflow '$(BASELINE_SIGNER)'" in pin
+    assert "BASELINE_SIGNER ?= $(ATTEST_REPO)/.github/workflows/baseline-image.yml" in make_text()

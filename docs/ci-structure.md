@@ -46,6 +46,11 @@ an OIDC permission (PyPI trusted publishing, Scorecard publishing), not a
 stored token. Its report that `AGENTS.md` cites a missing `CONTRIBUTING.md` is
 wrong: the file is at the repository root.
 
+The supply-chain, BASELINE and `debug-info` targets live in `ci-kit/kit.mk`,
+which the Makefile includes after setting qtop's package, distribution, repository
+and BASELINE image; nothing in `ci-kit/` names qtop, so other projects can reuse it
+([ci-kit/README.md](../ci-kit/README.md)).
+
 `make pre-pr` combines coverage (including the full pytest/Hypothesis suite),
 scheduler samples, deterministic and Atheris fuzzing, lint/format, and type
 checks. It requires Linux x86-64 CPython 3.12 with `make ci-deps` installed and

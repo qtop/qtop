@@ -9,7 +9,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = (ROOT / "AGENTS.md", ROOT / "qtop_py/plugins/AGENTS.md", ROOT / "tests/AGENTS.md")
-TARGETS = set(re.findall(r"^([A-Za-z0-9_-]+)::?", (ROOT / "Makefile").read_text(encoding="utf-8"), re.M))
+TARGETS = set(re.findall(r"^([A-Za-z0-9_-]+)::?", (ROOT / "Makefile").read_text(encoding="utf-8") + (ROOT / "ci-kit/kit.mk").read_text(encoding="utf-8"), re.M))
 
 
 def expand(token):

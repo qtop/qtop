@@ -56,17 +56,15 @@ COVERAGE_JSON ?= artifacts/coverage/details.json
 REPO_SANITY_DIR ?= artifacts/repo-sanity
 CODE_QUALITY_JSON ?= artifacts/code-quality/gl-code-quality-report.json
 LICENSE_DIR ?= artifacts/license
-SBOM_DIR ?= artifacts/sbom
-SBOM_VENV ?= build/sbom-venv
-SBOM_TOOL_VENV ?= build/sbom-tool
-BUILD_VENV ?= build/build-venv
+# The reusable CI kit (ci-kit/README.md) holds the build, SBOM, attestation, BASELINE and
+# debug-info targets; qtop only configures it here.
+KIT_PACKAGE = qtop_py
+KIT_DIST = qtop
 ATTEST_REPO ?= qtop/qtop
 # Releases up to 0.9.20261209 were signed by release.yml itself: pass ATTEST_SIGNER=$(ATTEST_REPO)/.github/workflows/release.yml.
-ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml
-# ATTEST_SOURCE_REF=refs/tags/v<version> also binds each attestation to its release tag.
-ATTEST_SOURCE_REF ?=
-ATTEST_CHECKS = --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" --deny-self-hosted-runners $(if $(ATTEST_SOURCE_REF),--source-ref "$(ATTEST_SOURCE_REF)")
-CYCLONEDX_BOM ?= cyclonedx-bom==9.0.0
+BASELINE_IMAGE = ghcr.io/qtop/qtop-baseline
+BASELINE_CONSUMERS = .github/workflows/build.yml ci/build.gitlab-ci.yml ci/test.gitlab-ci.yml
+include ci-kit/kit.mk
 OSPS_DIR ?= artifacts/osps
 OSPS_VENV ?= build/osps-venv
 ZIZMOR_VENV ?= build/zizmor-venv
@@ -80,7 +78,7 @@ CODEQL ?= codeql
 CODEQL_DIR ?= build/codeql
 
 help:: ## Show this help
-	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
 all:: ## Run full verification and packaging without repeating tests or samples
@@ -227,50 +225,6 @@ osps-audit:: ## Report-only OSPS Baseline audit with pinned Darnit (needs gh aut
 	PATH="$(abspath $(OSPS_VENV))/bin:$$PATH" "$(OSPS_VENV)/bin/darnit" audit --no-fail -o json . > build/osps-darnit.json
 	$(PYTHON) tools/osps_report.py build/osps-darnit.json --output-dir "$(OSPS_DIR)"
 
-# The generator lives in its own venv, so neither scanned environment lists it.
-# Wheels only: a dependency's sdist is never compiled here. lxml 6.2.1 once reached PyPI as an sdist minutes
-# before its wheels, mid-release; pip then tried to build it and failed. Now it takes the newest wheel.
-sbom-tool::
-	$(PYTHON) -m venv "$(SBOM_TOOL_VENV)"
-	"$(SBOM_TOOL_VENV)/bin/python" -m pip install --disable-pip-version-check -q --only-binary=:all: $(CYCLONEDX_BOM)
-
-# The release SBOM inventories the built wheel installed alone, as users get it.
-# --no-index with --find-links keeps local paths out and yields the pkg:pypi purl.
-# Not --output-reproducible: actions/attest-sbom accepts CycloneDX only with a serialNumber.
-sbom:: sbom-tool ## Write a CycloneDX SBOM of the wheel in DIST_DIR (run build first)
-	$(PYTHON) -m venv --clear "$(SBOM_VENV)"
-	VERSION="$$($(PYTHON) -c 'from qtop_py import __version__; print(__version__)')"; \
-	"$(SBOM_VENV)/bin/python" -m pip install --disable-pip-version-check --no-index --find-links "$(DIST_DIR)" "qtop==$$VERSION"
-	"$(SBOM_VENV)/bin/python" -m pip uninstall --disable-pip-version-check -y pip
-	@mkdir -p $(SBOM_DIR)
-	"$(SBOM_TOOL_VENV)/bin/python" -m cyclonedx_py environment --mc-type application \
-		--output-format JSON --output-file "$(SBOM_DIR)/qtop.cdx.json" "$(SBOM_VENV)/bin/python"
-	@echo "wrote $(SBOM_DIR)/qtop.cdx.json"
-
-sbom-ci:: sbom-tool ## Write a CycloneDX SBOM of the build environment (run build or build-deps first)
-	@mkdir -p $(SBOM_DIR)
-	"$(SBOM_TOOL_VENV)/bin/python" -m cyclonedx_py environment --output-reproducible --output-format JSON \
-		--output-file "$(SBOM_DIR)/ci.cdx.json" "$(BUILD_VENV)/bin/python"
-	@echo "wrote $(SBOM_DIR)/ci.cdx.json"
-
-# Consumers run this on downloaded release files; the release workflow runs it right after attesting.
-verify-attestations:: ## Verify GitHub provenance and SBOM attestations of each DIST_DIR wheel/sdist (needs gh)
-	for artifact in "$(DIST_DIR)"/*.whl "$(DIST_DIR)"/*.tar.gz; do \
-		gh attestation verify "$$artifact" $(ATTEST_CHECKS) || exit 1; \
-		gh attestation verify "$$artifact" $(ATTEST_CHECKS) \
-			--predicate-type https://cyclonedx.org/bom > /dev/null || exit 1; \
-	done
-
-# Air-gapped sites: DIST_DIR holds the release files, both .intoto.jsonl bundles and trusted_root.jsonl.
-verify-attestations-offline:: ## Verify DIST_DIR wheel/sdist against release bundles and a saved trusted root, offline
-	for artifact in "$(DIST_DIR)"/*.whl "$(DIST_DIR)"/*.tar.gz; do \
-		gh attestation verify "$$artifact" $(ATTEST_CHECKS) \
-			--bundle "$(DIST_DIR)/qtop-provenance.intoto.jsonl" --custom-trusted-root "$(DIST_DIR)/trusted_root.jsonl" || exit 1; \
-		gh attestation verify "$$artifact" $(ATTEST_CHECKS) \
-			--bundle "$(DIST_DIR)/qtop-sbom.intoto.jsonl" --custom-trusted-root "$(DIST_DIR)/trusted_root.jsonl" \
-			--predicate-type https://cyclonedx.org/bom > /dev/null || exit 1; \
-	done
-
 type-contracts:: ## Check core contracts with mypy and Pyright (Python 3.12+ tooling)
 	$(PYTHON) -m mypy
 	$(PYTHON) -m pyright
@@ -325,15 +279,6 @@ install-check:: ## Build from an sdist and test a clean installation on this int
 release-check:: ## Validate the exact prebuilt sdist/wheel pair without replacing dist files
 	$(PYTHON) tools/validate_installation.py --artifacts-dir "$(DIST_DIR)" --report artifacts/release/evidence.json
 
-# Temporary until the 1.0 namespace change: a release tag must be v<__version__>,
-# the form the EasyBuild recipe downloads. RELEASE_TAG comes from the environment.
-release-tag-check:: ## Fail unless RELEASE_TAG is v<package version>
-	@test -n "$$RELEASE_TAG" || { echo "RELEASE_TAG is not set"; exit 1; }
-	@VERSION="$$($(PYTHON) -c 'from qtop_py import __version__; print(__version__)')"; \
-	test "$$RELEASE_TAG" = "v$$VERSION" || { \
-		echo "Release tag $$RELEASE_TAG does not match package version $$VERSION"; exit 1; }; \
-	echo "Release tag $$RELEASE_TAG matches qtop $$VERSION"
-
 # Non-blocking for now: reports CHANGELOG/tag drift from local tags (git fetch --tags first); not in pre-pr or CI.
 release-audit:: ## Report CHANGELOG headings, tags and tagged versions that disagree
 	$(PYTHON) tools/release_audit.py $(RELEASE_AUDIT_ARGS)
@@ -345,35 +290,11 @@ release-notes:: ## Print the GitHub release notes of the latest CHANGELOG versio
 validated-build:: build ## Build once, validate those exact release artifacts and inventory them
 	$(MAKE) release-check sbom sbom-ci
 
-
 compat-py36:: ## Run dependency-light Python 3.6 compatibility checks
 	find qtop_py tools -name '*.py' -print | xargs $(PYTHON) -m py_compile
 	$(PYTHON) -m unittest discover -s tests -p test_legacy_helpers.py
 	$(PYTHON) -m unittest discover -s tests -p test_legacy_contracts.py
 	$(PYTHON) tools/validate_scheduler_samples.py --schedulers $(SAMPLE_GATE_SCHEDULERS) --max-failures $(SAMPLE_GATE_MAX_FAILURES) --artifact-dir $(SAMPLE_GATE_ARTIFACT_DIR)-py36
-
-# BASELINE (ci/baseline): one tag@digest shared by the GitHub and GitLab Python 3.6 jobs, bumped by hand.
-BASELINE_CONSUMERS = .github/workflows/build.yml ci/build.gitlab-ci.yml ci/test.gitlab-ci.yml
-BASELINE_PINNED = $(shell grep -ho 'ghcr\.io/qtop/qtop-baseline[^ ]*' $(BASELINE_CONSUMERS) | sort -u)
-DOCKER ?= docker
-# baseline-pin adopts only a build that baseline-image.yml attested; BASELINE_ATTESTED=no for builds before 20261219.
-BASELINE_ATTESTED ?= yes
-
-baseline-pin:: ## Pin all BASELINE consumers to BASELINE=ghcr.io/qtop/qtop-baseline:YYYYMMDD-HHMM@sha256:<digest>
-	@echo '$(BASELINE)' | grep -Eqx 'ghcr\.io/qtop/qtop-baseline:[0-9]{8}-[0-9]{4}@sha256:[0-9a-f]{64}' || { echo 'BASELINE= needs a tag@digest from a baseline-image run' >&2; exit 2; }
-	test '$(BASELINE_ATTESTED)' = no || gh attestation verify 'oci://$(BASELINE)' --repo '$(ATTEST_REPO)' --deny-self-hosted-runners \
-		--signer-workflow '$(ATTEST_REPO)/.github/workflows/baseline-image.yml' > /dev/null
-	for f in $(BASELINE_CONSUMERS); do sed 's|ghcr\.io/qtop/qtop-baseline[^ ]*|$(BASELINE)|' "$$f" > "$$f.tmp" && mv "$$f.tmp" "$$f" || exit 1; done
-
-# Writes the image's RPM manifest (NEVRA) to build/baseline-rpms.txt, diffs it against the pinned image,
-# and fails on AlmaLinux security advisories still pending in it. The digest is immutable, so this re-derives any record.
-baseline-check:: ## RPM manifest, changes and pending security advisories of BASELINE= (default: the pinned image)
-	@mkdir -p build
-	$(DOCKER) run --rm $(or $(BASELINE),$(BASELINE_PINNED)) rpm -qa --qf '%{NEVRA}\n' | sort > build/baseline-rpms.txt
-	@test -s build/baseline-rpms.txt && echo "$$(wc -l < build/baseline-rpms.txt) RPMs: build/baseline-rpms.txt"
-	-@test -z '$(BASELINE)' || $(DOCKER) run --rm $(BASELINE_PINNED) rpm -qa --qf '%{NEVRA}\n' | sort | diff - build/baseline-rpms.txt
-	$(DOCKER) run --rm --user 0 $(or $(BASELINE),$(BASELINE_PINNED)) dnf -q --disablerepo='extras*' updateinfo list --security > build/baseline-advisories.txt
-	@cat build/baseline-advisories.txt; test ! -s build/baseline-advisories.txt
 
 ci:: test backend-validation deterministic-fuzz lint format-check ## Run the shared local/CI validation path
 
@@ -385,14 +306,6 @@ github-ci:: ci ## GitHub Actions entry point for test validation
 gitlab-ci:: ci ## GitLab CI entry point for test validation
 
 nightly-ci:: test test-packaging backend-validation ## Git-free validation path for nightly matrix lanes (interpreter compatibility, qtop/qtop#488)
-
-# Only the hash-checked build set, in a fresh venv: no CI tool shares the interpreter that writes dist/.
-build-deps::
-	$(PYTHON) -m venv --clear "$(BUILD_VENV)"
-	"$(BUILD_VENV)/bin/python" -m pip install --disable-pip-version-check -q --require-hashes --only-binary=:all: -r requirements-build.txt
-
-build:: build-deps ## Build source and wheel distributions with only the hash-pinned build set (Python 3.12+)
-	"$(BUILD_VENV)/bin/python" -m build --no-isolation --outdir "$(DIST_DIR)"
 
 github-build:: ci-deps validated-build test-packaging ## GitHub Actions entry point for validated package builds
 
@@ -406,15 +319,6 @@ authors-lines:: ## List authors by attributed Python lines, highest count first
 
 authors:: ## Lines and % per author of non-blank, non-comment Python code (AUTHORS_PATHS="qtop_py tests tools")
 	@$(PYTHON) tools/loc_authors.py $(AUTHORS_PATHS)
-
-# Never fails and prints only allowlisted variables, so no token reaches a CI log.
-debug-info:: ## Print the job's host, OS, tools and CI identity, to diagnose runner problems
-	-@date -u +'%Y-%m-%dT%H:%M:%SZ'; uname -a; echo "uid $$(id -u) gid $$(id -g)"
-	-@sed -n 's/^PRETTY_NAME=//p' /etc/os-release 2>/dev/null || true
-	-@for tool in "$(PYTHON)" make git docker podman; do printf '%s: ' "$$tool"; \
-		if command -v $$tool > /dev/null 2>&1; then $$tool --version 2>&1 | head -1; else echo missing; fi; done
-	-@nproc 2>/dev/null; df -h . 2>/dev/null | tail -1; free -h 2>/dev/null | sed -n 2p
-	-@env | grep -E '^(GITHUB_(EVENT_NAME|REF|SHA|RUN_ID|RUN_ATTEMPT|WORKFLOW|JOB)|RUNNER_(OS|ARCH|NAME|ENVIRONMENT)|ImageOS|ImageVersion|CI_(JOB_(ID|NAME|IMAGE)|PIPELINE_SOURCE|COMMIT_SHA|COMMIT_REF_NAME|RUNNER_(DESCRIPTION|EXECUTABLE_ARCH)))=' | sort
 
 version:: ## Print the package version
 	$(PYTHON) -c "import qtop_py; print(qtop_py.__version__)"
@@ -444,7 +348,6 @@ schema-compat:: ## Check proposed CUE schema accepts all baseline values (option
 schema-compat-test:: ## Test CUE schema compatibility tooling
 	$(GO) -C tools/schema-compat test -mod=readonly ./...
 
-
 schema-ci:: schema-compat-test ## Test schema tooling and compare with the target branch contract
 	@set -eu; base=$$(git merge-base "$(FORTIFY_BASE_REF)" HEAD); \
 	if git cat-file -e "$$base:schema/cluster-state.cue" 2>/dev/null; then \
@@ -455,13 +358,11 @@ schema-ci:: schema-compat-test ## Test schema tooling and compare with the targe
 		echo "schema-compat: baseline $$base has no contract; validating first introduction through schema-compat-test"; \
 	fi
 
-
 soak:: ## Exercise real watch terminal, capture and refresh budgets (SOAK_ARGS for live clusters)
 	$(PYTHON) -m tools.terminal_probe $(SOAK_ARGS)
 
 nightly-soak:: ## Run soak for 10 minutes on the Slurm basic fixture (savepath keeps ~2 files per frame)
 	$(PYTHON) -m tools.terminal_probe $(NIGHTLY_SOAK_ARGS)
-
 
 replay-demo:: ## Watch a simulated cluster until q, then replay what was recorded (REPLAY_BACKEND=demo72)
 	@dir="$$(mktemp -d)" && trap 'rm -rf "$$dir"' EXIT && begin="$$(date +%s)" && start="$$(date +%Y%m%dT%H%M%S)" && sleep 1 && \
