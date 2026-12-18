@@ -9,6 +9,7 @@ Notable changes by version, newest first. See the
 - CI: both forges pin one BASELINE digest; weekly candidates are attested, scanned, adopted by hand
 - CI: release builds use only a hash-pinned build set; CI tools run in a job that cannot sign
 - CI: release attestations are signed in the reusable attest.yml, the verified signer: SLSA Build L3
+- Tools: make debug-info prints the host, OS, tools and CI identity, never a token
 - Release: update version metadata to 0.9.20261210
 
 ## 0.9.20261209

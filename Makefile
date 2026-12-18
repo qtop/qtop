@@ -400,6 +400,15 @@ authors-lines:: ## List authors by attributed Python lines, highest count first
 authors:: ## Lines and % per author of non-blank, non-comment Python code (AUTHORS_PATHS="qtop_py tests tools")
 	@$(PYTHON) tools/loc_authors.py $(AUTHORS_PATHS)
 
+# Never fails and prints only allowlisted variables, so no token reaches a CI log.
+debug-info:: ## Print the job's host, OS, tools and CI identity, to diagnose runner problems
+	-@date -u +'%Y-%m-%dT%H:%M:%SZ'; uname -a; echo "uid $$(id -u) gid $$(id -g)"
+	-@sed -n 's/^PRETTY_NAME=//p' /etc/os-release 2>/dev/null || true
+	-@for tool in "$(PYTHON)" make git docker podman; do printf '%s: ' "$$tool"; \
+		if command -v $$tool > /dev/null 2>&1; then $$tool --version 2>&1 | head -1; else echo missing; fi; done
+	-@nproc 2>/dev/null; df -h . 2>/dev/null | tail -1; free -h 2>/dev/null | sed -n 2p
+	-@env | grep -E '^(GITHUB_(EVENT_NAME|REF|SHA|RUN_ID|RUN_ATTEMPT|WORKFLOW|JOB)|RUNNER_(OS|ARCH|NAME|ENVIRONMENT)|ImageOS|ImageVersion|CI_(JOB_(ID|NAME|IMAGE)|PIPELINE_SOURCE|COMMIT_SHA|COMMIT_REF_NAME|RUNNER_(DESCRIPTION|EXECUTABLE_ARCH)))=' | sort
+
 version:: ## Print the package version
 	$(PYTHON) -c "import qtop_py; print(qtop_py.__version__)"
 
