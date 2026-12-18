@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261209
 
+- CI: 3.12+ tool pins: pip 26.3.1, ty 1.4.0, mypy 2.4.1, hypothesis 6.170.41 and their deps
 - CI: Go 1.27.5 for schema-compat, in its go.mod and in the GitHub and GitLab job images
 - CI: ruff 0.17.7 in CI and pre-commit; github/codeql-action 4.39.6
 - CI: CUE 0.18.0 for schema-compat; the schema spreads #Data... as strict embedding now requires
