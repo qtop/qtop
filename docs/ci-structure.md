@@ -98,24 +98,34 @@ Neither path requires an external coverage service.
 BASELINE is `almalinux:8` with `make`, `findutils` and `python36` preinstalled
 (`ci/baseline/Dockerfile`), so the Python 3.6 jobs `almalinux-python36` and
 `almalinux-python36-install` run no `dnf` (about 25 s each) and a slow mirror can
-break only the image rebuild, never a push. Both platforms pull the public
-`ghcr.io/qtop/qtop-baseline:almalinux8-py36`; GitLab runs it as root, which owns
+break only the image rebuild, never a push. Both platforms run the same public
+build, pinned as `ghcr.io/qtop/qtop-baseline:YYYYMMDD-HHMM@sha256:<digest>` in
+`build.yml` and `ci/*.gitlab-ci.yml` (a test keeps the four in step); the digest
+decides what runs, the date tag only names it. GitLab runs it as root, which owns
 its checkout, and GitHub as the image's user 1001, the runner's own UID.
 
-`.github/workflows/baseline-image.yml` rebuilds it weekly, on `develop` changes to
-`ci/baseline/`, or by hand. Each build is pushed as a `YYYYMMDD-HHMM` (UTC) tag,
-listed with its digest in the run summary; `make compat-py36` runs in that build,
-and only then does the `promote` job move `almalinux8-py36` to it, registry-side.
-A failing rebuild therefore leaves CI on the previous image. To roll back, point
-`almalinux8-py36` at an older date tag with `docker buildx imagetools create`.
-Publishing and promoting need `packages: write`. Dependabot bumps the
-Dockerfile's base image digest.
+`.github/workflows/baseline-image.yml` builds a candidate weekly, on `develop`
+changes to `ci/baseline/`, or by hand: `almalinux:8` (pinned by digest, bumped by
+Dependabot) upgraded to the latest AlmaLinux 8 errata. Each candidate gets a new
+date tag that is never moved and a provenance attestation
+(`gh attestation verify oci://<tag@digest> -R qtop/qtop`). Before that,
+`make baseline-check` writes its RPM manifest (also a run artifact), diffs it
+against the pinned build and fails on pending AlmaLinux security advisories; the
+pinned build's own pending advisories are a warning. `make compat-py36` then runs
+in the candidate, and the run summary prints the command that adopts it.
 
-CI pulls the moving tag rather than a digest: Scorecard's Pinned-Dependencies
-check counts the Dockerfile's `FROM`, not workflow `container:` images, and a
-digest would need a write-token bot pull request after every weekly rebuild.
-The nightly `almalinux:8` lanes still install `python36` with `dnf`, so a
-Python 3.6 package change in AlmaLinux 8 shows up there even before a rebuild.
+Adoption is a reviewed pull request, by hand: `make baseline-pin
+BASELINE=<tag@digest>` rewrites all four references, and that pull request's CI
+runs both Python 3.6 jobs on the candidate (GitLab's run when the branch is
+mirrored there). Rollback is the same command with an earlier date tag and digest
+from the package's versions, or reverting the bump commit; keep the versions
+that recent releases pinned. No job follows a moving tag, so a candidate that is
+never adopted changes nothing, and `make baseline-check` re-derives the manifest
+and advisories of any pinned digest at any time.
+
+The nightly `almalinux:8` lanes still install `python36` with `dnf` on a fresh
+image, so a Python 3.6 package change in AlmaLinux 8 shows up there even before
+an adoption.
 
 ## Release preparation
 

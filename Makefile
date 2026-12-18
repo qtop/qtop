@@ -347,6 +347,25 @@ compat-py36:: ## Run dependency-light Python 3.6 compatibility checks
 	$(PYTHON) -m unittest discover -s tests -p test_legacy_contracts.py
 	$(PYTHON) tools/validate_scheduler_samples.py --schedulers $(SAMPLE_GATE_SCHEDULERS) --max-failures $(SAMPLE_GATE_MAX_FAILURES) --artifact-dir $(SAMPLE_GATE_ARTIFACT_DIR)-py36
 
+# BASELINE (ci/baseline): one tag@digest shared by the GitHub and GitLab Python 3.6 jobs, bumped by hand.
+BASELINE_CONSUMERS = .github/workflows/build.yml ci/build.gitlab-ci.yml ci/test.gitlab-ci.yml
+BASELINE_PINNED = $(shell grep -ho 'ghcr\.io/qtop/qtop-baseline[^ ]*' $(BASELINE_CONSUMERS) | sort -u)
+DOCKER ?= docker
+
+baseline-pin:: ## Pin all BASELINE consumers to BASELINE=ghcr.io/qtop/qtop-baseline:YYYYMMDD-HHMM@sha256:<digest>
+	@echo '$(BASELINE)' | grep -Eqx 'ghcr\.io/qtop/qtop-baseline:[0-9]{8}-[0-9]{4}@sha256:[0-9a-f]{64}' || { echo 'BASELINE= needs a tag@digest from a baseline-image run' >&2; exit 2; }
+	for f in $(BASELINE_CONSUMERS); do sed 's|ghcr\.io/qtop/qtop-baseline[^ ]*|$(BASELINE)|' "$$f" > "$$f.tmp" && mv "$$f.tmp" "$$f" || exit 1; done
+
+# Writes the image's RPM manifest (NEVRA) to build/baseline-rpms.txt, diffs it against the pinned image,
+# and fails on AlmaLinux security advisories still pending in it. The digest is immutable, so this re-derives any record.
+baseline-check:: ## RPM manifest, changes and pending security advisories of BASELINE= (default: the pinned image)
+	@mkdir -p build
+	$(DOCKER) run --rm $(or $(BASELINE),$(BASELINE_PINNED)) rpm -qa --qf '%{NEVRA}\n' | sort > build/baseline-rpms.txt
+	@test -s build/baseline-rpms.txt && echo "$$(wc -l < build/baseline-rpms.txt) RPMs: build/baseline-rpms.txt"
+	-@test -z '$(BASELINE)' || $(DOCKER) run --rm $(BASELINE_PINNED) rpm -qa --qf '%{NEVRA}\n' | sort | diff - build/baseline-rpms.txt
+	$(DOCKER) run --rm --user 0 $(or $(BASELINE),$(BASELINE_PINNED)) dnf -q --disablerepo='extras*' updateinfo list --security > build/baseline-advisories.txt
+	@cat build/baseline-advisories.txt; test ! -s build/baseline-advisories.txt
+
 ci:: test backend-validation deterministic-fuzz lint format-check ## Run the shared local/CI validation path
 
 # Coverage runs the full pytest suite, including the Hypothesis properties.

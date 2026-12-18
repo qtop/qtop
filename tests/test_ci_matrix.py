@@ -1,5 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
+import re
 import shutil
 import subprocess
 from collections import Counter
@@ -59,6 +60,12 @@ def make_prerequisites(target):
         if line.startswith(target + "::"):
             return line.split("::", 1)[1].split("##", 1)[0].split()
     raise AssertionError("Makefile has no %s:: rule" % target)
+
+
+def make_variable(name):
+    """Return the words of a simple Makefile variable assignment."""
+    line = next(line for line in (ROOT / "Makefile").read_text().splitlines() if line.startswith(name + " = "))
+    return line.split(" = ", 1)[1].split()
 
 
 def make_recipe(target):
@@ -188,3 +195,13 @@ def test_release_attests_the_published_distributions_and_their_sbom():
         for step in job["steps"]:
             if "uses" in step:
                 assert len(step["uses"].split("@")[1]) == 40, "pin %s to a commit SHA" % step["uses"]
+
+
+def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
+    """GitHub and GitLab Python 3.6 jobs run the same BASELINE build by digest; no job follows a moving tag."""
+    consumers = make_variable("BASELINE_CONSUMERS")
+    refs = re.findall(r"ghcr\.io/qtop/qtop-baseline\S*", "".join((ROOT / path).read_text() for path in consumers))
+    assert len(refs) == 4 and len(set(refs)) == 1, refs
+    assert re.fullmatch(r"ghcr\.io/qtop/qtop-baseline:\d{8}-\d{4}@sha256:[0-9a-f]{64}", refs[0])
+    assert {".github/workflows/build.yml", "ci/build.gitlab-ci.yml", "ci/test.gitlab-ci.yml"} == set(consumers)
+    assert "imagetools" not in (ROOT / ".github/workflows/baseline-image.yml").read_text()

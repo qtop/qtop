@@ -30,9 +30,9 @@ build:
 
 # Installs the wheel built above on Python 3.6 with its bundled pip: no legacy build tools are pinned or fetched.
 almalinux-python36-install:
-  # BASELINE (ci/baseline), rebuilt weekly by .github/workflows/baseline-image.yml; root writes the GitLab checkout.
+  # BASELINE (ci/baseline), the tag@digest build.yml runs (make baseline-pin); root writes the GitLab checkout.
   image:
-    name: ghcr.io/qtop/qtop-baseline:almalinux8-py36
+    name: ghcr.io/qtop/qtop-baseline:20261218-1950@sha256:baa4d58b4f9cd91cf5163f4d37920160c7ceccfd1db3e1c8a1c26658cf1c1720
     docker:
       user: root
   stage: build
