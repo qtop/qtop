@@ -25,6 +25,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same pull request cancels its older run; pushes and schedules, keyed by commit, never collide.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   modern-python:
     runs-on: ubuntu-24.04
