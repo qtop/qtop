@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261209
 
+- CI: ruff 0.17.7 in CI and pre-commit; github/codeql-action 4.39.6
 - CI: CUE 0.18.0 for schema-compat; the schema spreads #Data... as strict embedding now requires
 - Release: update version metadata to 0.9.20261209
 
