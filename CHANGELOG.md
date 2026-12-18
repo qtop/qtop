@@ -14,6 +14,7 @@ Notable changes by version, newest first. See the
 - CI: Go 1.27.5 for schema-compat, in its go.mod and in the GitHub and GitLab job images
 - CI: ruff 0.17.7 in CI and pre-commit; github/codeql-action 4.39.6
 - CI: CUE 0.18.0 for schema-compat; the schema spreads #Data... as strict embedding now requires
+- Docs: README credits the Python 2 and Python 3 ports and what each author contributed
 - Release: update version metadata to 0.9.20261209
 
 ## 0.9.20261208
