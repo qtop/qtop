@@ -59,6 +59,7 @@ LICENSE_DIR ?= artifacts/license
 SBOM_DIR ?= artifacts/sbom
 SBOM_VENV ?= build/sbom-venv
 SBOM_TOOL_VENV ?= build/sbom-tool
+BUILD_VENV ?= build/build-venv
 ATTEST_REPO ?= qtop/qtop
 ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/release.yml
 CYCLONEDX_BOM ?= cyclonedx-bom==9.0.0
@@ -242,10 +243,10 @@ sbom:: sbom-tool ## Write a CycloneDX SBOM of the wheel in DIST_DIR (run build f
 		--output-format JSON --output-file "$(SBOM_DIR)/qtop.cdx.json" "$(SBOM_VENV)/bin/python"
 	@echo "wrote $(SBOM_DIR)/qtop.cdx.json"
 
-sbom-ci:: sbom-tool ## Write a CycloneDX SBOM of the build/CI environment that runs PYTHON
+sbom-ci:: sbom-tool ## Write a CycloneDX SBOM of the build environment (run build or build-deps first)
 	@mkdir -p $(SBOM_DIR)
 	"$(SBOM_TOOL_VENV)/bin/python" -m cyclonedx_py environment --output-reproducible --output-format JSON \
-		--output-file "$(SBOM_DIR)/ci.cdx.json" "$$($(PYTHON) -c 'import sys; print(sys.executable)')"
+		--output-file "$(SBOM_DIR)/ci.cdx.json" "$(BUILD_VENV)/bin/python"
 	@echo "wrote $(SBOM_DIR)/ci.cdx.json"
 
 # Consumers run this on downloaded release files; the release workflow runs it right after attesting.
@@ -377,12 +378,17 @@ gitlab-ci:: ci ## GitLab CI entry point for test validation
 
 nightly-ci:: test test-packaging backend-validation ## Git-free validation path for nightly matrix lanes (interpreter compatibility, qtop/qtop#488)
 
-build:: ci-deps ## Build source and wheel distributions with pinned CI build deps
-	$(PYTHON) -m build --no-isolation --outdir "$(DIST_DIR)"
+# Only the hash-checked build set, in a fresh venv: no CI tool shares the interpreter that writes dist/.
+build-deps::
+	$(PYTHON) -m venv --clear "$(BUILD_VENV)"
+	"$(BUILD_VENV)/bin/python" -m pip install --disable-pip-version-check -q --require-hashes --only-binary=:all: -r requirements-build.txt
 
-github-build:: validated-build test-packaging ## GitHub Actions entry point for validated package builds
+build:: build-deps ## Build source and wheel distributions with only the hash-pinned build set (Python 3.12+)
+	"$(BUILD_VENV)/bin/python" -m build --no-isolation --outdir "$(DIST_DIR)"
 
-gitlab-build:: validated-build test-packaging ## GitLab CI entry point for validated package builds
+github-build:: validated-build ci-deps test-packaging ## GitHub Actions entry point for validated package builds
+
+gitlab-build:: validated-build ci-deps test-packaging ## GitLab CI entry point for validated package builds
 
 dist:: build ## Alias for build, matching common release target names
 

@@ -11,6 +11,7 @@ include palettes.yaml
 include qtop
 include README.md
 include ROADMAP.md
+include requirements-build.txt
 include requirements-ci.txt
 include .pre-commit-config.yaml
 include setup.py

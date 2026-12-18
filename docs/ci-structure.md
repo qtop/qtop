@@ -127,6 +127,25 @@ The nightly `almalinux:8` lanes still install `python36` with `dnf` on a fresh
 image, so a Python 3.6 package change in AlmaLinux 8 shows up there even before
 an adoption.
 
+### Build and release compartments
+
+CI tools never share an interpreter with the build of `dist/`. `make build`
+installs only `requirements-build.txt` (build, setuptools and their two
+dependencies, hash-checked with `--require-hashes`) into a fresh
+`build/build-venv`; `make ci-deps` installs the test, lint and type tools of
+`requirements-ci.txt` separately, and the SBOM tool and zizmor have their own
+venvs. `ci.cdx.json` inventories that build venv.
+
+`release.yml` splits the release into jobs by what each may do. `build`
+(read-only) builds and records the `dist/` digests. `verify` (read-only) runs
+the CI tools: the suite, `test-packaging`, `release-check` and both SBOMs, on
+the downloaded distributions. `attest`, the only job that can sign, runs no pip
+or project tool: it checks the digests against `build`'s before attesting.
+`publish` and `release-assets` follow `attest`. A broken or hostile tool can
+therefore fail a release, but cannot change or sign what ships; the SBOM it
+writes is still signed as written, so the attestation vouches for its origin,
+not its accuracy.
+
 ## Release preparation
 
 On a branch whose first eight characters are a valid next-release date
@@ -412,8 +431,9 @@ nightly lane multisets, including package/interpreter choices, Make target
 and tier; it also checks that PRs run the core debian:bookworm lane. Matrix edits must update both provider files together.
 PyYAML is pinned for developer validation only; qtop keeps its stdlib parser.
 
-GitHub build and release workflows retain the verified record in the separate
-qtop-release-evidence artifact. GitLab retains it with the build artifacts.
+The GitHub build workflow retains the verified record in the separate
+qtop-release-evidence artifact, and the release attaches it as
+`qtop-release-evidence.json`. GitLab retains it with the build artifacts.
 
 Terminal probes also record a null revision when Git is missing or refuses the
 checkout ownership. The PTY, capture and terminal-restoration checks still run;

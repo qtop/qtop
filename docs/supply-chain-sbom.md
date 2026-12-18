@@ -69,8 +69,9 @@ CycloneDX 1.6 file `artifacts/sbom/qtop.cdx.json` with the pinned
 `actions/attest-sbom` accepts CycloneDX only with the `serialNumber` that option
 omits, as the failed first v0.9.20261119 release run showed. The generator version is recorded in
 the SBOM metadata; the wheel digest is bound by the attestation subject. This
-installed-wheel scan does not inventory every file in the sdist. `make sbom-ci` implements the build-and-CI row: it scans the environment that
-runs `PYTHON` into `artifacts/sbom/ci.cdx.json`. Both targets run the generator
+installed-wheel scan does not inventory every file in the sdist. `make sbom-ci` implements the build row: it scans the hash-pinned build venv
+that `make build` writes `dist/` with (`build/build-venv`) into
+`artifacts/sbom/ci.cdx.json`; CI tools are not in it. Both targets run the generator
 from its own `build/sbom-tool` venv, so neither inventory lists it. `make
 validated-build` (behind `github-build` and `gitlab-build`) runs both after
 `release-check`, so every PR build exercises them and keeps them as artifacts
@@ -89,9 +90,10 @@ formats immediately.
    [artifact-attestation integration](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
    with an action pinned to a reviewed commit, binding provenance to the exact
    `dist/*` files. This requires `contents: read`, `id-token: write` and
-   `attestations: write` in the generating job. The release `build` job runs
+   `attestations: write` in the generating job. The release `attest` job runs
    `actions/attest-build-provenance` and `actions/attest-sbom` over `dist/*`,
-   commit-pinned, after `make github-build`. Both produce in-toto
+   commit-pinned, once the digests match those the `build` job recorded; the
+   CI tools ran in the read-only `verify` job (docs/ci-structure.md). Both produce in-toto
    statements signed through Sigstore with the workflow's OIDC identity.
    `make verify-attestations` then checks both, as a consumer would, before
    PyPI publishing. A separate `release-assets` job, the only one with

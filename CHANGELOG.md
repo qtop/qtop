@@ -7,6 +7,7 @@ Notable changes by version, newest first. See the
 
 - CI: pytest-xdist 3.9.0 in CI
 - CI: both forges pin one BASELINE digest; weekly candidates are attested, scanned, adopted by hand
+- CI: release builds use only a hash-pinned build set; CI tools run in a job that cannot sign
 - Release: update version metadata to 0.9.20261210
 
 ## 0.9.20261209

@@ -13,13 +13,15 @@ permissions:
   contents: read
 
 jobs:
+  # Builds with only the hash-pinned build set (make build) and records the dist digests;
+  # no CI tool runs here and nothing here can sign.
   build:
     name: Build release distributions
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      id-token: write # Sigstore signing of the attestations below
-      attestations: write
+    outputs:
+      digests: ${{ steps.digests.outputs.digests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,11 +30,73 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12.3'
-      - run: make release-tag-check PYTHON=python
+      - run: make release-tag-check build PYTHON=python
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-      # github-build also writes artifacts/sbom/qtop.cdx.json (release) and ci.cdx.json (build environment).
-      - run: make ci-deps github-ci github-build PYTHON=python
+      - id: digests
+        run: echo "digests=$(cd dist && sha256sum -- * | base64 -w0)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+
+  # The CI tools test the source and inventory the downloaded distributions, read-only:
+  # a broken or hostile tool can fail the release here, not change or sign what ships.
+  verify:
+    name: Test and inventory the distributions
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.3'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+      # build-deps recreates the hash-identical build environment that ci.cdx.json inventories.
+      - run: make ci-deps github-ci test-packaging release-check build-deps sbom sbom-ci PYTHON=python
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qtop-release-inventory
+          path: |
+            artifacts/sbom/
+            artifacts/release/evidence.json
+
+  # Signs only distributions whose digests match the build job's, with no project tool or pip.
+  attest:
+    name: Attest the distributions
+    needs: [build, verify]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # Sigstore signing of the attestations below
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qtop-release-inventory
+          path: artifacts/
+      - name: Check the build job's digests
+        env:
+          DIGESTS: ${{ needs.build.outputs.digests }}
+        run: |
+          echo "$DIGESTS" | base64 -d > "$RUNNER_TEMP/dist.sha256"
+          (cd dist && sha256sum --check --strict "$RUNNER_TEMP/dist.sha256")
+          test "$(ls dist | wc -l)" -eq "$(wc -l < "$RUNNER_TEMP/dist.sha256")"
       # Signed in-toto statements bound to the exact dist/* digests.
       - id: provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -44,7 +108,7 @@ jobs:
           subject-path: 'dist/*'
           sbom-path: artifacts/sbom/qtop.cdx.json
       # Check what consumers will check before anything is published.
-      - run: make verify-attestations PYTHON=python ATTEST_REPO="$GITHUB_REPOSITORY"
+      - run: make verify-attestations ATTEST_REPO="$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
       - run: |
@@ -57,17 +121,11 @@ jobs:
           PROVENANCE_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
           SBOM_BUNDLE: ${{ steps.sbom-attestation.outputs.bundle-path }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: python-package-distributions
-          path: dist/
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: {name: qtop-release-assets, path: artifacts/release-assets/}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: {name: qtop-release-evidence, path: artifacts/release/evidence.json}
 
   publish:
     name: Publish distributions to PyPI
-    needs: build
+    needs: attest
     runs-on: ubuntu-24.04
     environment:
       name: pypi
@@ -84,7 +142,7 @@ jobs:
   # Its own job, so contents: write never reaches the build that runs project code.
   release-assets:
     name: Attach SBOMs and attestation bundles to the release
-    needs: build
+    needs: attest
     runs-on: ubuntu-24.04
     permissions:
       contents: write
