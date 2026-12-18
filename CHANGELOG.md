@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261210
+
+- Release: update version metadata to 0.9.20261210
+
 ## 0.9.20261209
 
 - CI: the 3.12 lane and the coverage job cache pip downloads; build and release stay uncached
