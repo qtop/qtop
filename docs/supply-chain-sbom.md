@@ -123,7 +123,8 @@ See [OpenSSF readiness](openssf-readiness.md) for related metadata and assessmen
 
   ```sh
   gh attestation verify qtop-<version>-py3-none-any.whl --repo qtop/qtop \
-    --signer-workflow qtop/qtop/.github/workflows/attest.yml
+    --signer-workflow qtop/qtop/.github/workflows/attest.yml \
+    --deny-self-hosted-runners --source-ref refs/tags/v<version>
   gh attestation verify qtop-<version>-py3-none-any.whl --repo qtop/qtop \
     --predicate-type https://cyclonedx.org/bom --format json \
     --jq '.[].verificationResult.statement.predicate'
@@ -136,7 +137,9 @@ See [OpenSSF readiness](openssf-readiness.md) for related metadata and assessmen
   The first checks build provenance; the second checks and prints the attested
   SBOM, also attached to the release as `qtop.cdx.json`. With the release files
   in a directory, `make verify-attestations DIST_DIR=<dir>` runs both checks for
-  each file; the release workflow runs it on `dist/` right after attesting.
+  each file, rejecting signatures made on self-hosted runners; add
+  `ATTEST_SOURCE_REF=refs/tags/v<version>` to also require the release tag, as
+  the release workflow does on `dist/` right after attesting.
 - [x] Document [offline verification](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/verify-attestations-offline).
   On a connected machine, download the release's `qtop-*.whl`/`.tar.gz` and the
   two `.intoto.jsonl` bundles into one directory, and save the Sigstore trusted

@@ -183,7 +183,13 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     # The reusable attest.yml, the verified signer, signs only what build hashed and runs no pip or CI tool.
     assert jobs["attest"]["uses"] == "./.github/workflows/attest.yml"
     assert jobs["attest"]["with"] == {"digests": "${{ needs.build.outputs.digests }}"}
-    assert "ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml" in (ROOT / "Makefile").read_text()
+    makefile = (ROOT / "Makefile").read_text()
+    assert "ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml" in makefile
+    # Consumers and the release reject self-hosted signers; the release also binds its own tag.
+    assert "--deny-self-hosted-runners" in makefile.split("ATTEST_CHECKS = ", 1)[1].splitlines()[0]
+    assert all("$(ATTEST_CHECKS)" in make_recipe(target) for target in ("verify-attestations", "verify-attestations-offline"))
+    assert 'ATTEST_SOURCE_REF="$GITHUB_REF"' in steps[positions["make verify-attestations"]]["run"]
+    assert all("timeout-minutes" in job for job in list(jobs.values()) + [signer["jobs"]["attest"]] if "steps" in job)
     assert positions["Check the build job's digests"] < positions["provenance"] < positions["sbom-attestation"]
     assert positions["sbom-attestation"] < positions["make verify-attestations"]
     assert not any(word in step.get("run", "") for step in steps for word in ("pip", "ci-deps", "PYTHON"))
@@ -214,3 +220,5 @@ def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
     assert re.fullmatch(r"ghcr\.io/qtop/qtop-baseline:\d{8}-\d{4}@sha256:[0-9a-f]{64}", refs[0])
     assert {".github/workflows/build.yml", "ci/build.gitlab-ci.yml", "ci/test.gitlab-ci.yml"} == set(consumers)
     assert "imagetools" not in (ROOT / ".github/workflows/baseline-image.yml").read_text()
+    pin = " ".join(make_recipe("baseline-pin"))
+    assert "gh attestation verify 'oci://$(BASELINE)'" in pin and "/.github/workflows/baseline-image.yml'" in pin

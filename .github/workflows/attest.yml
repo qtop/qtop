@@ -22,6 +22,7 @@ jobs:
   attest:
     name: Attest the distributions
     runs-on: ubuntu-24.04
+    timeout-minutes: 10  # bounds how long the signing token lives
     permissions:
       contents: read
       id-token: write # Sigstore signing of the attestations below
@@ -56,7 +57,7 @@ jobs:
           subject-path: 'dist/*'
           sbom-path: artifacts/sbom/qtop.cdx.json
       # Check what consumers will check before anything is published.
-      - run: make verify-attestations ATTEST_REPO="$GITHUB_REPOSITORY"
+      - run: make verify-attestations ATTEST_REPO="$GITHUB_REPOSITORY" ATTEST_SOURCE_REF="$GITHUB_REF"
         env:
           GH_TOKEN: ${{ github.token }}
       - run: |

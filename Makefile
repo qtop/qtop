@@ -63,6 +63,9 @@ BUILD_VENV ?= build/build-venv
 ATTEST_REPO ?= qtop/qtop
 # Releases up to 0.9.20261209 were signed by release.yml itself: pass ATTEST_SIGNER=$(ATTEST_REPO)/.github/workflows/release.yml.
 ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml
+# ATTEST_SOURCE_REF=refs/tags/v<version> also binds each attestation to its release tag.
+ATTEST_SOURCE_REF ?=
+ATTEST_CHECKS = --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" --deny-self-hosted-runners $(if $(ATTEST_SOURCE_REF),--source-ref "$(ATTEST_SOURCE_REF)")
 CYCLONEDX_BOM ?= cyclonedx-bom==9.0.0
 OSPS_DIR ?= artifacts/osps
 OSPS_VENV ?= build/osps-venv
@@ -253,17 +256,17 @@ sbom-ci:: sbom-tool ## Write a CycloneDX SBOM of the build environment (run buil
 # Consumers run this on downloaded release files; the release workflow runs it right after attesting.
 verify-attestations:: ## Verify GitHub provenance and SBOM attestations of each DIST_DIR wheel/sdist (needs gh)
 	for artifact in "$(DIST_DIR)"/*.whl "$(DIST_DIR)"/*.tar.gz; do \
-		gh attestation verify "$$artifact" --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" || exit 1; \
-		gh attestation verify "$$artifact" --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" \
+		gh attestation verify "$$artifact" $(ATTEST_CHECKS) || exit 1; \
+		gh attestation verify "$$artifact" $(ATTEST_CHECKS) \
 			--predicate-type https://cyclonedx.org/bom > /dev/null || exit 1; \
 	done
 
 # Air-gapped sites: DIST_DIR holds the release files, both .intoto.jsonl bundles and trusted_root.jsonl.
 verify-attestations-offline:: ## Verify DIST_DIR wheel/sdist against release bundles and a saved trusted root, offline
 	for artifact in "$(DIST_DIR)"/*.whl "$(DIST_DIR)"/*.tar.gz; do \
-		gh attestation verify "$$artifact" --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" \
+		gh attestation verify "$$artifact" $(ATTEST_CHECKS) \
 			--bundle "$(DIST_DIR)/qtop-provenance.intoto.jsonl" --custom-trusted-root "$(DIST_DIR)/trusted_root.jsonl" || exit 1; \
-		gh attestation verify "$$artifact" --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" \
+		gh attestation verify "$$artifact" $(ATTEST_CHECKS) \
 			--bundle "$(DIST_DIR)/qtop-sbom.intoto.jsonl" --custom-trusted-root "$(DIST_DIR)/trusted_root.jsonl" \
 			--predicate-type https://cyclonedx.org/bom > /dev/null || exit 1; \
 	done
@@ -353,9 +356,13 @@ compat-py36:: ## Run dependency-light Python 3.6 compatibility checks
 BASELINE_CONSUMERS = .github/workflows/build.yml ci/build.gitlab-ci.yml ci/test.gitlab-ci.yml
 BASELINE_PINNED = $(shell grep -ho 'ghcr\.io/qtop/qtop-baseline[^ ]*' $(BASELINE_CONSUMERS) | sort -u)
 DOCKER ?= docker
+# baseline-pin adopts only a build that baseline-image.yml attested; BASELINE_ATTESTED=no for builds before 20261219.
+BASELINE_ATTESTED ?= yes
 
 baseline-pin:: ## Pin all BASELINE consumers to BASELINE=ghcr.io/qtop/qtop-baseline:YYYYMMDD-HHMM@sha256:<digest>
 	@echo '$(BASELINE)' | grep -Eqx 'ghcr\.io/qtop/qtop-baseline:[0-9]{8}-[0-9]{4}@sha256:[0-9a-f]{64}' || { echo 'BASELINE= needs a tag@digest from a baseline-image run' >&2; exit 2; }
+	test '$(BASELINE_ATTESTED)' = no || gh attestation verify 'oci://$(BASELINE)' --repo '$(ATTEST_REPO)' --deny-self-hosted-runners \
+		--signer-workflow '$(ATTEST_REPO)/.github/workflows/baseline-image.yml' > /dev/null
 	for f in $(BASELINE_CONSUMERS); do sed 's|ghcr\.io/qtop/qtop-baseline[^ ]*|$(BASELINE)|' "$$f" > "$$f.tmp" && mv "$$f.tmp" "$$f" || exit 1; done
 
 # Writes the image's RPM manifest (NEVRA) to build/baseline-rpms.txt, diffs it against the pinned image,

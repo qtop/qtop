@@ -115,7 +115,9 @@ pinned build's own pending advisories are a warning. `make compat-py36` then run
 in the candidate, and the run summary prints the command that adopts it.
 
 Adoption is a reviewed pull request, by hand: `make baseline-pin
-BASELINE=<tag@digest>` rewrites all four references, and that pull request's CI
+BASELINE=<tag@digest>` first verifies that `baseline-image.yml` attested that
+digest on a GitHub-hosted runner (needs `gh`; `BASELINE_ATTESTED=no` only for
+builds from before attestations), then rewrites all four references, and that pull request's CI
 runs both Python 3.6 jobs on the candidate (GitLab's run when the branch is
 mirrored there). Rollback is the same command with an earlier date tag and digest
 from the package's versions, or reverting the bump commit; keep the versions
