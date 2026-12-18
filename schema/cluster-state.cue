@@ -7,20 +7,20 @@ package schema
 
 #ClusterState: #V1 | #V2 | #V3Beta1
 #V1: {
-    #Data
+    #Data...
     schema_version?: 1
     jobs: [...{qid?: _|_, kind?: _|_, parent_qid?: _|_, ...}]
     nodes: [...{qid?: _|_, ...}]
     queues: [...{qid?: _|_, ...}]
 }
 #V2: {
-    #Data
+    #Data...
     schema_version: 2
     source: #Source
     jobs: [...{parent_qid?: _|_, ...}]
 }
 #V3Beta1: {
-    #Data
+    #Data...
     schema_version: 3
     schema_revision: "beta1"
     source: #Source
