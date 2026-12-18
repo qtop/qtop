@@ -32,11 +32,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # pre-pr without its coverage run, which coverage.yml owns so its badge reports only the coverage gate.
+          # pre-pr without its coverage run, which coverage.yml owns so its badge reports only the coverage gate;
+          # that run is also the Python 3.15 suite, so no lane here repeats it.
           - python-version: '3.12.3'
             checks: 'lint format-check type-check backend-validation deterministic-fuzz coverage-fuzz'
-          - python-version: '3.15.2'
-            checks: ci
     env:
       MAKE_CHECKS: ${{ matrix.checks }}
       FORTIFY_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/develop' }}

@@ -86,12 +86,10 @@ run once; for example,
 suite twice because `test` and `coverage` are distinct targets.
 
 On PRs targeting `main`/`develop` and pushes to `main`, `develop` or
-`releases/**`, GitHub's build.yml runs the full suite in its Python 3.15.2 lane
-(`make ci`); its 3.12.3 lane runs the other `pre-pr` gates, without pytest. The
-separate coverage workflow reruns the full suite under coverage on Python 3.15.2
-for those PRs and pushes to `main`/`develop`, or manual dispatch. Thus an ordinary
-PR has two Python 3.15 suite runs on GitHub (plain and coverage); GitLab's primary
-job runs it once on 3.12.3. Optional Atheris is not installed on 3.15. Historical 0.9.20261113 measurements were 1,491 cases
+`releases/**`, GitHub's build.yml runs the `pre-pr` gates other than pytest in its
+Python 3.12.3 lane, and the separate coverage workflow runs the full suite once,
+under coverage, on Python 3.15.2 (also on pushes to `main`/`develop`, or by manual
+dispatch). GitLab's primary job runs the suite once on 3.12.3. Optional Atheris is not installed on 3.15. Historical 0.9.20261113 measurements were 1,491 cases
 with one skipped module on 3.15 and 1,468 cases with two skipped optional
 modules on 3.10. Those historical counts are not current-revision results.
 

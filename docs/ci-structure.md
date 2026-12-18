@@ -56,8 +56,8 @@ reports only the coverage gate: `.github/workflows/coverage.yml` runs
 `make coverage-xml`, and the 3.12 lane of `build.yml` runs the other `pre-pr`
 prerequisites. `tests/test_ci_matrix.py` fails if the split drifts from `pre-pr`.
 GitLab emits its Ruff code-quality report in `after_script`, including on
-validation failures. `make ci` remains the portable shared test gate and the
-additional modern GitHub interpreter lane.
+validation failures. `make ci` remains the portable shared test gate, run by the
+nightly lanes; on GitHub the coverage run is also the Python 3.15 suite.
 
 | Concern | Makefile target | GitHub Actions | GitLab CI |
 |---|---|---|---|
@@ -354,8 +354,8 @@ inherited by instrumented subprocesses and contaminate their stderr. GitHub
 and GitLab therefore use the same branch-capable default, keeping exact-output
 assertions intact. Explicit local core overrides remain available.
 
-The GitHub coverage-qtop job is the exception: it runs on CPython 3.15.2, like
-build.yml's newest lane, where the sysmon core measures branches, with
+The GitHub coverage-qtop job is the exception: it runs on CPython 3.15.2, GitHub's
+only Python 3.15 suite run on pull requests, where the sysmon core measures branches, with
 `COVERAGE_CORE=sysmon`. That cuts the
 instrumented suite by about a quarter. The gate covers `qtop_py/` only, so the
 Atheris tests skipped there (atheris is pinned to 3.12) do not affect it.
