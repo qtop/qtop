@@ -153,7 +153,8 @@ def write_textfile(text: str, path: str) -> None:
     handle, partial = tempfile.mkstemp(prefix=".qtop-metrics-", suffix=".prom.part", dir=directory)
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            os.fchmod(stream.fileno(), 0o644)
+            if os.name == "posix":
+                os.fchmod(stream.fileno(), 0o644)
             stream.write(text)
         os.replace(partial, path)
     except BaseException:

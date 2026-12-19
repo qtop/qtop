@@ -67,6 +67,19 @@ jobs:
             artifacts/fuzz/
             artifacts/repo-sanity/
 
+  # Native Windows: the launcher, samples, archives and a watch frame; the full suite stays on Linux (docs/local-testing.md).
+  windows-smoke:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+      - run: python tools/smoke_cli.py
+
   # No git in the AlmaLinux jobs: it pulled in 55 packages, and checkout falls back to a REST download.
   # BASELINE (ci/baseline): AlmaLinux 8 with make, findutils and python36; one tag@digest on both forges (make baseline-pin).
   almalinux-python36:

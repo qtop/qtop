@@ -82,6 +82,20 @@ python3 -m pip install --user qtop
 $HOME/.local/bin/qtop --version
 ```
 
+### On Windows
+
+Run the checkout through Python, in Windows Terminal or PowerShell:
+
+```console
+python qtop --version
+python qtop -b demo -w
+```
+
+After `python -m pip install --user qtop`, `python -m qtop_py.qtop` works even if
+pip warns that its `Scripts` directory is not on `PATH`. Schedulers rarely run on
+Windows, so this mostly serves the demo and captured traces (`-s`, `--load-sample`).
+Output goes to the user's temporary directory; `/etc/qtop.conf` is not read there.
+
 ## Capture, inspect and replay
 
 Read scheduler traces from a directory instead of invoking live commands:

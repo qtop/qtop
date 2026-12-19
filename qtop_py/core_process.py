@@ -239,7 +239,7 @@ def execute_shell_batch_commands(
                 raise OperationalError("Scheduler command %r failed (exit %s): %s" % (_batch_system_command, command.returncode, detail))
             logger.debug("File state after subprocess call: %(fin)s", {"fin": fin})
         # Sonar path finding: destination already contained (checked against the real savepath above); see docs/sonar-review.md
-        os.rename(tempname, filenames[_file])
+        os.replace(tempname, filenames[_file])
 
         return filenames[_file]
     finally:

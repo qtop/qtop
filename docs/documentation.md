@@ -596,7 +596,7 @@ affect the behaviour of qtop in a live manner, if running in [watch mode](#watch
 qtop applies settings in this order; later values replace earlier ones:
 
 1. The bundled ``qtopconf.yaml`` in the source checkout or package.
-2. ``/etc/qtop.conf``, when present.
+2. ``/etc/qtop.conf``, when present (not on Windows, where any user may create ``C:\etc``).
 3. ``$HOME/.local/qtop/qtopconf.yaml``, when present.
 4. The file selected by ``-f FILE``. Relative names are searched in
    ``$HOME/.local/qtop`` first, then the directory where qtop was launched;
@@ -680,7 +680,12 @@ permissions on unrelated ancestors.
 The source launcher uses Python isolated mode (``-I``), importing qtop from its
 own checkout rather than the caller's directory or ``PYTHONPATH``. It remains
 compatible with Python 3.6; optional packages installed only in the user site
-are not loaded by this launcher.
+are not loaded by this launcher. ``python qtop`` runs the same file without isolated mode,
+for native Windows.
+
+Windows has no POSIX owner or mode to check, so there a savepath under ``/tmp`` means the
+user's own temporary directory, whose access list the output directory inherits; links are
+refused, and ``--strict-parents`` adds nothing.
 
 #### YAML Format
 
