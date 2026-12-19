@@ -138,6 +138,32 @@ The trays carry the same Slurm GPU records as live Slurm data, so the
 [GPU cells in the matrix](#accelerators-by-node-slurm), `-A`, exports and replay work
 as they do on a real cluster.
 
+### Job array demo
+
+`-b demo_arrays` explains a Slurm bug that qtop found
+([SchedMD/slurm#253](https://github.com/SchedMD/slurm/pull/253)) to an audience:
+
+```sh
+./qtop -b demo_arrays -Gw
+```
+
+On the NVL72 rack of `demo72`, two LHC pool accounts each submit 11 one-GPU tasks
+and run one task per tray: `cmsprd` (`--array=0-10`) and `atlasprd`
+(`--array=0-30:3`). `squeue -r` leaves out the last waiting task of an evenly
+stepped array while more than 5 tasks wait:
+
+| Trays the arrays span | Tasks waiting in each | `cmsprd` jobs | `atlasprd` jobs |
+|---|---|---|---|
+| none | 11 | 11 | 10 |
+| 4 | 7 | 11 | 10 |
+| 5 | 6 | 11 | 10 |
+| 6 | 5 | 11 | 11 |
+| 5, the last tasks | 0 | 5 | 5 |
+
+The story starts with qtop. Each row is a scene of 4 seconds, 20 in all, and a note
+below the display says what it shows. Jobs of the other pool accounts keep the rest
+of the rack busy; `-G` shows the simulated accounts' GECOS names.
+
 Bundled scheduler case studies
 ------------------------------
 
@@ -596,7 +622,7 @@ affect the behaviour of qtop in a live manner, if running in [watch mode](#watch
 qtop applies settings in this order; later values replace earlier ones:
 
 1. The bundled ``qtopconf.yaml`` in the source checkout or package.
-2. ``/etc/qtop.conf``, when present.
+2. ``/etc/qtop.conf``, when present (not on Windows, where any user may create ``C:\etc``).
 3. ``$HOME/.local/qtop/qtopconf.yaml``, when present.
 4. The file selected by ``-f FILE``. Relative names are searched in
    ``$HOME/.local/qtop`` first, then the directory where qtop was launched;
@@ -680,7 +706,12 @@ permissions on unrelated ancestors.
 The source launcher uses Python isolated mode (``-I``), importing qtop from its
 own checkout rather than the caller's directory or ``PYTHONPATH``. It remains
 compatible with Python 3.6; optional packages installed only in the user site
-are not loaded by this launcher.
+are not loaded by this launcher. ``python qtop`` runs the same file without isolated mode,
+for native Windows.
+
+Windows has no POSIX owner or mode to check, so there a savepath under ``/tmp`` means the
+user's own temporary directory, whose access list the output directory inherits; links are
+refused, and ``--strict-parents`` adds nothing.
 
 #### YAML Format
 
@@ -808,7 +839,7 @@ schedulers:
     sge_file: %(savepath)s/qstat%(pid)s.F.xml.stdout, qstat -F -xml -u '*'
   slurm:
     ## Copy the command after ', ' directly into a shell for debugging.
-    squeue_file: %(savepath)s/squeue%(pid)s.txt, squeue -r -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'
+    squeue_file: %(savepath)s/squeue%(pid)s.txt, squeue -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'
     sinfo_file: %(savepath)s/sinfo%(pid)s.txt, sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0'
     scontrol_file: %(savepath)s/scontrol%(pid)s.txt, scontrol --details show jobs
     topology_file: %(savepath)s/topology%(pid)s.txt, scontrol show topology
@@ -820,7 +851,7 @@ The Slurm commands after the filename separator can be copied directly into
 a shell:
 
 ```sh
-squeue --states=all -r -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'
+squeue --states=all -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'
 sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0'
 ```
 
@@ -837,10 +868,12 @@ pending tasks it held are missing from the counts (qtop/qtop#606).
 
 Slurm's own `squeue -r` leaves out the last pending task of a job array whose
 remaining task IDs are evenly spaced (more than 5 tasks spanning more than 10, such
-as `--array=0-30:3`), in every release since 16.05; `-b slurm` counts one task fewer
-there than `-b slurm_json`, which reads `scontrol --json`. The fix is proposed as
-SchedMD/slurm#253; `qtop_py/contrib/slurm-pr253-squeue-array-step.cast` records the
-effect and the fix (play it with `asciinema play`).
+as `--array=0-30:3`), in every release from 16.05 to 26.11.0 (SchedMD/slurm#253). So
+`-b slurm` asks for grouped arrays, without `-r`, and expands them itself. Traces
+saved with `-r` still load, but miss those tasks.
+`qtop_py/contrib/slurm-pr253-squeue-array-step.cast` records the effect and the fix
+(play it with `asciinema play`), and `./qtop -b demo_arrays -Gw` shows the effect
+without a scheduler.
 
 The bundled `squeue` command explicitly selects all states still retained by
 the controller, including suspended jobs. This is not historical accounting;
@@ -1088,7 +1121,7 @@ For manual Slurm collection on a scheduler host:
 
 ```sh
 qtop_trace_dir=$(mktemp -d)
-SLURM_BITSTR_LEN=0 squeue -r -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0' > "$qtop_trace_dir/squeue.txt"
+SLURM_BITSTR_LEN=0 squeue -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0' > "$qtop_trace_dir/squeue.txt"
 sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0' > "$qtop_trace_dir/sinfo.txt"
 ./qtop -b slurm -s "$qtop_trace_dir"
 ```
@@ -1602,7 +1635,8 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
    default independently of section 3. ``--accounttotals`` explicitly shows it.
 -  ``-a`` / ``--blindremapping`` forces worker-node remapping.
 -  ``-C`` / ``--classic`` selects the classic display style.
--  ``-F`` forces full worker node names.
+-  ``-F`` shows worker-node names, the default since 0.9.20261211;
+   ``--numbered-nodes`` labels them with numbers instead.
 -  ``-G`` resolves user details with ``getent passwd``.
 -  ``--show-groups`` adds primary Unix groups to the account table.
 -  ``--expand-queues`` displays one queue or partition per summary line.
@@ -1990,8 +2024,9 @@ python3 qtop_py/contrib/gpu_rack_cast.py --out gpu-rack.cast --play
 `--accounts lhc` turns the simulated users into pool accounts of the four LHC
 experiments and the ops VO, as on the WLCG sites qtop was first written for:
 each is coloured by experiment and shown with a GECOS name (`-G`).
-`make demo-gif` records such a cast in `artifacts/demo/` and turns it into the
-README's demo GIF, `qtop_py/contrib/qtop_demo.gif`, with asciinema's `agg`.
+
+`make demo-gif` records `./qtop -b demo_arrays -Gw` in `artifacts/demo/` and turns it
+into the README's demo GIF, `qtop_py/contrib/qtop_demo.gif`, with asciinema's `agg`.
 The README links the GIF by the commit that added it, so a pull request and
 each PyPI release show their own GIF: after committing a new one, point the
 README's link at that commit.

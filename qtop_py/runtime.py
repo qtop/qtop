@@ -83,7 +83,7 @@ class RunResources(object):
         self.frame_path = path
         with contextlib.ExitStack() as allocation:
             allocation.callback(os.close, handle)
-            stream = os.fdopen(handle, "w")
+            stream = os.fdopen(handle, "w", encoding="utf-8")  # as every reader of the frame expects
             allocation.pop_all()
         finished = False
         try:

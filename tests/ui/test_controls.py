@@ -76,7 +76,7 @@ def test_keyboard_eof_exits_instead_of_spinning(keyboard):
 def test_pending_key_is_dispatched_even_without_descriptor_readiness(keyboard, monkeypatch):
     reader = keyboard(b"\x1bq")
     assert reader.read() == "\x1b"
-    monkeypatch.setattr(terminal.select, "select", lambda *_args: pytest.fail("pending keys must bypass select"))
+    monkeypatch.setattr(controls.select, "select", lambda *_args: pytest.fail("pending keys must bypass select"))
     assert terminal.wait_for_keypress_or_autorefresh(Viewport(), {}, (10, 40), 0, reader) == "q"
 
 

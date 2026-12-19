@@ -50,6 +50,7 @@ class GenericBatchSystem(object):
     optional_trace_warning = "Optional scheduler details unavailable."
     optional_trace_warnings: Dict[str, str] = {}  # trace key -> its own warning, instead of optional_trace_warning
     is_simulated = False
+    account_details: Mapping[str, str] = {}  # -G names of a simulated backend's accounts, which no directory service knows
     # False keeps scheduler auto from picking this backend because its signature command exists
     # (kubectl is on many machines that are no cluster's client); -b and configuration still select it.
     auto_detect = True

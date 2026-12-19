@@ -200,9 +200,10 @@ def parse_qtop_cmdline_args() -> Namespace:
         "--ForceNames",
         action="store_true",
         dest="FORCE_NAMES",
-        default=False,
-        help="force names to show up instead of numbered WNs even for very small numbers of WNs",
+        default=True,
+        help="Show worker-node names instead of numbers (the default; F switches in watch mode).",
     )
+    parser.add_argument("--numbered-nodes", action="store_false", dest="FORCE_NAMES", help="Label worker nodes with numbers instead of names.")
     parser.add_argument("-f", "--setCUSTOMCONFFILE", action="store", dest="CONFFILE")
     parser.add_argument(
         "-G",

@@ -159,7 +159,7 @@ class SlurmArrayIdError(SchedulerInputError):
 class SlurmStatExtractor(StatExtractor):
     """Parse squeue, sinfo and scontrol output."""
 
-    MAX_EXPANDED_TASKS = 100000
+    MAX_EXPANDED_TASKS = 1000000
 
     @classmethod
     def expand_job_id(cls, job_id: str) -> List[str]:
@@ -277,7 +277,7 @@ class SlurmStatExtractor(StatExtractor):
     def extract_squeue(self, orig_file: str) -> List[Dict[str, Any]]:
         """Parse squeue output; live collection also passes --states=all.
 
-        squeue -r -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'
+        squeue -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'
         """
         self.rejected_squeue_rows = 0
         try:
@@ -436,8 +436,9 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
     default_commands = {
         # Copy the command after ', ' directly into a shell for debugging.
         # Include all retained job states, including suspended jobs; --all opts into hidden partitions.
+        # No -r: up to Slurm 26.11.0 it leaves out the last waiting task of a stepped array (SchedMD/slurm#253).
         "squeue_file": (
-            "%(savepath)s/squeue%(pid)s.txt, squeue --states=all -r -h -O "
+            "%(savepath)s/squeue%(pid)s.txt, squeue --states=all -h -O "
             "'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'"
         ),
         "sinfo_file": "%(savepath)s/sinfo%(pid)s.txt, sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0'",
@@ -754,7 +755,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
             fields[index] = mask(fields[index])
         if len(fields) == 11:
             fields[9] = mask(fields[9], "job") if fields[9] not in ("", "N/A", "0") else fields[9]
-            fields[10] = mask.public(fields[10], r"(?:[0-9]+|N/A)?")
+            fields[10] = mask.public(fields[10], r"(?:[0-9][0-9,:-]*(?:%[0-9]+)?|N/A)?")
         return fields
 
     @staticmethod

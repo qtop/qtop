@@ -16,6 +16,8 @@ cd qtop
 The demo needs no scheduler connection. Press `?` for interactive help and
 `q` to quit. Omit `-w` to print a single snapshot.
 
+On native Windows, use `python qtop` in place of `./qtop`.
+
 All commands below run from the checkout directory. If you installed qtop,
 use `qtop` in place of `./qtop`.
 

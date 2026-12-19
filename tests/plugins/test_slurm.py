@@ -14,6 +14,7 @@ import pytest
 
 from qtop_py.core_api import BackendOptions
 from qtop_py.core_errors import SchedulerInputError
+from qtop_py.core_source_trace import TraceMasker
 from qtop_py.plugins.slurm import SLURM_JOB_STATES, SlurmBatchSystem, SlurmStatExtractor
 
 
@@ -456,7 +457,7 @@ def test_slurm_expands_complete_grouped_array_ids(job_id, expected):
         "101_[1-3:0]",
         "101_[1-3%0]",
         "101_[1,,3]",
-        "101_[1-100001]",
+        "101_[1-1000001]",
         "101_[12345678901]",
     ],
 )
@@ -762,3 +763,18 @@ def test_slurm_26_11_running_job_takes_the_cpus_of_a_suspended_one():
     assert n04["cpu_allocation_source"] == "scheduler"
     assert {int(core): job for core, job in n04["core_job_map"].items()} == {0: "5+0", 1: "5+0", 2: "27", 3: "27", 4: "16", 5: "16"}
     assert next(node for node in state["nodes"] if node["domainname"] == "x01")["state"] == "?"  # unk*: not responding
+
+
+def test_grouped_arrays_count_every_waiting_task_and_survive_masking(tmp_path):
+    """Plain squeue names the ranges that squeue -r cuts short (SchedMD/slurm#253); rows as Slurm 26.11.0 prints them."""
+    assert " -r " not in SlurmBatchSystem.default_commands["squeue_file"]
+    ranges = {"1": ("0-30:3", 11), "4": ("5-35:5%2", 7), "9": ("12-30:3", 7), "14": ("0,4,12,16,20", 5)}
+    rows = ["%s|alice|PD|batch|1|||||%s|%s" % (job, job, tasks) for job, (tasks, _) in ranges.items()] + ["16|alice|R|batch|8|n01||||9|0"]
+    trace = tmp_path / "squeue.txt"
+    trace.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    jobs = [job["JobId"] for job in SlurmStatExtractor({}, BackendOptions()).extract_squeue(str(trace))]
+    assert {job: sum(name.startswith(job + "_") for name in jobs) for job in ranges} == {"1": 11, "4": 7, "9": 8, "14": 5}
+    assert {"1_30", "4_35", "9_30"} <= set(jobs)
+    backend = SlurmBatchSystem({}, {}, BackendOptions())
+    masked = backend._mask_squeue_row(rows[1].split("|"), TraceMasker({"job": {"4": "100000"}, "user": {"alice": "u_anon_user_0"}, "queue": {"batch": "q_anon_q_0"}}))
+    assert masked[10] == "5-35:5%2" and masked[1] != "alice"

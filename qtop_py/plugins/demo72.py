@@ -12,7 +12,7 @@ accelerator map, -A, exports and replay treat them as they treat live Slurm data
 
 import random
 import time
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
 
 from qtop_py.core_api import GenericBatchSystem
 from qtop_py.plugins.slurm_extension import SLURM_EXTENSION
@@ -38,15 +38,29 @@ def tray_name(tray: int) -> str:
     return "tray%02d" % (tray + 1)
 
 
-class NVL72Simulator(object):
+class RackState(object):
+    """The jobs of an NVL72 rack and the GPUs and cores they hold; empty at first."""
+
+    def __init__(self) -> None:
+        self.down: Set[int] = set()
+        self.gpu_owner: Dict[Tuple[int, int], str] = {}  # (tray, gpu) -> job ID, which also holds that GPU's cores
+        self.cpu_owner: Dict[Tuple[int, int], str] = {}  # (tray, core) -> ID of a job without GPUs
+        self.jobs: List[Dict[str, Any]] = []  # id, user, state, queue, trays
+        self.hidden_job: Optional[str] = None  # its GPU details are "missing"
+
+    def _run(self, job_id: str, user: str, queue: str, gpus: List[Tuple[int, int]]) -> None:
+        for device in gpus:
+            self.gpu_owner[device] = job_id
+        self.jobs.append({"id": job_id, "user": user, "state": "R", "queue": queue, "gpus": gpus})
+
+
+class NVL72Simulator(RackState):
     """One scheduling round of an NVL72 rack, reproducible from its seed."""
 
     def __init__(self, seed: int) -> None:
+        super().__init__()
         rng = random.Random(seed)  # nosec B311 - simulation only
         self.down = {tray for tray in range(TRAYS) if rng.random() < 0.06}
-        self.gpu_owner: Dict[Tuple[int, int], str] = {}  # (tray, gpu) -> job ID
-        self.jobs: List[Dict[str, Any]] = []  # id, user, state, queue, trays
-        self.hidden_job: Optional[str] = None  # its GPU details are "missing"
         up = [tray for tray in range(TRAYS) if tray not in self.down]
         next_id = FIRST_JOB_ID + (seed % 1000) * 100
 
@@ -76,11 +90,6 @@ class NVL72Simulator(object):
         for offset in range(1, rng.randint(2, 6)):
             self.jobs.append({"id": str(next_id + offset), "user": rng.choice(USERS), "state": "PD", "queue": rng.choice(QUEUES[1:]), "gpus": []})
 
-    def _run(self, job_id: str, user: str, queue: str, gpus: List[Tuple[int, int]]) -> None:
-        for device in gpus:
-            self.gpu_owner[device] = job_id
-        self.jobs.append({"id": job_id, "user": user, "state": "R", "queue": queue, "gpus": gpus})
-
 
 def _gpu_resource(indices: Optional[List[int]], count: int) -> "GPUResource":
     return {"type": GPU_TYPE, "count": count, "device_indices": indices, "mig_profile": None, "parent_gpu_uuid": None}
@@ -100,6 +109,7 @@ class Demo72BatchSystem(GenericBatchSystem):
     extensions = SLURM_EXTENSION
     node_job_fields = SLURM_EXTENSION.node_job_fields
     is_simulated = True
+    queues: Tuple[str, ...] = QUEUES
 
     @staticmethod
     def get_mnemonic() -> str:
@@ -110,7 +120,11 @@ class Demo72BatchSystem(GenericBatchSystem):
         """Keep the trace names and configuration; simulate this PERIOD's scheduling round."""
         self.scheduler_output_filenames = scheduler_output_filenames
         self.config = config
-        self.sim = NVL72Simulator(int(time.time()) // PERIOD)
+        self.sim = self.simulate()
+
+    def simulate(self) -> RackState:
+        """Return this PERIOD's scheduling round."""
+        return NVL72Simulator(int(time.time()) // PERIOD)
 
     def get_jobs_info(self) -> "JobsInfo":
         """Return the running and waiting jobs as four parallel lists."""
@@ -132,7 +146,7 @@ class Demo72BatchSystem(GenericBatchSystem):
                     "state": "Q",
                     "lm": "--",
                 }
-                for queue in QUEUES
+                for queue in self.queues
             ],
         )
 
@@ -142,12 +156,14 @@ class Demo72BatchSystem(GenericBatchSystem):
         for tray in range(TRAYS):
             owners = {gpu: self.sim.gpu_owner[(tray, gpu)] for gpu in range(GPUS_PER_TRAY) if (tray, gpu) in self.sim.gpu_owner}
             down = tray in self.sim.down
+            cores = {gpu * CORES_PER_GPU + core: job for gpu, job in owners.items() for core in range(CORES_PER_GPU)}
+            cores.update({core: job for (where, core), job in self.sim.cpu_owner.items() if where == tray})
             node: Dict[str, Any] = {
                 "domainname": tray_name(tray),
-                "state": "d" if down else "b" if owners else "-",
+                "state": "d" if down else "b" if cores else "-",
                 "np": GPUS_PER_TRAY * CORES_PER_GPU,
-                "core_job_map": {gpu * CORES_PER_GPU + core: job for gpu, job in owners.items() for core in range(CORES_PER_GPU)},
-                "slurm_node_state": "down" if down else "allocated" if len(owners) == GPUS_PER_TRAY else "mixed" if owners else "idle",
+                "core_job_map": cores,
+                "slurm_node_state": "down" if down else "allocated" if len(cores) == GPUS_PER_TRAY * CORES_PER_GPU else "mixed" if cores else "idle",
                 "cpu_allocation_source": "scheduler",
                 "gpu_configured": [_gpu_resource(list(range(GPUS_PER_TRAY)), GPUS_PER_TRAY)],
             }

@@ -3,6 +3,18 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261211
+
+- Bugfix: -b slurm counts the last task of stepped arrays, which squeue -r drops (slurm#253)
+- CI: BASELINE 20261219-0127, the first attested pin, clears the pending security advisories
+- CI: the wheel is reproducible from its commit; each release rebuilds it and compares the bytes
+- Docs: the README's demo GIF is one real, steady watch session of the job array demo
+- Feature: worker nodes are labelled by name by default (-F); --numbered-nodes shows numbers
+- Feature: -b demo_arrays shows Slurm's squeue -r array bug (slurm#253) on an NVL72 rack, in 20 s
+- Feature: qtop runs on native Windows (python qtop, console keys, own temp dir); CI smoke test
+- Tools: make agent-check also runs ty, as CI does
+- Release: update version metadata to 0.9.20261211
+
 ## 0.9.20261210
 
 - CI: pytest-xdist 3.9.0 in CI

@@ -74,7 +74,7 @@ nightly-lane:
 almalinux-python36:
   # BASELINE (ci/baseline), the tag@digest build.yml runs (make baseline-pin); root writes the GitLab checkout.
   image:
-    name: ghcr.io/qtop/qtop-baseline:20261218-1950@sha256:baa4d58b4f9cd91cf5163f4d37920160c7ceccfd1db3e1c8a1c26658cf1c1720
+    name: ghcr.io/qtop/qtop-baseline:20261219-0127@sha256:629507d5cd3ce6106fa7f8d4a94eff5fdb5142f62031d5e6b88addbf2735afab
     docker:
       user: root
   stage: test

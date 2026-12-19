@@ -75,6 +75,12 @@ path. It checks version metadata, entry points, bundled defaults, help, demo and
 committed PBS/OAR/SGE/Slurm samples, and reports unchanged input SHA-256 digests.
 Rebuilding the sdist uses the current pinned backend without dependency downloads.
 The original release files are never replaced by that rebuild.
+`make rebuild-check` builds the wheel again from the commit and compares the bytes:
+`SOURCE_DATE_EPOCH` defaults to the commit time. The release `verify` job runs it on
+a second runner, before any CI tool. To check a PyPI wheel, put it in a fresh `DIST_DIR`
+and run the target in a clean checkout of its tag (v0.9.20261211 or later) with umask 022
+and the release's Python (3.12.3; another zlib may compress differently). The sdist is
+not covered: setuptools stamps its members with the checkout's file times.
 Then `make sbom sbom-ci` writes CycloneDX SBOMs of the installed wheel and of
 the build environment to `artifacts/sbom/`, kept as build artifacts; see
 [supply-chain-sbom.md](supply-chain-sbom.md).
@@ -303,7 +309,8 @@ Python tests own referential integrity and scheduler-specific constraints.
 window resize, capture/export, and restoring terminal attributes after `q`,
 SIGINT, and SIGTERM. No scheduler service is required for these demo tests. They are skipped on
 native Windows before importing the POSIX harness dependencies. Run the full
-Linux suite through WSL on Windows; native Windows support is not certified.
+Linux suite through WSL on Windows. The GitHub-only `windows-smoke` job runs
+`tools/smoke_cli.py` on native Windows (no make there); interactive keys are not covered.
 `make soak` runs the same harness for 60 seconds and writes revision, Python,
 backend, observed frame intervals, peak Linux RSS, output-file high water, and
 capture counts to `artifacts/soak/report.json`, with an ANSI transcript beside it.

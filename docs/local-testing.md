@@ -3,8 +3,9 @@
 The full suite targets Linux x86-64 CPython 3.12. Native Windows is not a
 supported full-suite environment: POSIX permissions, process groups and PTYs
 need Linux semantics. Windows developers run the same checks through WSL.
-POSIX-specific tests skip on native Windows; that does not certify the rest of
-the repository for Windows. No Windows CI lane is claimed.
+POSIX-specific tests skip on native Windows. The GitHub `windows-smoke` job runs only
+`python tools/smoke_cli.py` there: the launcher, samples, archives and one watch frame.
+`tests/test_windows.py` runs the same cases on POSIX without the calls Windows lacks.
 
 ## First setup
 

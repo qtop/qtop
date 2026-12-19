@@ -120,7 +120,7 @@ def _private_directory(path: str, strict: bool = False) -> Generator[Tuple[str, 
     if not isinstance(path, str) or not path.strip():
         raise ValueError("Save directory must be a nonempty path")
     if os.name != "posix":
-        raise OSError(errno.ENOTSUP, "Private save directories require POSIX ownership checks", path)
+        raise OSError(errno.ENOTSUP, "Directory descriptors require POSIX ownership checks", path)
     path = os.path.abspath(os.path.expandvars(path))
     path, private_root = _expand_macos_aliases(path, os.path.abspath(os.path.expanduser("~/.local/qtop")))
     parts = _path_parts(path)
@@ -171,12 +171,20 @@ def _private_directory(path: str, strict: bool = False) -> Generator[Tuple[str, 
 
 def private_save_directory(path: str, strict: bool = False) -> str:
     """Create or tighten an owned output directory without following symlinks."""
+    if os.name == "nt":
+        from qtop_py import windows
+
+        return windows.private_directory(path)
     with _private_directory(path, strict) as (directory, _):
         return directory
 
 
 def private_log_stream(path: str, strict: bool = False) -> io.TextIOWrapper:
     """Open a user-owned, singly linked regular log through a verified directory FD."""
+    if os.name == "nt":
+        from qtop_py import windows
+
+        return windows.log_stream(path)
     directory, name = os.path.split(os.path.abspath(os.path.expandvars(path)))
     with _private_directory(directory, strict) as (_, directory_fd), contextlib.ExitStack() as allocation:
         descriptor = _open_owned(name, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600, directory_fd)
@@ -199,7 +207,7 @@ _T = TypeVar("_T")
 def _fallback_roots() -> List[str]:
     """QTOP_FALLBACK_DIR if set (e.g. node-local scratch), else /dev/shm and the system temp dir."""
     override = os.environ.get("QTOP_FALLBACK_DIR")
-    roots = (os.path.expandvars(override),) if override else FALLBACK_ROOTS + (tempfile.gettempdir(),)
+    roots = (os.path.expandvars(override),) if override else (FALLBACK_ROOTS if os.name == "posix" else ()) + (tempfile.gettempdir(),)
     return [root for root in dict.fromkeys(roots) if os.path.isdir(root)]
 
 
@@ -224,7 +232,7 @@ def with_fallback(what: str, path: str, attempt: Callable[[str], _T], leaf: str 
         if strict:
             raise
         for root in _fallback_roots():
-            directory = os.path.join(root, "qtop_fallback_%d" % os.geteuid())
+            directory = os.path.join(root, "qtop_fallback_%d" % (os.geteuid() if os.name == "posix" else 0))
             candidate = os.path.join(directory, leaf) if leaf else directory
             try:
                 result = attempt(candidate)

@@ -6,7 +6,6 @@ import contextlib
 import datetime
 import logging
 import os
-import select
 import shutil
 import signal as _signal
 import subprocess  # nosec B404 - stty size via shutil.which, argv list, never a shell
@@ -107,7 +106,12 @@ def calculate_term_size(config: Dict[str, Any], FALLBACK_TERM_SIZE: Sequence[int
     except (TypeError, ValueError) as error:
         raise OperationalError("Invalid configuration: term_size must contain two positive integers.") from error
 
-    stty = shutil.which("stty")
+    if os.name == "nt":
+        with contextlib.suppress(AttributeError, OSError, ValueError):  # no console: redirected output
+            size = os.get_terminal_size(sys.__stdout__.fileno())  # type: ignore[union-attr]  # None raises AttributeError
+            return _dimensions((size.lines, size.columns))
+
+    stty = shutil.which("stty") if os.name != "nt" else None
     stty_error: Union[bytes, OSError] = b"stty not found"
     tty_size = b""
     if stty:
@@ -138,6 +142,15 @@ def calculate_term_size(config: Dict[str, Any], FALLBACK_TERM_SIZE: Sequence[int
     return term_height, term_columns
 
 
+def keyboard_input(stream: Any) -> KeyboardInput:
+    """Return the reader for stream: the Windows console needs its own."""
+    if os.name == "nt" and stream.isatty():
+        from qtop_py.windows import ConsoleKeyboard
+
+        return ConsoleKeyboard(stream)
+    return KeyboardInput(stream)
+
+
 class TerminalResized(Exception):
     """SIGWINCH arrived while qtop waited for a key."""
 
@@ -155,7 +168,7 @@ def wait_for_keypress_or_autorefresh(
     previous = _signal.signal(SIGWINCH, _raise_resized) if SIGWINCH is not None else None  # only while waiting, never mid-frame
     try:
         reader = keyboard or KeyboardInput(sys.stdin)
-        if reader.pending or reader.stream in select.select([reader.stream], [], [], KEYPRESS_TIMEOUT)[0]:
+        if reader.ready(KEYPRESS_TIMEOUT):
             read_char = reader.read()
             logger.debug("Pressed %s", read_char)
             return read_char
