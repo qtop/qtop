@@ -30,6 +30,13 @@ project's own.
 | `baseline-pin`, `baseline-check` | Adopts a prebuilt CI image by `tag@digest` in every `BASELINE_CONSUMERS` file after verifying its attestation; reports its RPMs and pending security advisories |
 | `debug-info` | Prints host, OS, tool versions and allowlisted CI variables; never fails, never prints a token |
 
+`scripts/matrix_lane.sh FAMILY PKGS PYBIN TARGET` runs one distro x interpreter
+lane in a bare container (apt, dnf, zypper, pacman), with a venv where the distro
+forbids pip, and calls make with retries (`scripts/retry.sh`). `TARGET=ci` runs
+`LANE_CI_TARGETS` (default `ci-deps nightly-ci`), `TARGET=compat-py36` runs
+`LANE_LEGACY_TARGETS` (default `compat-py36`). GitHub and GitLab matrices call it
+the same way.
+
 ## Design rules
 
 - POSIX `sh` and GNU make 3.81 (the macOS default); no Python beyond the
@@ -56,7 +63,8 @@ project's own.
    file is the trusted publisher PyPI checks.
 3. **GitLab CI/CD components.** The same jobs as `templates/*.yml` with
    `spec: inputs:`, included with `include: component:` and a version.
-4. **Generic tools.** `tools/release_notes.py`, `tools/check_commits.py`,
-   `tools/changed_tests.py`, `tools/changelog.py` and `ci/scripts/retry.sh`
-   name qtop only through the package path or repository slug; they move once
-   those become arguments.
+4. **Generic Python tools.** `tools/release_notes.py`, `tools/changelog.py`,
+   `tools/check_commits.py` and `tools/changed_tests.py` name qtop only through
+   the package path or repository slug, but qtop-specific tools import
+   `changelog.py`; they move as one package (an importable name such as
+   `ci_kit`) once those become arguments.

@@ -341,7 +341,7 @@ chosen release revision.
 
 - [x] Shared distro bootstrap/lane runner for both CI providers, including
   isolated environments for modern distro interpreters and private
-  pytest temporary roots ([ci/scripts/matrix_lane.sh](ci/scripts/matrix_lane.sh)).
+  pytest temporary roots ([ci-kit/scripts/matrix_lane.sh](ci-kit/scripts/matrix_lane.sh)).
 - [x] Source and wheel builds through `build`, `github-build`,
   `gitlab-build` and `dist`, plus package-version reporting.
 - [x] Generated-output cleanup and complete local rerun helpers;

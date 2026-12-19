@@ -60,7 +60,7 @@ has a `Sonar ... finding` comment at its line that points here.
 | Scanned file and lines | Change |
 | --- | --- |
 | `tools/repo_sanity.py:66` | `check_diff` refuses a `--base-ref` starting with `-` (or empty) before running git. |
-| `ci/scripts/matrix_lane.sh:35,42,92,114` (6) | `[[ ]]` tests; the script is bash. |
+| `ci-kit/scripts/matrix_lane.sh:35,42,92,114` (6) | `[[ ]]` tests; the script is bash. |
 | `qtop_py/web/index.html:1,3` (3) | DOCTYPE, `lang="en"` and `<title>`. |
 | `tools/repo_sanity.py` `GENERATED_OR_BINARY` | Each alternative grouped explicitly; same matches. |
 | `qtop_py/plugins/slurm.py:381,383` | `\S+?=` became `\S[^\s=]*=`: the same names, checked on 200000 random strings. |

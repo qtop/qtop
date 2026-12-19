@@ -96,7 +96,7 @@ def test_pull_requests_run_the_core_debian_lane_on_both_forges():
     """Most nightly failures came from lane conditions (root, distro toolchain); PRs now run one such lane."""
     github, _ = read_matrices()
     lane = next(lane for lane in github["core"]["jobs"]["lane"]["strategy"]["matrix"]["include"] if lane["image"] == "debian:bookworm")
-    command = "bash ci/scripts/matrix_lane.sh %s %s %s %s" % tuple(dict(DEFAULTS, **lane)[field] for field in ("family", "pkgs", "pybin", "target"))
+    command = "bash ci-kit/scripts/matrix_lane.sh %s %s %s %s" % tuple(dict(DEFAULTS, **lane)[field] for field in ("family", "pkgs", "pybin", "target"))
     build = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text())["jobs"]["nightly-lane"]
     assert build["container"] == "debian:bookworm" and command in [step.get("run") for step in build["steps"]]
     gitlab = yaml.safe_load((ROOT / "ci/test.gitlab-ci.yml").read_text())["nightly-lane"]
@@ -109,12 +109,12 @@ def test_pull_request_lanes_do_not_retry_but_nightlies_do():
     lane_step = next(step for step in build["steps"] if "matrix_lane.sh" in step.get("run", ""))
     assert lane_step["env"]["LANE_RETRIES"] == "0"
     assert yaml.safe_load((ROOT / "ci/test.gitlab-ci.yml").read_text())["nightly-lane"]["variables"]["LANE_RETRIES"] == "0"
-    assert 'LANE_RETRIES="${LANE_RETRIES:-2}"' in (ROOT / "ci/scripts/retry.sh").read_text()
+    assert 'LANE_RETRIES="${LANE_RETRIES:-2}"' in (ROOT / "ci-kit/scripts/retry.sh").read_text()
 
 
 def run_retry(script, **env):
-    """Source ci/scripts/retry.sh with sleep stubbed out, then run script in bash."""
-    stub = "sleep() { :; }; source ci/scripts/retry.sh; " + script
+    """Source ci-kit/scripts/retry.sh with sleep stubbed out, then run script in bash."""
+    stub = "sleep() { :; }; source ci-kit/scripts/retry.sh; " + script
     return subprocess.run(["bash", "-c", stub], cwd=str(ROOT), env=dict(env, PATH="/usr/bin:/bin"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
 
 

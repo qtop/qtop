@@ -11,6 +11,7 @@ Notable changes by version, newest first. See the
 - CI: release attestations are signed in the reusable attest.yml: GitHub's SLSA Build L3 route
 - Refactor: generic CI targets move to ci-kit/kit.mk, which qtop configures and includes
 - Refactor: attest.yml takes the distribution name as an input, ready to move into ci-kit
+- Refactor: the distro matrix lane runner and its retries move to ci-kit/scripts/
 - Security: attestation checks deny self-hosted runners and other tags; baseline-pin verifies too
 - Tools: make debug-info prints the host, OS, tools and CI identity, never a token
 - Release: update version metadata to 0.9.20261210

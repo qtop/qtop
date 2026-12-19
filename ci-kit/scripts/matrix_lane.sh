@@ -21,6 +21,9 @@
 #   PKGS    comma-separated distro packages to install, or "-" for none
 #   PYBIN   interpreter to hand to make as PYTHON=...
 #   TARGET  ci|compat-py36
+#
+# A project picks the make targets each TARGET runs (defaults: qtop's contract):
+#   LANE_CI_TARGETS="ci-deps nightly-ci"   LANE_LEGACY_TARGETS="compat-py36"
 
 set -euo pipefail
 
@@ -30,7 +33,7 @@ PYBIN="${3:?PYBIN required}"
 TARGET="${4:?TARGET required (ci|compat-py36)}"
 
 log() { printf '\n=== %s ===\n' "$*"; }
-# shellcheck source=ci/scripts/retry.sh
+# shellcheck source=ci-kit/scripts/retry.sh
 source "$(dirname "${BASH_SOURCE[0]}")/retry.sh"
 
 PKG_LIST=""
@@ -117,8 +120,8 @@ case "${TARGET}" in
             LANE_PY="${PYBIN}"
         else
             log "creating lane venv"
-            "${PYBIN}" -m venv /tmp/qtop-lane-venv
-            LANE_PY=/tmp/qtop-lane-venv/bin/python
+            "${PYBIN}" -m venv /tmp/lane-venv
+            LANE_PY=/tmp/lane-venv/bin/python
         fi
         # pytest before 9.0.3 used a predictable shared /tmp parent on Unix; every
         # lane now has the patched pytest, and keeps a random mode-0700 parent as
@@ -127,14 +130,16 @@ case "${TARGET}" in
         PYTEST_PRIVATE_ROOT="$(mktemp -d)"
         chmod 700 "${PYTEST_PRIVATE_ROOT}"
         export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:+${PYTEST_ADDOPTS} }--basetemp=${PYTEST_PRIVATE_ROOT}/basetemp"
-        log "make ci-deps"
-        retry make ci-deps PYTHON="${LANE_PY}"
-        log "make nightly-ci"
-        retry make nightly-ci PYTHON="${LANE_PY}"
+        for target in ${LANE_CI_TARGETS:-ci-deps nightly-ci}; do
+            log "make ${target}"
+            retry make "${target}" PYTHON="${LANE_PY}"
+        done
         ;;
     compat-py36)
-        log "make compat-py36"
-        retry make compat-py36 PYTHON="${PYBIN}"
+        for target in ${LANE_LEGACY_TARGETS:-compat-py36}; do
+            log "make ${target}"
+            retry make "${target}" PYTHON="${PYBIN}"
+        done
         ;;
     *)
         echo "unknown target: ${TARGET}" >&2

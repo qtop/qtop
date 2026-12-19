@@ -215,9 +215,9 @@ only moves at releases, so the checkout switches to `develop`, and the GitLab
 schedule targets `develop`. Manual runs test the ref they are started on, so
 run both workflows on `main` before tagging a release.
 
-All lanes use `ci/scripts/matrix_lane.sh` and the shared CI pins.
+All lanes use `ci-kit/scripts/matrix_lane.sh` and the shared CI pins.
 A failed lane gate (`ci-deps`, `nightly-ci`, `compat-py36`) is retried twice after a
-one-minute wait that prints a dot a second, ten per line (`ci/scripts/retry.sh`;
+one-minute wait that prints a dot a second, ten per line (`ci-kit/scripts/retry.sh`;
 `LANE_RETRIES`, `LANE_RETRY_WAIT`). Each retry is logged, and annotated on GitHub,
 so a flake stays visible on a green run. The PR lanes set `LANE_RETRIES=0`.
 Every lane that installs them runs Python 3.10+, so all get the patched

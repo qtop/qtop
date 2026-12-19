@@ -63,7 +63,7 @@ nightly-lane:
   variables:
     LANE_RETRIES: "0"  # MR lane: a flaky change fails its review; nightlies retry
   script:
-    - bash ci/scripts/matrix_lane.sh debian python3,python3-venv,python3-pip python3 ci
+    - bash ci-kit/scripts/matrix_lane.sh debian python3,python3-venv,python3-pip python3 ci
   artifacts:
     when: always
     paths:
