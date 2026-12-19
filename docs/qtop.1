@@ -57,6 +57,7 @@ scheduler generates a synthetic cluster and needs no scheduler commands.
 Scheduler to query:
 .BR demo ,
 .BR demo72 ,
+.BR demo_arrays ,
 .BR flux ,
 .BR htcondor ,
 .BR kubernetes ,
@@ -615,6 +616,9 @@ Show a synthetic cluster.
 .TP
 .B qtop \-b demo72
 Show a simulated GB200 NVL72 rack: 18 trays of 4 GPUs, each GPU with its jobs.
+.TP
+.B qtop \-b demo_arrays \-w
+Explain, in four scenes, the job array task that Slurm's squeue \-r leaves out.
 .TP
 .B qtop \-w 10
 Refresh every 10 seconds, auto-detecting the scheduler.

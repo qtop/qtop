@@ -138,6 +138,21 @@ The trays carry the same Slurm GPU records as live Slurm data, so the
 [GPU cells in the matrix](#accelerators-by-node-slurm), `-A`, exports and replay work
 as they do on a real cluster.
 
+### Job array demo
+
+`-b demo_arrays` explains a Slurm bug that qtop found
+([SchedMD/slurm#253](https://github.com/SchedMD/slurm/pull/253)) to an audience:
+
+```sh
+./qtop -b demo_arrays -w
+```
+
+`bob` (`--array=0-10`) and `alice` (`--array=0-30:3`) each submit 11 one-GPU tasks
+and run one task per node on 4 nodes. `squeue -r` leaves out the last waiting task
+of `alice`'s evenly stepped array, so `alice` has 10 jobs where `bob` has 11, until
+only 3 tasks wait. The story starts with qtop, its four scenes last 4 seconds each,
+and a note below the display says what each one shows.
+
 Bundled scheduler case studies
 ------------------------------
 
@@ -843,9 +858,10 @@ pending tasks it held are missing from the counts (qtop/qtop#606).
 Slurm's own `squeue -r` leaves out the last pending task of a job array whose
 remaining task IDs are evenly spaced (more than 5 tasks spanning more than 10, such
 as `--array=0-30:3`), in every release since 16.05; `-b slurm` counts one task fewer
-there than `-b slurm_json`, which reads `scontrol --json`. The fix is proposed as
-SchedMD/slurm#253; `qtop_py/contrib/slurm-pr253-squeue-array-step.cast` records the
-effect and the fix (play it with `asciinema play`).
+there than `-b slurm_json`, which reads `scontrol --json`. The fix, SchedMD/slurm#253, is
+merged and due in Slurm 26.11.1; `qtop_py/contrib/slurm-pr253-squeue-array-step.cast`
+records the effect and the fix (play it with `asciinema play`), and
+`./qtop -b demo_arrays -w` shows the effect without a scheduler.
 
 The bundled `squeue` command explicitly selects all states still retained by
 the controller, including suspended jobs. This is not historical accounting;

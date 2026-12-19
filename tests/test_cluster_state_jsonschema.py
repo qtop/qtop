@@ -37,7 +37,7 @@ def test_diagnostics_counters_and_job_kinds_match_the_cue_contract():
     assert "<=65536" in cue_block("Node") and SCHEMA["$defs"]["node"]["properties"]["np"]["anyOf"][0]["maximum"] == 65536
 
 
-@pytest.mark.parametrize("case", [case for case in SAMPLE_CASES if case["scheduler"] not in ("demo", "demo72")], ids=lambda case: case["name"])
+@pytest.mark.parametrize("case", [case for case in SAMPLE_CASES if case["scheduler"] not in ("demo", "demo72", "demo_arrays")], ids=lambda case: case["name"])
 def test_every_backend_export_validates_against_the_json_schema(case, runtime):
     jsonschema = pytest.importorskip("jsonschema")  # optional: pip install jsonschema
     jsonschema.validate(_export(runtime, case), SCHEMA, cls=jsonschema.Draft202012Validator)
