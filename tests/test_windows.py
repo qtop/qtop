@@ -88,7 +88,7 @@ def test_linked_directories_and_logs_are_refused(tmp_path):
     with pytest.raises(PermissionError):
         windows.private_directory(str(tmp_path / "link"))
     with pytest.raises(PermissionError):
-        windows.log_stream(str(tmp_path / "real/qtop.log"))
+        windows.log_stream(str(tmp_path / "real/qtop.log")).close()
 
 
 def test_a_watch_page_clears_the_screen_first(tmp_path):
