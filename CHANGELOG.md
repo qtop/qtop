@@ -3,6 +3,16 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261210
+
+- CI: pytest-xdist 3.9.0 in CI
+- CI: both forges pin one BASELINE digest; weekly candidates are attested, scanned, adopted by hand
+- CI: release builds use only a hash-pinned build set; CI tools run in a job that cannot sign
+- CI: release attestations are signed in the reusable attest.yml: GitHub's SLSA Build L3 route
+- Security: attestation checks deny self-hosted runners and other tags; baseline-pin verifies too
+- Tools: make debug-info prints the host, OS, tools and CI identity, never a token
+- Release: update version metadata to 0.9.20261210
+
 ## 0.9.20261209
 
 - CI: the 3.12 lane and the coverage job cache pip downloads; build and release stay uncached

@@ -1,5 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
+import re
 import shutil
 import subprocess
 from collections import Counter
@@ -59,6 +60,12 @@ def make_prerequisites(target):
         if line.startswith(target + "::"):
             return line.split("::", 1)[1].split("##", 1)[0].split()
     raise AssertionError("Makefile has no %s:: rule" % target)
+
+
+def make_variable(name):
+    """Return the words of a simple Makefile variable assignment."""
+    line = next(line for line in (ROOT / "Makefile").read_text().splitlines() if line.startswith(name + " = "))
+    return line.split(" = ", 1)[1].split()
 
 
 def make_recipe(target):
@@ -163,28 +170,55 @@ def test_attested_sbom_keeps_the_serial_number_attest_sbom_requires():
 
 def test_release_attests_the_published_distributions_and_their_sbom():
     workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
-    build = workflow["jobs"]["build"]
-    steps = build["steps"]
-    positions = {step.get("id") or step.get("run", "").split(" PYTHON")[0]: index for index, step in enumerate(steps)}
+    jobs = workflow["jobs"]
+    signer = yaml.safe_load((ROOT / ".github/workflows/attest.yml").read_text())
+    steps = signer["jobs"]["attest"]["steps"]
+    positions = {step.get("id") or step.get("name") or step.get("run", "").split(" ATTEST")[0]: index for index, step in enumerate(steps)}
     attest = {step["uses"].split("@")[0]: step for step in steps if step.get("uses", "").startswith("actions/attest")}
-    # github-build writes the SBOMs (validated-build runs sbom sbom-ci); verification follows both attestations.
-    assert {"release-check", "sbom", "sbom-ci"} <= set(make_recipe("validated-build"))
-    assert positions["make ci-deps github-ci github-build"] < positions["provenance"] < positions["sbom-attestation"]
+    # Only build writes dist/ (with the build set alone); CI tools run in verify, which cannot sign.
+    assert [step["run"] for step in jobs["build"]["steps"] if "make" in step.get("run", "")] == ["make release-tag-check build PYTHON=python"]
+    assert make_recipe("build-deps")[-4:] == ["--require-hashes", "--only-binary=:all:", "-r", "requirements-build.txt"]
+    assert {"ci-deps", "github-ci", "release-check", "sbom", "sbom-ci"} <= set(jobs["verify"]["steps"][-2]["run"].split())
+    assert jobs["build"]["permissions"] == jobs["verify"]["permissions"] == {"contents": "read"}
+    # The reusable attest.yml, the verified signer, signs only what build hashed and runs no pip or CI tool.
+    assert jobs["attest"]["uses"] == "./.github/workflows/attest.yml"
+    assert jobs["attest"]["with"] == {"digests": "${{ needs.build.outputs.digests }}"}
+    makefile = (ROOT / "Makefile").read_text()
+    assert "ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml" in makefile
+    # Consumers and the release reject self-hosted signers; the release also binds its own tag.
+    assert "--deny-self-hosted-runners" in makefile.split("ATTEST_CHECKS = ", 1)[1].splitlines()[0]
+    assert all("$(ATTEST_CHECKS)" in make_recipe(target) for target in ("verify-attestations", "verify-attestations-offline"))
+    assert 'ATTEST_SOURCE_REF="$GITHUB_REF"' in steps[positions["make verify-attestations"]]["run"]
+    assert all("timeout-minutes" in job for job in list(jobs.values()) + [signer["jobs"]["attest"]] if "steps" in job)
+    assert positions["Check the build job's digests"] < positions["provenance"] < positions["sbom-attestation"]
     assert positions["sbom-attestation"] < positions["make verify-attestations"]
+    assert not any(word in step.get("run", "") for step in steps for word in ("pip", "ci-deps", "PYTHON"))
     assert set(attest) == {"actions/attest-build-provenance", "actions/attest-sbom"}
     assert all(step["with"]["subject-path"] == "dist/*" for step in attest.values())
     assert attest["actions/attest-sbom"]["with"]["sbom-path"] == "artifacts/sbom/qtop.cdx.json"
     assert "SBOM_DIR ?= artifacts/sbom" in (ROOT / "Makefile").read_text()
-    assert build["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
-    assert workflow["jobs"]["release-assets"]["permissions"] == {"contents": "write"}
-    assert workflow["jobs"]["release-assets"]["needs"] == "build"
+    assert jobs["attest"]["permissions"] == signer["jobs"]["attest"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
+    assert jobs["release-assets"]["permissions"] == {"contents": "write"}
+    assert jobs["release-assets"]["needs"] == jobs["publish"]["needs"] == "attest"
     # The offline recipe reads the bundles under the names the release attaches them as.
     assets = next(step["run"] for step in steps if "artifacts/release-assets" in step.get("run", ""))
     offline = " ".join(make_recipe("verify-attestations-offline"))
     for name in ("qtop-provenance.intoto.jsonl", "qtop-sbom.intoto.jsonl"):
         assert name in assets and name in offline
     assert "qtop-release-evidence.json" in assets and "qtop.cdx.json" in assets and "ci.cdx.json" in assets
-    for job in workflow["jobs"].values():
-        for step in job["steps"]:
+    for job in list(jobs.values()) + [signer["jobs"]["attest"]]:
+        for step in job.get("steps", []):
             if "uses" in step:
                 assert len(step["uses"].split("@")[1]) == 40, "pin %s to a commit SHA" % step["uses"]
+
+
+def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
+    """GitHub and GitLab Python 3.6 jobs run the same BASELINE build by digest; no job follows a moving tag."""
+    consumers = make_variable("BASELINE_CONSUMERS")
+    refs = re.findall(r"ghcr\.io/qtop/qtop-baseline\S*", "".join((ROOT / path).read_text() for path in consumers))
+    assert len(refs) == 4 and len(set(refs)) == 1, refs
+    assert re.fullmatch(r"ghcr\.io/qtop/qtop-baseline:\d{8}-\d{4}@sha256:[0-9a-f]{64}", refs[0])
+    assert {".github/workflows/build.yml", "ci/build.gitlab-ci.yml", "ci/test.gitlab-ci.yml"} == set(consumers)
+    assert "imagetools" not in (ROOT / ".github/workflows/baseline-image.yml").read_text()
+    pin = " ".join(make_recipe("baseline-pin"))
+    assert "gh attestation verify 'oci://$(BASELINE)'" in pin and "/.github/workflows/baseline-image.yml'" in pin

@@ -28,6 +28,18 @@ def test_the_tools_conftest_requires_are_pinned_for_every_python(monkeypatch):
         conftest.pytest_configure(None)
 
 
+def test_build_set_is_hash_pinned_and_matches_the_ci_pins():
+    root = Path(__file__).resolve().parents[1]
+
+    def pins(name):
+        return dict(re.findall(r"^([A-Za-z0-9_.-]+)==([^\s;]+)", (root / name).read_text(), re.M))
+
+    build, ci = pins("requirements-build.txt"), pins("requirements-ci.txt")
+    assert {"build", "setuptools"} <= set(build) <= set(ci)
+    assert all(build[name] == ci[name] for name in build)
+    assert (root / "requirements-build.txt").read_text().count("--hash=sha256:") >= len(build)
+
+
 def test_pre_commit_ruff_matches_the_ci_pin():
     root = Path(__file__).resolve().parents[1]
     hooks = (root / ".pre-commit-config.yaml").read_text()

@@ -98,24 +98,58 @@ Neither path requires an external coverage service.
 BASELINE is `almalinux:8` with `make`, `findutils` and `python36` preinstalled
 (`ci/baseline/Dockerfile`), so the Python 3.6 jobs `almalinux-python36` and
 `almalinux-python36-install` run no `dnf` (about 25 s each) and a slow mirror can
-break only the image rebuild, never a push. Both platforms pull the public
-`ghcr.io/qtop/qtop-baseline:almalinux8-py36`; GitLab runs it as root, which owns
+break only the image rebuild, never a push. Both platforms run the same public
+build, pinned as `ghcr.io/qtop/qtop-baseline:YYYYMMDD-HHMM@sha256:<digest>` in
+`build.yml` and `ci/*.gitlab-ci.yml` (a test keeps the four in step); the digest
+decides what runs, the date tag only names it. GitLab runs it as root, which owns
 its checkout, and GitHub as the image's user 1001, the runner's own UID.
 
-`.github/workflows/baseline-image.yml` rebuilds it weekly, on `develop` changes to
-`ci/baseline/`, or by hand. Each build is pushed as a `YYYYMMDD-HHMM` (UTC) tag,
-listed with its digest in the run summary; `make compat-py36` runs in that build,
-and only then does the `promote` job move `almalinux8-py36` to it, registry-side.
-A failing rebuild therefore leaves CI on the previous image. To roll back, point
-`almalinux8-py36` at an older date tag with `docker buildx imagetools create`.
-Publishing and promoting need `packages: write`. Dependabot bumps the
-Dockerfile's base image digest.
+`.github/workflows/baseline-image.yml` builds a candidate weekly, on `develop`
+changes to `ci/baseline/`, or by hand: `almalinux:8` (pinned by digest, bumped by
+Dependabot) upgraded to the latest AlmaLinux 8 errata. Each candidate gets a new
+date tag that is never moved and a provenance attestation
+(`gh attestation verify oci://<tag@digest> -R qtop/qtop`). Before that,
+`make baseline-check` writes its RPM manifest (also a run artifact), diffs it
+against the pinned build and fails on pending AlmaLinux security advisories; the
+pinned build's own pending advisories are a warning. `make compat-py36` then runs
+in the candidate, and the run summary prints the command that adopts it.
 
-CI pulls the moving tag rather than a digest: Scorecard's Pinned-Dependencies
-check counts the Dockerfile's `FROM`, not workflow `container:` images, and a
-digest would need a write-token bot pull request after every weekly rebuild.
-The nightly `almalinux:8` lanes still install `python36` with `dnf`, so a
-Python 3.6 package change in AlmaLinux 8 shows up there even before a rebuild.
+Adoption is a reviewed pull request, by hand: `make baseline-pin
+BASELINE=<tag@digest>` first verifies that `baseline-image.yml` attested that
+digest on a GitHub-hosted runner (needs `gh`; `BASELINE_ATTESTED=no` only for
+builds from before attestations), then rewrites all four references, and that pull request's CI
+runs both Python 3.6 jobs on the candidate (GitLab's run when the branch is
+mirrored there). Rollback is the same command with an earlier date tag and digest
+from the package's versions, or reverting the bump commit; keep the versions
+that recent releases pinned. No job follows a moving tag, so a candidate that is
+never adopted changes nothing, and `make baseline-check` re-derives the manifest
+and advisories of any pinned digest at any time.
+
+The nightly `almalinux:8` lanes still install `python36` with `dnf` on a fresh
+image, so a Python 3.6 package change in AlmaLinux 8 shows up there even before
+an adoption.
+
+### Build and release compartments
+
+CI tools never share an interpreter with the build of `dist/`. `make build`
+installs only `requirements-build.txt` (build, setuptools and their two
+dependencies, hash-checked with `--require-hashes`) into a fresh
+`build/build-venv`; `make ci-deps` installs the test, lint and type tools of
+`requirements-ci.txt` separately, and the SBOM tool and zizmor have their own
+venvs. `ci.cdx.json` inventories that build venv.
+
+`release.yml` splits the release into jobs by what each may do. `build`
+(read-only) builds and records the `dist/` digests. `verify` (read-only) runs
+the CI tools: the suite, `test-packaging`, `release-check` and both SBOMs, on
+the downloaded distributions. `attest`, the only job that can sign, is the
+reusable `attest.yml`: it runs no pip or project tool, and checks the digests
+against `build`'s before attesting. Consumers verify that workflow as the signer
+(`ATTEST_SIGNER`), so `release.yml`'s own steps cannot produce a valid
+attestation; this is GitHub's route to SLSA Build L3, as in slsa-github-generator.
+`publish` and `release-assets` follow `attest`. A broken or hostile tool can
+therefore fail a release, but cannot change or sign what ships; the SBOM it
+writes is still signed as written, so the attestation vouches for its origin,
+not its accuracy.
 
 ## Release preparation
 
@@ -402,8 +436,9 @@ nightly lane multisets, including package/interpreter choices, Make target
 and tier; it also checks that PRs run the core debian:bookworm lane. Matrix edits must update both provider files together.
 PyYAML is pinned for developer validation only; qtop keeps its stdlib parser.
 
-GitHub build and release workflows retain the verified record in the separate
-qtop-release-evidence artifact. GitLab retains it with the build artifacts.
+The GitHub build workflow retains the verified record in the separate
+qtop-release-evidence artifact, and the release attaches it as
+`qtop-release-evidence.json`. GitLab retains it with the build artifacts.
 
 Terminal probes also record a null revision when Git is missing or refuses the
 checkout ownership. The PTY, capture and terminal-restoration checks still run;

@@ -59,8 +59,13 @@ LICENSE_DIR ?= artifacts/license
 SBOM_DIR ?= artifacts/sbom
 SBOM_VENV ?= build/sbom-venv
 SBOM_TOOL_VENV ?= build/sbom-tool
+BUILD_VENV ?= build/build-venv
 ATTEST_REPO ?= qtop/qtop
-ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/release.yml
+# Releases up to 0.9.20261209 were signed by release.yml itself: pass ATTEST_SIGNER=$(ATTEST_REPO)/.github/workflows/release.yml.
+ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml
+# ATTEST_SOURCE_REF=refs/tags/v<version> also binds each attestation to its release tag.
+ATTEST_SOURCE_REF ?=
+ATTEST_CHECKS = --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" --deny-self-hosted-runners $(if $(ATTEST_SOURCE_REF),--source-ref "$(ATTEST_SOURCE_REF)")
 CYCLONEDX_BOM ?= cyclonedx-bom==9.0.0
 OSPS_DIR ?= artifacts/osps
 OSPS_VENV ?= build/osps-venv
@@ -242,26 +247,26 @@ sbom:: sbom-tool ## Write a CycloneDX SBOM of the wheel in DIST_DIR (run build f
 		--output-format JSON --output-file "$(SBOM_DIR)/qtop.cdx.json" "$(SBOM_VENV)/bin/python"
 	@echo "wrote $(SBOM_DIR)/qtop.cdx.json"
 
-sbom-ci:: sbom-tool ## Write a CycloneDX SBOM of the build/CI environment that runs PYTHON
+sbom-ci:: sbom-tool ## Write a CycloneDX SBOM of the build environment (run build or build-deps first)
 	@mkdir -p $(SBOM_DIR)
 	"$(SBOM_TOOL_VENV)/bin/python" -m cyclonedx_py environment --output-reproducible --output-format JSON \
-		--output-file "$(SBOM_DIR)/ci.cdx.json" "$$($(PYTHON) -c 'import sys; print(sys.executable)')"
+		--output-file "$(SBOM_DIR)/ci.cdx.json" "$(BUILD_VENV)/bin/python"
 	@echo "wrote $(SBOM_DIR)/ci.cdx.json"
 
 # Consumers run this on downloaded release files; the release workflow runs it right after attesting.
 verify-attestations:: ## Verify GitHub provenance and SBOM attestations of each DIST_DIR wheel/sdist (needs gh)
 	for artifact in "$(DIST_DIR)"/*.whl "$(DIST_DIR)"/*.tar.gz; do \
-		gh attestation verify "$$artifact" --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" || exit 1; \
-		gh attestation verify "$$artifact" --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" \
+		gh attestation verify "$$artifact" $(ATTEST_CHECKS) || exit 1; \
+		gh attestation verify "$$artifact" $(ATTEST_CHECKS) \
 			--predicate-type https://cyclonedx.org/bom > /dev/null || exit 1; \
 	done
 
 # Air-gapped sites: DIST_DIR holds the release files, both .intoto.jsonl bundles and trusted_root.jsonl.
 verify-attestations-offline:: ## Verify DIST_DIR wheel/sdist against release bundles and a saved trusted root, offline
 	for artifact in "$(DIST_DIR)"/*.whl "$(DIST_DIR)"/*.tar.gz; do \
-		gh attestation verify "$$artifact" --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" \
+		gh attestation verify "$$artifact" $(ATTEST_CHECKS) \
 			--bundle "$(DIST_DIR)/qtop-provenance.intoto.jsonl" --custom-trusted-root "$(DIST_DIR)/trusted_root.jsonl" || exit 1; \
-		gh attestation verify "$$artifact" --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" \
+		gh attestation verify "$$artifact" $(ATTEST_CHECKS) \
 			--bundle "$(DIST_DIR)/qtop-sbom.intoto.jsonl" --custom-trusted-root "$(DIST_DIR)/trusted_root.jsonl" \
 			--predicate-type https://cyclonedx.org/bom > /dev/null || exit 1; \
 	done
@@ -347,6 +352,29 @@ compat-py36:: ## Run dependency-light Python 3.6 compatibility checks
 	$(PYTHON) -m unittest discover -s tests -p test_legacy_contracts.py
 	$(PYTHON) tools/validate_scheduler_samples.py --schedulers $(SAMPLE_GATE_SCHEDULERS) --max-failures $(SAMPLE_GATE_MAX_FAILURES) --artifact-dir $(SAMPLE_GATE_ARTIFACT_DIR)-py36
 
+# BASELINE (ci/baseline): one tag@digest shared by the GitHub and GitLab Python 3.6 jobs, bumped by hand.
+BASELINE_CONSUMERS = .github/workflows/build.yml ci/build.gitlab-ci.yml ci/test.gitlab-ci.yml
+BASELINE_PINNED = $(shell grep -ho 'ghcr\.io/qtop/qtop-baseline[^ ]*' $(BASELINE_CONSUMERS) | sort -u)
+DOCKER ?= docker
+# baseline-pin adopts only a build that baseline-image.yml attested; BASELINE_ATTESTED=no for builds before 20261219.
+BASELINE_ATTESTED ?= yes
+
+baseline-pin:: ## Pin all BASELINE consumers to BASELINE=ghcr.io/qtop/qtop-baseline:YYYYMMDD-HHMM@sha256:<digest>
+	@echo '$(BASELINE)' | grep -Eqx 'ghcr\.io/qtop/qtop-baseline:[0-9]{8}-[0-9]{4}@sha256:[0-9a-f]{64}' || { echo 'BASELINE= needs a tag@digest from a baseline-image run' >&2; exit 2; }
+	test '$(BASELINE_ATTESTED)' = no || gh attestation verify 'oci://$(BASELINE)' --repo '$(ATTEST_REPO)' --deny-self-hosted-runners \
+		--signer-workflow '$(ATTEST_REPO)/.github/workflows/baseline-image.yml' > /dev/null
+	for f in $(BASELINE_CONSUMERS); do sed 's|ghcr\.io/qtop/qtop-baseline[^ ]*|$(BASELINE)|' "$$f" > "$$f.tmp" && mv "$$f.tmp" "$$f" || exit 1; done
+
+# Writes the image's RPM manifest (NEVRA) to build/baseline-rpms.txt, diffs it against the pinned image,
+# and fails on AlmaLinux security advisories still pending in it. The digest is immutable, so this re-derives any record.
+baseline-check:: ## RPM manifest, changes and pending security advisories of BASELINE= (default: the pinned image)
+	@mkdir -p build
+	$(DOCKER) run --rm $(or $(BASELINE),$(BASELINE_PINNED)) rpm -qa --qf '%{NEVRA}\n' | sort > build/baseline-rpms.txt
+	@test -s build/baseline-rpms.txt && echo "$$(wc -l < build/baseline-rpms.txt) RPMs: build/baseline-rpms.txt"
+	-@test -z '$(BASELINE)' || $(DOCKER) run --rm $(BASELINE_PINNED) rpm -qa --qf '%{NEVRA}\n' | sort | diff - build/baseline-rpms.txt
+	$(DOCKER) run --rm --user 0 $(or $(BASELINE),$(BASELINE_PINNED)) dnf -q --disablerepo='extras*' updateinfo list --security > build/baseline-advisories.txt
+	@cat build/baseline-advisories.txt; test ! -s build/baseline-advisories.txt
+
 ci:: test backend-validation deterministic-fuzz lint format-check ## Run the shared local/CI validation path
 
 # Coverage runs the full pytest suite, including the Hypothesis properties.
@@ -358,12 +386,17 @@ gitlab-ci:: ci ## GitLab CI entry point for test validation
 
 nightly-ci:: test test-packaging backend-validation ## Git-free validation path for nightly matrix lanes (interpreter compatibility, qtop/qtop#488)
 
-build:: ci-deps ## Build source and wheel distributions with pinned CI build deps
-	$(PYTHON) -m build --no-isolation --outdir "$(DIST_DIR)"
+# Only the hash-checked build set, in a fresh venv: no CI tool shares the interpreter that writes dist/.
+build-deps::
+	$(PYTHON) -m venv --clear "$(BUILD_VENV)"
+	"$(BUILD_VENV)/bin/python" -m pip install --disable-pip-version-check -q --require-hashes --only-binary=:all: -r requirements-build.txt
 
-github-build:: validated-build test-packaging ## GitHub Actions entry point for validated package builds
+build:: build-deps ## Build source and wheel distributions with only the hash-pinned build set (Python 3.12+)
+	"$(BUILD_VENV)/bin/python" -m build --no-isolation --outdir "$(DIST_DIR)"
 
-gitlab-build:: validated-build test-packaging ## GitLab CI entry point for validated package builds
+github-build:: ci-deps validated-build test-packaging ## GitHub Actions entry point for validated package builds
+
+gitlab-build:: ci-deps validated-build test-packaging ## GitLab CI entry point for validated package builds
 
 dist:: build ## Alias for build, matching common release target names
 
@@ -373,6 +406,15 @@ authors-lines:: ## List authors by attributed Python lines, highest count first
 
 authors:: ## Lines and % per author of non-blank, non-comment Python code (AUTHORS_PATHS="qtop_py tests tools")
 	@$(PYTHON) tools/loc_authors.py $(AUTHORS_PATHS)
+
+# Never fails and prints only allowlisted variables, so no token reaches a CI log.
+debug-info:: ## Print the job's host, OS, tools and CI identity, to diagnose runner problems
+	-@date -u +'%Y-%m-%dT%H:%M:%SZ'; uname -a; echo "uid $$(id -u) gid $$(id -g)"
+	-@sed -n 's/^PRETTY_NAME=//p' /etc/os-release 2>/dev/null || true
+	-@for tool in "$(PYTHON)" make git docker podman; do printf '%s: ' "$$tool"; \
+		if command -v $$tool > /dev/null 2>&1; then $$tool --version 2>&1 | head -1; else echo missing; fi; done
+	-@nproc 2>/dev/null; df -h . 2>/dev/null | tail -1; free -h 2>/dev/null | sed -n 2p
+	-@env | grep -E '^(GITHUB_(EVENT_NAME|REF|SHA|RUN_ID|RUN_ATTEMPT|WORKFLOW|JOB)|RUNNER_(OS|ARCH|NAME|ENVIRONMENT)|ImageOS|ImageVersion|CI_(JOB_(ID|NAME|IMAGE)|PIPELINE_SOURCE|COMMIT_SHA|COMMIT_REF_NAME|RUNNER_(DESCRIPTION|EXECUTABLE_ARCH)))=' | sort
 
 version:: ## Print the package version
 	$(PYTHON) -c "import qtop_py; print(qtop_py.__version__)"
