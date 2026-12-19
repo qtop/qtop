@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261211
 
+- Bugfix: -b slurm counts the last task of stepped arrays, which squeue -r drops (slurm#253)
 - CI: BASELINE 20261219-0127, the first attested pin, clears the pending security advisories
 - CI: the wheel is reproducible from its commit; each release rebuilds it and compares the bytes
 - Docs: the README's demo GIF is one real, steady watch session of the job array demo

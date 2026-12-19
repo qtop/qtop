@@ -204,7 +204,6 @@ def test_oar_unlisted_allocation_is_visible_in_matrix_export_and_replay(tmp_path
             "squeue_file",
             [
                 "--states=all",
-                "-r",
                 "-h",
                 "-O",
                 "JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0",

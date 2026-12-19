@@ -839,7 +839,7 @@ schedulers:
     sge_file: %(savepath)s/qstat%(pid)s.F.xml.stdout, qstat -F -xml -u '*'
   slurm:
     ## Copy the command after ', ' directly into a shell for debugging.
-    squeue_file: %(savepath)s/squeue%(pid)s.txt, squeue -r -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'
+    squeue_file: %(savepath)s/squeue%(pid)s.txt, squeue -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'
     sinfo_file: %(savepath)s/sinfo%(pid)s.txt, sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0'
     scontrol_file: %(savepath)s/scontrol%(pid)s.txt, scontrol --details show jobs
     topology_file: %(savepath)s/topology%(pid)s.txt, scontrol show topology
@@ -851,7 +851,7 @@ The Slurm commands after the filename separator can be copied directly into
 a shell:
 
 ```sh
-squeue --states=all -r -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'
+squeue --states=all -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'
 sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0'
 ```
 
@@ -868,11 +868,12 @@ pending tasks it held are missing from the counts (qtop/qtop#606).
 
 Slurm's own `squeue -r` leaves out the last pending task of a job array whose
 remaining task IDs are evenly spaced (more than 5 tasks spanning more than 10, such
-as `--array=0-30:3`), in every release since 16.05; `-b slurm` counts one task fewer
-there than `-b slurm_json`, which reads `scontrol --json`. The fix, SchedMD/slurm#253, is
-merged and due in Slurm 26.11.1; `qtop_py/contrib/slurm-pr253-squeue-array-step.cast`
-records the effect and the fix (play it with `asciinema play`), and
-`./qtop -b demo_arrays -Gw` shows the effect without a scheduler.
+as `--array=0-30:3`), in every release from 16.05 to 26.11.0 (SchedMD/slurm#253). So
+`-b slurm` asks for grouped arrays, without `-r`, and expands them itself. Traces
+saved with `-r` still load, but miss those tasks.
+`qtop_py/contrib/slurm-pr253-squeue-array-step.cast` records the effect and the fix
+(play it with `asciinema play`), and `./qtop -b demo_arrays -Gw` shows the effect
+without a scheduler.
 
 The bundled `squeue` command explicitly selects all states still retained by
 the controller, including suspended jobs. This is not historical accounting;
@@ -1120,7 +1121,7 @@ For manual Slurm collection on a scheduler host:
 
 ```sh
 qtop_trace_dir=$(mktemp -d)
-SLURM_BITSTR_LEN=0 squeue -r -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0' > "$qtop_trace_dir/squeue.txt"
+SLURM_BITSTR_LEN=0 squeue -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0' > "$qtop_trace_dir/squeue.txt"
 sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0' > "$qtop_trace_dir/sinfo.txt"
 ./qtop -b slurm -s "$qtop_trace_dir"
 ```
