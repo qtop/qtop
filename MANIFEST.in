@@ -4,6 +4,7 @@ include CODE_OF_CONDUCT.md
 include CONTRIBUTING.md
 include helpfile.txt
 include Makefile
+recursive-include ci-kit *.mk *.md
 include MANIFEST.in
 include LICENSE
 include qtopconf.yaml

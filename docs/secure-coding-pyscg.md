@@ -320,7 +320,7 @@ The [Makefile](../Makefile) supplies the shared checks:
 [requirements-ci.txt](../requirements-ci.txt) is the version source for pinned
 build/test/analysis tools. Interpreter markers retain compatible older tools;
 Python 3.6-3.9 use the dependency-light compatibility path. The
-[matrix runner](../ci/scripts/matrix_lane.sh) still gives pytest a random
+[matrix runner](../ci-kit/scripts/matrix_lane.sh) still gives pytest a random
 mode-0700 parent and a child `--basetemp`, as defence in depth now that every
 pytest lane runs the patched 9.x release.
 

@@ -32,7 +32,7 @@ old entry point and updates its callers; it does not remove its guarantees.
 | tools/validate_trace_export.py | Keep | Make trace-export-validation and tests; masked exports and rendering checks | 0 |
 | tools/schema-compat/main.go | Keep | Make schema-compat; CUE structural subsumption | 0 |
 | tools/schema-compat/main_test.go | Keep | Make schema-compat-test/schema-ci; negative schema contracts | 0 |
-| ci/scripts/matrix_lane.sh | Keep | Both nightly matrices; distro setup and git-free Make dispatch | 0 |
+| ci-kit/scripts/matrix_lane.sh | Keep | Both nightly matrices; distro setup and git-free Make dispatch | 0 |
 | ci/scripts/schema_compat.sh | Merge into Make schema-ci | Make only; merge-base contract and first-introduction handling | 3 |
 | ci/scripts/scorecard-scan.sh | Keep | Make scorecard-scan; exact-commit container scan and token handling | 0 |
 | ci/baseline/Dockerfile | Keep | Weekly baseline candidates; the Python 3.6 CI jobs run its pinned digest | 0 |

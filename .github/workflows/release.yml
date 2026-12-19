@@ -82,6 +82,7 @@ jobs:
       attestations: write
     uses: ./.github/workflows/attest.yml  # zizmor: ignore[self-repository] a job-level call: no workspace, the caller's commit
     with:
+      dist-name: qtop
       digests: ${{ needs.build.outputs.digests }}
 
   publish:
