@@ -20,6 +20,8 @@ build:
   before_script:
     - apt-get update
     - apt-get install -y --no-install-recommends make
+    # git must read the commit time (SOURCE_DATE_EPOCH) whoever owns the checkout.
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
   script:
     - make gitlab-build PYTHON=python
   artifacts:

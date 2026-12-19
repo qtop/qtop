@@ -179,6 +179,9 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert [step["run"] for step in jobs["build"]["steps"] if "make" in step.get("run", "")] == ["make release-tag-check build PYTHON=python"]
     assert make_recipe("build-deps")[-4:] == ["--require-hashes", "--only-binary=:all:", "-r", "requirements-build.txt"]
     assert {"ci-deps", "github-ci", "release-check", "sbom", "sbom-ci"} <= set(jobs["verify"]["steps"][-2]["run"].split())
+    # verify first rebuilds the wheel, dated by the commit, before a CI tool can touch the tree.
+    assert next(step["run"] for step in jobs["verify"]["steps"] if "run" in step) == "make rebuild-check PYTHON=python"
+    assert '$(SOURCE_DATE_EPOCH),SOURCE_DATE_EPOCH="$(SOURCE_DATE_EPOCH)")' in make_recipe("build") and "cmp" in make_recipe("rebuild-check")
     assert jobs["build"]["permissions"] == jobs["verify"]["permissions"] == {"contents": "read"}
     # The reusable attest.yml, the verified signer, signs only what build hashed and runs no pip or CI tool.
     assert jobs["attest"]["uses"] == "./.github/workflows/attest.yml"

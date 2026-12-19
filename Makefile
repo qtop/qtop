@@ -60,6 +60,8 @@ SBOM_DIR ?= artifacts/sbom
 SBOM_VENV ?= build/sbom-venv
 SBOM_TOOL_VENV ?= build/sbom-tool
 BUILD_VENV ?= build/build-venv
+# The wheel's timestamps are the commit's, so a rebuild is byte-identical; empty (build time) outside git.
+SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null)
 ATTEST_REPO ?= qtop/qtop
 # Releases up to 0.9.20261209 were signed by release.yml itself: pass ATTEST_SIGNER=$(ATTEST_REPO)/.github/workflows/release.yml.
 ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml
@@ -343,7 +345,7 @@ release-notes:: ## Print the GitHub release notes of the latest CHANGELOG versio
 	$(PYTHON) tools/release_notes.py $(RELEASE_NOTES_ARGS)
 
 validated-build:: build ## Build once, validate those exact release artifacts and inventory them
-	$(MAKE) release-check sbom sbom-ci
+	$(MAKE) rebuild-check release-check sbom sbom-ci
 
 
 compat-py36:: ## Run dependency-light Python 3.6 compatibility checks
@@ -392,7 +394,12 @@ build-deps::
 	"$(BUILD_VENV)/bin/python" -m pip install --disable-pip-version-check -q --require-hashes --only-binary=:all: -r requirements-build.txt
 
 build:: build-deps ## Build source and wheel distributions with only the hash-pinned build set (Python 3.12+)
-	"$(BUILD_VENV)/bin/python" -m build --no-isolation --outdir "$(DIST_DIR)"
+	$(if $(SOURCE_DATE_EPOCH),SOURCE_DATE_EPOCH="$(SOURCE_DATE_EPOCH)") "$(BUILD_VENV)/bin/python" -m build --no-isolation --outdir "$(DIST_DIR)"
+
+rebuild-check:: ## Rebuild the DIST_DIR wheel from this commit and fail unless it is byte-identical
+	$(MAKE) build DIST_DIR=build/rebuild
+	for wheel in "$(DIST_DIR)"/*.whl; do cmp "$$wheel" "build/rebuild/$${wheel##*/}" || exit 1; done
+	@echo "rebuild-check: the wheel is reproducible"
 
 github-build:: ci-deps validated-build test-packaging ## GitHub Actions entry point for validated package builds
 
