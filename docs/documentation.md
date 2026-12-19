@@ -2012,8 +2012,9 @@ python3 qtop_py/contrib/gpu_rack_cast.py --out gpu-rack.cast --play
 `--accounts lhc` turns the simulated users into pool accounts of the four LHC
 experiments and the ops VO, as on the WLCG sites qtop was first written for:
 each is coloured by experiment and shown with a GECOS name (`-G`).
-`make demo-gif` records such a cast in `artifacts/demo/` and turns it into the
-README's demo GIF, `qtop_py/contrib/qtop_demo.gif`, with asciinema's `agg`.
+
+`make demo-gif` records `./qtop -b demo_arrays -w` in `artifacts/demo/` and turns it
+into the README's demo GIF, `qtop_py/contrib/qtop_demo.gif`, with asciinema's `agg`.
 The README links the GIF by the commit that added it, so a pull request and
 each PyPI release show their own GIF: after committing a new one, point the
 README's link at that commit.
