@@ -59,7 +59,7 @@ def test_every_smoke_case_runs_without_the_calls_windows_lacks(tmp_path):
         assert result.returncode == 0 and expected in result.stdout.decode(), (case, result.stderr.decode())
         assert "warning" not in result.stderr.decode(), case
     assert (tmp_path / "qtop_results_Josh").is_dir()  # not /tmp/qtop_results_Josh, C:\tmp on Windows
-    assert (tmp_path / "state/qtop/logs/qtop.log").is_file()
+    assert list(tmp_path.rglob("state/qtop/logs/qtop.log"))  # moved below TMPDIR when tmp_path itself is under /tmp
 
 
 def test_the_smoke_script_passes_with_python_running_the_launcher(capsys):

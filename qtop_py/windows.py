@@ -31,8 +31,9 @@ def prepare_process() -> None:
     os.environ.setdefault("HOME", os.path.expanduser("~"))
     os.environ.setdefault("USER", os.environ.get("USERNAME", "user"))
     for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):  # Python 3.7+
-            stream.reconfigure(encoding="utf-8", errors="replace")
+        reconfigure: Any = getattr(stream, "reconfigure", None)  # Python 3.7+
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
     with contextlib.suppress(OSError, ValueError):  # redirected output has no console mode
         ctypes: Any = importlib.import_module("ctypes")  # by name: type checkers on Linux know neither module's members
         console: Any = importlib.import_module("msvcrt")
