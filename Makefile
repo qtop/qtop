@@ -123,8 +123,8 @@ test-fast:: ## Run parser/model/UI checks; pre-pr remains the full gate
 		tests/test_configuration.py tests/test_yaml_parser.py \
 		--junitxml="$(PYTEST_REPORT_DIR)/fast.xml"
 
-agent-check:: ## Inner loop on any OS with uv: lint, format, mypy/Pyright and tests with the pinned tools
-	$(MAKE) --no-print-directory lint format-check type-contracts test PYTHON="$(AGENT_PYTHON)"
+agent-check:: ## Inner loop on any OS with uv: lint, format, mypy/Pyright/ty and tests with the pinned tools
+	$(MAKE) --no-print-directory lint format-check type-check test PYTHON="$(AGENT_PYTHON)"
 
 test-changed:: ## Run only the tests that cover files changed since FORTIFY_BASE_REF (fast for focused changes; not a gate)
 	@tests="$$($(PYTHON) tools/changed_tests.py --base-ref "$(FORTIFY_BASE_REF)")"; \
@@ -281,8 +281,9 @@ property-test:: ## Run bounded Hypothesis properties (HYPOTHESIS_PROFILE=nightly
 	@mkdir -p "$(PYTEST_REPORT_DIR)"
 	$(PYTHON) -m pytest tests/test_properties.py $(PYTEST_ARGS) --junitxml="$(PYTEST_REPORT_DIR)/properties.xml"
 
+# ty reads the environment the pins are in: under uv run that is not the one sys.executable names.
 type-check:: type-contracts ## Check core contracts and production/tooling with ty
-	$(PYTHON) -m ty check --python "$$($(PYTHON) -c 'import sys; print(sys.executable)')"
+	$(PYTHON) -m ty check --python "$$($(PYTHON) -c 'import pathlib, setuptools; print(pathlib.Path(setuptools.__file__).parents[4])')"
 
 ruff-check:: ## Run ruff against the source tree
 	$(PYTHON) -m ruff check .

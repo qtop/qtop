@@ -9,6 +9,7 @@ Notable changes by version, newest first. See the
 - CI: the wheel is reproducible from its commit; each release rebuilds it and compares the bytes
 - Feature: worker nodes are labelled by name by default (-F); --numbered-nodes shows numbers
 - Feature: qtop runs on native Windows (python qtop, console keys, own temp dir); CI smoke test
+- Tools: make agent-check also runs ty, as CI does
 - Release: update version metadata to 0.9.20261211
 
 ## 0.9.20261210

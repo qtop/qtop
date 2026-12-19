@@ -14,7 +14,7 @@ replace, project policies; where they overlap, `CONTRIBUTING.md` wins.
 ## Commands
 
 ```console
-make agent-check      # any OS with uv: lint, format, mypy/Pyright, tests, with the pinned tools
+make agent-check      # any OS with uv: lint, format, mypy/Pyright/ty, tests, with the pinned tools
 make test-changed     # only the tests that cover files changed since origin/develop
 make check-commits    # before pushing: each branch commit passes ruff and its tests on its own
 make ci-deps          # once, in a Linux x86-64 CPython 3.12 venv (pinned toolchain)
