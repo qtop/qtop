@@ -33,8 +33,9 @@ def MVU_resolve_user_details(model: Any, occupancy: Any, force: bool = False) ->
     ):
         model.user_details = {}
         return
+    simulated = getattr(model.backend, "account_details", None) if user_detail_option(model.args, "GET_GECOS") else None
     model.user_details = {
-        "names": get_detail_of_name(occupancy.account_jobs_table, model.config, model.args),
+        "names": dict(simulated) if simulated else get_detail_of_name(occupancy.account_jobs_table, model.config, model.args),
         "groups": get_primary_group_names(occupancy.account_jobs_table) if user_detail_option(model.args, "SHOW_GROUPS") else None,
     }
 

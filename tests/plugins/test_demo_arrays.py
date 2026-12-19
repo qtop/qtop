@@ -3,6 +3,8 @@
 """qtop -b demo_arrays: two equal GPU job arrays, one of them a task short in squeue -r (SchedMD/slurm#253)."""
 
 import json
+from collections import Counter
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,6 +12,9 @@ from qtop_py.core_api import BackendOptions
 from qtop_py.core_cluster_state import validate_cluster_state
 from qtop_py.core_sample import anonymize_state
 from qtop_py.plugins import demo_arrays
+from qtop_py.user_details import MVU_resolve_user_details
+
+BACKEND = demo_arrays.DemoArraysBatchSystem
 
 
 # The table of SchedMD/slurm#253: the tasks asked for, how many squeue -r lists and the last one of them.
@@ -23,20 +28,31 @@ def test_squeue_r_drops_the_end_of_a_stepped_range_only(tasks, listed, last):
     assert demo_arrays.squeue_r([]) == []
 
 
-def test_the_scenes_last_four_seconds_and_show_alice_a_task_short_until_three_wait(monkeypatch):
+def test_five_four_second_scenes_show_the_bug_up_to_five_trays_and_not_on_six(monkeypatch):
     seen = []
-    for second in range(5 * demo_arrays.PERIOD):
+    for second in range(6 * demo_arrays.PERIOD):
         monkeypatch.setattr(demo_arrays.time, "time", lambda now=second: demo_arrays.STARTED + now)
-        backend = demo_arrays.DemoArraysBatchSystem({}, {}, BackendOptions())
+        backend = BACKEND({}, {}, BackendOptions())
         state = backend.get_cluster_state(BackendOptions())
         assert validate_cluster_state(json.loads(json.dumps(state))) is not None
-        for node in state["nodes"]:  # at most one task of each user on a node, each with its own GPU
-            assert len({job.split("_")[0] for job in node["core_job_map"].values()}) == len(set(node["core_job_map"].values())) == len(node["gpu_bindings"])
-        counts = {user: tuple(sum(job[1:] == [user, kind] for job in backend.jobs) for kind in ("R", "PD")) for user in ("bob", "alice")}
-        seen.append((counts["bob"], counts["alice"], backend.display_messages("placement", None, state["nodes"], {})))
+        for node in state["nodes"]:  # at most one task of each array on a tray
+            arrays = Counter(job.split("_")[0] for job in set(node["core_job_map"].values()) if "_" in job)
+            assert node["np"] == 144 and all(count == 1 for count in arrays.values())
+        assert {job["user"] for job in backend.sim.jobs} == set(BACKEND.account_details)  # every row stays, so the display keeps its height
+        assert {job["queue"] for job in backend.sim.jobs} <= set(BACKEND.queues)
+        counts = [tuple(sum((job["user"], job["state"]) == (user, kind) for job in backend.sim.jobs) for kind in ("R", "PD")) for user in ("cmsprd", "atlasprd")]
+        seen.append((counts, backend.display_messages("placement", None, state["nodes"], {})))
         masked, _ = anonymize_state(state)
-        assert "4102_" not in json.dumps(masked) and (backend.scene == 0 or not backend.display_messages("placement", None, masked["nodes"], {}))
+        assert not backend.display_messages("placement", None, masked["nodes"], {})
     scenes = seen[:: demo_arrays.PERIOD]
-    assert seen == [scene for scene in scenes for _ in range(demo_arrays.PERIOD)]
-    assert [scene[:2] for scene in scenes] == [((0, 11), (0, 10)), ((4, 7), (4, 6)), ((4, 3), (4, 3)), ((3, 0), (3, 0)), ((0, 11), (0, 10))]
-    assert [scene[2] for scene in scenes[:4]] == [["INFO: " + text] for text in demo_arrays.SCENES]
+    assert seen == [scene for scene in scenes for _ in range(demo_arrays.PERIOD)] and scenes[5] == scenes[0]
+    assert [scene[0] for scene in scenes[:5]] == [[(0, 11), (0, 10)], [(4, 7), (4, 6)], [(5, 6), (5, 5)], [(6, 5), (6, 5)], [(5, 0), (5, 0)]]
+    assert [scene[1] for scene in scenes[:5]] == [["INFO: " + text] for _, _, text in demo_arrays.SCENES]
+
+
+def test_simulated_accounts_show_their_own_names_with_gecos_only():
+    occupancy = SimpleNamespace(account_jobs_table=[])
+    for asked in (True, False):
+        model = SimpleNamespace(backend=BACKEND, config={}, args=SimpleNamespace(GET_GECOS=asked), display_overrides={})
+        MVU_resolve_user_details(model, occupancy, force=True)
+        assert model.user_details["names"] == (BACKEND.account_details if asked else {})

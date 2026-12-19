@@ -144,14 +144,25 @@ as they do on a real cluster.
 ([SchedMD/slurm#253](https://github.com/SchedMD/slurm/pull/253)) to an audience:
 
 ```sh
-./qtop -b demo_arrays -w
+./qtop -b demo_arrays -Gw
 ```
 
-`bob` (`--array=0-10`) and `alice` (`--array=0-30:3`) each submit 11 one-GPU tasks
-and run one task per node on 4 nodes. `squeue -r` leaves out the last waiting task
-of `alice`'s evenly stepped array, so `alice` has 10 jobs where `bob` has 11, until
-only 3 tasks wait. The story starts with qtop, its four scenes last 4 seconds each,
-and a note below the display says what each one shows.
+On the NVL72 rack of `demo72`, two LHC pool accounts each submit 11 one-GPU tasks
+and run one task per tray: `cmsprd` (`--array=0-10`) and `atlasprd`
+(`--array=0-30:3`). `squeue -r` leaves out the last waiting task of an evenly
+stepped array while more than 5 tasks wait:
+
+| Trays the arrays span | Tasks waiting in each | `cmsprd` jobs | `atlasprd` jobs |
+|---|---|---|---|
+| none | 11 | 11 | 10 |
+| 4 | 7 | 11 | 10 |
+| 5 | 6 | 11 | 10 |
+| 6 | 5 | 11 | 11 |
+| 5, the last tasks | 0 | 5 | 5 |
+
+The story starts with qtop. Each row is a scene of 4 seconds, 20 in all, and a note
+below the display says what it shows. Jobs of the other pool accounts keep the rest
+of the rack busy; `-G` shows the simulated accounts' GECOS names.
 
 Bundled scheduler case studies
 ------------------------------
@@ -861,7 +872,7 @@ as `--array=0-30:3`), in every release since 16.05; `-b slurm` counts one task f
 there than `-b slurm_json`, which reads `scontrol --json`. The fix, SchedMD/slurm#253, is
 merged and due in Slurm 26.11.1; `qtop_py/contrib/slurm-pr253-squeue-array-step.cast`
 records the effect and the fix (play it with `asciinema play`), and
-`./qtop -b demo_arrays -w` shows the effect without a scheduler.
+`./qtop -b demo_arrays -Gw` shows the effect without a scheduler.
 
 The bundled `squeue` command explicitly selects all states still retained by
 the controller, including suspended jobs. This is not historical accounting;
@@ -2013,7 +2024,7 @@ python3 qtop_py/contrib/gpu_rack_cast.py --out gpu-rack.cast --play
 experiments and the ops VO, as on the WLCG sites qtop was first written for:
 each is coloured by experiment and shown with a GECOS name (`-G`).
 
-`make demo-gif` records `./qtop -b demo_arrays -w` in `artifacts/demo/` and turns it
+`make demo-gif` records `./qtop -b demo_arrays -Gw` in `artifacts/demo/` and turns it
 into the README's demo GIF, `qtop_py/contrib/qtop_demo.gif`, with asciinema's `agg`.
 The README links the GIF by the commit that added it, so a pull request and
 each PyPI release show their own GIF: after committing a new one, point the

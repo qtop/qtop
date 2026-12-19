@@ -489,9 +489,9 @@ replay-soak:: ## Watch and replay over and over for REPLAY_SOAK_SECONDS=600; a f
 # One real watch session, started by the one command it shows; taller than a frame, so that nothing scrolls.
 demo-gif:: ## Re-record the README's demo GIF: the job array demo in watch mode (needs asciinema 3 and agg)
 	@mkdir -p artifacts/demo && \
-	printf '%s\n' 'printf "$$ ./qtop -b demo_arrays -w\n"; sleep 2; (sleep 16.4; printf q) | ./qtop -b demo_arrays -w' > artifacts/demo/session.sh && \
-	TERM=xterm-256color XDG_STATE_HOME=/tmp asciinema rec --headless --overwrite --quiet --window-size 104x38 --command "bash artifacts/demo/session.sh" artifacts/demo/qtop_demo.cast && \
-	agg --theme asciinema --bold-is-bright --font-size 14 --last-frame-duration 2 artifacts/demo/qtop_demo.cast qtop_py/contrib/qtop_demo.gif
+	printf '%s\n' 'printf "$$ ./qtop -b demo_arrays -Gw\n"; sleep 1.5; (sleep 20; printf q) | ./qtop -b demo_arrays -Gw' > artifacts/demo/session.sh && \
+	TERM=xterm-256color XDG_STATE_HOME=/tmp asciinema rec --headless --overwrite --quiet --window-size 166x56 --command "bash artifacts/demo/session.sh" artifacts/demo/qtop_demo.cast && \
+	agg --theme asciinema --bold-is-bright --font-size 12 --last-frame-duration 1 artifacts/demo/qtop_demo.cast qtop_py/contrib/qtop_demo.gif
 
 nightly-properties:: ## Run the extended 1,000-example Hypothesis profile
 	HYPOTHESIS_PROFILE=nightly $(MAKE) property-test
