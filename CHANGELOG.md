@@ -7,6 +7,7 @@ Notable changes by version, newest first. See the
 
 - CI: BASELINE 20261219-0127, the first attested pin, clears the pending security advisories
 - CI: the wheel is reproducible from its commit; each release rebuilds it and compares the bytes
+- Feature: worker nodes are labelled by name by default (-F); --numbered-nodes shows numbers
 - Release: update version metadata to 0.9.20261211
 
 ## 0.9.20261210

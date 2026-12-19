@@ -1602,7 +1602,8 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
    default independently of section 3. ``--accounttotals`` explicitly shows it.
 -  ``-a`` / ``--blindremapping`` forces worker-node remapping.
 -  ``-C`` / ``--classic`` selects the classic display style.
--  ``-F`` forces full worker node names.
+-  ``-F`` shows worker-node names, the default since 0.9.20261211;
+   ``--numbered-nodes`` labels them with numbers instead.
 -  ``-G`` resolves user details with ``getent passwd``.
 -  ``--show-groups`` adds primary Unix groups to the account table.
 -  ``--expand-queues`` displays one queue or partition per summary line.

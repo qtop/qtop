@@ -167,10 +167,19 @@ in watch mode).
 Show each active user's primary Unix group in the account table.
 .TP
 .BR \-F ", " \-\-ForceNames
-Show node names instead of numbered worker nodes, even for small clusters.
+Show worker-node names instead of numbers.
+This is the default.
+.TP
+.BR \-\-numbered\-nodes
+Label worker nodes with numbers instead of names.
+The
+.B F
+key switches in watch mode.
 .TP
 .BR \-a ", " \-\-blindremapping
-Number worker nodes in order of appearance; for node names that are not a
+Order worker nodes by appearance, numbered so with
+.BR \-\-numbered\-nodes ;
+for node names that are not a
 plain arithmetic sequence (for example Rocks clusters).
 .TP
 .BR \-m ", " \-\-noMasking
