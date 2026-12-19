@@ -13,7 +13,10 @@ qtop is a scheduler-independent observability layer for HPC & AI clusters, with 
 
 See your whole cluster in one terminal. Capture it. Replay it. Compare it.
 
-![qtop on a simulated GPU rack with LHC pool accounts](https://raw.githubusercontent.com/qtop/qtop/831171228a7e1795aed5cfc1fa3d4314b75a5bf1/qtop_py/contrib/qtop_demo.gif)
+![qtop watching two simulated GPU job arrays, one of them a task short](https://raw.githubusercontent.com/qtop/qtop/91bb2add684b73f6aac26b3fb5ade2eea7f338c0/qtop_py/contrib/qtop_demo.gif)
+
+Two equal job arrays, yet `alice` is one task short: a Slurm bug that qtop found
+([SchedMD/slurm#253](https://github.com/SchedMD/slurm/pull/253)). See it live with `./qtop -b demo_arrays -w`.
 
 ## Why qtop?
 
