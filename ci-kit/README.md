@@ -44,12 +44,16 @@ project's own.
 1. **Repository.** `git subtree split --prefix=ci-kit` keeps this history; the
    new repository tags releases, and projects vendor it with `git subtree` or
    pin it as a submodule at a tag.
-2. **GitHub reusable workflows.** Move `release.yml` (build, verify, attest,
-   publish) and `attest.yml` into the kit repository's `.github/workflows/`,
-   with inputs for the Python version and the verify targets. Callers pin them
-   by commit SHA. Signing then happens in a repository the caller cannot edit,
-   the slsa-github-generator arrangement; consumers verify
-   `--signer-workflow <kit-owner>/ci-kit/.github/workflows/attest.yml`.
+2. **GitHub reusable workflows.** `.github/workflows/attest.yml` already takes
+   the distribution name and the build's digests as inputs and names no project,
+   so it moves to the kit repository's `.github/workflows/` as is; callers pin it
+   by commit SHA, and their Makefile must include `kit.mk` (it runs
+   `make verify-attestations`). Signing then happens in a repository the caller
+   cannot edit, the slsa-github-generator arrangement; consumers verify
+   `--signer-workflow <kit-owner>/ci-kit/.github/workflows/attest.yml`. The
+   `build` and `verify` jobs can follow with inputs for the Python version and
+   verify targets; keep the PyPI `publish` job in the caller, whose workflow
+   file is the trusted publisher PyPI checks.
 3. **GitLab CI/CD components.** The same jobs as `templates/*.yml` with
    `spec: inputs:`, included with `include: component:` and a version.
 4. **Generic tools.** `tools/release_notes.py`, `tools/check_commits.py`,

@@ -188,7 +188,7 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert jobs["build"]["permissions"] == jobs["verify"]["permissions"] == {"contents": "read"}
     # The reusable attest.yml, the verified signer, signs only what build hashed and runs no pip or CI tool.
     assert jobs["attest"]["uses"] == "./.github/workflows/attest.yml"
-    assert jobs["attest"]["with"] == {"digests": "${{ needs.build.outputs.digests }}"}
+    assert jobs["attest"]["with"] == {"dist-name": make_variable("KIT_DIST")[0], "digests": "${{ needs.build.outputs.digests }}"}
     makefile = make_text()
     assert "ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml" in makefile
     # Consumers and the release reject self-hosted signers; the release also binds its own tag.
@@ -201,13 +201,13 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert not any(word in step.get("run", "") for step in steps for word in ("pip", "ci-deps", "PYTHON"))
     assert set(attest) == {"actions/attest-build-provenance", "actions/attest-sbom"}
     assert all(step["with"]["subject-path"] == "dist/*" for step in attest.values())
-    assert attest["actions/attest-sbom"]["with"]["sbom-path"] == "artifacts/sbom/qtop.cdx.json"
+    assert attest["actions/attest-sbom"]["with"]["sbom-path"] == "artifacts/sbom/${{ inputs.dist-name }}.cdx.json"
     assert "SBOM_DIR ?= artifacts/sbom" in make_text()
     assert jobs["attest"]["permissions"] == signer["jobs"]["attest"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
     assert jobs["release-assets"]["permissions"] == {"contents": "write"}
     assert jobs["release-assets"]["needs"] == jobs["publish"]["needs"] == "attest"
     # The offline recipe reads the bundles under the names the release attaches them as.
-    assets = next(step["run"] for step in steps if "artifacts/release-assets" in step.get("run", ""))
+    assets = next(step["run"] for step in steps if "artifacts/release-assets" in step.get("run", "")).replace("$DIST", jobs["attest"]["with"]["dist-name"])
     offline = " ".join(make_recipe("verify-attestations-offline")).replace("$(KIT_DIST)", make_variable("KIT_DIST")[0])
     for name in ("qtop-provenance.intoto.jsonl", "qtop-sbom.intoto.jsonl"):
         assert name in assets and name in offline
