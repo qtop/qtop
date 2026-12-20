@@ -11,6 +11,7 @@ Notable changes by version, newest first. See the
 - Docs: PyPI no longer labels qtop Beta; the roadmap sets the status with the 1.0 decision
 - Removed: the wheel leaves out contrib's sample traces and recordings: 293 KB instead of 923 KB
 - Removed: contrib/gpu_rack_cast.py; make demo-gif records -b demo_arrays instead
+- Removed: the sdist leaves out images, recordings and unused references: 1.1 MB, not 1.6 MB
 - Tools: the EasyBuild recipe uses the PyPI sdist and passes EasyBuild's contribution checks
 - Release: update version metadata to 0.9.20261212
 
