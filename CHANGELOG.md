@@ -23,6 +23,7 @@ Notable changes by version, newest first. See the
 - Tests: the quickstart's trace commands run, and the README's command lines parse
 - Tools: the EasyBuild recipe uses the PyPI sdist and passes EasyBuild's contribution checks
 - Tools: make soak reports the scheduler version (--live) and cluster size
+- Tools: make test-pbs-samples looks in ../pbs-samples by default; PBS_SAMPLES_DIR overrides it
 - Release: update version metadata to 0.9.20261212
 
 ## 0.9.20261211

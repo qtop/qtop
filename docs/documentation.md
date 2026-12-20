@@ -2150,7 +2150,7 @@ needs no privileges. It sees only what they show you: sites that hide other user
 | --- | --- | --- |
 | `slurm` | `squeue`, `sinfo` | Slurm 26.11.0 live; text samples |
 | `slurm_json` | `scontrol` with `--json` | Slurm 26.11.0 live; synthetic samples of other versions |
-| `pbs` | `pbsnodes`, `qstat` | Torque 6.1.3 live; 447 captures from grid sites in 2012 ([qtop-test-repo](https://github.com/fgeorgatos/qtop-test-repo)); PBS Pro samples |
+| `pbs` | `pbsnodes`, `qstat` | Torque 6.1.3 live; 447 captures from grid sites in 2012; PBS Pro samples |
 | `sge` | `qstat` with `-xml` | samples from sites, versions not recorded |
 | `oar` | `oarnodes`, `oarstat` | samples from sites, versions not recorded |
 | `lsf` (experimental) | `bhosts`, `bqueues`, `bjobs` | synthetic samples of the documented LSF 10.1 formats |
