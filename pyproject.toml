@@ -166,7 +166,10 @@ module = ["ujson"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-markers = ["packaging: builds and pip-installs the sdist/wheel; make test-packaging runs them, make test and coverage skip them"]
+markers = [
+    "checkout: checks files only a full checkout has (CI, agent guides, release recipe); skipped when run from the sdist",
+    "packaging: builds and pip-installs the sdist/wheel; make test-packaging runs them, make test and coverage skip them",
+]
 
 [tool.coverage.run]
 source = ["qtop_py", "tools"]

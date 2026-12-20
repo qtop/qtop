@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 import yaml
 
+pytestmark = pytest.mark.checkout
 ROOT: "Final" = Path(__file__).resolve().parents[1]
 FIELDS: "Final" = ("image", "family", "pkgs", "pybin", "target", "tier")
 DEFAULTS: "Final" = {"pkgs": "-", "pybin": "python3", "target": "ci"}

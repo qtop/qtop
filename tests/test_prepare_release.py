@@ -14,6 +14,7 @@ from tools.changelog import section_problems, sections
 from tools.prepare_release import ROOT, release_plan
 
 
+@pytest.mark.checkout
 def test_release_preview_preserves_history_and_does_not_write():
     before = (ROOT / "CHANGELOG.md").read_text()
     edits = release_plan(ROOT, "0.9.20990101")
@@ -25,6 +26,7 @@ def test_release_preview_preserves_history_and_does_not_write():
     assert edits["CHANGELOG.md"].split("\n## ", 2)[1].startswith("0.9.20990101\n")
 
 
+@pytest.mark.checkout
 def test_release_metadata_agrees_with_package_version():
     date = "%s-%s-%s" % (__version__[4:8], __version__[8:10], __version__[10:12])
     assert re.search(r"^## (.+)$", (ROOT / "CHANGELOG.md").read_text(), re.M).group(1) == __version__

@@ -45,6 +45,7 @@ def test_the_compatibility_table_documents_a_known_break():
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.mark.checkout
 def test_both_ci_providers_run_the_check():
     github = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8"))["jobs"]["state-compat"]
     gitlab = yaml.safe_load((ROOT / "ci/test.gitlab-ci.yml").read_text(encoding="utf-8"))["state-compat"]
