@@ -68,6 +68,7 @@ class LSFBatchSystem(GenericBatchSystem):
     """LSF backend."""
 
     signature_command = "bhosts"
+    experimental = True
     default_commands = {
         # Hosts and queues as wide whitespace tables; jobs with a named, '|'-delimited header.
         "bhosts_file": "%(savepath)s/bhosts%(pid)s.txt, bhosts -w",

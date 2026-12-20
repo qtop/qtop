@@ -151,11 +151,11 @@ def test_malformed_policy_settings_are_configuration_errors(config, message):
         KubernetesBatchSystem.check_config(config)
 
 
-def test_flux_htcondor_and_kubernetes_are_experimental():
+def test_backends_without_live_evidence_are_experimental():
     from qtop_py.schedulers import registry
 
-    assert {backend.get_mnemonic() for backend in registry.PLUGIN_BATCH_SYSTEMS if backend.experimental} == {"flux", "htcondor", "kubernetes"}
-    assert "## experimental, with fewer production hours than the others: flux, htcondor, kubernetes" in registry.describe_backends(registry.discover_qtop_batch_systems())
+    assert {backend.get_mnemonic() for backend in registry.PLUGIN_BATCH_SYSTEMS if backend.experimental} == {"flux", "htcondor", "kubernetes", "lsf"}
+    assert "## experimental, with fewer production hours than the others: flux, htcondor, kubernetes, lsf" in registry.describe_backends(registry.discover_qtop_batch_systems())
 
 
 def test_node_states():

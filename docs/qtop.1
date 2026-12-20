@@ -22,7 +22,7 @@ qtop \- text-mode monitor of batch-cluster utilization and job status
 .RB [ \-\-best\-effort ]
 .SH DESCRIPTION
 .B qtop
-queries a batch scheduler (Slurm, PBS/Torque, SGE, OAR or LSF)
+queries a batch scheduler (Slurm, PBS/Torque, SGE or OAR)
 and prints four
 numbered sections on one screen:
 .TP
@@ -76,9 +76,10 @@ prints them, with their commands) or
 in the configured
 .BR detection_order ).
 .BR flux ,
-.B htcondor
-and
+.BR htcondor ,
 .B kubernetes
+and
+.B lsf
 are experimental: they have fewer production hours than the others.
 .TP
 .BI \-s " path" "\fR, \fP" \-\-SetSourceDir " path"
