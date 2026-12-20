@@ -1750,6 +1750,19 @@ discard them; any network exposure must be selected locally, for example with
 -  ``-V`` prints the qtop version.
 -  ``-h`` shows command help.
 
+### Known limitations
+
+- **Now, not history:** qtop shows allocations at one moment, not CPU, memory or GPU use. `-R` replays
+  only what watch mode recorded.
+- **Estimated placement:** where a scheduler names CPU counts but not CPU IDs, qtop lays the jobs out
+  itself, so a column is not necessarily that job's core.
+- **Job arrays:** at most 1,000,000 waiting Slurm array tasks are expanded; beyond that qtop stops and
+  asks for `squeue -r` output. Slurm traces saved with `squeue -r` may miss tasks (SchedMD/slurm#253).
+- **HTCondor pools with several schedds** need `-global` in the configuration.
+- **The web interface** has no login or TLS; keep it on `127.0.0.1`.
+- **Native Windows** mostly serves the demos and saved traces, as few schedulers run there.
+- **Anonymized captures** mask names but keep the cluster's size and shape; review them before sharing.
+
 ### Troubleshooting failures
 
 On POSIX, qtop keeps its log directory private (`0700`) and opens logs as
@@ -2127,6 +2140,26 @@ device indices are the scheduler's, not CUDA or NVML IDs: check them once on a
 node against `nvidia-smi topo -m`. The matrix keeps its order; drawing the
 groups in it is planned. Anonymized samples omit the setting.
 
+### What each scheduler needs
+
+qtop runs the scheduler's own client commands as you, from any host where they work, and
+needs no privileges. It sees only what they show you: sites that hide other users' jobs
+(Slurm's `PrivateData`, PBS's `query_other_jobs`, Kubernetes RBAC) hide them from qtop too.
+
+| Backend | Commands on `PATH` | Checked against |
+| --- | --- | --- |
+| `slurm` | `squeue`, `sinfo` | Slurm 26.11.0 live; text samples |
+| `slurm_json` | `scontrol` with `--json` | Slurm 26.11.0 live; synthetic samples of other versions |
+| `pbs` | `pbsnodes`, `qstat` with `-F json` (PBS Pro, OpenPBS); for Torque, configure plain `qstat -q` and `qstat` | samples from sites, versions not recorded |
+| `sge` | `qstat` with `-xml` | samples from sites, versions not recorded |
+| `oar` | `oarnodes`, `oarstat` | samples from sites, versions not recorded |
+| `lsf` (experimental) | `bhosts`, `bqueues`, `bjobs` | synthetic samples of the documented LSF 10.1 formats |
+| `htcondor` (experimental) | `condor_status`, `condor_q` | synthetic samples |
+| `flux` (experimental) | `flux` | flux-core 0.91 test instances |
+| `kubernetes` (experimental) | `kubectl` | synthetic samples |
+
+`qtop --list-backends` prints the full commands.
+
 ### Slurm JSON backend
 
 `-b slurm_json` reads Slurm data-parser JSON instead of the legacy text formats.
@@ -2234,7 +2267,10 @@ Summary mode also ignores optional allocation-detail traces during offline repla
 It cannot be combined with `--slurm-json-squeue` or an explicit non-Slurm backend.
 As an explicit selection it overrides scheduler environment/configuration defaults.
 
-### LSF backend
+### LSF backend (experimental)
+
+The LSF, HTCondor, Flux and Kubernetes backends are experimental: they have fewer
+production hours than the others, and `--list-backends` marks them.
 
 `-b lsf` reads LSF output; autodetection selects it when `bhosts`
 is on the `PATH`. Each frame runs three commands (see `qtopconf.yaml`):
@@ -2265,9 +2301,6 @@ live cluster. If `bjobs` reports "No unfinished job found" with a nonzero exit
 status, the live collection fails; replaying a saved empty trace works.
 
 ### HTCondor backend (experimental)
-
-The HTCondor, Flux and Kubernetes backends are experimental: they have fewer
-production hours than the others, and `--list-backends` marks them.
 
 `-b htcondor` reads HTCondor JSON ClassAds; autodetection selects it when
 `condor_status` is on the `PATH`. Each frame runs (see `qtopconf.yaml`):
