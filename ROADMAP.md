@@ -146,6 +146,7 @@ or a release is prepared.
   - [ ] Confirm no unresolved release-blocking failures remain.
   - [ ] List deferred issues and known limitations with their rationale.
   - [ ] Record the validated release revision.
+  - [ ] Declare `Development Status :: 5 - Production/Stable` on PyPI; until then qtop declares no status.
 
 ## Next: Strengthen Data and Maintainability
 

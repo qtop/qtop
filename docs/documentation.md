@@ -2097,7 +2097,7 @@ distinct architectures, from 8-GPU servers to NVL72 racks and CPU-only systems.
 
 Each field is meant to come from one such source, so that a later qtop can
 derive the map instead of having it written; pinning fields (cgroup cpusets)
-are planned before 1.0. Name the file in your `qtopconf.yaml`,
+are planned ([roadmap](../ROADMAP.md#hardware-map)). Name the file in your `qtopconf.yaml`,
 or with `-o`; qtop checks it before the first frame and refuses to start if a
 line is wrong, naming the line:
 

@@ -39,7 +39,6 @@ if sys.version_info < (3, 9):
             "Security": "https://github.com/qtop/qtop/security/policy",
         },
         classifiers=[
-            "Development Status :: 4 - Beta",
             "Environment :: Console",
             "Intended Audience :: Science/Research",
             "Intended Audience :: System Administrators",
