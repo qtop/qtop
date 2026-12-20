@@ -18,7 +18,7 @@ if sys.version_info < (3, 9):
     setup(
         name="qtop",
         version=__version__,
-        description="qtop: the fast text mode way to monitor your cluster's utilization and status; the time has come to take back control of your cluster's scheduling business",
+        description="See your whole cluster in one terminal: Slurm, PBS, SGE, OAR and more",
         long_description=long_description,
         long_description_content_type="text/markdown",
         license="MIT",

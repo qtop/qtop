@@ -11,7 +11,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "qtop"
 dynamic = ["version"]
-description = "qtop: the fast text mode way to monitor your cluster's utilization and status; the time has come to take back control of your cluster's scheduling business"
+description = "See your whole cluster in one terminal: Slurm, PBS, SGE, OAR and more"
 readme = {file = "README.md", content-type = "text/markdown"}
 license = "MIT"
 keywords = ["HPC", "monitoring", "OAR", "PBS", "scheduler", "SGE", "Slurm"]
