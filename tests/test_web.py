@@ -72,7 +72,8 @@ def test_web_serves_only_the_page_and_api_json(tmp_path):
             with opener.open(Request("http://127.0.0.1:%s%s" % (port, path), method=method), timeout=2) as response:
                 return response.status, response.read()
         except HTTPError as error:
-            return error.code, b""
+            with error:  # an open response is a ResourceWarning on Python 3.14+
+                return error.code, b""
 
     try:
         web.start()
