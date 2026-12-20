@@ -153,6 +153,7 @@ replay.
 ## Compatibility
 
 qtop targets Python 3 and Linux-based HPC environments. Its CI matrix covers modern Python versions and retains a dependency-light compatibility lane for older enterprise distributions commonly found on clusters.
+CI fails if the tests cover less than 95% of statements or 93% of branches.
 
 Terminal monitoring is the primary interface.
 

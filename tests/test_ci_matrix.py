@@ -227,3 +227,8 @@ def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
     assert "imagetools" not in (ROOT / ".github/workflows/baseline-image.yml").read_text()
     pin = " ".join(make_recipe("baseline-pin"))
     assert "gh attestation verify 'oci://$(BASELINE)'" in pin and "/.github/workflows/baseline-image.yml'" in pin
+
+
+def test_readme_states_the_enforced_coverage_floors():
+    floors = re.findall(r"^COVERAGE(?:_BRANCH)?_MIN \?= (\d+)$", (ROOT / "Makefile").read_text(), re.M)
+    assert "less than %s%% of statements or %s%% of branches" % tuple(floors) in (ROOT / "README.md").read_text(encoding="utf-8")

@@ -15,6 +15,7 @@ Notable changes by version, newest first. See the
 - Docs: the README, metadata and man page headline only the established schedulers
 - Docs: LSF is marked experimental, as it is not yet checked against a live cluster
 - Docs: what each scheduler needs, known limitations, and a roadmap checked against the source
+- Docs: the README states the coverage floors that CI enforces, 95% statements and 93% branches
 - Removed: the wheel leaves out contrib's sample traces and recordings: 293 KB instead of 923 KB
 - Removed: contrib/gpu_rack_cast.py; make demo-gif records -b demo_arrays instead
 - Removed: the sdist leaves out images, recordings and unused references: 1.1 MB, not 1.6 MB
