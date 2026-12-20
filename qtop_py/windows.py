@@ -64,7 +64,9 @@ def log_stream(path: str) -> io.TextIOWrapper:
     path = os.path.join(private_directory(directory), name)
     if os.path.islink(path):
         raise PermissionError(errno.EACCES, "Log must be a regular file", path)
-    return open(path, "a", encoding="utf-8")
+    # os.open + fdopen, as private_log_stream does, so CodeQL sees the stream handed to the caller (py/file-not-closed)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_BINARY", 0), 0o600)
+    return os.fdopen(descriptor, "a", encoding="utf-8")
 
 
 def print_file(path: str, output: TextIO, clear: bool = False) -> None:
