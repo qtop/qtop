@@ -7,6 +7,8 @@ Notable changes by version, newest first. See the
 
 - Bugfix: make release-notes no longer adds ', we have' to the release title it suggests
 - Bugfix: the demos run on Windows without Git's echo.exe on PATH; the CI smoke test hides it now
+- Bugfix: -b pbs works on live Torque, whose qstat has no JSON; checked on 6.1.3
+- Bugfix: an idle PBS Pro, whose JSON has no Jobs, no longer stops qtop with a KeyError
 - CI: each release is installed from PyPI and runs the demo after publishing
 - Docs: four finished pilot and evidence notes that nothing linked to are removed
 - Docs: PyPI no longer labels qtop Beta; the roadmap sets the status with the 1.0 decision

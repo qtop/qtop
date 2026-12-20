@@ -155,7 +155,8 @@ class PBSStatExtractor(TabularStatExtractor):
         all_qstat_values = list()
         with open_input(qstat_file, "r", encoding="utf-8", errors="replace", options=self.options) as fin:
             data = load_json(fin)
-            jobs = data["Jobs"]
+            # PBS Pro leaves "Jobs" out when there are none; other JSON without it is an error.
+            jobs = data.get("Jobs", {}) if "pbs_version" in data else data["Jobs"]
             for job_id, job in jobs.items():
                 qstat_values = dict()
                 user = job["Job_Owner"].split("@")[0]
@@ -263,6 +264,8 @@ class PBSBatchSystem(GenericBatchSystem):
         "qstatq_file": "%(savepath)s/qstat_q%(pid)s.txt, qstat -Q -f -F json",
         "qstat_file": "%(savepath)s/qstat%(pid)s.txt, qstat -f -F json",
     }
+    # Torque's qstat has no -F; -t lists each array task, and the oldest versions lack that too.
+    fallback_commands = {"qstat -Q -f -F json": "qstat -q", "qstat -f -F json": "qstat -t", "qstat -t": "qstat"}
     state_abbreviations = {
         "Q": "queued_of_user",
         "R": "running_of_user",
@@ -290,7 +293,7 @@ class PBSBatchSystem(GenericBatchSystem):
         container = "Jobs" if key == "qstat_file" else "Queue"
         records = {}
         labels = {"Job_Owner", "Job_Name", "job_state", "queue", "state_count", "enabled", "started", "max_run", "max_running"}
-        for name, record in data[container].items():
+        for name, record in data.get(container, {}).items():
             result = mask.structured(record, labels)
             if container == "Jobs":
                 result["Job_Owner"] = mask(record["Job_Owner"].split("@")[0], "user") + "@" + mask(record["Job_Owner"].split("@")[-1], "node")

@@ -74,6 +74,7 @@ class GenericBatchSystem(object):
         """Check or complete this backend's options after parsing; call parser.error() to reject them."""
 
     default_commands: Mapping[str, str] = {}  # trace key -> "savepath file template, command"
+    fallback_commands: Mapping[str, str] = {}  # command -> what to run when it exits 2 (usage error), as older schedulers do
     state_abbreviations: Mapping[str, str] = {}  # scheduler job state -> qtop state name
     # A backend whose records carry extra fields declares their ExtensionSpec here; metadata collects
     # the specs of all registered backends, and node_job_fields comes from the spec, not a second copy.

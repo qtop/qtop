@@ -2150,7 +2150,7 @@ needs no privileges. It sees only what they show you: sites that hide other user
 | --- | --- | --- |
 | `slurm` | `squeue`, `sinfo` | Slurm 26.11.0 live; text samples |
 | `slurm_json` | `scontrol` with `--json` | Slurm 26.11.0 live; synthetic samples of other versions |
-| `pbs` | `pbsnodes`, `qstat` with `-F json` (PBS Pro, OpenPBS); for Torque, configure plain `qstat -q` and `qstat` | samples from sites, versions not recorded |
+| `pbs` | `pbsnodes`, `qstat` | Torque 6.1.3 live; 447 captures from grid sites in 2012 ([qtop-test-repo](https://github.com/fgeorgatos/qtop-test-repo)); PBS Pro samples |
 | `sge` | `qstat` with `-xml` | samples from sites, versions not recorded |
 | `oar` | `oarnodes`, `oarstat` | samples from sites, versions not recorded |
 | `lsf` (experimental) | `bhosts`, `bqueues`, `bjobs` | synthetic samples of the documented LSF 10.1 formats |
@@ -2158,7 +2158,9 @@ needs no privileges. It sees only what they show you: sites that hide other user
 | `flux` (experimental) | `flux` | flux-core 0.91 test instances |
 | `kubernetes` (experimental) | `kubectl` | synthetic samples |
 
-`qtop --list-backends` prints the full commands.
+`qtop --list-backends` prints the full commands. Torque's `qstat` has no `-F json`: when the
+default command exits with a usage error, qtop reads `qstat -t` (or `qstat`, where `-t` is
+missing too) and `qstat -q` instead. Commands you configure yourself are run as they are.
 
 ### Slurm JSON backend
 

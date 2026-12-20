@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any, Dict, Mapping, Optional, Tuple, Type, cas
 from qtop_py import core_process as process
 from qtop_py import core_warnings
 from qtop_py.core_cluster_state import validate_cluster_state
-from qtop_py.core_errors import OperationalError
+from qtop_py.core_errors import CommandFailed, OperationalError
 from qtop_py.core_process import DEFAULT_SCHEDULER_COMMAND_TIMEOUT
 from qtop_py.core_serialiser import GenericBatchSystem
 
@@ -97,8 +97,16 @@ def run_commands(
     stop = threading.Event()
     environment = command_env(backend, env)
 
-    def run(key: str) -> str:
-        return process.execute_shell_batch_commands(command_text, filenames, key, savepath, timeout=timeout, cancel=stop, env=environment, config_name=config_name, **runner)
+    def run(key: str, command: Optional[str] = None) -> str:
+        texts = command_text if command is None else {key: command}
+        try:
+            return process.execute_shell_batch_commands(texts, filenames, key, savepath, timeout=timeout, cancel=stop, env=environment, config_name=config_name, **runner)
+        except CommandFailed as error:
+            fallback = backend.fallback_commands.get(texts[key].strip())
+            if fallback is None or error.exit_status != 2:
+                raise
+            logger.info("%s; running %r instead", error, fallback)
+            return run(key, fallback)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(filenames)), thread_name_prefix="qtop-command") as pool:
         futures = {key: pool.submit(run, key) for key in filenames}
