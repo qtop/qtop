@@ -24,12 +24,16 @@ MAX_SET_BYTES: "Final" = 512 * 1024 * 1024
 MAX_ARCHIVE_BYTES: "Final" = 1024 * 1024 * 1024
 
 
+# O_BINARY exists only on Windows, which has neither O_NOFOLLOW nor O_CLOEXEC.
+FILE_FLAGS: "Final" = getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_BINARY", 0)
+
+
 def _open_archive_file(path: str) -> int:
     """Open the selected archive once, without following a final symlink; refuse anything but a regular file.
 
     A FIFO, device or directory passed by mistake (e.g. -s /dev/stdin) is rejected instead of read.
     """
-    flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+    flags = os.O_RDONLY | FILE_FLAGS | getattr(os, "O_NONBLOCK", 0)
     descriptor = os.open(path, flags)  # NOSONAR: -s archive is the caller's chosen input, opened read-only, no symlink, regular file only; see docs/sonar-review.md
     try:
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
@@ -42,8 +46,10 @@ def _open_archive_file(path: str) -> int:
         raise
 
 
-def _open_private_workspace(directory: str) -> int:
-    """Open qtop's trace workspace as a directory descriptor: no symlink, owned by us, mode 0700."""
+def _open_private_workspace(directory: str) -> Optional[int]:
+    """Open qtop's trace workspace as a directory descriptor: no symlink, owned by us, mode 0700; None on Windows, which has none."""
+    if os.name == "nt":
+        return None
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
     descriptor = os.open(directory, flags)  # NOSONAR: qtop's own TemporaryDirectory in savepath; ownership and mode 0700 checked below; see docs/sonar-review.md
     info = os.fstat(descriptor)
@@ -84,7 +90,8 @@ def load_trace_archive(path: str, directory: str, configured: Mapping[str, str],
         with os.fdopen(_open_archive_file(path), "rb") as archive_file, tarfile.open(fileobj=archive_file, mode="r:*") as archive:
             return _extract_selected(archive, directory, workspace, patterns, destinations, specificity, required)
     finally:
-        os.close(workspace)
+        if workspace is not None:
+            os.close(workspace)
 
 
 def _best_match(name: str, patterns: Mapping[str, "re.Pattern[str]"], specificity: Mapping[str, int]) -> Optional[Tuple[int, str, str]]:
@@ -101,7 +108,7 @@ def _best_match(name: str, patterns: Mapping[str, "re.Pattern[str]"], specificit
 def _extract_selected(
     archive: tarfile.TarFile,
     directory: str,
-    workspace: int,
+    workspace: Optional[int],
     patterns: Mapping[str, "re.Pattern[str]"],
     destinations: Mapping[str, str],
     specificity: Mapping[str, int],
@@ -141,10 +148,10 @@ def _extract_selected(
         source = archive.extractfile(member)
         if source is None:
             raise ValueError("selected trace data is missing")
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
-        with source, os.fdopen(os.open(name, flags, 0o600, dir_fd=workspace), "wb") as output:
-            shutil.copyfileobj(source, output, length=64 * 1024)
         target = os.path.join(directory, name)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | FILE_FLAGS
+        with source, os.fdopen(os.open(target if workspace is None else name, flags, 0o600, dir_fd=workspace), "wb") as output:
+            shutil.copyfileobj(source, output, length=64 * 1024)
         logger.debug("Trace archive member: %s -> %s", member.name, target)
         paths[key] = target
     return paths

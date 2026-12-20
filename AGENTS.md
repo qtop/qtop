@@ -14,7 +14,7 @@ replace, project policies; where they overlap, `CONTRIBUTING.md` wins.
 ## Commands
 
 ```console
-make agent-check      # any OS with uv: lint, format, mypy/Pyright, tests, with the pinned tools
+make agent-check      # any OS with uv: lint, format, mypy/Pyright/ty, tests, with the pinned tools
 make test-changed     # only the tests that cover files changed since origin/develop
 make check-commits    # before pushing: each branch commit passes ruff and its tests on its own
 make ci-deps          # once, in a Linux x86-64 CPython 3.12 venv (pinned toolchain)
@@ -46,7 +46,7 @@ For schema changes, run `make schema-compat BASE_SCHEMA=... PROPOSED_SCHEMA=...`
 
 - `qtop_py/qtop.py` - main loop, I/O effects and helper re-exports (see docs/architecture.md); argument handling; `python -m qtop_py.qtop` entry.
 - `qtop_py/mvu.py`, `mvu_query.py`, `ui/mvu_view.py` - explicit model/update, snapshot queries and terminal presentation.
-- `qtop_py/plugins/{pbs,sge,slurm,slurm_json,oar,lsf,htcondor,flux,kubernetes,demo,demo72}.py` - backends
+- `qtop_py/plugins/{pbs,sge,slurm,slurm_json,oar,lsf,htcondor,flux,kubernetes,demo,demo72,demo_arrays}.py` - backends
   (`slurm_extension.py` holds Slurm's shared fields; `qtop_py/plugins/AGENTS.md` says how to add one);
   `qtop_py/schedulers/` - registration, metadata, collection and GPU helpers.
 - `qtop_py/core_cluster_state.py`, `snapshot.py`, `ui/viewport.py`, `colormap.py` - normalized snapshots, navigation and colors.

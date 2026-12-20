@@ -72,7 +72,7 @@ def test_pbs_matrix_columns_follow_node_numbers_and_masking(tmp_path, runtime, f
     (tmp_path / "pbsnodes_a.txt").write_text("".join("wn%d\n    state = %s\n    np = 2\n\n" % (n, states.get(n, "free")) for n in order))
     (tmp_path / "qstat.txt").write_text("Job id Name User Time Use S Queue\n-----\n1001.server job alice 00:01:00 R workq\n")
     (tmp_path / "qstat_q.txt").write_text("\nserver: m\n\nQueue Memory CPU Walltime Node Run Que Lm State\n-----\nworkq -- -- -- -- 1 0 -- E R\n1 0\n")
-    result, output = runtime("-b", "pbs", "-s", str(tmp_path), *flags)
+    result, output = runtime("-b", "pbs", "-s", str(tmp_path), "--numbered-nodes", *flags)
     assert result == 0
     frame = next(output.glob("qtop_fullview_*.out")).read_text()
     matrix = frame.split("Worker Nodes occupancy", 1)[1].split("User accounts", 1)[0].splitlines()[1:]
@@ -125,7 +125,7 @@ def test_queue_node_summary_is_opt_in_and_uses_full_slurm_names(tmp_path, enable
     assert ("Queue nodes (experimental, idle/total): compute: 0/2 | long: 1/1" in result.stdout) is enabled
 
 
-@pytest.mark.parametrize("labels", ([], ["-F"]), ids=("numbered", "named"))
+@pytest.mark.parametrize("labels", (["--numbered-nodes"], []), ids=("numbered", "named"))
 @pytest.mark.parametrize("colour", ("OFF", "ON"))
 def test_vertical_separators_render_in_every_matrix_line(runtime, labels, colour):
     sample = str(ROOT / "tests/plugins/slurm_samples/large_cluster")
@@ -204,7 +204,6 @@ def test_oar_unlisted_allocation_is_visible_in_matrix_export_and_replay(tmp_path
             "squeue_file",
             [
                 "--states=all",
-                "-r",
                 "-h",
                 "-O",
                 "JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0",

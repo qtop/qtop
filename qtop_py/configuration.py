@@ -589,7 +589,8 @@ def load_yaml_config(args: Any, package_dir: str, initial_cwd: str, system_dir: 
         return prepare_config(args.sample_snapshot["config"], args)
     config = parse_layer(os.path.join(os.path.realpath(package_dir), QTOPCONF_YAML))
     logger.info("Default configuration dictionary loaded. Length: %s items", len(config))
-    for label, directory, name in (("Env", system_dir, SYSTEM_CONF), ("User", user_dir, QTOPCONF_YAML)):
+    layers = (("Env", system_dir, SYSTEM_CONF), ("User", user_dir, QTOPCONF_YAML))
+    for label, directory, name in layers[1:] if os.name == "nt" else layers:  # any Windows user may create C:\etc
         try:
             layer = parse_layer(os.path.join(directory, name))
         except FileNotFoundError:

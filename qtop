@@ -1,10 +1,12 @@
 #!/bin/bash
-
-qtop_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P) || exit 1
-exec python3 -I -c '
+""":"
+exec python3 -I "$0" "$@"
+":"""
+# Bash runs the line above; Python skips it as a docstring, so "python qtop" works too (Windows).
+import os
 import runpy
 import sys
-sys.path.insert(0, sys.argv.pop(1))
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 sys.argv[0] = "qtop"
 runpy.run_module("qtop_py.qtop", run_name="__main__")
-' "$qtop_root" "$@"

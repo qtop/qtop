@@ -169,9 +169,9 @@ def _qtop(tmp_path, *flags):
 def test_gpus_are_matrix_cells_with_user_ids_like_cores(tmp_path):
     lines = _qtop(tmp_path)
     assert "(wnid_lines/gpu_map/core_map/Node state/queue name)" in "\n".join(lines)
-    rows = [line for line in lines if line[:2] in ("1|", "2|")]
+    rows = [line for line in lines if line.startswith(("node001|", "node002|"))]
     # GPUs (idle _, in use by an unnamed job ?) | cores | state | queue
-    assert rows == ["1|_?__|1_0_0___|b|c|", "2|__?_|_0_1_0_1|b|c|"]
+    assert rows == ["node001|_?__|1_0_0___|b|c|", "node002|__?_|_0_1_0_1|b|c|"]
     assert not any("Accelerators by node" in line for line in lines)  # job-ID lines are opt-in
 
 
@@ -242,8 +242,8 @@ def test_hidden_kinds_leave_the_matrix_and_the_job_id_lines(tmp_path):
     state = slurm_state(tmp_path, "node1|acc|mix|8|gpu:2(IDX:0-1),npu:4(IDX:0-3)|gpu:0(IDX:N/A),npu:0(IDX:N/A)\n", "")
     assert accelerator_map_lines(state["nodes"], ("npu",)) == ["node1: npu0-3=idle"]
     assert resources.messages("accelerators", state["nodes"], {"matrix_accelerators": ()}) == []
-    rows = [line for line in _qtop(tmp_path, "-o", "matrix_accelerators=none") if line[:2] in ("1|", "2|")]
-    assert rows == ["1|1_0_0___|b|c|", "2|_0_1_0_1|b|c|"]  # CPUs only, as before GPUs were shown
+    rows = [line for line in _qtop(tmp_path, "-o", "matrix_accelerators=none") if line.startswith(("node001|", "node002|"))]
+    assert rows == ["node001|1_0_0___|b|c|", "node002|_0_1_0_1|b|c|"]  # CPUs only, as before GPUs were shown
     assert "gpu_map" not in "\n".join(_qtop(tmp_path, "-o", "matrix_accelerators=none"))
 
 

@@ -62,6 +62,8 @@ jobs:
         with:
           name: python-package-distributions
           path: dist/
+      # Before any CI tool runs: a second runner must build the same wheel, byte for byte.
+      - run: make rebuild-check PYTHON=python
       # build-deps recreates the hash-identical build environment that ci.cdx.json inventories.
       - run: make ci-deps github-ci test-packaging release-check build-deps sbom sbom-ci PYTHON=python
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

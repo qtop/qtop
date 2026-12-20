@@ -61,7 +61,6 @@ from qtop_py.schedulers.collector import _collect_frame as _collect_frame
 from qtop_py.schedulers.registry import PLUGIN_BATCH_SYSTEMS, describe_backends
 from qtop_py.schedulers.registry import discover_qtop_batch_systems as discover_qtop_batch_systems
 from qtop_py.ui import terminal as terminal_io
-from qtop_py.ui.controls import KeyboardInput
 from qtop_py.ui.effects import MVU_effects as MVU_effects
 from qtop_py.ui.effects import write_notice
 from qtop_py.ui.mvu_view import MVU_view
@@ -168,6 +167,10 @@ def report_operational_error(error: BaseException, debug: bool = False) -> None:
 def cli_main() -> int:
     """Run qtop and return its exit status."""
     resources = None
+    if os.name == "nt":
+        from qtop_py import windows
+
+        windows.prepare_process()
     try:
         with RunResources() as resources:
             main(resources)
@@ -306,13 +309,23 @@ def _capture_terminal(replay: Optional[Replay]) -> Any:
     return terminal if replay is None else replay.at_recorded_time(terminal)
 
 
+def _print_file(path: str, stdout: Any, clear: bool = False) -> None:
+    """Copy a rendered file to the terminal, clearing the screen first if asked."""
+    if os.name == "nt":
+        from qtop_py import windows
+
+        windows.print_file(path, stdout, clear)
+        return
+    for command in ([["/usr/bin/clear"]] if clear else []) + [["/bin/cat", path]]:
+        subprocess.call(command, stdout=stdout, stderr=stdout)  # nosec B603 # nosemgrep - fixed argv
+
+
 def _show_page(display: Any, replay: Optional[Replay], timestr: str, shown_fp: str, viewport: Viewport, stdout: Any) -> None:
     """Clear the screen and show the viewport's part of the rendered frame."""
     page = display.show_part_view(timestr, file=shown_fp, x=viewport.v_start, y=viewport.v_term_size)
     logger.debug("Shown file in main loop: %s", shown_fp)
     try:
-        for command in (["/usr/bin/clear"], ["/bin/cat", page]):
-            subprocess.call(command, stdout=stdout, stderr=stdout)  # nosec B603 # nosemgrep - fixed argv
+        _print_file(page, stdout, clear=True)
     finally:
         os.unlink(page)
     if replay is not None:
@@ -344,7 +357,7 @@ def main(resources: RunResources) -> None:
 
     stdout = resources.stdout
 
-    keyboard = KeyboardInput(sys.stdin)
+    keyboard = terminal_io.keyboard_input(sys.stdin)
     viewport = Viewport()  # controls the part of the qtop matrix shown on screen
     max_line_len = 0
 
@@ -391,8 +404,7 @@ def main(resources: RunResources) -> None:
                 if args.ONLYSAVETOFILE:  # no display of qtop output, will exit
                     break
                 if not args.WATCH:  # one-off display of qtop output, will exit afterwards (no --watch cmdline switch)
-                    cat_command = ["/bin/cat", output_fp]  # not clearing the screen beforehand is the intended behaviour here
-                    _ = subprocess.call(cat_command, stdout=stdout, stderr=stdout)  # nosec B603 # nosemgrep - fixed /bin/cat argv
+                    _print_file(output_fp, stdout)  # not clearing the screen beforehand is the intended behaviour here
                     break
                 # --watch
                 shown_fp = paths.help_fp if dynamic_config.get("show_help") else output_fp

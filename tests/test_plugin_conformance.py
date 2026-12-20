@@ -70,7 +70,7 @@ def _export(runtime, case, *extra):
     return json.loads(export.read_text())
 
 
-@pytest.mark.parametrize("case", [case for case in SAMPLE_CASES if case["scheduler"] not in ("demo", "demo72")], ids=lambda case: case["name"])
+@pytest.mark.parametrize("case", [case for case in SAMPLE_CASES if case["scheduler"] not in ("demo", "demo72", "demo_arrays")], ids=lambda case: case["name"])
 def test_backend_sample_survives_export_anonymization_and_replay(case, runtime):
     state = _export(runtime, case)
     validated = validate_cluster_state(state)

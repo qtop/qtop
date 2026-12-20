@@ -13,7 +13,10 @@ qtop is a scheduler-independent observability layer for HPC & AI clusters, with 
 
 See your whole cluster in one terminal. Capture it. Replay it. Compare it.
 
-![qtop on a simulated GPU rack with LHC pool accounts](https://raw.githubusercontent.com/qtop/qtop/831171228a7e1795aed5cfc1fa3d4314b75a5bf1/qtop_py/contrib/qtop_demo.gif)
+![qtop watching two LHC pool accounts run equal GPU job arrays on a simulated NVL72 rack](https://raw.githubusercontent.com/qtop/qtop/2c5b1343ad0c11c55316a81708d388801bae0d8b/qtop_py/contrib/qtop_demo.gif)
+
+Two equal job arrays, yet `atlasprd` is one task short until they span six trays: a Slurm bug that qtop found
+([SchedMD/slurm#253](https://github.com/SchedMD/slurm/pull/253)). See it live with `./qtop -b demo_arrays -Gw`.
 
 ## Why qtop?
 
@@ -81,6 +84,20 @@ backend; modern Python uses the metadata in `pyproject.toml`.
 python3 -m pip install --user qtop
 $HOME/.local/bin/qtop --version
 ```
+
+### On Windows
+
+Run the checkout through Python, in Windows Terminal or PowerShell:
+
+```console
+python qtop --version
+python qtop -b demo -w
+```
+
+After `python -m pip install --user qtop`, `python -m qtop_py.qtop` works even if
+pip warns that its `Scripts` directory is not on `PATH`. Schedulers rarely run on
+Windows, so this mostly serves the demo and captured traces (`-s`, `--load-sample`).
+Output goes to the user's temporary directory; `/etc/qtop.conf` is not read there.
 
 ## Capture, inspect and replay
 

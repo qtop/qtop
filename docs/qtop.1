@@ -1,6 +1,6 @@
 .\" Copyright (c) 2026 qtop contributors
 .\" SPDX-License-Identifier: MIT
-.TH QTOP 1 "2026-12-10" "qtop 0.9.20261210" "User Commands"
+.TH QTOP 1 "2026-12-11" "qtop 0.9.20261211" "User Commands"
 .nh
 .SH NAME
 qtop \- text-mode monitor of batch-cluster utilization and job status
@@ -57,6 +57,7 @@ scheduler generates a synthetic cluster and needs no scheduler commands.
 Scheduler to query:
 .BR demo ,
 .BR demo72 ,
+.BR demo_arrays ,
 .BR flux ,
 .BR htcondor ,
 .BR kubernetes ,
@@ -167,10 +168,19 @@ in watch mode).
 Show each active user's primary Unix group in the account table.
 .TP
 .BR \-F ", " \-\-ForceNames
-Show node names instead of numbered worker nodes, even for small clusters.
+Show worker-node names instead of numbers.
+This is the default.
+.TP
+.BR \-\-numbered\-nodes
+Label worker nodes with numbers instead of names.
+The
+.B F
+key switches in watch mode.
 .TP
 .BR \-a ", " \-\-blindremapping
-Number worker nodes in order of appearance; for node names that are not a
+Order worker nodes by appearance, numbered so with
+.BR \-\-numbered\-nodes ;
+for node names that are not a
 plain arithmetic sequence (for example Rocks clusters).
 .TP
 .BR \-m ", " \-\-noMasking
@@ -606,6 +616,9 @@ Show a synthetic cluster.
 .TP
 .B qtop \-b demo72
 Show a simulated GB200 NVL72 rack: 18 trays of 4 GPUs, each GPU with its jobs.
+.TP
+.B qtop \-b demo_arrays \-Gw
+Explain, in five scenes, the job array task that Slurm's squeue \-r leaves out.
 .TP
 .B qtop \-w 10
 Refresh every 10 seconds, auto-detecting the scheduler.

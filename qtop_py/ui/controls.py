@@ -53,20 +53,26 @@ class KeyboardInput:
             if char:
                 return char
 
+    def ready(self, timeout: float) -> bool:
+        """Return True once a key waits, or False after timeout seconds."""
+        if self.pending or os.name == "nt":  # Windows cannot select() a pipe: read() waits instead
+            return True
+        return bool(select.select([self.stream], [], [], timeout)[0])
+
     def read(self) -> str:
         """Read one character or a bounded CSI/SS3 navigation sequence."""
         if self.pending:
             char, self.pending = self.pending, ""
         else:
             char = self._character()
-        if char != "\x1b" or not select.select([self.stream], [], [], KEY_SEQUENCE_TIMEOUT)[0]:
+        if char != "\x1b" or not self.ready(KEY_SEQUENCE_TIMEOUT):
             return char
         prefix = self._character()
         if prefix not in ("[", "O"):
             self.pending = prefix
             return char
         sequence = ""
-        while len(sequence) < 16 and select.select([self.stream], [], [], KEY_SEQUENCE_TIMEOUT)[0]:
+        while len(sequence) < 16 and self.ready(KEY_SEQUENCE_TIMEOUT):
             sequence += self._character()
             if sequence[-1].isalpha() or sequence[-1] == "~":
                 break

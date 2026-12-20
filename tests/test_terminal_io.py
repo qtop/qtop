@@ -23,7 +23,7 @@ from qtop_py.mvu import MVU_Model
 from qtop_py.qtop import (
     get_output_size,
 )
-from qtop_py.ui import mvu_view
+from qtop_py.ui import controls, mvu_view
 from qtop_py.ui import terminal as terminal_io
 
 WATCH_ARGS = SimpleNamespace(ONLYSAVETOFILE=False, WATCH=True)
@@ -141,7 +141,7 @@ def test_raw_mode_does_not_swallow_unexpected_fileno_errors(monkeypatch):
 def test_terminal_resize_redraws_without_cycling_core_lines(monkeypatch):
     viewport = qtop_module.Viewport()
     viewport.set_term_size(40, 120)
-    monkeypatch.setattr(terminal_io.select, "select", lambda *_args: ([], [], []))  # no key within the refresh interval
+    monkeypatch.setattr(controls.select, "select", lambda *_args: ([], [], []))  # no key within the refresh interval
     monkeypatch.setattr(terminal_io, "calculate_term_size", lambda *_args: (50, 160))  # the terminal was resized
     assert terminal_io.wait_for_keypress_or_autorefresh(viewport, {}, (40, 120), 0) == "\n"
     assert viewport.get_term_size() == (50, 160)
@@ -157,7 +157,7 @@ def test_terminal_resize_redraws_at_once_on_sigwinch(monkeypatch):
 
     viewport = qtop_module.Viewport()
     viewport.set_term_size(40, 120)
-    monkeypatch.setattr(terminal_io.select, "select", resize_while_waiting)
+    monkeypatch.setattr(controls.select, "select", resize_while_waiting)
     monkeypatch.setattr(terminal_io, "calculate_term_size", lambda *_args: (50, 160))
     previous = signal.getsignal(signal.SIGWINCH)
     assert terminal_io.wait_for_keypress_or_autorefresh(viewport, {}, (40, 120), 60) == "\n"
