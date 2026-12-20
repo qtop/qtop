@@ -168,8 +168,8 @@ For Kubernetes, the server uses kubectl's current context. To pin a cluster, set
 
 ### Which schedulers work?
 
-Every qtop backend: Slurm (text and JSON), PBS/Torque, SGE, OAR, LSF, HTCondor, Flux and
-Kubernetes with Kueue. `qtop --list-backends` names them. With no `-b`, qtop detects the
+Every qtop backend: Slurm (text and JSON), PBS/Torque, SGE, OAR and LSF, and the experimental
+ones that `qtop --list-backends` marks. With no `-b`, qtop detects the
 scheduler, as it does on the command line.
 
 ### Can it answer from a saved state, with no scheduler access at all?

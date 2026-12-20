@@ -19,9 +19,7 @@ repository-code: "https://github.com/qtop/qtop"
 url: "https://github.com/qtop/qtop"
 license: MIT
 keywords:
-  - Flux
   - HPC
-  - HTCondor
   - LSF
   - monitoring
   - OAR

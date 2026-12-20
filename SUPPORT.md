@@ -32,8 +32,8 @@ Questions, ideas and feature requests are welcome as issues too.
 ## What is supported
 
 - **Runtime:** CPython 3.6 or newer on Linux, with no third-party dependencies.
-- **Schedulers:** Slurm, PBS/Torque and PBS Pro, SGE, OAR, LSF, HTCondor and
-  Flux, plus the demo; `qtop --list-backends` shows them.
+- **Schedulers:** Slurm, PBS/Torque and PBS Pro, SGE, OAR and LSF, plus the
+  demo; `qtop --list-backends` also marks the experimental ones.
 - **Versions:** fixes land on `develop` and ship with the next release; see the
   supported-versions table in [SECURITY.md](SECURITY.md).
 

@@ -9,6 +9,7 @@ Notable changes by version, newest first. See the
 - Bugfix: the demos run on Windows without Git's echo.exe on PATH; the CI smoke test hides it now
 - Docs: four finished pilot and evidence notes that nothing linked to are removed
 - Docs: PyPI no longer labels qtop Beta; the roadmap sets the status with the 1.0 decision
+- Docs: the README, metadata and man page headline only the established schedulers
 - Removed: the wheel leaves out contrib's sample traces and recordings: 293 KB instead of 923 KB
 - Removed: contrib/gpu_rack_cast.py; make demo-gif records -b demo_arrays instead
 - Removed: the sdist leaves out images, recordings and unused references: 1.1 MB, not 1.6 MB
