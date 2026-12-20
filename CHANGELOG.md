@@ -7,6 +7,7 @@ Notable changes by version, newest first. See the
 
 - Bugfix: make release-notes no longer adds ', we have' to the release title it suggests
 - Bugfix: the demos run on Windows without Git's echo.exe on PATH; the CI smoke test hides it now
+- CI: each release is installed from PyPI and runs the demo after publishing
 - Docs: four finished pilot and evidence notes that nothing linked to are removed
 - Docs: PyPI no longer labels qtop Beta; the roadmap sets the status with the 1.0 decision
 - Docs: the README, metadata and man page headline only the established schedulers

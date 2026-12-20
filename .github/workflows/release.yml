@@ -103,6 +103,25 @@ jobs:
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
+  # What a user gets: the published wheel, on a runner without the checkout. PyPI's index may lag for a few minutes.
+  verify-published:
+    name: Install the release from PyPI
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - run: |
+          python3 -m venv venv
+          for delay in 15 30 60 120 240 0; do
+            venv/bin/pip install --no-cache-dir --only-binary=:all: "qtop==${RELEASE_TAG#v}" && break
+            sleep "$delay"
+          done
+          test "$(venv/bin/qtop --version)" = "qtop current version: ${RELEASE_TAG#v}"
+          venv/bin/qtop -b demo -c OFF
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+
   # Its own job, so contents: write never reaches the build that runs project code.
   release-assets:
     name: Attach SBOMs and attestation bundles to the release
