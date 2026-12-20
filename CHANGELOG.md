@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261212
 
 - Bugfix: make release-notes no longer adds ', we have' to the release title it suggests
+- Bugfix: the demos run on Windows without Git's echo.exe on PATH; the CI smoke test hides it now
 - Docs: four finished pilot and evidence notes that nothing linked to are removed
 - Docs: PyPI no longer labels qtop Beta; the roadmap sets the status with the 1.0 decision
 - Removed: the wheel leaves out contrib's sample traces and recordings: 293 KB instead of 923 KB

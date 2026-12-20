@@ -9,6 +9,7 @@ import os
 import shlex
 import signal
 import subprocess  # nosec B404 - scheduler commands run as argv lists, never a shell
+import sys
 import tempfile
 import threading
 import time
@@ -162,6 +163,8 @@ def positive_timeout(value: Any) -> float:
 
 def start_command(argv: List[str], env: Mapping[str, str], cwd: Optional[str] = None) -> "subprocess.Popen[bytes]":
     """Start argv in its own session (POSIX) with piped output and the scheduler environment."""
+    if os.name == "nt" and argv[:1] == ["echo"]:  # the demos' command; in Windows only its shells have it
+        argv = [sys.executable, "-I", "-c", "import sys; print(*sys.argv[1:])"] + argv[1:]
     return subprocess.Popen(  # nosec B603 # nosemgrep - shlex-split configured command, argv list, never a shell
         argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=(os.name == "posix"), env=scheduler_env(env), cwd=cwd
     )
