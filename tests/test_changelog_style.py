@@ -89,7 +89,7 @@ def test_release_notes_main_prints_notes_and_the_draft_command(monkeypatch, tmp_
     monkeypatch.setattr(release_notes, "ROOT", tmp_path)
     assert release_notes.main(["--pr", "7", "--theme", "Prefixes"], read_pr=lambda repo, number: ("t", "a", "u/%d" % number)) == 0
     out, err = capsys.readouterr()
-    assert "* t by @a in u/7" in out and "--title 'v0.9.20261203: Prefixes, we have'" in err
+    assert "* t by @a in u/7" in out and "--title 'v0.9.20261203: Prefixes'" in err
     assert release_notes.main(["--version", "0.9.1"]) == 2
 
 

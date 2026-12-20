@@ -82,7 +82,7 @@ def main(argv=None, read_pr=gh_pull_request):
         print("release-notes: %s" % exc, file=sys.stderr)
         return 2
     sys.stdout.write(body)
-    title = "v%s: %s, we have" % (version, args.theme) if args.theme else "v" + version
+    title = "v%s: %s" % (version, args.theme) if args.theme else "v" + version
     print("\nDraft it with:\n  gh release create v%s --repo %s --draft --verify-tag --title %r --notes-file <this output>" % (version, args.repo, title), file=sys.stderr)
     return 0
 
