@@ -16,6 +16,7 @@ Notable changes by version, newest first. See the
 - Removed: contrib/gpu_rack_cast.py; make demo-gif records -b demo_arrays instead
 - Removed: the sdist leaves out images, recordings and unused references: 1.1 MB, not 1.6 MB
 - Tests: the suite passes from the sdist; tests that need a full checkout are marked and skip there
+- Tests: the quickstart's trace commands run, and the README's command lines parse
 - Tools: the EasyBuild recipe uses the PyPI sdist and passes EasyBuild's contribution checks
 - Tools: make soak reports the scheduler version (--live) and cluster size
 - Release: update version metadata to 0.9.20261212
