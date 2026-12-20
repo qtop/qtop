@@ -9,6 +9,7 @@ Notable changes by version, newest first. See the
 - Docs: four finished pilot and evidence notes that nothing linked to are removed
 - Removed: the wheel leaves out contrib's sample traces and recordings: 293 KB instead of 923 KB
 - Removed: contrib/gpu_rack_cast.py; make demo-gif records -b demo_arrays instead
+- Tools: the EasyBuild recipe uses the PyPI sdist and passes EasyBuild's contribution checks
 - Release: update version metadata to 0.9.20261212
 
 ## 0.9.20261211

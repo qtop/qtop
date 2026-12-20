@@ -226,6 +226,8 @@ Open items here are proposals, not 1.0 release requirements.
 - [ ] Provide EasyBuild packaging.
   - [x] Track a version-matched EasyBuild recipe under `docs/`, synchronized by
     `tools.prepare_release`; site deployment is not certified by this file.
+  - [x] The recipe passes EasyBuild 5.4.2's contribution checks, and installs and runs on Python 3.13 and 3.14
+    with stand-in compiler modules; a full toolchain build remains.
   - [ ] Requires a site use case and a maintainer able to validate deployment.
   - [ ] Verify configuration discovery and operation without administrator privileges.
 

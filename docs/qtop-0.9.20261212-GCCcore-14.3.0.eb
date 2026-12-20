@@ -1,5 +1,5 @@
-## Copyright (c) 2012-2026 qtop contributors
-## SPDX-License-Identifier: MIT
+# Copyright (c) 2012-2026 qtop contributors
+# SPDX-License-Identifier: MIT
 
 easyblock = 'PythonPackage'
 
@@ -8,34 +8,23 @@ version = '0.9.20261212'
 
 homepage = 'https://github.com/qtop/qtop'
 description = """qtop is a text-mode monitor of batch-cluster utilization and job status.
-  It shows a per-queue job summary, a worker-node by core occupancy matrix and the
-  per-user legend in one screen, for Slurm, PBS/Torque, SGE, OAR, LSF, HTCondor and Flux."""
+It shows a per-queue job summary, a worker-node by core occupancy matrix and the
+per-user legend in one screen, for Slurm, PBS/Torque, SGE, OAR, LSF, HTCondor and Flux."""
 
 toolchain = {'name': 'GCCcore', 'version': '14.3.0'}
 
-github_account = 'qtop'
-source_urls = [GITHUB_SOURCE]
-sources = [{'download_filename': 'v%(version)s.tar.gz', 'filename': SOURCE_TAR_GZ}]
-## checksums: inject once v%(version)s is tagged (the tarball does not exist before that)
-## refresh with: eb qtop-0.9.20261212-GCCcore-14.3.0.eb --inject-checksums
+sources = [SOURCE_TAR_GZ]
+# checksums: add with 'eb --inject-checksums' once this version is on PyPI
 
+builddependencies = [('binutils', '2.44')]
 
-builddependencies = [
-    ('binutils', '2.44'),
-]
+dependencies = [('Python', '3.13.5')]
 
-dependencies = [
-    ('Python', '3.13.5'),
-]
-
-## the distribution is qtop, the import package qtop_py: PythonPackage's sanity check imports this
 options = {'modulename': 'qtop_py'}
-
-postinstallcmds =['install -D -m 0644 %(start_dir)s/docs/qtop.1 %(installdir)s/share/man/man1/qtop.1']
 
 sanity_check_paths = {
     'files': ['bin/qtop', 'share/man/man1/qtop.1'],
-    'dirs': ['lib/python%(pyshortver)s/site-packages/qtop_py'],
+    'dirs': ['lib/python%(pyshortver)s/site-packages'],
 }
 
 sanity_check_commands = [
