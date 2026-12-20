@@ -15,7 +15,7 @@ def test_real_watch_keys_resize_capture_and_restore_terminal(tmp_path, shutdown)
     report = probe(tmp_path, 2.2, shutdown=shutdown)
     assert report["frames"] >= 2
     assert report["terminal_restored"]
-    assert report["snapshots"] and report["captures"]
+    assert report["snapshots"] and report["captures"] and report["cluster_nodes"]
 
 
 def test_terminal_harness_rejects_native_windows_before_opening_pty(tmp_path, monkeypatch):

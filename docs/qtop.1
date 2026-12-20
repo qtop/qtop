@@ -1,6 +1,6 @@
 .\" Copyright (c) 2026 qtop contributors
 .\" SPDX-License-Identifier: MIT
-.TH QTOP 1 "2026-12-11" "qtop 0.9.20261211" "User Commands"
+.TH QTOP 1 "2026-12-12" "qtop 0.9.20261212" "User Commands"
 .nh
 .SH NAME
 qtop \- text-mode monitor of batch-cluster utilization and job status
@@ -22,7 +22,7 @@ qtop \- text-mode monitor of batch-cluster utilization and job status
 .RB [ \-\-best\-effort ]
 .SH DESCRIPTION
 .B qtop
-queries a batch scheduler (Slurm, PBS/Torque, SGE, OAR, LSF, HTCondor, Flux or Kubernetes)
+queries a batch scheduler (Slurm, PBS/Torque, SGE or OAR)
 and prints four
 numbered sections on one screen:
 .TP
@@ -76,9 +76,10 @@ prints them, with their commands) or
 in the configured
 .BR detection_order ).
 .BR flux ,
-.B htcondor
-and
+.BR htcondor ,
 .B kubernetes
+and
+.B lsf
 are experimental: they have fewer production hours than the others.
 .TP
 .BI \-s " path" "\fR, \fP" \-\-SetSourceDir " path"

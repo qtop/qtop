@@ -3,6 +3,32 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261212
+
+- Bugfix: make release-notes no longer adds ', we have' to the release title it suggests
+- Bugfix: the demos run on Windows without Git's echo.exe on PATH; the CI smoke test hides it now
+- Bugfix: -b pbs works on live Torque, whose qstat has no JSON; checked on 6.1.3
+- Bugfix: an idle PBS Pro, whose JSON has no Jobs, no longer stops qtop with a KeyError
+- CI: each release is installed from PyPI and runs the demo after publishing
+- Docs: four finished pilot and evidence notes that nothing linked to are removed
+- Docs: PyPI no longer labels qtop Beta; the roadmap sets the status with the 1.0 decision
+- Docs: the README, metadata and man page headline only the established schedulers
+- Docs: LSF is marked experimental, as it is not yet checked against a live cluster
+- Docs: what each scheduler needs, known limitations, and a roadmap checked against the source
+- Docs: the README states the coverage floors that CI enforces, 95% statements and 93% branches
+- Docs: new issues link to the support page and the user guide
+- Docs: a shorter description for PyPI and CITATION.cff: see your whole cluster in one terminal
+- Removed: the wheel leaves out contrib's sample traces and recordings: 293 KB instead of 923 KB
+- Removed: contrib/gpu_rack_cast.py; make demo-gif records -b demo_arrays instead
+- Removed: the sdist leaves out images, recordings and unused references: 1.1 MB, not 1.6 MB
+- Tests: the suite passes from the sdist; tests that need a full checkout are marked and skip there
+- Tests: the quickstart's trace commands run, and the README's command lines parse
+- Tests: warnings, unknown markers and unexpected passes fail the suite, as in pytest and httpx
+- Tools: the EasyBuild recipe uses the PyPI sdist and passes EasyBuild's contribution checks
+- Tools: make soak reports the scheduler version (--live) and cluster size
+- Tools: make test-pbs-samples looks in ../pbs-samples by default; PBS_SAMPLES_DIR overrides it
+- Release: update version metadata to 0.9.20261212
+
 ## 0.9.20261211
 
 - Bugfix: -b slurm counts the last task of stepped arrays, which squeue -r drops (slurm#253)

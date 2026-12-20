@@ -49,6 +49,7 @@ def test_pre_commit_ruff_matches_the_ci_pin():
     assert hook_rev and ci_pin and hook_rev.group(1) == ci_pin.group(1)
 
 
+@pytest.mark.checkout
 def test_nox_is_pinned_where_it_is_launched():
     """nox installs requirements-ci.txt, so its pin lives in the commands that start it; Dependabot does not see them."""
     root = Path(__file__).resolve().parents[1]

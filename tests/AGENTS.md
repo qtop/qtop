@@ -25,6 +25,8 @@ the network, the real scheduler commands or the user's `$HOME`.
   configuration in `tmp_path`, much cheaper than a subprocess; an autouse fixture resets
   once-per-run warnings.
 - `tests/test_properties.py` - Hypothesis profiles: `ci` (default) and `nightly`.
+- A test that reads files the sdist leaves out (CI, agent guides, the release recipe) MUST be
+  marked `@pytest.mark.checkout`: it is skipped there, so packagers can run the rest of the suite.
 
 ## Economy
 

@@ -18,7 +18,7 @@ if sys.version_info < (3, 9):
     setup(
         name="qtop",
         version=__version__,
-        description="qtop: the fast text mode way to monitor your cluster's utilization and status; the time has come to take back control of your cluster's scheduling business",
+        description="See your whole cluster in one terminal: Slurm, PBS, SGE, OAR and more",
         long_description=long_description,
         long_description_content_type="text/markdown",
         license="MIT",
@@ -27,6 +27,7 @@ if sys.version_info < (3, 9):
         python_requires=">=3.6",
         packages=find_packages(include=["qtop_py", "qtop_py.*"]),
         include_package_data=True,
+        exclude_package_data={"qtop_py": ["contrib/*"]},  # as in pyproject.toml
         data_files=[("share/man/man1", ["docs/qtop.1"])],
         cmdclass={"build_py": BuildPy},
         entry_points={"console_scripts": ["qtop = qtop_py.qtop:cli_main"]},
@@ -38,7 +39,6 @@ if sys.version_info < (3, 9):
             "Security": "https://github.com/qtop/qtop/security/policy",
         },
         classifiers=[
-            "Development Status :: 4 - Beta",
             "Environment :: Console",
             "Intended Audience :: Science/Research",
             "Intended Audience :: System Administrators",

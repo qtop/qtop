@@ -9,6 +9,14 @@ class OperationalError(Exception):
     """An expected failure that the CLI can explain without a traceback."""
 
 
+class CommandFailed(OperationalError):
+    """A scheduler command ran and exited with a non-zero status."""
+
+    def __init__(self, message: str, exit_status: int) -> None:
+        super().__init__(message)
+        self.exit_status = exit_status
+
+
 class JobNotFound(Exception):
     """A job state that the scheduler mapping does not know."""
 

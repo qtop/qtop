@@ -9,6 +9,7 @@ import os
 import shlex
 import signal
 import subprocess  # nosec B404 - scheduler commands run as argv lists, never a shell
+import sys
 import tempfile
 import threading
 import time
@@ -16,7 +17,7 @@ from math import isfinite
 from typing import IO, TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Tuple, cast
 
 from qtop_py import core_inputs as inputs
-from qtop_py.core_errors import OperationalError
+from qtop_py.core_errors import CommandFailed, OperationalError
 
 if TYPE_CHECKING:  # typing.Final is Python 3.8+; the quoted annotations keep 3.6 working
     from typing import Final
@@ -162,6 +163,8 @@ def positive_timeout(value: Any) -> float:
 
 def start_command(argv: List[str], env: Mapping[str, str], cwd: Optional[str] = None) -> "subprocess.Popen[bytes]":
     """Start argv in its own session (POSIX) with piped output and the scheduler environment."""
+    if os.name == "nt" and argv[:1] == ["echo"]:  # the demos' command; in Windows only its shells have it
+        argv = [sys.executable, "-I", "-c", "import sys; print(*sys.argv[1:])"] + argv[1:]
     return subprocess.Popen(  # nosec B603 # nosemgrep - shlex-split configured command, argv list, never a shell
         argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=(os.name == "posix"), env=scheduler_env(env), cwd=cwd
     )
@@ -232,11 +235,11 @@ def execute_shell_batch_commands(
                     stderr_data = communicate_with_timeout(command, timeout, stdout=fin, **({"cancel": cancel} if cancel is not None else {}))[1]
                 except subprocess.TimeoutExpired as failure:
                     raise OperationalError("Scheduler command %r timed out after %g seconds" % (_batch_system_command, timeout)) from failure
-            if stderr_data:
-                logger.warning("A message from your shell: %s", stderr_data.decode("utf-8", errors="replace").strip())
             if command.returncode:
                 detail = " ".join(stderr_data.decode("utf-8", errors="replace").splitlines())[:300] or "no diagnostic output"
-                raise OperationalError("Scheduler command %r failed (exit %s): %s" % (_batch_system_command, command.returncode, detail))
+                raise CommandFailed("Scheduler command %r failed (exit %s): %s" % (_batch_system_command, command.returncode, detail), command.returncode)
+            if stderr_data:
+                logger.warning("A message from your shell: %s", stderr_data.decode("utf-8", errors="replace").strip())
             logger.debug("File state after subprocess call: %(fin)s", {"fin": fin})
         # Sonar path finding: destination already contained (checked against the real savepath above); see docs/sonar-review.md
         os.replace(tempname, filenames[_file])

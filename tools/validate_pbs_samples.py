@@ -4,7 +4,7 @@
 """Run qtop against archived PBS samples and save rendered output.
 
 Usage:
-    python tools/validate_pbs_samples.py /path/to/qtop-test-repo/qtop5/results --limit 100 --output artifacts/pbs-rendered
+    python tools/validate_pbs_samples.py /path/to/pbs-samples --limit 100 --output artifacts/pbs-rendered
 """
 
 import argparse

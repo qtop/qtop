@@ -11,10 +11,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "qtop"
 dynamic = ["version"]
-description = "qtop: the fast text mode way to monitor your cluster's utilization and status; the time has come to take back control of your cluster's scheduling business"
+description = "See your whole cluster in one terminal: Slurm, PBS, SGE, OAR and more"
 readme = {file = "README.md", content-type = "text/markdown"}
 license = "MIT"
-keywords = ["Flux", "HPC", "HTCondor", "LSF", "monitoring", "OAR", "PBS", "scheduler", "SGE", "Slurm"]
+keywords = ["HPC", "monitoring", "OAR", "PBS", "scheduler", "SGE", "Slurm"]
 authors = [
     { name="Sotiris Fragkiskos", email="sfranky@gmail.com"},
     { name="Fotis Georgatos", email="kefalonia@gmail.com"},
@@ -23,7 +23,6 @@ authors = [
 ]
 requires-python = ">=3.6"
 classifiers = [
-    "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Intended Audience :: Science/Research",
     "Intended Audience :: System Administrators",
@@ -66,6 +65,9 @@ include = ["qtop_py*"]
 
 [tool.setuptools.package-data]
 qtop_py = ["py.typed"]  # PEP 561: type checkers read qtop's annotations in code that imports it
+
+[tool.setuptools.exclude-package-data]
+"qtop_py.contrib" = ["*"]  # sample traces and recordings stay in the checkout and the sdist
 
 [tool.setuptools.data-files]
 "share/man/man1" = ["docs/qtop.1"]  # man qtop after pip or pipx install
@@ -164,7 +166,13 @@ module = ["ujson"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-markers = ["packaging: builds and pip-installs the sdist/wheel; make test-packaging runs them, make test and coverage skip them"]
+addopts = ["--strict-config", "--strict-markers"]
+filterwarnings = ["error"]  # a new warning, such as a deprecation in the next Python, fails its test
+xfail_strict = true
+markers = [
+    "checkout: checks files only a full checkout has (CI, agent guides, release recipe); skipped when run from the sdist",
+    "packaging: builds and pip-installs the sdist/wheel; make test-packaging runs them, make test and coverage skip them",
+]
 
 [tool.coverage.run]
 source = ["qtop_py", "tools"]

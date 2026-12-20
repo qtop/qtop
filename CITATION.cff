@@ -5,7 +5,7 @@ cff-version: 1.2.0
 message: "If you use qtop in your work, please cite it as below."
 type: software
 title: qtop
-abstract: "qtop: the fast text mode way to monitor your cluster's utilization and status"
+abstract: "See your whole cluster in one terminal: Slurm, PBS, SGE, OAR and more"
 authors:
   - given-names: Sotiris
     family-names: Fragkiskos
@@ -19,10 +19,7 @@ repository-code: "https://github.com/qtop/qtop"
 url: "https://github.com/qtop/qtop"
 license: MIT
 keywords:
-  - Flux
   - HPC
-  - HTCondor
-  - LSF
   - monitoring
   - OAR
   - PBS

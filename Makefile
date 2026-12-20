@@ -33,7 +33,7 @@ BACKEND_COLOUR_ARTIFACT_DIR ?= artifacts/backend-colour
 TRACE_JSON_B64 ?=
 TRACE_FULLVIEW ?=
 TRACE_ARTIFACT_DIR ?= artifacts/trace-export
-PBS_SAMPLES_DIR ?= ../qtop-test-repo/qtop5/results
+PBS_SAMPLES_DIR ?= ../pbs-samples
 PBS_SAMPLE_LIMIT ?= 447
 PBS_OUTPUT_DIR ?= artifacts/pbs-rendered
 SLURM_SAMPLES_DIR ?= tests/plugins/slurm_samples
@@ -328,8 +328,8 @@ install-check:: ## Build from an sdist and test a clean installation on this int
 release-check:: ## Validate the exact prebuilt sdist/wheel pair without replacing dist files
 	$(PYTHON) tools/validate_installation.py --artifacts-dir "$(DIST_DIR)" --report artifacts/release/evidence.json
 
-# Temporary until the 1.0 namespace change: a release tag must be v<__version__>,
-# the form the EasyBuild recipe downloads. RELEASE_TAG comes from the environment.
+# Temporary until the 1.0 namespace change: a release tag must be v<__version__>.
+# RELEASE_TAG comes from the environment.
 release-tag-check:: ## Fail unless RELEASE_TAG is v<package version>
 	@test -n "$$RELEASE_TAG" || { echo "RELEASE_TAG is not set"; exit 1; }
 	@VERSION="$$($(PYTHON) -c 'from qtop_py import __version__; print(__version__)')"; \

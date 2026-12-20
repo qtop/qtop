@@ -52,6 +52,7 @@ sys.exit(cli_main())
 @pytest.mark.skipif(os.name != "posix", reason="simulates Windows on POSIX")
 def test_every_smoke_case_runs_without_the_calls_windows_lacks(tmp_path):
     env = dict(os.environ, XDG_STATE_HOME=str(tmp_path / "state"), XDG_CONFIG_HOME=str(tmp_path / "config"), USERNAME="Josh", TMPDIR=str(tmp_path))
+    env["PATH"] = str(tmp_path)  # no echo or getent
     cases = smoke_cli.smoke_cases(tmp_path) + [("default savepath", ["-b", "demo"], "", "Worker Nodes occupancy")]
     for case, arguments, keys, expected in cases:
         command = [sys.executable, "-c", AS_ON_WINDOWS, str(ROOT)] + arguments

@@ -174,10 +174,12 @@ synchronizes package metadata, the manpage, changelog and EasyBuild recipe.
 inputs. Preparation neither commits nor tags nor publishes; exact artifact
 validation and independent release approval remain separate requirements.
 
-Tag the release `v<version>`: the EasyBuild recipe downloads that tarball.
+Tag the release `v<version>`. The EasyBuild recipe downloads the PyPI sdist, so its
+checksum can be added (`eb --inject-checksums`) only after publication.
 `release.yml` runs `make release-tag-check` first, so a published release whose
 tag differs from `qtop_py.__version__` fails before building or reaching PyPI.
-This gate is temporary until the 1.0 namespace change.
+This gate is temporary until the 1.0 namespace change. After publishing, the
+`verify-published` job installs the release from PyPI and runs the demo.
 
 After `--write`, the helper prints the annotated `git tag -a v<version>` command to
 run on the merge commit. `make release-audit` reports CHANGELOG sections without a
@@ -312,7 +314,7 @@ native Windows before importing the POSIX harness dependencies. Run the full
 Linux suite through WSL on Windows. The GitHub-only `windows-smoke` job runs
 `tools/smoke_cli.py` on native Windows (no make there); interactive keys are not covered.
 `make soak` runs the same harness for 60 seconds and writes revision, Python,
-backend, observed frame intervals, peak Linux RSS, output-file high water, and
+backend, scheduler version (with `--live`), cluster size, observed frame intervals, peak Linux RSS, output-file high water, and
 capture counts to `artifacts/soak/report.json`, with an ANSI transcript beside it.
 Default budgets are 256 MiB RSS, 1,000 files and 10 seconds between frames.
 Reports and raw captures may contain identities; review before sharing.
@@ -337,8 +339,7 @@ real names. Open it with `qtop --load-sample`:
 make replay-soak REPLAY_SOAK_SECONDS=28800 REPLAY_SOAK_ARGS='--cycle 300 --backend slurm --live'
 ```
 
-Repeat on PBS, SGE and OAR hosts and record scheduler version and cluster size
-alongside the report. Fixture and demo runs cannot certify live scheduler behavior.
+Repeat on PBS, SGE and OAR hosts. Fixture and demo runs cannot certify live scheduler behavior.
 Capture archives are checked for integrity; portable capture/replay semantics
 remain covered by `tests/test_sample.py`. Live evidence remains open in ROADMAP.md.
 

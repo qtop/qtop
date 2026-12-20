@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 import yaml
 
+pytestmark = pytest.mark.checkout
 ROOT: "Final" = Path(__file__).resolve().parents[1]
 FIELDS: "Final" = ("image", "family", "pkgs", "pybin", "target", "tier")
 DEFAULTS: "Final" = {"pkgs": "-", "pybin": "python3", "target": "ci"}
@@ -201,6 +202,7 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert attest["actions/attest-sbom"]["with"]["sbom-path"] == "artifacts/sbom/qtop.cdx.json"
     assert "SBOM_DIR ?= artifacts/sbom" in (ROOT / "Makefile").read_text()
     assert jobs["attest"]["permissions"] == signer["jobs"]["attest"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
+    assert jobs["verify-published"]["needs"] == "publish" and jobs["verify-published"]["permissions"] == {}
     assert jobs["release-assets"]["permissions"] == {"contents": "write"}
     assert jobs["release-assets"]["needs"] == jobs["publish"]["needs"] == "attest"
     # The offline recipe reads the bundles under the names the release attaches them as.
@@ -225,3 +227,8 @@ def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
     assert "imagetools" not in (ROOT / ".github/workflows/baseline-image.yml").read_text()
     pin = " ".join(make_recipe("baseline-pin"))
     assert "gh attestation verify 'oci://$(BASELINE)'" in pin and "/.github/workflows/baseline-image.yml'" in pin
+
+
+def test_readme_states_the_enforced_coverage_floors():
+    floors = re.findall(r"^COVERAGE(?:_BRANCH)?_MIN \?= (\d+)$", (ROOT / "Makefile").read_text(), re.M)
+    assert "less than %s%% of statements or %s%% of branches" % tuple(floors) in (ROOT / "README.md").read_text(encoding="utf-8")

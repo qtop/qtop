@@ -1750,6 +1750,19 @@ discard them; any network exposure must be selected locally, for example with
 -  ``-V`` prints the qtop version.
 -  ``-h`` shows command help.
 
+### Known limitations
+
+- **Now, not history:** qtop shows allocations at one moment, not CPU, memory or GPU use. `-R` replays
+  only what watch mode recorded.
+- **Estimated placement:** where a scheduler names CPU counts but not CPU IDs, qtop lays the jobs out
+  itself, so a column is not necessarily that job's core.
+- **Job arrays:** at most 1,000,000 waiting Slurm array tasks are expanded; beyond that qtop stops and
+  asks for `squeue -r` output. Slurm traces saved with `squeue -r` may miss tasks (SchedMD/slurm#253).
+- **HTCondor pools with several schedds** need `-global` in the configuration.
+- **The web interface** has no login or TLS; keep it on `127.0.0.1`.
+- **Native Windows** mostly serves the demos and saved traces, as few schedulers run there.
+- **Anonymized captures** mask names but keep the cluster's size and shape; review them before sharing.
+
 ### Troubleshooting failures
 
 On POSIX, qtop keeps its log directory private (`0700`) and opens logs as
@@ -2010,21 +2023,6 @@ the afternoon; it may also requeue `gpu`, `batch` and `transfer` jobs. CPU-only
 while its GPUs are idle. `events.log` lists the failures, drains and
 preemptions, and `sacct.txt` has a `PREEMPTED` row for each requeued run.
 
-`qtop_py/contrib/gpu_rack_cast.py` turns such a trace into an asciinema cast.
-It runs `tools/gen_rack_trace.py` (so it needs a source checkout) and renders
-every snapshot with qtop itself. A banner above each frame shows the simulated
-time, busy GPUs and the scheduler events since the previous frame. It takes the
-generator's `--partitions`, `--racks`, `--hours`, `--interval` and `--seed`, and
-`--play` plays the cast with `asciinema` when it is written:
-
-```console
-python3 qtop_py/contrib/gpu_rack_cast.py --out gpu-rack.cast --play
-```
-
-`--accounts lhc` turns the simulated users into pool accounts of the four LHC
-experiments and the ops VO, as on the WLCG sites qtop was first written for:
-each is coloured by experiment and shown with a GECOS name (`-G`).
-
 `make demo-gif` records `./qtop -b demo_arrays -Gw` in `artifacts/demo/` and turns it
 into the README's demo GIF, `qtop_py/contrib/qtop_demo.gif`, with asciinema's `agg`.
 The README links the GIF by the commit that added it, so a pull request and
@@ -2112,7 +2110,7 @@ distinct architectures, from 8-GPU servers to NVL72 racks and CPU-only systems.
 
 Each field is meant to come from one such source, so that a later qtop can
 derive the map instead of having it written; pinning fields (cgroup cpusets)
-are planned before 1.0. Name the file in your `qtopconf.yaml`,
+are planned ([roadmap](../ROADMAP.md#hardware-map)). Name the file in your `qtopconf.yaml`,
 or with `-o`; qtop checks it before the first frame and refuses to start if a
 line is wrong, naming the line:
 
@@ -2141,6 +2139,28 @@ The map describes; it does not measure. qtop infers no connectivity from it, and
 device indices are the scheduler's, not CUDA or NVML IDs: check them once on a
 node against `nvidia-smi topo -m`. The matrix keeps its order; drawing the
 groups in it is planned. Anonymized samples omit the setting.
+
+### What each scheduler needs
+
+qtop runs the scheduler's own client commands as you, from any host where they work, and
+needs no privileges. It sees only what they show you: sites that hide other users' jobs
+(Slurm's `PrivateData`, PBS's `query_other_jobs`, Kubernetes RBAC) hide them from qtop too.
+
+| Backend | Commands on `PATH` | Checked against |
+| --- | --- | --- |
+| `slurm` | `squeue`, `sinfo` | Slurm 26.11.0 live; text samples |
+| `slurm_json` | `scontrol` with `--json` | Slurm 26.11.0 live; synthetic samples of other versions |
+| `pbs` | `pbsnodes`, `qstat` | Torque 6.1.3 live; 447 captures from grid sites in 2012; PBS Pro samples |
+| `sge` | `qstat` with `-xml` | samples from sites, versions not recorded |
+| `oar` | `oarnodes`, `oarstat` | samples from sites, versions not recorded |
+| `lsf` (experimental) | `bhosts`, `bqueues`, `bjobs` | synthetic samples of the documented LSF 10.1 formats |
+| `htcondor` (experimental) | `condor_status`, `condor_q` | synthetic samples |
+| `flux` (experimental) | `flux` | flux-core 0.91 test instances |
+| `kubernetes` (experimental) | `kubectl` | synthetic samples |
+
+`qtop --list-backends` prints the full commands. Torque's `qstat` has no `-F json`: when the
+default command exits with a usage error, qtop reads `qstat -t` (or `qstat`, where `-t` is
+missing too) and `qstat -q` instead. Commands you configure yourself are run as they are.
 
 ### Slurm JSON backend
 
@@ -2249,7 +2269,10 @@ Summary mode also ignores optional allocation-detail traces during offline repla
 It cannot be combined with `--slurm-json-squeue` or an explicit non-Slurm backend.
 As an explicit selection it overrides scheduler environment/configuration defaults.
 
-### LSF backend
+### LSF backend (experimental)
+
+The LSF, HTCondor, Flux and Kubernetes backends are experimental: they have fewer
+production hours than the others, and `--list-backends` marks them.
 
 `-b lsf` reads LSF output; autodetection selects it when `bhosts`
 is on the `PATH`. Each frame runs three commands (see `qtopconf.yaml`):
@@ -2280,9 +2303,6 @@ live cluster. If `bjobs` reports "No unfinished job found" with a nonzero exit
 status, the live collection fails; replaying a saved empty trace works.
 
 ### HTCondor backend (experimental)
-
-The HTCondor, Flux and Kubernetes backends are experimental: they have fewer
-production hours than the others, and `--list-backends` marks them.
 
 `-b htcondor` reads HTCondor JSON ClassAds; autodetection selects it when
 `condor_status` is on the `PATH`. Each frame runs (see `qtopconf.yaml`):

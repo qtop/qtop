@@ -8,11 +8,12 @@
 ## SPDX-License-Identifier: MIT
 ##
 
+import os
 from io import StringIO
 
 import pytest
 
-from qtop_py.core_api import BackendOptions
+from qtop_py.core_api import BackendOptions, OperationalError, collect_state
 from qtop_py.plugins import pbs
 
 
@@ -187,3 +188,56 @@ def test_nqs_headers_do_not_hijack_a_detected_pbs_table(tmp_path):
 def test_invalid_core_job_prefix_is_rejected(rows):
     with pytest.raises(ValueError, match="Invalid PBS allocation"):
         list(pbs.PBSBatchSystem._get_jobs_cores(rows))
+
+
+TORQUE_JOBS = """\
+Job ID                    Name             User            Time Use S Queue
+------------------------- ---------------- --------------- -------- - -----
+0.torquehost               ...h_long_name_1 biomed013              0 R batch
+6[1].torquehost            STDIN-1          biomed013              0 R batch
+6[2].torquehost            STDIN-2          biomed013              0 Q batch
+"""
+TORQUE_QUEUES = """
+server: torquehost
+
+Queue            Memory CPU Time Walltime Node  Run Que Lm  State
+---------------- ------ -------- -------- ----  --- --- --  -----
+batch              --      --       --      --    2   1 --   E R
+                                               ----- -----
+                                                   2     1
+"""
+
+
+@pytest.mark.skipif(os.name != "posix", reason="the stand-in clients are shell scripts")
+@pytest.mark.parametrize("has_t", (True, False), ids=("torque", "torque-without-t"))
+def test_live_torque_without_json_is_read_from_its_tables(tmp_path, has_t):
+    """Torque's qstat exits 2 on -F (checked on 6.1.3), so the plain tables are collected instead."""
+    jobs = TORQUE_JOBS if has_t else "\n".join(TORQUE_JOBS.splitlines()[:-2] + ["6[].torquehost             STDIN            biomed013              0 R batch", ""])
+    tables = {"pbsnodes": "torquehost\n     state = free\n     np = 4\n     jobs = 0/0.torquehost,1/6[1].torquehost\n", "jobs": jobs, "queues": TORQUE_QUEUES}
+    for name, text in tables.items():
+        (tmp_path / (name + ".out")).write_text(text)
+    scripts = {
+        "pbsnodes": 'cat "%s/pbsnodes.out"' % tmp_path,
+        "qstat": 'cd "%s"; case "$*" in -q) cat queues.out;; "%s") cat jobs.out;; *) echo "qstat: invalid option" >&2; exit 2;; esac' % (tmp_path, "-t" if has_t else ""),
+    }
+    for name, script in scripts.items():
+        (tmp_path / name).write_text("#!/bin/sh\n%s\n" % script)
+        (tmp_path / name).chmod(0o755)
+    state = collect_state(pbs.PBSBatchSystem, str(tmp_path), env={"PATH": "%s:/usr/bin:/bin" % tmp_path})
+    assert [job["state"] for job in state["jobs"]] == (["R", "R", "Q"] if has_t else ["R", "R"])
+    assert state["nodes"][0]["core_job_map"] == {"0": "0", "1": "6[1]" if has_t else "6"}
+    assert [queue["name"] for queue in state["queues"]] == ["batch"]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="the stand-in clients are shell scripts")
+def test_only_a_usage_error_changes_the_command(tmp_path):
+    for name, status in (("pbsnodes", 0), ("qstat", 1)):
+        (tmp_path / name).write_text("#!/bin/sh\necho no server >&2\nexit %d\n" % status)
+        (tmp_path / name).chmod(0o755)
+    with pytest.raises(OperationalError, match=r"-F json' failed \(exit 1\): no server"):
+        collect_state(pbs.PBSBatchSystem, str(tmp_path), env={"PATH": "%s:/usr/bin:/bin" % tmp_path})
+
+
+def test_idle_pbs_pro_json_without_jobs_is_an_empty_job_list(tmp_path):
+    (tmp_path / "qstat.txt").write_text('{"timestamp": 1, "pbs_version": "23.06.06", "pbs_server": "pbs"}')
+    assert pbs.PBSStatExtractor({}, BackendOptions()).extract_qstat(str(tmp_path / "qstat.txt")) == []

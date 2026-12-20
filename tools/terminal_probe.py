@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION_COMMANDS = {"slurm": ["sinfo", "--version"], "pbs": ["qstat", "--version"], "sge": ["qstat", "-help"], "oar": ["oarstat", "--version"]}
 
 
 def _resident_kib(pid: int) -> int:
@@ -34,6 +35,15 @@ def _revision() -> Optional[str]:
         return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=str(ROOT), universal_newlines=True, stderr=subprocess.DEVNULL).strip()
     except (OSError, subprocess.CalledProcessError):
         return None
+
+
+def _scheduler_version(backend: str) -> Optional[str]:
+    """Return the first line of the live scheduler's version command, or None without one."""
+    try:
+        output = subprocess.run(VERSION_COMMANDS[backend], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, timeout=30).stdout
+    except (KeyError, OSError, subprocess.TimeoutExpired):
+        return None
+    return next(iter(output.strip().splitlines()), None)
 
 
 def probe(directory: Path, duration: float, backend: str = "demo", source: Optional[str] = None, shutdown: str = "q") -> Dict[str, Any]:
@@ -74,13 +84,15 @@ def _shut_down(process: "subprocess.Popen[bytes]", master: int, transcript: byte
     assert process.poll() is not None, "watch did not exit within 10 seconds"
 
 
-def _check_captures(output: Path) -> Tuple[int, int]:
-    """Check the exported snapshots and support captures; return how many there are of each."""
+def _check_captures(output: Path) -> Tuple[int, int, int]:
+    """Check the exported snapshots and support captures; return how many there are of each, and the most nodes seen."""
     snapshots = sorted(output.glob("qtop_json_*.json"))
     assert snapshots, "watch did not export any snapshots"
+    nodes = 0
     for snapshot in snapshots:
         state = json.loads(snapshot.read_text())
         assert all(key in state for key in ("jobs", "nodes", "queues"))
+        nodes = max(nodes, len(state["nodes"]))
     archives = sorted(output.glob("*.tar"))
     assert archives, "watch did not produce support captures"
     # Raw captures are scheduler traces, not portable snapshots; inspect archive integrity.
@@ -89,7 +101,7 @@ def _check_captures(output: Path) -> Tuple[int, int]:
     for archive in archives:
         with tarfile.open(str(archive)) as captured:
             assert captured.getmembers(), "empty capture archive"
-    return len(snapshots), len(archives)
+    return len(snapshots), len(archives), nodes
 
 
 def _probe(master: int, slave: int, directory: Path, duration: float, backend: str, source: Optional[str], shutdown: str) -> Dict[str, Any]:
@@ -146,12 +158,13 @@ def _probe(master: int, slave: int, directory: Path, duration: float, backend: s
         assert process.returncode == expected, transcript[-4000:].decode("utf-8", "replace")
         assert termios.tcgetattr(slave) == previous, "terminal attributes were not restored"
         assert b"Traceback" not in transcript, transcript[-4000:].decode("utf-8", "replace")
-        snapshots, captures = _check_captures(output)
+        snapshots, captures, nodes = _check_captures(output)
         return {
             "revision": _revision(),
             "python": sys.version,
             "backend": backend,
             "source": source,
+            "cluster_nodes": nodes,
             "shutdown": shutdown,
             "elapsed_seconds": time.monotonic() - started,
             "frames": len(frame_times),
@@ -193,6 +206,7 @@ def main() -> None:
     args.report = private_output_path(args.report)
     with tempfile.TemporaryDirectory(prefix="qtop-soak-") as directory:
         result = probe(Path(directory), args.duration, args.backend, str(Path(args.source).resolve()) if args.source else None)
+        result["scheduler_version"] = _scheduler_version(args.backend) if args.live else None
         result["limits"] = {"rss_mib": args.max_rss_mib, "files": args.max_files, "frame_gap_seconds": args.max_frame_gap}
         write_private_file(args.report, json.dumps(result, indent=2) + "\n")
         write_private_file(args.report.with_suffix(".ans"), (Path(directory) / "terminal.ans").read_bytes())

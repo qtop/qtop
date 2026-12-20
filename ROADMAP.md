@@ -8,7 +8,7 @@ actionable failures and documented compatibility.
 usable on common Linux HPC systems with limited internet access, no administrator
 privileges and minimal Python installations, including the widespread rhel8/py36 combination.
 
-Last reviewed: 2026-11-14 (source and documentation checklist audit)
+Last reviewed: 2026-12-20 (open items checked against the source, documentation and releases)
 
 ## How to Read This Roadmap
 
@@ -56,7 +56,7 @@ or a release is prepared.
   - [x] [CI] Check the installed wheel has no runtime dependency declarations; legacy installation uses a separate pinned tool environment.
   - [ ] Record passing compatibility and installation evidence for the chosen 1.0 revision.
 
-- [ ] Document the supported environment matrix.
+- [x] Document the supported environment matrix.
   - [x] Identify configured Linux/interpreter lanes in the [CI structure](docs/ci-structure.md) and linked matrix workflows; passing-run evidence remains release-specific.
   - [x] Distinguish runtime compatibility from developer-tool requirements in [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and CI dependency markers.
   - [x] State native Windows/WSL scope and POSIX-only test limits in
@@ -67,8 +67,9 @@ or a release is prepared.
 ### Scheduler Validation and Soak Testing
 
 - [ ] Complete a documented soak-testing campaign.
-  - [ ] Track reports in [#567](https://github.com/qtop/qtop/issues/567).
-  - [ ] Record qtop revision, scheduler version, Python version, cluster size, test duration and observed failures.
+  - [ ] Track reports in [#609](https://github.com/qtop/qtop/issues/609) to [#614](https://github.com/qtop/qtop/issues/614).
+  - [x] `make soak SOAK_ARGS='--backend slurm --live'` records qtop revision, scheduler version, Python version,
+    cluster size, duration and resource use; it stops with the error at a failure.
   - [x] Add a bounded PTY watch/resize/capture harness with resource reports (`make soak`) and terminal-restoration regressions.
   - [ ] Exercise sustained live watch mode, filtering and replay on each supported scheduler.
   - [ ] Observe memory use, refresh latency and temporary-file growth.
@@ -92,7 +93,7 @@ or a release is prepared.
   - [x] [CI] Exercise operational failure cleanup and stdout restoration in `tests/test_runtime.py` and `tests/test_cli.py`.
   - [x] Related QA work in [#484](https://github.com/qtop/qtop/issues/484) is closed.
 
-- [ ] Validate capture and anonymization behavior.
+- [x] Validate capture and anonymization behavior.
   - [x] [CI] Reproduce normalized state and rendering from support snapshots in `tests/test_sample.py`.
   - [x] [CI] Check anonymized snapshot job/node/queue links and configuration masking in `tests/test_sample.py`.
   - [x] [CI] Test snapshot archive creation/loading, invalid payloads and disabled imported lookup commands in `tests/test_sample.py`.
@@ -116,14 +117,16 @@ or a release is prepared.
     tag checks in `tools.prepare_release` and `tests/test_prepare_release.py`;
     see [release preparation](docs/ci-structure.md#release-preparation).
 
-- [ ] Publish a current, consistent release.
-  - [ ] Align the source version, Git tag, release notes and PyPI artifacts.
+- [x] Publish a current, consistent release.
+  - [x] Align the source version, Git tag, release notes and PyPI artifacts.
     - [x] [CI] `make release-tag-check` stops `release.yml` before building or
       publishing unless the release tag is `v<__version__>`. Temporary: remove
       or rework it with the 1.0 namespace change.
-  - [ ] Summarize user-visible changes and known limitations.
-  - [ ] Verify installation from the published package.
-  - [ ] Update installation documentation once publication is confirmed.
+  - [x] Summarize user-visible changes ([CHANGELOG.md](CHANGELOG.md)) and
+    [known limitations](docs/documentation.md#known-limitations).
+  - [x] [CI] Verify installation from the published package: `release.yml`'s `verify-published` job, first run with
+    the release after 0.9.20261211.
+  - [x] Update installation documentation once publication is confirmed.
 
 ### Hardware Map
 
@@ -134,10 +137,11 @@ or a release is prepared.
 ### Documentation and Release Decision
 
 - [ ] Validate the 1.0 user documentation.
-  - [ ] Check quickstart, installation, capture, replay, export and troubleshooting examples against the release revision.
-  - [ ] Document scheduler-specific requirements and supported environments.
+  - [x] [CI] Run the quickstart's trace, capture and export commands and parse the README's (`tests/test_quickstart.py`).
+  - [ ] Check the user guide's installation, replay and troubleshooting examples against the release revision.
+  - [x] Document [what each scheduler needs](docs/documentation.md#what-each-scheduler-needs) and the supported environments.
   - [x] Identify experimental features individually: [experimental features](docs/documentation.md#experimental-features).
-  - [ ] Preserve historical release information.
+  - [x] Preserve historical release information ([CHANGELOG.md](CHANGELOG.md)).
   - [x] Documentation refresh [#498](https://github.com/qtop/qtop/issues/498) and history reconciliation
     [#489](https://github.com/qtop/qtop/issues/489) are closed.
 
@@ -146,6 +150,7 @@ or a release is prepared.
   - [ ] Confirm no unresolved release-blocking failures remain.
   - [ ] List deferred issues and known limitations with their rationale.
   - [ ] Record the validated release revision.
+  - [ ] Declare `Development Status :: 5 - Production/Stable` on PyPI; until then qtop declares no status.
 
 ## Next: Strengthen Data and Maintainability
 
@@ -160,7 +165,7 @@ or a release is prepared.
   - [x] [CI] Check scheduler exports and normalized-state round trips in `tests/test_runtime.py` and `tests/test_cluster_state.py`.
   - [ ] Open a separate proposal if live streaming has a demonstrated use case.
 
-- [ ] Separate parsing, normalized state and presentation incrementally.
+- [x] Separate parsing, normalized state and presentation incrementally.
   - [x] Extract normalized state, snapshot support and viewport helpers with focused interfaces ([architecture](docs/architecture.md)).
   - [x] Separate explicit MVU model/update, snapshot queries and terminal presentation.
   - [x] Remove runtime-global dependencies from the new MVU path; runtime tests
@@ -226,6 +231,8 @@ Open items here are proposals, not 1.0 release requirements.
 - [ ] Provide EasyBuild packaging.
   - [x] Track a version-matched EasyBuild recipe under `docs/`, synchronized by
     `tools.prepare_release`; site deployment is not certified by this file.
+  - [x] The recipe passes EasyBuild 5.4.2's contribution checks, and installs and runs on Python 3.13 and 3.14
+    with stand-in compiler modules; a full toolchain build remains.
   - [ ] Requires a site use case and a maintainer able to validate deployment.
   - [ ] Verify configuration discovery and operation without administrator privileges.
 

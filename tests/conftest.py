@@ -31,6 +31,14 @@ def pytest_configure(config):
         raise pytest.UsageError("not installed: %s; run make ci-deps in the pinned venv, or make agent-check on any OS with uv" % ", ".join(missing_tools()))
 
 
+def pytest_collection_modifyitems(items):
+    """Skip the checkout tests where the files they check are absent, as in the sdist."""
+    if not (ROOT / "AGENTS.md").exists():
+        for item in items:
+            if item.get_closest_marker("checkout"):
+                item.add_marker(pytest.mark.skip(reason="needs a full checkout"))
+
+
 @pytest.fixture(autouse=True)
 def fresh_warnings():
     """Each test is a new run: no once-per-run warning has been given yet, no user looked up."""

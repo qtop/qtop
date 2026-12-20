@@ -1,0 +1,35 @@
+# Copyright (c) 2012-2026 qtop contributors
+# SPDX-License-Identifier: MIT
+
+easyblock = 'PythonPackage'
+
+name = 'qtop'
+version = '0.9.20261212'
+
+homepage = 'https://github.com/qtop/qtop'
+description = """qtop is a text-mode monitor of batch-cluster utilization and job status.
+It shows a per-queue job summary, a worker-node by core occupancy matrix and the
+per-user legend in one screen, for Slurm, PBS/Torque, SGE and OAR."""
+
+toolchain = {'name': 'GCCcore', 'version': '14.3.0'}
+
+sources = [SOURCE_TAR_GZ]
+# checksums: add with 'eb --inject-checksums' once this version is on PyPI
+
+builddependencies = [('binutils', '2.44')]
+
+dependencies = [('Python', '3.13.5')]
+
+options = {'modulename': 'qtop_py'}
+
+sanity_check_paths = {
+    'files': ['bin/qtop', 'share/man/man1/qtop.1'],
+    'dirs': ['lib/python%(pyshortver)s/site-packages'],
+}
+
+sanity_check_commands = [
+    'qtop --version',
+    'qtop -b demo -c OFF',
+]
+
+moduleclass = 'tools'
