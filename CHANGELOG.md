@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261212
+
+- Release: update version metadata to 0.9.20261212
+
 ## 0.9.20261211
 
 - Bugfix: -b slurm counts the last task of stepped arrays, which squeue -r drops (slurm#253)
