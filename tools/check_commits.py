@@ -5,12 +5,15 @@
 
 The branch tip passing is not enough when commits are split by prefix: an earlier commit may
 not build. Each commit is checked out in a temporary git worktree, so the working tree is never
-touched. Uncommitted changes are not checked. A commit whose tree, parent tree and interpreter
-command already passed is not checked again: the passes are kept in qtop-check-commits.passed in
-git's common directory, shared by every worktree; --fresh ignores it.
+touched. Uncommitted changes are not checked. A commit is not checked again when its tree, its
+parent's tree, this checker's code, the interpreter command and the pytest arguments already passed
+together: passes are kept in qtop-check-commits.passed in git's common directory, shared by every
+worktree; --fresh ignores them.
 """
 
 import argparse
+import hashlib
+import json
 import os
 import shlex
 import subprocess
@@ -52,11 +55,15 @@ def check(commit, python, cwd=ROOT, pytest_args=""):
     return failed
 
 
-def pass_key(commit, python, cwd=ROOT):
-    """Return what decides a commit's result: its tree, its parent's tree (the changed files) and the interpreter."""
+# The checker's own code decides which checks and tests run, so a pass is only valid for the same code.
+CHECKER = hashlib.sha256(b"".join((ROOT / "tools" / name).read_bytes() for name in ("check_commits.py", "changed_tests.py"))).hexdigest()[:16]
+
+
+def pass_key(commit, python, pytest_args="", cwd=ROOT):
+    """Return what decides a commit's result: its tree, its parent's tree (the changed files), the checker and how it runs."""
     tree, *parents = git("show", "-s", "--format=%T %P", commit, cwd=cwd)[0].split()
     parent_tree = git("show", "-s", "--format=%T", parents[0], cwd=cwd)[0] if parents else "root"
-    return "%s %s %s" % (tree, parent_tree, python)
+    return " ".join((tree, parent_tree, CHECKER, json.dumps([python, pytest_args])))
 
 
 def main(argv=None, cwd=ROOT):
@@ -70,7 +77,7 @@ def main(argv=None, cwd=ROOT):
     cache = Path(cwd, git("rev-parse", "--git-common-dir", cwd=cwd)[0], "qtop-check-commits.passed")
     passed = set() if args.fresh or not cache.exists() else set(cache.read_text(encoding="utf-8").splitlines())
     commits = git("rev-list", "--reverse", "--no-merges", args.base_ref + "..HEAD", cwd=cwd)
-    keys = {commit: pass_key(commit, args.python, cwd) for commit in commits}
+    keys = {commit: pass_key(commit, args.python, args.pytest_args, cwd) for commit in commits}
     failures = [(commit, None if keys[commit] in passed else check(commit, args.python, cwd, args.pytest_args)) for commit in commits]
     for commit, failed in failures:
         subject = git("log", "-1", "--format=%s", commit, cwd=cwd)[0]
