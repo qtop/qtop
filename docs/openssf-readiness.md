@@ -20,7 +20,8 @@ reusable across assessment tools; keep integrations outside qtop's runtime.
 - [ ] Complete an OSPS Baseline assessment and resolve or document gaps.
   - [x] Run a pinned, report-only Darnit audit (`make osps-audit`, weekly
     `osps-baseline-qtop` workflow); see [OSPS Baseline audit](#osps-baseline-audit).
-  - [ ] Review its findings and the manual controls, and record the outcome.
+  - [x] Review its findings and record the outcome (2026-12-21, below).
+  - [ ] Verify and record the seven controls Darnit leaves to manual checks.
 - [ ] Produce release SBOMs/provenance and document consumer verification.
   - [x] Configure SBOM generation, build provenance and SBOM attestations in
     the release workflow, with online and offline verification recipes; see
@@ -84,7 +85,7 @@ The service badge reports actual progress; do not hard-code a passing status.
 ## OSPS Baseline audit
 
 `make osps-audit` installs pinned Darnit (`OSPS_TOOLS`, with zizmor for its
-workflow checks) into `build/osps-venv` and runs `darnit audit --no-fail -o
+workflow checks) into a venv outside the checkout (`OSPS_VENV`) and runs `darnit audit --no-fail -o
 json` on the checkout. Remediation is never invoked. The raw audit stays in
 `build/` because its evidence includes command output such as the caller's
 GitHub profile; `tools/osps_report.py` writes only each control's ID, level,
@@ -106,6 +107,17 @@ controls that need manual verification. The level 2-3 failures are document
 patterns Darnit could not find, such as a threat model (OSPS-SA-03.02) and
 dependency/SBOM and vulnerability-handling statements. Each needs review
 before treating it as a gap, since qtop may document it under another name.
+
+Review of the weekly run on `main` (2026-12-21, at 0e9fe1b): 66 controls, 48 pass, 11 fail,
+7 warn. OSPS-QA-05.01 and QA-05.02 found the `.so` files of the audit's own venv, which sat
+inside the checkout and is now outside it. Seven controls looked for policies that qtop
+states in other words or other files; SECURITY.md and CONTRIBUTING.md now state them where
+Darnit looks, and OSPS-SA-03.02 has [threat-model.md](threat-model.md). OSPS-VM-05.02
+remains a false negative: it recognises only a few scanners by name, while the
+`dependency-audit` job runs OSV-Scanner and Dependabot is configured in
+`.github/dependabot.yml`, outside the workflows it searches. The seven warnings
+(multi-factor authentication, branch protection and similar repository settings) need a
+maintainer to check them by hand.
 
 ## Future integrations
 

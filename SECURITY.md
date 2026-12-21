@@ -13,8 +13,8 @@ There is a directional intention for quarterly releases.
 | Earlier releases and historical tags | No routine backports. Maintainers assess whether a report also affects the maintained line and may announce a specific exception. |
 
 When a new release is published, it becomes the latest-release triage target;
-the previous release moves to the earlier-release category unless an explicit
-support exception is recorded here. An exception must identify the version or
+the previous release reaches end of support and moves to the earlier-release
+category, unless an explicit support exception is recorded here. An exception must identify the version or
 branch, responsible maintainer and support end condition. Release records and
 ownership handoffs follow [MAINTAINERS.md](MAINTAINERS.md).
 
@@ -64,7 +64,11 @@ request against [OSV](https://osv.dev), which also lists known malicious package
   `ignoreUntil` date. An independent maintainer reviews it like any other change.
 - Do not merge a change or publish a release while the job fails on its commit.
 
-## Secrets and credentials
+VEX (vulnerability exploitability exchange) policy: qtop publishes no separate VEX
+documents. When an advisory does not affect qtop, the `reason` recorded beside its
+ID in `osv-scanner.toml` is that statement, reviewed like any other change.
+
+## Secrets and credentials management
 
 - Never commit secrets. GitHub push protection blocks known token formats, and
   the optional pre-commit hook runs `detect-secrets`.
@@ -77,3 +81,24 @@ request against [OSV](https://osv.dev), which also lists known malicious package
   Rotate them when a holder leaves that role and at least once a year.
 - Revoke an exposed secret first, then investigate and report it privately as
   described above. Removing it from Git history is not enough.
+
+## Security review before a release
+
+Every pull request, including the release one, passes CodeQL, zizmor's workflow
+audit and the `dependency-audit` job before it merges. Before publishing, a
+maintainer also reviews open code-scanning alerts, and the
+[threat model](docs/threat-model.md) when a change adds an input, an output or a
+way to run code.
+
+## Verifying a release
+
+Each release's wheel and sdist carry provenance and SBOM attestations signed with
+the identity of qtop's release workflow. To verify a downloaded release:
+
+```sh
+gh attestation verify qtop-<version>-py3-none-any.whl --repo qtop/qtop \
+  --signer-workflow qtop/qtop/.github/workflows/attest.yml \
+  --deny-self-hosted-runners --source-ref refs/tags/v<version>
+```
+
+[supply-chain-sbom.md](docs/supply-chain-sbom.md) explains what each check covers.
