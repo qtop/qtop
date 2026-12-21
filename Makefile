@@ -183,7 +183,7 @@ trace-export-validation:: ## Validate an exported qtop JSON trace when TRACE_JSO
 		echo "Skipping exported trace validation: TRACE_JSON_B64 not set"; \
 	fi
 
-test-pbs-samples:: ## Run the larger archived PBS sample sweep when the external corpus is available
+test-pbs-samples:: ## Render archived PBS samples and check their job and node counts, when the external corpus is available
 	@if [ -d "$(PBS_SAMPLES_DIR)" ]; then \
 		$(PYTHON) tools/validate_pbs_samples.py $(PBS_SAMPLES_DIR) --limit $(PBS_SAMPLE_LIMIT) --output $(PBS_OUTPUT_DIR); \
 	else \

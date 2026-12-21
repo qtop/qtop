@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""Run qtop against archived PBS samples and save rendered output.
+"""Run qtop against archived PBS samples, save rendered output and check job and node counts.
 
 Usage:
     python tools/validate_pbs_samples.py /path/to/pbs-samples --limit 100 --output artifacts/pbs-rendered
@@ -9,7 +9,9 @@ Usage:
 
 import argparse
 import json
+import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 try:
@@ -33,25 +35,55 @@ GOLDEN_PBS_SAMPLES = (
 )
 
 
+JOB_ROW = re.compile(r"^\s*\d[\d\[\]-]*[.\w-]*\S*\s+\S")  # qstat: "1234.server  name  user ..."
+NQS_ROW = re.compile(r"^\s*\d+:\s+\S+\s+\d+\s")  # legacy NQS qstat: "1:  name  1234 ..."
+
+
+def expected_counts(sample_dir):
+    """Count the jobs in qstat.txt and the nodes in pbsnodes_a.txt, independently of qtop's parser."""
+    qstat = (sample_dir / "qstat.txt").read_text(encoding="utf-8", errors="replace")
+    if qstat.lstrip().startswith("{"):
+        jobs = len(json.loads(qstat).get("Jobs") or {})
+    else:
+        rows = [line for line in qstat.splitlines() if JOB_ROW.match(line)]
+        nqs = "type=BATCH" in qstat or not rows
+        jobs = sum(1 for line in qstat.splitlines() if NQS_ROW.match(line)) if nqs else len(rows)
+    nodes = (sample_dir / "pbsnodes_a.txt").read_text(encoding="utf-8", errors="replace").splitlines()
+    return {"jobs": jobs, "nodes": sum(1 for line in nodes if re.match(r"^\S", line))}
+
+
 def render_sample(sample_dir, output_dir):
-    """Render one PBS sample with ./qtop into output_dir; return the result."""
-    proc = subprocess.run(
-        ["./qtop", "-b", "pbs", "-s", str(sample_dir), "-c", "ON"],
-        universal_newlines=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        timeout=8,
-    )
-    if proc.returncode != 0 or not proc.stdout.strip():
-        return None
+    """Render one PBS sample with ./qtop into output_dir and export its state; return the result."""
+    with tempfile.TemporaryDirectory() as export_dir:
+        proc = subprocess.run(
+            ["./qtop", "-b", "pbs", "-s", str(sample_dir), "-c", "ON", "-E", "-o", "savepath=" + export_dir],
+            universal_newlines=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=8,
+        )
+        exports = sorted(Path(export_dir).glob("*.json"))
+        if proc.returncode != 0 or not proc.stdout.strip() or not exports:
+            return None
+        state = json.loads(exports[0].read_text(encoding="utf-8"))
 
     output_file = output_dir / f"{sample_dir.name}.ans"
     output_file.write_text(proc.stdout)
     return {
         "sample": sample_dir.name,
         "output": output_file.name,
+        "counts": {"jobs": len(state["jobs"]), "nodes": len(state["nodes"])},
+        "expected": expected_counts(sample_dir),
         "stderr_tail": proc.stderr.splitlines()[-5:],
     }
+
+
+def report_mismatches(manifest):
+    """Print each sample whose job or node count differs from its files; return how many."""
+    mismatches = [entry for entry in manifest if entry["counts"] != entry["expected"]]
+    for entry in mismatches:
+        print(f"count mismatch in {entry['sample']}: qtop {entry['counts']}, files {entry['expected']}")
+    return len(mismatches)
 
 
 def main() -> int:
@@ -98,8 +130,9 @@ def main() -> int:
         manifest.append(entry)
 
     (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2))
-    print(f"validated={len(manifest)} output={args.output}")
-    return 0 if len(manifest) >= args.limit else 1
+    mismatches = report_mismatches(manifest)
+    print(f"validated={len(manifest)} count_mismatches={mismatches} output={args.output}")
+    return 0 if len(manifest) >= args.limit and not mismatches else 1
 
 
 if __name__ == "__main__":

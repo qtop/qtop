@@ -3,6 +3,7 @@
 """Stdlib-only compatibility checks for Python 3.6+ and PyPy."""
 
 import importlib
+import json
 import subprocess
 import sys
 import tempfile
@@ -23,14 +24,36 @@ class ArchivedPBSCompatibility(unittest.TestCase):
         real_run = subprocess.run
 
         def scheduler_output(command, **kwargs):
+            export = Path(command[-1].split("=", 1)[1]) / "qtop_export.json"
+            export.write_text(json.dumps({"jobs": [{}], "nodes": [{}, {}], "queues": []}))
             return real_run([sys.executable, "-c", "print('scheduler frame')"], **kwargs)
 
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
+            (output / "trace").mkdir()
+            (output / "trace/qstat.txt").write_text("Job ID  Name  User\n------\n1234.pbs  sim  alice  0  R  short\n")
+            (output / "trace/pbsnodes_a.txt").write_text("wn01\n     state = free\nwn02\n     state = free\n")
             with patch.object(validate_pbs_samples.subprocess, "run", side_effect=scheduler_output):
                 result = validate_pbs_samples.render_sample(output / "trace", output)
             self.assertEqual(result["sample"], "trace")
             self.assertEqual((output / "trace.ans").read_text(), "scheduler frame\n")
+            self.assertEqual(result["counts"], {"jobs": 1, "nodes": 2})
+            self.assertEqual(result["expected"], result["counts"])
+
+    def test_expected_counts_read_table_nqs_and_json_qstat(self):
+        qstats = {
+            "table": (" 64998 0.527 cream pilatl03 r 08/09/2012 lcg@cn441 1\n12.srv[3] job bob 0 Q long\n", 2),
+            "nqs": ("short;  type=BATCH;  [ENABLED, RUNNING]\n  1:  sim  4321 alice  RUNNING\n", 1),
+            "json": ('{"pbs_version": "23", "Jobs": {"1.srv": {}, "2.srv": {}, "3.srv": {}}}', 3),
+            "idle_json": ('{"pbs_version": "23"}', 0),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            sample = Path(directory)
+            (sample / "pbsnodes_a.txt").write_text("wn01\n     state = free\n")
+            for name, (qstat, jobs) in qstats.items():
+                with self.subTest(name):
+                    (sample / "qstat.txt").write_text(qstat)
+                    self.assertEqual(validate_pbs_samples.expected_counts(sample), {"jobs": jobs, "nodes": 1})
 
 
 class SchedulerXMLCompatibility(unittest.TestCase):
