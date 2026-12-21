@@ -7,6 +7,7 @@ Notable changes by version, newest first. See the
 
 - CI: the release check installs from PyPI only the wheel its run built, pinned by hash
 - Tests: make expected-states records each sample's export as counts and a digest, which tests check
+- Tools: make expected-states saves each export as <sha256>.json, ready to share in qtop-artifacts
 - Release: update version metadata to 0.9.20261214
 
 ## 0.9.20261213

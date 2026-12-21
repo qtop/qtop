@@ -29,6 +29,8 @@ SAMPLE_GATE_SCHEDULERS ?= all
 AUTHORS_PATHS ?= qtop_py
 SAMPLE_GATE_MAX_FAILURES ?= 0
 SAMPLE_GATE_ARTIFACT_DIR ?= artifacts/sample-gate
+# A qtop-artifacts checkout's expected-states/ works too: exports are named by content, so versions share it.
+EXPECTED_STATES_DIR ?= artifacts/expected-states
 BACKEND_COLOUR_ARTIFACT_DIR ?= artifacts/backend-colour
 TRACE_JSON_B64 ?=
 TRACE_FULLVIEW ?=
@@ -164,8 +166,8 @@ coverage-xml:: coverage ## Write runtime Cobertura XML after the shared coverage
 	$(PYTHON) -m coverage xml --include='qtop_py/*' -o "$(COVERAGE_XML)"
 	@echo "wrote $(COVERAGE_XML)"
 
-expected-states:: ## Record each committed sample's exported counts and digest; full exports go to artifacts/expected-states
-	$(PYTHON) tools/expected_states.py
+expected-states:: ## Record each committed sample's exported counts and digest; full exports go to EXPECTED_STATES_DIR as <sha256>.json
+	$(PYTHON) tools/expected_states.py --export-dir "$(EXPECTED_STATES_DIR)"
 
 sample-gate:: ## Run fast committed PBS/SGE/Slurm/OAR/demo qtop sample gates
 	$(PYTHON) tools/validate_scheduler_samples.py --schedulers $(SAMPLE_GATE_SCHEDULERS) --max-failures $(SAMPLE_GATE_MAX_FAILURES) --artifact-dir $(SAMPLE_GATE_ARTIFACT_DIR)
