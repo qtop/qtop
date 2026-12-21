@@ -241,6 +241,21 @@ def test_account_row_colors_preserve_visible_alignment(monkeypatch, capsys, colo
     assert re.sub(r"\x1b\[[0-9;]*m", "", rendered) == plain
 
 
+@pytest.mark.parametrize("mode", ["ON", "OFF"])
+def test_a_long_account_name_widens_the_column_instead_of_shifting_its_row(capsys, mode):
+    args = SimpleNamespace(COLOR=mode, CLASSIC=False)
+    config = {"SEPARATOR": "|"}
+    display = mvu_view.TextDisplay(None, config, None, None, None, args, MVU_model=explicit_model(config, args))
+    table = [["0", 1, 0, 1, "a_very_long_username_01", 1], ["1", 0, 1, 1, "carol", 0]]
+    width = display.account_width(table)
+    display.display_account_table_header(width)
+    for line in table:
+        display.display_account_jobs_line(line, "account_not_colored", {}, account_width=width)
+    rows = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out).splitlines()
+    assert width == 23 and len({row.index("|") for row in rows}) == 1 and "a_very_long_username_01|" in rows[1]
+    assert display.account_width([["0", 1, 0, 1, "carol", 1]]) == 18  # short names keep the classic width
+
+
 def test_strict_check_counts_unique_jobs_across_slots_nodes_and_shared_resources():
     nodes = [
         {"core_job_map": {0: "101", 1: "101"}, "oar_job_ids": ["101", "102"]},
