@@ -179,7 +179,8 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     # Only build writes dist/ (with the build set alone); CI tools run in verify, which cannot sign.
     assert [step["run"] for step in jobs["build"]["steps"] if "make" in step.get("run", "")] == ["make release-tag-check build PYTHON=python"]
     assert make_recipe("build-deps")[-4:] == ["--require-hashes", "--only-binary=:all:", "-r", "requirements-build.txt"]
-    assert {"ci-deps", "github-ci", "release-check", "sbom", "sbom-ci"} <= set(jobs["verify"]["steps"][-2]["run"].split())
+    verify_make = next(step["run"] for step in jobs["verify"]["steps"] if "release-check" in step.get("run", ""))
+    assert {"ci-deps", "github-ci", "release-check", "sbom", "sbom-ci", "release-cast"} <= set(verify_make.split())
     # verify first rebuilds the wheel, dated by the commit, before a CI tool can touch the tree.
     assert next(step["run"] for step in jobs["verify"]["steps"] if "run" in step) == "make rebuild-check PYTHON=python"
     assert '$(SOURCE_DATE_EPOCH),SOURCE_DATE_EPOCH="$(SOURCE_DATE_EPOCH)")' in make_recipe("build") and "cmp" in make_recipe("rebuild-check")
@@ -205,6 +206,8 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert jobs["verify-published"]["needs"] == "publish" and jobs["verify-published"]["permissions"] == {}
     assert "--require-hashes -r pinned.txt" in jobs["verify-published"]["steps"][-1]["run"]  # Scorecard Pinned-Dependencies
     assert jobs["release-assets"]["permissions"] == {"contents": "write"}
+    # The release recording is made in verify, where project code runs read-only; release-assets only attaches it.
+    assert not any("make " in step.get("run", "") for step in jobs["release-assets"]["steps"])
     assert jobs["release-assets"]["needs"] == jobs["publish"]["needs"] == "attest"
     # The offline recipe reads the bundles under the names the release attaches them as.
     assets = next(step["run"] for step in steps if "artifacts/release-assets" in step.get("run", ""))

@@ -8,6 +8,7 @@ Notable changes by version, newest first. See the
 - CI: the release check installs from PyPI only the wheel its run built, pinned by hash
 - CI: make osps-audit installs Darnit outside the checkout, whose files its binary controls scan
 - CI: pull requests list the sample screens they change; a monthly run names the release of each
+- CI: each release attaches qtop-<version>.cast, an asciinema recording of a fixed Slurm sample
 - Docs: a threat model, and security policies stated where OSPS Baseline audits look for them
 - Docs: Copilot custom agents for bug reproduction, new backends and release sprints
 - Tests: make expected-states records each sample's export as counts and a digest, which tests check

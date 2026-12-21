@@ -464,6 +464,13 @@ The GitHub build workflow retains the verified record in the separate
 qtop-release-evidence artifact, and the release attaches it as
 `qtop-release-evidence.json`. GitLab retains it with the build artifacts.
 
+The same `verify` job runs `make release-cast`, and the release also attaches
+`qtop-<version>.cast`: an asciinema recording of that release rendering the committed Slurm
+`nvl72` sample at a fixed terminal size. Play it with `asciinema play`; as the input never
+changes, a diff of two releases' recordings shows what changed in qtop's output. It is not
+signed or inventoried, and like the expected-states exports it can be collected in the
+`qtop-artifacts` repository later.
+
 Terminal probes also record a null revision when Git is missing or refuses the
 checkout ownership. The PTY, capture and terminal-restoration checks still run;
 nightly containers need no additional Git ownership exception for this metadata.

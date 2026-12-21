@@ -334,6 +334,9 @@ legacy-install-check:: ## Install the wheel built by a modern Python (make build
 install-check:: ## Build from an sdist and test a clean installation on this interpreter
 	$(PYTHON) tools/validate_installation.py
 
+release-cast:: ## Record artifacts/release/qtop-<version>.cast: this checkout rendering a fixed Slurm sample, for asciinema play
+	$(PYTHON) tools/release_cast.py --output-dir artifacts/release
+
 release-check:: ## Validate the exact prebuilt sdist/wheel pair without replacing dist files
 	$(PYTHON) tools/validate_installation.py --artifacts-dir "$(DIST_DIR)" --report artifacts/release/evidence.json
 
