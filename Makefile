@@ -72,7 +72,8 @@ ATTEST_SOURCE_REF ?=
 ATTEST_CHECKS = --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" --deny-self-hosted-runners $(if $(ATTEST_SOURCE_REF),--source-ref "$(ATTEST_SOURCE_REF)")
 CYCLONEDX_BOM ?= cyclonedx-bom==9.0.0
 OSPS_DIR ?= artifacts/osps
-OSPS_VENV ?= build/osps-venv
+# Outside the checkout: Darnit's binary-artifact controls (OSPS-QA-05) scan every file in it, ignored ones too.
+OSPS_VENV ?= $(or $(RUNNER_TEMP),$(TMPDIR),/tmp)/qtop-osps-venv
 ZIZMOR_VENV ?= build/zizmor-venv
 OSPS_TOOLS ?= darnit-mcp==0.1.1 zizmor==1.32.0
 # agent-check: the pinned requirements-ci.txt tools on any OS with uv, cached, no venv and no uv.lock;
