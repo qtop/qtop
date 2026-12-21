@@ -11,7 +11,7 @@ from qtop_py.core_sample import anonymize_state
 from qtop_py.mvu import MVU_colorize_nodestate, MVU_Model
 from qtop_py.mvu_query import Cluster, WNOccupancy
 from qtop_py.plugins.slurm import SlurmBatchSystem, SlurmStatExtractor, slurm_json_node_state
-from qtop_py.snapshot import Snapshot
+from qtop_py.snapshot import JobRow, Snapshot
 
 
 @pytest.mark.parametrize("hosts, missing, invalid", [("node2", 1, 0), ("node[1-2]", 1, 0), ("node[2-1]", 0, 1)])
@@ -102,10 +102,10 @@ def test_shared_cpus_retain_both_users_node_membership(trace, details):
     assert len(node["core_job_map"]) == 4
     assert node["slurm_job_ids"] == ["1", "2"]
     assert node["slurm_unmapped_cpus"] == 4
-    cluster = SimpleNamespace(workernode_dict={1: node})
+    cluster = SimpleNamespace(jobs_dict={"1": JobRow("alice", "R", "batch"), "2": JobRow("bob", "R", "batch")})
     cluster.MVU_model = MVU_Model({}, slurm.options, None, backend=SlurmBatchSystem)
-    Cluster._calculate_jobs_per_node(cluster, cluster.workernode_dict)
-    users = WNOccupancy.calculate_user_node_use(None, cluster, {"1": ("alice", "batch"), "2": ("bob", "batch")})
+    cluster.workernode_dict = {1: dict(node, **Cluster._node_jobs(cluster, node))}
+    users = WNOccupancy.calculate_user_node_use(cluster)
     assert users == {"alice": 1, "bob": 1}
     masked, mappings = anonymize_state(state)
     assert masked["nodes"][0]["slurm_job_ids"] == [mappings["job"][job] for job in ("1", "2")]

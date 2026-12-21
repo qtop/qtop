@@ -72,9 +72,7 @@ class LittleClusterSimulator(object):
 
     def _setup_grid(self) -> None:
         # Create random cores per worker node
-        self.nps = []
-        for _ in range(WORKER_NODES):
-            self.nps.append(SIMULATION_RNG.choice([8, 16, 24, 32]))
+        self.nps = [SIMULATION_RNG.choice([8, 16, 24, 32]) for _ in range(WORKER_NODES)]
 
         self.total_nps = sum(self.nps)
 
@@ -174,10 +172,7 @@ class LittleClusterSimulator(object):
 
     def get_total_queued(self) -> int:
         """Return the number of jobs waiting in all queues."""
-        total_queued_jobs = 0
-        for queue_name in QUEUES:
-            total_queued_jobs += len(self.queue_jobs[queue_name])
-        return total_queued_jobs
+        return sum(len(self.queue_jobs[queue_name]) for queue_name in QUEUES)
 
     def init_jobs(self) -> None:
         """Create the initial jobs and queue them."""
@@ -232,10 +227,7 @@ class DemoBatchSystem(GenericBatchSystem):
 
         for node in range(WORKER_NODES):
             # Create a map core=>jobid
-            core_job_map = {}
-            for core, job_id in enumerate(self.sim.core_job_map[node]):
-                if job_id:
-                    core_job_map[core] = job_id
+            core_job_map = {core: job_id for core, job_id in enumerate(self.sim.core_job_map[node]) if job_id}
 
             worker_node = {
                 "domainname": self.sim.domain_names[node],

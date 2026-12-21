@@ -417,28 +417,36 @@ class TextDisplay(object):
             )
         )
 
-        self.display_account_table_header()
+        width = self.account_width(account_jobs_table)
+        self.display_account_table_header(width)
         for line in account_jobs_table:
             uid = line[0]
             userid_pat = user_color_patterns[str(uid)]
-            self.display_account_jobs_line(line, userid_pat, detail_of_name, group_of_name)
+            self.display_account_jobs_line(line, userid_pat, detail_of_name, group_of_name, account_width=width)
 
-    def display_account_table_header(self) -> None:
+    @staticmethod
+    def account_width(account_jobs_table: Sequence[Sequence[Any]]) -> int:
+        """Return the unix account column width: 18, or the longest account name, which is never cut."""
+        return max([18] + [len(str(line[4])) for line in account_jobs_table])
+
+    def display_account_table_header(self, account_width: int = 18) -> None:
         """Print the shared column labels for account rows and independent totals."""
         if user_detail_option(self.args, "SHOW_GROUPS"):
             detail_header = "GECOS field              | primary group        |"
         else:
             detail_header = "Grid certificate DN (info only available under elevated privileges)" if self.args.CLASSIC else "      GECOS field or Grid certificate DN |"
         labels = [label for _, label in self.state_columns("accounts_states", DEFAULT_ACCOUNT_STATES)]
-        print("[id] unix account      |jobs >=%s | nodes | %s" % (" + ".join(label.rjust(4) for label in labels), detail_header))
+        print("[id] %s|jobs >=%s | nodes | %s" % ("unix account".ljust(account_width), " + ".join(label.rjust(4) for label in labels), detail_header))
 
     def display_account_totals(self) -> None:
         """Display section four independently of the per-user accounts section."""
         totals = self.account_jobs_totals(self.wns_occupancy.account_jobs_table, self.wns_occupancy.nodes_in_use)
         if totals:
             print(self.MVU_model.MVU_colorize("\n===> 4. Account totals <===", "White"))
-            self.display_account_table_header()
-            self.display_account_jobs_line(totals, "account_not_colored", {}, {} if user_detail_option(self.args, "SHOW_GROUPS") else None, highlight=True)
+            width = self.account_width(self.wns_occupancy.account_jobs_table)
+            self.display_account_table_header(width)
+            groups: Optional[Dict[str, str]] = {} if user_detail_option(self.args, "SHOW_GROUPS") else None
+            self.display_account_jobs_line(totals, "account_not_colored", {}, groups, highlight=True, account_width=width)
 
     @staticmethod
     def account_jobs_totals(account_jobs_table: Sequence[Sequence[Any]], nodes_in_use: int) -> Optional[List[Any]]:
@@ -523,7 +531,13 @@ class TextDisplay(object):
         return [self.MVU_model.MVU_colorize(str(count), colours[slot % len(colours)]) for slot, count in zip(slots, counts)]  # plain unless -c ON
 
     def display_account_jobs_line(
-        self, line: Sequence[Any], userid_pat: str, detail_of_name: Mapping[str, str], group_of_name: Optional[Mapping[str, str]] = None, highlight: bool = False
+        self,
+        line: Sequence[Any],
+        userid_pat: str,
+        detail_of_name: Mapping[str, str],
+        group_of_name: Optional[Mapping[str, str]] = None,
+        highlight: bool = False,
+        account_width: int = 18,
     ) -> None:
         """Print one account's row of the user accounts table.
 
@@ -579,7 +593,7 @@ class TextDisplay(object):
             width1=1 + conditional_width,
             width4=4 + conditional_width,
             width5=5 + conditional_width,
-            width18=18 + conditional_width,
+            width18=account_width + conditional_width,
             detail_width=detail_width + conditional_width,
             width20=20 + conditional_width,
         )

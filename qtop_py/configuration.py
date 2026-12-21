@@ -351,9 +351,7 @@ def load_palettes(directories: Tuple[str, ...]) -> Dict[str, Any]:
 
 def _validate_state_columns(config: Any) -> None:
     """accounts_states and summary_states must name known state keys."""
-    known_states = {"other_of_user", "unknown_of_user"}
-    for states in (config.get("state_abbreviations") or {}).values():
-        known_states.update(str(key) for key in (states or {}).values())
+    known_states = {"other_of_user", "unknown_of_user"} | {str(key) for states in (config.get("state_abbreviations") or {}).values() for key in (states or {}).values()}
     for key in ("accounts_states", "summary_states"):
         entries = config.get(key)
         _require(entries is None or isinstance(entries, list) and bool(entries), key, "a nonempty list of state keys")
@@ -456,7 +454,14 @@ def normalize_config(raw_config: Dict[str, Any]) -> Dict[str, Any]:
     config["ALT_LABEL_COLORS"] = yaml_parser.fix_config_list(wn_id_lines["alt_label_colors"])
     config["SEPARATOR"] = config["vertical_separator"].replace("'", "")
     config["USER_CUT_MATRIX_WIDTH"] = int(wn_id_lines["user_cut_matrix_width"])
+    for key in ("user_color_mappings", "nodestate_color_mappings", "queue_color_mappings", "remapping"):
+        config[key] = config.get(key) or []  # YAML leaves an empty list as None
     return config
+
+
+def color_map(defaults: Mapping[str, str], rules: List[Mapping[str, str]]) -> Dict[str, str]:
+    """Return defaults overlaid with a list of one-entry YAML mappings, later rules winning."""
+    return {**defaults, **{name: color for rule in rules for name, color in rule.items()}}
 
 
 # Keys qtop reads, for -o. Not taken from the loaded configuration alone: a replayed snapshot may predate some.
@@ -561,15 +566,8 @@ def prepare_config(config: Dict[str, Any], args: Any = None) -> Tuple[Dict[str, 
     validate_config(config)
     config = normalize_config(config)
 
-    config["user_color_mappings"] = config["user_color_mappings"] or []
-    config["nodestate_color_mappings"] = config["nodestate_color_mappings"] or []
-    user_to_color = user_to_color_default.copy()
-    for rule in config["user_color_mappings"]:
-        user_to_color.update(rule)
-    nodestate_to_color = nodestate_to_color_default.copy()
-    for rule in config["nodestate_color_mappings"]:
-        nodestate_to_color.update(rule)
-    config["remapping"] = config["remapping"] or []
+    user_to_color = color_map(user_to_color_default, config["user_color_mappings"])
+    nodestate_to_color = color_map(nodestate_to_color_default, config["nodestate_color_mappings"])
     config["possible_ids"] = available_possible_ids(config)
 
     if args is not None:

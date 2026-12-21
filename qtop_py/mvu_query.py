@@ -100,16 +100,10 @@ class WNOccupancy(object):
         self.user_to_id: Dict[str, Any] = dict()
         self.job_to_user_and_queue: Dict[str, Tuple[str, str]] = dict()
         self.nodes_in_use = 0
-        self.user_names, self.job_states = self._get_usernames_and_states(snapshot.jobs_dict)
+        self.user_names = [job.user_name for job in snapshot.jobs_dict.values()]
+        self.job_states = [job.job_state for job in snapshot.jobs_dict.values()]
 
         self.calculate(snapshot, user_to_color)
-
-    def _get_usernames_and_states(self, jobs_dict: Mapping[str, Any]) -> Tuple[List[str], List[str]]:
-        user_names, job_states = [], []
-        for value in jobs_dict.values():
-            user_names.append(value.user_name)
-            job_states.append(value.job_state)
-        return user_names, job_states
 
     def calculate(self, snapshot: Any, user_to_color: Dict[str, str]) -> None:
         """Compute the accounts table, user IDs, matrix widths, node ID lines and attribute lines for one frame.
@@ -121,7 +115,7 @@ class WNOccupancy(object):
         # snapshot.jobs_dict => job_id: job name/state/queue
 
         self.job_to_user_and_queue = {job_id: (job.user_name, job.job_queue) for job_id, job in snapshot.jobs_dict.items()}
-        self.user_machine_use = self.calculate_user_node_use(self.cluster, self.job_to_user_and_queue)
+        self.user_machine_use = self.calculate_user_node_use(self.cluster)
         # Distinct nodes with any account's job; summing per-user node counts would count shared nodes repeatedly.
         self.nodes_in_use = sum(1 for node in self.cluster.workernode_dict.values() if node["node_user_set"])
 
@@ -178,26 +172,15 @@ class WNOccupancy(object):
         account_jobs_table.sort(key=account_order)  # displayed ID first, then username ascending; overflow last
         return account_jobs_table
 
-    def _create_user_job_counts(self, user_names: List[str], job_states: List[str], state_abbrevs: Mapping[str, str]) -> Dict[str, Any]:
-        """Counting of e.g. R, Q, C, W, E attached to each user."""
-        user_job_per_state_counts: Dict[str, Any] = dict()
-        for state_count_key in state_abbrevs.values():
-            user_job_per_state_counts[state_count_key] = dict()
-
-        for user_name, job_state in zip(user_names, job_states):
-            try:
-                state_count_key = state_abbrevs[job_state]
-            except KeyError as error:
-                raise JobNotFound(job_state) from error
-
-            user_job_per_state_counts[state_count_key][user_name] = user_job_per_state_counts[state_count_key].get(user_name, 0) + 1
-
-        for user_name in user_job_per_state_counts["running_of_user"]:
-            for state_count_key in user_job_per_state_counts:
-                if state_count_key != "running_of_user":
-                    user_job_per_state_counts[state_count_key].setdefault(user_name, 0)
-
-        return user_job_per_state_counts
+    @staticmethod
+    def _create_user_job_counts(user_names: List[str], job_states: List[str], state_abbrevs: Mapping[str, str]) -> Dict[str, Dict[str, int]]:
+        """Count each user's jobs per state key (e.g. R, Q, C, W, E), with every user under every key."""
+        unknown = next((job_state for job_state in job_states if job_state not in state_abbrevs), None)
+        if unknown is not None:
+            raise JobNotFound(unknown)
+        counts = Counter(zip(user_names, (state_abbrevs[job_state] for job_state in job_states)))
+        users = list(dict.fromkeys(user_names))
+        return {state_key: {user: counts[user, state_key] for user in users} for state_key in dict.fromkeys(state_abbrevs.values())}
 
     def _produce_user_lot(self, _user_names: List[str], user_job_per_state_counts: Dict[str, Any]) -> List[Tuple[str, int]]:
         """Return (user, all jobs count) pairs in ID order, ranked by user_id_ranking (default: R+Q, R, name_desc)."""
@@ -212,27 +195,17 @@ class WNOccupancy(object):
     @staticmethod
     def job_state_totals(job_states: Iterable[str], state_abbrevs: Mapping[str, str]) -> Dict[str, int]:
         """Count jobs per state key (e.g. running_of_user); states missing from state_abbrevs count as unknown_of_user."""
-        totals: Dict[str, int] = {}
-        for job_state in job_states:
-            state_key = state_abbrevs.get(job_state, "unknown_of_user")
-            totals[state_key] = totals.get(state_key, 0) + 1
-        return totals
+        return dict(Counter(state_abbrevs.get(job_state, "unknown_of_user") for job_state in job_states))
 
-    def _calculate_user_job_counts(self, user_names: List[str], job_states: List[str]) -> Dict[str, Any]:
+    def _calculate_user_job_counts(self, user_names: List[str], job_states: List[str]) -> Dict[str, Dict[str, int]]:
         """Count each user's jobs per state; unknown states are logged and counted as unknown_of_user."""
         self.config = self._expand_useraccounts_symbols(self.config, user_names)
-        state_abbrevs = dict(self.config["state_abbreviations"][self.MVU_model.scheduler])
-        for job_state in job_states:
-            if job_state not in state_abbrevs:
-                logger.warning("Unknown job state %s; retaining job in totals without classifying it as running or queued.", job_state)
-                state_abbrevs[job_state] = "unknown_of_user"
-
+        known = self.config["state_abbreviations"][self.MVU_model.scheduler]
+        unknown = list(dict.fromkeys(job_state for job_state in job_states if job_state not in known))
+        for job_state in unknown:
+            logger.warning("Unknown job state %s; retaining job in totals without classifying it as running or queued.", job_state)
+        state_abbrevs = {**known, **dict.fromkeys(unknown, "unknown_of_user")}
         user_job_per_state_counts = self._create_user_job_counts(user_names, job_states, state_abbrevs)
-
-        for state_count_key in state_abbrevs.values():
-            missing_user_ids = set(user_names).difference(user_job_per_state_counts[state_count_key])
-            for missing_user_id in missing_user_ids:
-                user_job_per_state_counts[state_count_key].setdefault(missing_user_id, 0)
 
         # Default R/Q columns share the normalized accounting policy used by
         # snapshot totals. Explicit columns retain the configured detailed states.
@@ -343,30 +316,14 @@ class WNOccupancy(object):
         '2': "0000000001111111..."
         '3': "12345678901234567..."
         """
-        highest_wn = self.cluster.highest_wn
-        if NAMED_WNS:  # or args.FORCE_NAMES
-            workernode_dict = self.cluster.workernode_dict
-            hosts = [state_corejob_dn["host"] for _, state_corejob_dn in workernode_dict.items()]
-            node_str_width = len(max(hosts, key=len, default=""))
-            wn_vert_labels: Dict[str, Any] = OrderedDict((str(place), []) for place in range(1, node_str_width + 1))
-            for node in workernode_dict:
-                host = workernode_dict[node]["host"]
-                extra_spaces = node_str_width - len(host)
-                string = "".join(" " * extra_spaces + host)
-                for place in range(node_str_width):
-                    wn_vert_labels[str(place + 1)].append(string[place])
-        else:
-            node_str_width = len(str(highest_wn))  # 4
-            wn_vert_labels = dict([(str(place), []) for place in range(1, node_str_width + 1)])
-            for nr in range(1, highest_wn + 1):
-                extra_spaces = node_str_width - len(str(nr))  # 4 - 1 = 3, for wn0001
-                string = "".join("0" * extra_spaces + str(nr))
-                for place in range(1, node_str_width + 1):
-                    wn_vert_labels[str(place)].append(string[place - 1])
-
-        for wn in list(wn_vert_labels.keys()):
-            wn_vert_labels[wn] = "".join(wn_vert_labels[wn])
-        return wn_vert_labels
+        if NAMED_WNS:  # or args.FORCE_NAMES; names are right-aligned with spaces
+            hosts = [node["host"] for node in self.cluster.workernode_dict.values()]
+            width = len(max(hosts, key=len, default=""))
+            labels = [host.rjust(width) for host in hosts]
+        else:  # numbers are zero-padded, e.g. 0001 for thousands of nodes
+            width = len(str(self.cluster.highest_wn))
+            labels = [str(nr).zfill(width) for nr in range(1, self.cluster.highest_wn + 1)]
+        return OrderedDict((str(place), "".join(label[place - 1] for label in labels)) for place in range(1, width + 1))
 
     def calc_general_mult_attr_line(self, part_name: str, yaml_key: str, config: Dict[str, Any], backend: Any) -> Dict[str, Any]:  # NEW
         """Return the per-node attribute lines (state, queue, ...) for a workernodes_matrix part, cropped to max_len."""
@@ -386,9 +343,7 @@ class WNOccupancy(object):
             logger.warning("Some longer %(attr)ss have been cropped due to %(attr)s length restriction by user", {"attr": part_name})
 
         # initialisation of lines
-        multiline_map: Dict[str, Any] = OrderedDict()
-        for line_nr in range(1, min_len + 1):
-            multiline_map["attr%sline" % str(line_nr)] = []
+        multiline_map: Dict[str, Any] = OrderedDict(("attr%sline" % line_nr, []) for line_nr in range(1, min_len + 1))
 
         for _node in self.cluster.workernode_dict:
             node_attrs = self.cluster.workernode_dict[_node]
@@ -407,13 +362,12 @@ class WNOccupancy(object):
         return multiline_map
 
     def _calc_core_matrix(self, user_to_id: Dict[str, Any], job_to_user_and_queue: Mapping[str, Tuple[str, str]]) -> Dict[str, Any]:
-        core_user_map: Dict[str, Any] = OrderedDict()
+        # Cpu0vector, Cpu1vector, ...: the scheduler's CPUs (logical; threads when SMT is on)
+        core_user_map: Dict[str, Any] = OrderedDict(("Cpu%svector" % core_nr, []) for core_nr in self.cluster.core_span)
 
         core_coloring = self.MVU_model.display_overrides.get("core_coloring", self.config["core_coloring"])
         self._stack_jobs = self.MVU_model.display_overrides.get("stack_jobs_per_node", self.config.get("stack_jobs_per_node", False))
 
-        for core_nr in self.cluster.core_span:
-            core_user_map["Cpu%svector" % str(core_nr)] = []  # Cpu0vector, Cpu1vector, ...: the scheduler's CPUs (logical; threads when SMT is on)
         # The same lists by core position, so filling a cell needs no key built per core.
         core_vectors = list(core_user_map.values())
 
@@ -643,22 +597,16 @@ class WNOccupancy(object):
 
     @staticmethod
     def _count_jobs_strict(worker_nodes: Iterable[Mapping[str, Any]], job_ids: Optional[Collection[str]] = None, node_job_ids: Callable[..., Set[str]] = node_job_ids) -> int:
-        jobs = set()
-        for node in worker_nodes:
-            jobs.update(node_job_ids(node))
+        jobs = {job for node in worker_nodes for job in node_job_ids(node)}
         jobs.discard("?")
         if job_ids is not None:
             jobs = {resolve_job_id(job, job_ids) for job in jobs}
         return len(jobs if job_ids is None else jobs.intersection(job_ids))
 
-    def calculate_user_node_use(self, cluster: "Cluster", job_to_user_and_queue: Mapping[str, Tuple[str, str]]) -> "Counter[str]":
-        """This calculates the number of nodes each user has jobs in (shown in User accounts and pool mappings)."""
-        user_machines = []
-        for node in cluster.workernode_dict.values():
-            node["node_user_set"] = {job_to_user_and_queue[job][0] for job in node["node_job_set"] if job in job_to_user_and_queue}
-            user_machines.extend(node["node_user_set"])
-
-        return Counter(user_machines)
+    @staticmethod
+    def calculate_user_node_use(cluster: "Cluster") -> "Counter[str]":
+        """Count the nodes each user has jobs on (shown in User accounts and pool mappings)."""
+        return Counter(user for node in cluster.workernode_dict.values() for user in node["node_user_set"])
 
     @staticmethod
     def coreline_not_there(symbol: str, switch: int, delta: int, core_x_str: str) -> bool:
@@ -738,9 +686,17 @@ class Cluster(object):
             self.highest_wn = max(self.workernode_list)
             self.workernode_dict = self.fill_non_existent_wn_nodes(self.workernode_dict)
 
-        self.workernode_dict = self.do_name_remapping(self.workernode_dict)
-        self._calculate_jobs_per_node(self.workernode_dict)
+        self.workernode_dict = {number: self._node_view(node) for number, node in self.workernode_dict.items()}
         return self
+
+    def _node_view(self, node: Mapping[str, Any]) -> Dict[str, Any]:
+        """Return a copy of node with its label host, job IDs and users, built once so later steps only read it."""
+        return dict(node, host=self._label_host(node["domainname"]), **self._node_jobs(node))
+
+    def _node_jobs(self, node: Mapping[str, Any]) -> Dict[str, Set[str]]:
+        """Return the node's job IDs (core map and backend job fields) and the users who own them."""
+        job_ids = self.MVU_model.MVU_node_job_ids(node)
+        return {"node_job_set": job_ids, "node_user_set": {self.jobs_dict[job].user_name for job in job_ids if job in self.jobs_dict}}
 
     def get_wn_list_and_stats(
         self, workernode_list: Any, node_name_prefixes: Set[str], worker_nodes: Sequence[Any], re_nodename: str
@@ -832,34 +788,23 @@ class Cluster(object):
 
         return REMAP
 
-    def do_name_remapping(self, workernode_dict: Dict[Any, Dict[str, Any]]) -> Dict[Any, Dict[str, Any]]:
-        """Renames hostnames according to user remapping in conf file (for the wn id label lines)."""
-        label_max_len = int(self.config["workernodes_matrix"][0]["wn id lines"]["max_len"])
-        for state_corejob_dn in workernode_dict.values():
-            _host = state_corejob_dn["domainname"].split(".", 1)[0]
-            changed = False
-            for remap_line in self.config["remapping"]:
-                pat, repl = next(iter(remap_line.items()))
-                if isinstance(repl, str) and repl.strip().startswith("lambda"):
-                    raise ValueError("lambda remapping is no longer supported in %s because eval is disabled" % QTOPCONF_YAML)
-                if re.search(pat, _host):
-                    changed = True
-                    state_corejob_dn["host"] = _host = re.sub(pat, repl, _host)
-            state_corejob_dn["host"] = _host if not changed else state_corejob_dn["host"]
-            # label_max_len was formerly the wn_labels_max_len setting
-            state_corejob_dn["host"] = state_corejob_dn["host"][-label_max_len:] if label_max_len else state_corejob_dn["host"]
-        return workernode_dict
+    def _label_host(self, domainname: str) -> str:
+        """Return the node's label: its short name after the configured remappings, cut to the label length."""
+        host = domainname.split(".", 1)[0]
+        for remap_line in self.config["remapping"]:
+            pat, repl = next(iter(remap_line.items()))
+            if isinstance(repl, str) and repl.strip().startswith("lambda"):
+                raise ValueError("lambda remapping is no longer supported in %s because eval is disabled" % QTOPCONF_YAML)
+            host = re.sub(pat, repl, host)
+        label_max_len = int(self.config["workernodes_matrix"][0]["wn id lines"]["max_len"])  # formerly wn_labels_max_len
+        return host[-label_max_len:] if label_max_len else host
 
     def fill_non_existent_wn_nodes(self, workernode_dict: Dict[Any, Dict[str, Any]]) -> Dict[Any, Dict[str, Any]]:
-        """Fill in non-existent WN nodes (absent from input files) with default values and count them."""
-        for node in range(1, self.highest_wn + 1):
-            if node not in workernode_dict:
-                workernode_dict[node] = {"state": "?", "np": 0, "domainname": "N/A", "host": "N/A", "core_job_map": {}}
-                default_values_for_empty_nodes = dict(
-                    [(yaml_key, "?") for yaml_key, part_name, _ in yaml_parser.get_yaml_key_part(self.config, self.MVU_model.scheduler, outermost_key="workernodes_matrix")]
-                )
-                workernode_dict[node].update(default_values_for_empty_nodes)
-        return dict(sorted(workernode_dict.items()))  # matrix columns follow node numbers, not discovery order
+        """Fill in non-existent WN nodes (absent from input files) with default values."""
+        yaml_keys = [yaml_key for yaml_key, _, _ in yaml_parser.get_yaml_key_part(self.config, self.MVU_model.scheduler, outermost_key="workernodes_matrix")]
+        placeholder = dict({"state": "?", "np": 0, "domainname": "N/A", "host": "N/A", "core_job_map": {}}, **dict.fromkeys(yaml_keys, "?"))
+        missing = {node: dict(placeholder) for node in range(1, self.highest_wn + 1) if node not in workernode_dict}
+        return dict(sorted({**workernode_dict, **missing}.items()))  # matrix columns follow node numbers, not discovery order
 
     def map_worker_nodes_to_wn_dict(self, args_remap: bool) -> Tuple[int, Dict[Any, Dict[str, Any]], Dict[int, Dict[str, Any]]]:
         """Apply active filters and sorting, then build original and compact node mappings."""
@@ -927,11 +872,6 @@ class Cluster(object):
             logger.error("Worker Nodes don't contain '%s' as a key.", e)
 
         return self.worker_nodes
-
-    def _calculate_jobs_per_node(self, workernode_dict: Dict[Any, Dict[str, Any]]) -> None:
-        for node in workernode_dict:
-            node_job_set = self.MVU_model.MVU_node_job_ids(workernode_dict[node])
-            workernode_dict[node]["node_job_set"] = node_job_set
 
 
 class WNFilter(object):

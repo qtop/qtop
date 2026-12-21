@@ -117,9 +117,7 @@ class FluxBatchSystem(GenericBatchSystem):
 
     def get_queues_info(self) -> "QueuesInfo":
         """Return each queue's running and queued (S or P) jobs; state is Enabled|Disabled:Started|Stopped|Paused."""
-        queues: Dict[str, Any] = OrderedDict()
-        for name, state in self._queues():
-            queues[name] = {"queue_name": name, "run": 0, "queued": 0, "lm": "--", "state": state}
+        queues: Dict[str, Any] = OrderedDict((name, {"queue_name": name, "run": 0, "queued": 0, "lm": "--", "state": state}) for name, state in self._queues())
         for job in self._jobs():
             queue = queues.setdefault(job["queue"], {"queue_name": job["queue"], "run": 0, "queued": 0, "lm": "--", "state": "?"})
             queue["run"] += job["state"] == "R"
@@ -130,9 +128,9 @@ class FluxBatchSystem(GenericBatchSystem):
         """Return one node per broker rank, its allocated cores and GPUs owned by the jobs running there."""
         hosts, cores, gpus = self._inventory()
         states = self._node_states()
-        nodes: Dict[str, Dict[str, Any]] = OrderedDict()
-        for rank, host in enumerate(hosts):
-            nodes[host] = OrderedDict([("domainname", host), ("np", len(cores.get(rank, []))), ("core_job_map", {}), ("state", states.get(host, "?"))])
+        nodes: Dict[str, Dict[str, Any]] = OrderedDict(
+            (host, OrderedDict([("domainname", host), ("np", len(cores.get(rank, []))), ("core_job_map", {}), ("state", states.get(host, "?"))])) for rank, host in enumerate(hosts)
+        )
         allocated, allocated_gpus = self._allocated(len(hosts))
         shares: Dict[str, List[Tuple[str, int]]] = OrderedDict()
         for job in self._jobs():
@@ -226,8 +224,7 @@ class FluxBatchSystem(GenericBatchSystem):
             if len(fields) != 2 or fields[0].rstrip("*") not in NODE_STATES:
                 raise SchedulerInputError("Unsupported flux resource status line %r" % line)
             marker = "d" if fields[0].endswith("*") else NODE_STATES[fields[0]]
-            for host in HostlistParser.expand_nodelist(fields[1]):
-                states[host] = marker
+            states.update(dict.fromkeys(HostlistParser.expand_nodelist(fields[1]), marker))
         return states
 
     def _queues(self) -> List[Tuple[str, str]]:

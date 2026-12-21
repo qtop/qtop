@@ -92,6 +92,13 @@ def test_linked_directories_and_logs_are_refused(tmp_path):
         windows.log_stream(str(tmp_path / "real/qtop.log")).close()
 
 
+def test_the_log_stream_appends_text_lines(tmp_path):
+    for line in ("one\n", "two\n"):
+        with windows.log_stream(str(tmp_path / "logs/qtop.log")) as stream:
+            stream.write(line)
+    assert (tmp_path / "logs/qtop.log").read_bytes() == "one{0}two{0}".format(os.linesep).encode()
+
+
 def test_a_watch_page_clears_the_screen_first(tmp_path):
     (tmp_path / "page").write_text("\u2588 frame\n", encoding="utf-8")
     output = io.StringIO()

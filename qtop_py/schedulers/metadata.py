@@ -35,10 +35,7 @@ def extensions() -> Extensions:
     # Deliberate, resolved at first use: the registry loads the plugins, and plugins import this module.
     registry = importlib.import_module("qtop_py.schedulers.registry")
 
-    specs: Tuple[ExtensionSpec, ...] = ()
-    for backend in registry.PLUGIN_BATCH_SYSTEMS:
-        if backend.extensions is not None and backend.extensions not in specs:
-            specs += (backend.extensions,)
+    specs: Tuple[ExtensionSpec, ...] = tuple(dict.fromkeys(backend.extensions for backend in registry.PLUGIN_BATCH_SYSTEMS if backend.extensions is not None))
     return Extensions(
         specs,
         {spec.diagnostics[0]: (spec.label, spec.diagnostics[1]) for spec in specs if spec.diagnostics is not None},

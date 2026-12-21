@@ -8,13 +8,14 @@
 ## SPDX-License-Identifier: MIT
 ##
 
+import json
 import os
 from io import StringIO
 
 import pytest
 
-from qtop_py.core_api import BackendOptions, OperationalError, collect_state
-from qtop_py.plugins import pbs
+from qtop_py.core_api import BackendOptions, OperationalError, SchedulerInputError, TraceMasker, collect_state
+from qtop_py.plugins import oar, pbs, slurm
 
 
 @pytest.mark.parametrize("raw, invalid", [(None, False), ("0", False), ("2", False), ("", True), ("N/A", True), ("two", True), ("1.5", True), ("-1", True)])
@@ -190,13 +191,17 @@ def test_invalid_core_job_prefix_is_rejected(rows):
         list(pbs.PBSBatchSystem._get_jobs_cores(rows))
 
 
-TORQUE_JOBS = """\
-Job ID                    Name             User            Time Use S Queue
-------------------------- ---------------- --------------- -------- - -----
-0.torquehost               ...h_long_name_1 biomed013              0 R batch
-6[1].torquehost            STDIN-1          biomed013              0 R batch
-6[2].torquehost            STDIN-2          biomed013              0 Q batch
-"""
+def torque_job(job_id, name, owner, state):
+    """One job of Torque's qstat -f, with a tab-continued Variable_List as Torque prints it."""
+    return (
+        "Job Id: %s.torquehost\n    Job_Name = %s\n    Job_Owner = %s@torquehost\n    job_state = %s\n    queue = batch\n"
+        "    Variable_List = PBS_O_QUEUE=batch,PBS_O_HOME=/home/%s,\n\tPBS_O_LOGNAME=%s,job_state = X\n\n" % (job_id, name, owner, state, owner, owner)
+    )
+
+
+TORQUE_JOBS = (
+    torque_job("0", "job_with_long_name_1", "a_very_long_username_01", "R") + torque_job("6[1]", "STDIN-1", "biomed013", "R") + torque_job("6[2]", "STDIN-2", "biomed013", "Q")
+)
 TORQUE_QUEUES = """
 server: torquehost
 
@@ -211,20 +216,21 @@ batch              --      --       --      --    2   1 --   E R
 @pytest.mark.skipif(os.name != "posix", reason="the stand-in clients are shell scripts")
 @pytest.mark.parametrize("has_t", (True, False), ids=("torque", "torque-without-t"))
 def test_live_torque_without_json_is_read_from_its_tables(tmp_path, has_t):
-    """Torque's qstat exits 2 on -F (checked on 6.1.3), so the plain tables are collected instead."""
-    jobs = TORQUE_JOBS if has_t else "\n".join(TORQUE_JOBS.splitlines()[:-2] + ["6[].torquehost             STDIN            biomed013              0 R batch", ""])
+    """Torque's qstat exits 2 on -F (checked on 6.1.3), so qstat -f -t and the queue table are collected instead."""
+    jobs = TORQUE_JOBS if has_t else torque_job("0", "job_with_long_name_1", "a_very_long_username_01", "R") + torque_job("6[]", "STDIN", "biomed013", "R")
     tables = {"pbsnodes": "torquehost\n     state = free\n     np = 4\n     jobs = 0/0.torquehost,1/6[1].torquehost\n", "jobs": jobs, "queues": TORQUE_QUEUES}
     for name, text in tables.items():
         (tmp_path / (name + ".out")).write_text(text)
     scripts = {
         "pbsnodes": 'cat "%s/pbsnodes.out"' % tmp_path,
-        "qstat": 'cd "%s"; case "$*" in -q) cat queues.out;; "%s") cat jobs.out;; *) echo "qstat: invalid option" >&2; exit 2;; esac' % (tmp_path, "-t" if has_t else ""),
+        "qstat": 'cd "%s"; case "$*" in -q) cat queues.out;; "%s") cat jobs.out;; *) echo "qstat: invalid option" >&2; exit 2;; esac' % (tmp_path, "-f -t" if has_t else "-f"),
     }
     for name, script in scripts.items():
         (tmp_path / name).write_text("#!/bin/sh\n%s\n" % script)
         (tmp_path / name).chmod(0o755)
     state = collect_state(pbs.PBSBatchSystem, str(tmp_path), env={"PATH": "%s:/usr/bin:/bin" % tmp_path})
     assert [job["state"] for job in state["jobs"]] == (["R", "R", "Q"] if has_t else ["R", "R"])
+    assert state["jobs"][0]["user"] == "a_very_long_username_01"  # Torque's table would show a_very_long_use
     assert state["nodes"][0]["core_job_map"] == {"0": "0", "1": "6[1]" if has_t else "6"}
     assert [queue["name"] for queue in state["queues"]] == ["batch"]
 
@@ -241,3 +247,32 @@ def test_only_a_usage_error_changes_the_command(tmp_path):
 def test_idle_pbs_pro_json_without_jobs_is_an_empty_job_list(tmp_path):
     (tmp_path / "qstat.txt").write_text('{"timestamp": 1, "pbs_version": "23.06.06", "pbs_server": "pbs"}')
     assert pbs.PBSStatExtractor({}, BackendOptions()).extract_qstat(str(tmp_path / "qstat.txt")) == []
+
+
+@pytest.mark.parametrize(
+    "make_extractor, method",
+    (
+        (lambda: pbs.PBSStatExtractor({}, BackendOptions()), "extract_qstat"),
+        (lambda: slurm.SlurmStatExtractor({}, BackendOptions()), "extract_squeue"),
+        (lambda: oar.OarStatExtractor({}, BackendOptions()), "extract_qstat"),
+    ),
+)
+def test_an_idle_cluster_empty_job_list_is_not_an_error(tmp_path, caplog, make_extractor, method):
+    """Torque's qstat, squeue -h and oarstat print nothing without jobs: no jobs, no ERROR."""
+    (tmp_path / "jobs.txt").write_text("")
+    assert getattr(make_extractor(), method)(str(tmp_path / "jobs.txt")) == []
+    assert not [record for record in caplog.records if record.levelname == "ERROR"]
+
+
+def test_qstat_full_text_needs_each_job_field(tmp_path):
+    (tmp_path / "qstat.txt").write_text("Job Id: 1.torquehost\n    Job_Name = sim\n    job_state = R\n    queue = batch\n")
+    with pytest.raises(SchedulerInputError, match="Job_Owner"):
+        pbs.PBSStatExtractor({}, BackendOptions()).extract_qstat(str(tmp_path / "qstat.txt"))
+
+
+def test_qstat_full_text_trace_is_masked_and_saved_as_json():
+    backend = pbs.PBSBatchSystem({}, {}, BackendOptions())
+    name, text = backend.mask_source_trace("qstat_file", TORQUE_JOBS, TraceMasker({}))
+    assert name == "qstat.txt" and "a_very_long_username_01" not in text and "PBS_O_HOME" not in text
+    jobs = json.loads(text)["Jobs"]
+    assert len(jobs) == 3 and {job["job_state"] for job in jobs.values()} == {"R", "Q"}

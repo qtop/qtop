@@ -23,7 +23,7 @@ from qtop_py.core_source_trace import TraceMasker
 from qtop_py.mvu import MVU_Model
 from qtop_py.mvu_query import Cluster, WNOccupancy
 from qtop_py.plugins.oar import DEFAULT_NODE_STATE_MAPPING, OARBatchSystem, OarStatExtractor
-from qtop_py.snapshot import Snapshot
+from qtop_py.snapshot import JobRow, Snapshot
 
 
 class _Opts:
@@ -71,12 +71,11 @@ def test_resource_yaml_variants_preserve_all_job_memberships(oar_trace, field, o
     assert node["oar_job_ids"] == owners
     assert set(node["qname"]) == ({"default", "debug"} if len(owners) > 1 else {"default"})
     assert WNOccupancy._count_jobs_strict(state["nodes"]) == len(owners)
-    cluster_node = dict(node)
     cluster = Cluster.__new__(Cluster)
     cluster.MVU_model = MVU_Model({}, backend.options, None, backend=OARBatchSystem)
-    cluster.workernode_dict = {1: cluster_node}
-    cluster._calculate_jobs_per_node(cluster.workernode_dict)
-    usage = WNOccupancy.calculate_user_node_use(None, cluster, {"101": ("alice", "default"), "102": ("bob", "debug")})
+    cluster.jobs_dict = {"101": JobRow("alice", "R", "default"), "102": JobRow("bob", "R", "debug")}
+    cluster.workernode_dict = {1: dict(node, **cluster._node_jobs(node))}
+    usage = WNOccupancy.calculate_user_node_use(cluster)
     assert usage == ({"alice": 1, "bob": 1} if len(owners) > 1 else {"alice": 1})
     assert Snapshot.from_cluster_state(state).to_cluster_state() == state
     masked, mappings = anonymize_state(state)
@@ -114,11 +113,11 @@ def test_extract_qstat_empty_file_returns_no_records(tmp_path, caplog):
     empty = tmp_path / "oarstat_empty.txt"
     empty.write_text("")
 
-    with caplog.at_level(logging.ERROR):
+    with caplog.at_level(logging.INFO):
         result = _make_extractor().extract_qstat(str(empty))
 
     assert result == []
-    assert any("empty" in record.message.lower() for record in caplog.records)
+    assert [record.levelname for record in caplog.records if "empty" in record.message.lower()] == ["INFO"]
 
 
 def test_extract_qstat_reads_populated_file(tmp_path):

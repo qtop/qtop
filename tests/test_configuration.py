@@ -338,3 +338,9 @@ def test_collection_settings_default_timeout_allows_slow_clients(config):
     assert configuration.collection_settings({"savepath": "/tmp"}).TIMEOUT == 180
     assert float(config["scheduler_command_timeout"]) == DEFAULT_SCHEDULER_COMMAND_TIMEOUT
     assert configuration.collection_settings(config).TIMEOUT == DEFAULT_SCHEDULER_COMMAND_TIMEOUT
+
+
+def test_color_map_overlays_one_entry_rules_in_order():
+    rules = [{"alice": "Red"}, {"bob": "Blue"}, {"alice": "Green"}]
+    assert configuration.color_map({"alice": "Gray", "carol": "Gray"}, rules) == {"alice": "Green", "bob": "Blue", "carol": "Gray"}
+    assert configuration.color_map({"alice": "Gray"}, []) == {"alice": "Gray"}
