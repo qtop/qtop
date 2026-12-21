@@ -7,11 +7,8 @@ sees each source open and close, so the application can report startup progress.
 """
 
 import contextlib
-import logging
 import os
 from typing import Any, Generator
-
-logger = logging.getLogger(__name__)
 
 
 def input_source(options: Any, path: str) -> Any:
@@ -37,10 +34,8 @@ def check_empty_file(orig_file: str) -> None:
 
 
 class FileEmptyError(Exception):
-    """A scheduler output file is empty; the message is also logged as a warning."""
+    """A scheduler output file is empty; the caller logs it at the level it means (an idle job list is normal)."""
 
     def __init__(self, fn: str) -> None:
-        msg = "File %s is empty.\nIs your batch scheduler loaded with jobs?" % fn
-        Exception.__init__(self, msg)
-        logger.warning(msg)
+        Exception.__init__(self, "File %s is empty." % fn)
         self.fn = fn

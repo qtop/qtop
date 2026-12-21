@@ -53,7 +53,7 @@ class OarStatExtractor(TabularStatExtractor):
         try:
             check_empty_file(orig_file)
         except FileEmptyError:
-            logger.error("File %s seems to be empty.", orig_file)
+            logger.info("File %s is empty: no jobs, an idle cluster.", orig_file)
             return all_values
         with open_input(orig_file, "r", encoding="utf-8", errors="replace", options=self.options) as fin:
             logger.debug("File state before OarStatExtractor.extract_qstat: %(fin)s", {"fin": fin})

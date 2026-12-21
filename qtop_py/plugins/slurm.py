@@ -283,7 +283,7 @@ class SlurmStatExtractor(StatExtractor):
         try:
             check_empty_file(orig_file)
         except FileEmptyError:
-            logger.error("File %s seems to be empty.", orig_file)
+            logger.info("File %s is empty: no jobs, an idle cluster.", orig_file)
             return []
 
         jobs: Dict[str, Any] = OrderedDict()

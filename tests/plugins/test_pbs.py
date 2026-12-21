@@ -14,7 +14,7 @@ from io import StringIO
 import pytest
 
 from qtop_py.core_api import BackendOptions, OperationalError, collect_state
-from qtop_py.plugins import pbs
+from qtop_py.plugins import oar, pbs, slurm
 
 
 @pytest.mark.parametrize("raw, invalid", [(None, False), ("0", False), ("2", False), ("", True), ("N/A", True), ("two", True), ("1.5", True), ("-1", True)])
@@ -241,3 +241,18 @@ def test_only_a_usage_error_changes_the_command(tmp_path):
 def test_idle_pbs_pro_json_without_jobs_is_an_empty_job_list(tmp_path):
     (tmp_path / "qstat.txt").write_text('{"timestamp": 1, "pbs_version": "23.06.06", "pbs_server": "pbs"}')
     assert pbs.PBSStatExtractor({}, BackendOptions()).extract_qstat(str(tmp_path / "qstat.txt")) == []
+
+
+@pytest.mark.parametrize(
+    "make_extractor, method",
+    (
+        (lambda: pbs.PBSStatExtractor({}, BackendOptions()), "extract_qstat"),
+        (lambda: slurm.SlurmStatExtractor({}, BackendOptions()), "extract_squeue"),
+        (lambda: oar.OarStatExtractor({}, BackendOptions()), "extract_qstat"),
+    ),
+)
+def test_an_idle_cluster_empty_job_list_is_not_an_error(tmp_path, caplog, make_extractor, method):
+    """Torque's qstat, squeue -h and oarstat print nothing without jobs: no jobs, no ERROR."""
+    (tmp_path / "jobs.txt").write_text("")
+    assert getattr(make_extractor(), method)(str(tmp_path / "jobs.txt")) == []
+    assert not [record for record in caplog.records if record.levelname == "ERROR"]

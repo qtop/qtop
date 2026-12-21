@@ -114,11 +114,11 @@ def test_extract_qstat_empty_file_returns_no_records(tmp_path, caplog):
     empty = tmp_path / "oarstat_empty.txt"
     empty.write_text("")
 
-    with caplog.at_level(logging.ERROR):
+    with caplog.at_level(logging.INFO):
         result = _make_extractor().extract_qstat(str(empty))
 
     assert result == []
-    assert any("empty" in record.message.lower() for record in caplog.records)
+    assert [record.levelname for record in caplog.records if "empty" in record.message.lower()] == ["INFO"]
 
 
 def test_extract_qstat_reads_populated_file(tmp_path):

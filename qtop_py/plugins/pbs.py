@@ -82,7 +82,7 @@ class PBSStatExtractor(TabularStatExtractor):
         try:
             check_empty_file(orig_file)
         except FileEmptyError:
-            logger.error("File %s seems to be empty.", orig_file)
+            logger.info("File %s is empty: no jobs, an idle cluster.", orig_file)
             all_qstat_values = []
         else:
             try:
@@ -404,6 +404,7 @@ class PBSBatchSystem(GenericBatchSystem):
         try:
             check_empty_file(self.pbsnodes_file)
         except FileEmptyError:
+            logger.warning("File %s is empty: no nodes.", self.pbsnodes_file)
             return []
 
         raw_blocks = self._read_all_blocks(self.pbsnodes_file)
