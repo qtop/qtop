@@ -72,9 +72,9 @@ def test_create_job_counts():  # user_names, job_states, state_abbrevs
 
     wns_occupancy = WNOccupancy(None, None, snapshot, None, MVU_model=explicit_model())
     assert wns_occupancy._create_user_job_counts(user_names, job_states, state_abbrevs) == {
-        "cancelled_of_user": {"sotiris": 0, "yannis": 0, "petros": 1},
-        "exiting_of_user": {"sotiris": 0, "kostas": 1, "yannis": 0},
-        "running_of_user": {"sotiris": 1, "yannis": 1},
+        "cancelled_of_user": {"sotiris": 0, "kostas": 0, "yannis": 0, "petros": 1},
+        "exiting_of_user": {"sotiris": 0, "kostas": 1, "yannis": 0, "petros": 0},
+        "running_of_user": {"sotiris": 1, "kostas": 0, "yannis": 1, "petros": 0},
     }
 
 

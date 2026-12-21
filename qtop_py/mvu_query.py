@@ -100,16 +100,10 @@ class WNOccupancy(object):
         self.user_to_id: Dict[str, Any] = dict()
         self.job_to_user_and_queue: Dict[str, Tuple[str, str]] = dict()
         self.nodes_in_use = 0
-        self.user_names, self.job_states = self._get_usernames_and_states(snapshot.jobs_dict)
+        self.user_names = [job.user_name for job in snapshot.jobs_dict.values()]
+        self.job_states = [job.job_state for job in snapshot.jobs_dict.values()]
 
         self.calculate(snapshot, user_to_color)
-
-    def _get_usernames_and_states(self, jobs_dict: Mapping[str, Any]) -> Tuple[List[str], List[str]]:
-        user_names, job_states = [], []
-        for value in jobs_dict.values():
-            user_names.append(value.user_name)
-            job_states.append(value.job_state)
-        return user_names, job_states
 
     def calculate(self, snapshot: Any, user_to_color: Dict[str, str]) -> None:
         """Compute the accounts table, user IDs, matrix widths, node ID lines and attribute lines for one frame.
@@ -178,26 +172,15 @@ class WNOccupancy(object):
         account_jobs_table.sort(key=account_order)  # displayed ID first, then username ascending; overflow last
         return account_jobs_table
 
-    def _create_user_job_counts(self, user_names: List[str], job_states: List[str], state_abbrevs: Mapping[str, str]) -> Dict[str, Any]:
-        """Counting of e.g. R, Q, C, W, E attached to each user."""
-        user_job_per_state_counts: Dict[str, Any] = dict()
-        for state_count_key in state_abbrevs.values():
-            user_job_per_state_counts[state_count_key] = dict()
-
-        for user_name, job_state in zip(user_names, job_states):
-            try:
-                state_count_key = state_abbrevs[job_state]
-            except KeyError as error:
-                raise JobNotFound(job_state) from error
-
-            user_job_per_state_counts[state_count_key][user_name] = user_job_per_state_counts[state_count_key].get(user_name, 0) + 1
-
-        for user_name in user_job_per_state_counts["running_of_user"]:
-            for state_count_key in user_job_per_state_counts:
-                if state_count_key != "running_of_user":
-                    user_job_per_state_counts[state_count_key].setdefault(user_name, 0)
-
-        return user_job_per_state_counts
+    @staticmethod
+    def _create_user_job_counts(user_names: List[str], job_states: List[str], state_abbrevs: Mapping[str, str]) -> Dict[str, Dict[str, int]]:
+        """Count each user's jobs per state key (e.g. R, Q, C, W, E), with every user under every key."""
+        unknown = next((job_state for job_state in job_states if job_state not in state_abbrevs), None)
+        if unknown is not None:
+            raise JobNotFound(unknown)
+        counts = Counter(zip(user_names, (state_abbrevs[job_state] for job_state in job_states)))
+        users = list(dict.fromkeys(user_names))
+        return {state_key: {user: counts[user, state_key] for user in users} for state_key in dict.fromkeys(state_abbrevs.values())}
 
     def _produce_user_lot(self, _user_names: List[str], user_job_per_state_counts: Dict[str, Any]) -> List[Tuple[str, int]]:
         """Return (user, all jobs count) pairs in ID order, ranked by user_id_ranking (default: R+Q, R, name_desc)."""
@@ -212,27 +195,17 @@ class WNOccupancy(object):
     @staticmethod
     def job_state_totals(job_states: Iterable[str], state_abbrevs: Mapping[str, str]) -> Dict[str, int]:
         """Count jobs per state key (e.g. running_of_user); states missing from state_abbrevs count as unknown_of_user."""
-        totals: Dict[str, int] = {}
-        for job_state in job_states:
-            state_key = state_abbrevs.get(job_state, "unknown_of_user")
-            totals[state_key] = totals.get(state_key, 0) + 1
-        return totals
+        return dict(Counter(state_abbrevs.get(job_state, "unknown_of_user") for job_state in job_states))
 
-    def _calculate_user_job_counts(self, user_names: List[str], job_states: List[str]) -> Dict[str, Any]:
+    def _calculate_user_job_counts(self, user_names: List[str], job_states: List[str]) -> Dict[str, Dict[str, int]]:
         """Count each user's jobs per state; unknown states are logged and counted as unknown_of_user."""
         self.config = self._expand_useraccounts_symbols(self.config, user_names)
-        state_abbrevs = dict(self.config["state_abbreviations"][self.MVU_model.scheduler])
-        for job_state in job_states:
-            if job_state not in state_abbrevs:
-                logger.warning("Unknown job state %s; retaining job in totals without classifying it as running or queued.", job_state)
-                state_abbrevs[job_state] = "unknown_of_user"
-
+        known = self.config["state_abbreviations"][self.MVU_model.scheduler]
+        unknown = list(dict.fromkeys(job_state for job_state in job_states if job_state not in known))
+        for job_state in unknown:
+            logger.warning("Unknown job state %s; retaining job in totals without classifying it as running or queued.", job_state)
+        state_abbrevs = {**known, **dict.fromkeys(unknown, "unknown_of_user")}
         user_job_per_state_counts = self._create_user_job_counts(user_names, job_states, state_abbrevs)
-
-        for state_count_key in state_abbrevs.values():
-            missing_user_ids = set(user_names).difference(user_job_per_state_counts[state_count_key])
-            for missing_user_id in missing_user_ids:
-                user_job_per_state_counts[state_count_key].setdefault(missing_user_id, 0)
 
         # Default R/Q columns share the normalized accounting policy used by
         # snapshot totals. Explicit columns retain the configured detailed states.
