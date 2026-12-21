@@ -15,6 +15,7 @@ Notable changes by version, newest first. See the
 - Refactor: each worker node's label, job IDs and users are built once, as a new record per node
 - Refactor: 18 loops that build a fresh list, dict, set or total become comprehensions
 - Tools: make test-pbs-samples checks each capture's job and node counts against its own files
+- Tools: make check-commits skips commits whose tree, parent tree and interpreter passed before
 - Release: update version metadata to 0.9.20261213
 
 ## 0.9.20261212
