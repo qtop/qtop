@@ -106,6 +106,10 @@ target-version = "py37"
 ## FG customisations
 line-length = 180 # keep legacy output fixtures readable while reducing the previous 188-char ceiling
 
+[tool.pylint.format]
+# Codacy and other hosted pylint runs: the same limit as ruff, which is the one enforced
+max-line-length = 180
+
 [tool.ty.environment]
 # qtop runs on older Pythons and ty itself supports 3.10 and newer.
 # Keep syntax compatibility covered by compat-py36 while using Python 3.12 as the modern analysis and CI baseline.

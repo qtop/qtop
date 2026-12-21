@@ -9,6 +9,7 @@ Notable changes by version, newest first. See the
 - Bugfix: on live Torque, qtop reads qstat -f, so user names longer than 15 characters stay whole
 - Bugfix: user names longer than 18 characters widen the account column instead of shifting rows
 - CI: after publishing, the PyPI release runs the README's job array demo with and without colour
+- CI: pylint, as Codacy runs it, uses ruff's 180-character line limit
 - Refactor: the Windows log opens like the POSIX one, which clears 13 CodeQL file-not-closed alerts
 - Refactor: per-user job counts come from one Counter and comprehensions, not zero-filled dict loops
 - Refactor: config colour rules and remappings are normalized once, when the config loads
