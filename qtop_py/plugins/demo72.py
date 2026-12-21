@@ -49,8 +49,7 @@ class RackState(object):
         self.hidden_job: Optional[str] = None  # its GPU details are "missing"
 
     def _run(self, job_id: str, user: str, queue: str, gpus: List[Tuple[int, int]]) -> None:
-        for device in gpus:
-            self.gpu_owner[device] = job_id
+        self.gpu_owner.update(dict.fromkeys(gpus, job_id))
         self.jobs.append({"id": job_id, "user": user, "state": "R", "queue": queue, "gpus": gpus})
 
 

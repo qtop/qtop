@@ -751,8 +751,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         fields[3] = ",".join(mask(part.rstrip("*"), "queue") + ("*" if part.endswith("*") else "") for part in fields[3].split(","))
         fields[4] = mask.public(fields[4], r"[0-9]+")
         fields[5] = ",".join(mask(host, "node") for host in self.expand_nodelist(fields[5])) if fields[5] not in ("", "(null)", "None", "N/A") else fields[5]
-        for index in range(6, min(9, len(fields))):
-            fields[index] = mask(fields[index])
+        fields[6:9] = [mask(field) for field in fields[6:9]]
         if len(fields) == 11:
             fields[9] = mask(fields[9], "job") if fields[9] not in ("", "N/A", "0") else fields[9]
             fields[10] = mask.public(fields[10], r"(?:[0-9][0-9,:-]*(?:%[0-9]+)?|N/A)?")

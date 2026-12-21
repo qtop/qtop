@@ -316,30 +316,14 @@ class WNOccupancy(object):
         '2': "0000000001111111..."
         '3': "12345678901234567..."
         """
-        highest_wn = self.cluster.highest_wn
-        if NAMED_WNS:  # or args.FORCE_NAMES
-            workernode_dict = self.cluster.workernode_dict
-            hosts = [state_corejob_dn["host"] for _, state_corejob_dn in workernode_dict.items()]
-            node_str_width = len(max(hosts, key=len, default=""))
-            wn_vert_labels: Dict[str, Any] = OrderedDict((str(place), []) for place in range(1, node_str_width + 1))
-            for node in workernode_dict:
-                host = workernode_dict[node]["host"]
-                extra_spaces = node_str_width - len(host)
-                string = "".join(" " * extra_spaces + host)
-                for place in range(node_str_width):
-                    wn_vert_labels[str(place + 1)].append(string[place])
-        else:
-            node_str_width = len(str(highest_wn))  # 4
-            wn_vert_labels = dict([(str(place), []) for place in range(1, node_str_width + 1)])
-            for nr in range(1, highest_wn + 1):
-                extra_spaces = node_str_width - len(str(nr))  # 4 - 1 = 3, for wn0001
-                string = "".join("0" * extra_spaces + str(nr))
-                for place in range(1, node_str_width + 1):
-                    wn_vert_labels[str(place)].append(string[place - 1])
-
-        for wn in list(wn_vert_labels.keys()):
-            wn_vert_labels[wn] = "".join(wn_vert_labels[wn])
-        return wn_vert_labels
+        if NAMED_WNS:  # or args.FORCE_NAMES; names are right-aligned with spaces
+            hosts = [node["host"] for node in self.cluster.workernode_dict.values()]
+            width = len(max(hosts, key=len, default=""))
+            labels = [host.rjust(width) for host in hosts]
+        else:  # numbers are zero-padded, e.g. 0001 for thousands of nodes
+            width = len(str(self.cluster.highest_wn))
+            labels = [str(nr).zfill(width) for nr in range(1, self.cluster.highest_wn + 1)]
+        return OrderedDict((str(place), "".join(label[place - 1] for label in labels)) for place in range(1, width + 1))
 
     def calc_general_mult_attr_line(self, part_name: str, yaml_key: str, config: Dict[str, Any], backend: Any) -> Dict[str, Any]:  # NEW
         """Return the per-node attribute lines (state, queue, ...) for a workernodes_matrix part, cropped to max_len."""
@@ -359,9 +343,7 @@ class WNOccupancy(object):
             logger.warning("Some longer %(attr)ss have been cropped due to %(attr)s length restriction by user", {"attr": part_name})
 
         # initialisation of lines
-        multiline_map: Dict[str, Any] = OrderedDict()
-        for line_nr in range(1, min_len + 1):
-            multiline_map["attr%sline" % str(line_nr)] = []
+        multiline_map: Dict[str, Any] = OrderedDict(("attr%sline" % line_nr, []) for line_nr in range(1, min_len + 1))
 
         for _node in self.cluster.workernode_dict:
             node_attrs = self.cluster.workernode_dict[_node]
@@ -380,13 +362,12 @@ class WNOccupancy(object):
         return multiline_map
 
     def _calc_core_matrix(self, user_to_id: Dict[str, Any], job_to_user_and_queue: Mapping[str, Tuple[str, str]]) -> Dict[str, Any]:
-        core_user_map: Dict[str, Any] = OrderedDict()
+        # Cpu0vector, Cpu1vector, ...: the scheduler's CPUs (logical; threads when SMT is on)
+        core_user_map: Dict[str, Any] = OrderedDict(("Cpu%svector" % core_nr, []) for core_nr in self.cluster.core_span)
 
         core_coloring = self.MVU_model.display_overrides.get("core_coloring", self.config["core_coloring"])
         self._stack_jobs = self.MVU_model.display_overrides.get("stack_jobs_per_node", self.config.get("stack_jobs_per_node", False))
 
-        for core_nr in self.cluster.core_span:
-            core_user_map["Cpu%svector" % str(core_nr)] = []  # Cpu0vector, Cpu1vector, ...: the scheduler's CPUs (logical; threads when SMT is on)
         # The same lists by core position, so filling a cell needs no key built per core.
         core_vectors = list(core_user_map.values())
 
@@ -616,9 +597,7 @@ class WNOccupancy(object):
 
     @staticmethod
     def _count_jobs_strict(worker_nodes: Iterable[Mapping[str, Any]], job_ids: Optional[Collection[str]] = None, node_job_ids: Callable[..., Set[str]] = node_job_ids) -> int:
-        jobs = set()
-        for node in worker_nodes:
-            jobs.update(node_job_ids(node))
+        jobs = {job for node in worker_nodes for job in node_job_ids(node)}
         jobs.discard("?")
         if job_ids is not None:
             jobs = {resolve_job_id(job, job_ids) for job in jobs}

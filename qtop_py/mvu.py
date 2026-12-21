@@ -245,11 +245,8 @@ class MVU_Model(object):
 
 def MVU_node_job_ids(node: Mapping[str, Any], backend: Any = None) -> Set[str]:
     """Return the job IDs on a node: its core map plus the standard and backend-specific job fields."""
-    jobs = set(node["core_job_map"].values())
     fields = extensions().node_job_fields if backend is None else set(extensions().node_job_fields).union(backend.node_job_fields)
-    for field in fields:
-        jobs.update(node.get(field, []))
-    return jobs
+    return set(node["core_job_map"].values()).union(*(node.get(field, []) for field in fields))
 
 
 def MVU_queue_layout(model: "MVU_Model", queues: Optional[Mapping[str, Any]] = None) -> str:

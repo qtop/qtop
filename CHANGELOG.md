@@ -12,6 +12,7 @@ Notable changes by version, newest first. See the
 - Refactor: per-user job counts come from one Counter and comprehensions, not zero-filled dict loops
 - Refactor: config colour rules and remappings are normalized once, when the config loads
 - Refactor: each worker node's label, job IDs and users are built once, as a new record per node
+- Refactor: 18 loops that build a fresh list, dict, set or total become comprehensions
 - Tools: make test-pbs-samples checks each capture's job and node counts against its own files
 - Release: update version metadata to 0.9.20261213
 

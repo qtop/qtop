@@ -351,9 +351,7 @@ def load_palettes(directories: Tuple[str, ...]) -> Dict[str, Any]:
 
 def _validate_state_columns(config: Any) -> None:
     """accounts_states and summary_states must name known state keys."""
-    known_states = {"other_of_user", "unknown_of_user"}
-    for states in (config.get("state_abbreviations") or {}).values():
-        known_states.update(str(key) for key in (states or {}).values())
+    known_states = {"other_of_user", "unknown_of_user"} | {str(key) for states in (config.get("state_abbreviations") or {}).values() for key in (states or {}).values()}
     for key in ("accounts_states", "summary_states"):
         entries = config.get(key)
         _require(entries is None or isinstance(entries, list) and bool(entries), key, "a nonempty list of state keys")

@@ -88,11 +88,7 @@ def scheduler_backend(name: Optional[str]) -> Type[GenericBatchSystem]:
 
 def node_job_ids(node: Mapping[str, Any]) -> Set[str]:
     """Return the job IDs on a node: its core map plus every backend's node job fields."""
-    jobs = set(node["core_job_map"].values())
-    for backend in PLUGIN_BATCH_SYSTEMS:
-        for field in backend.node_job_fields:
-            jobs.update(node.get(field, []))
-    return jobs
+    return set(node["core_job_map"].values()).union(*(node.get(field, []) for backend in PLUGIN_BATCH_SYSTEMS for field in backend.node_job_fields))
 
 
 def queue_is_blocked(state: object, scheduler_name: Optional[str] = None) -> bool:

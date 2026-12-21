@@ -379,8 +379,7 @@ class PBSBatchSystem(GenericBatchSystem):
         fields = line.split()
         if len(fields) == 10:
             fields[0] = mask(fields[0], "queue")
-            for i in range(1, 8):
-                fields[i] = mask.public(fields[i], r"(?:--|[0-9:]+|[0-9]+[mgtkp]b[a-z]*)")
+            fields[1:8] = [mask.public(field, r"(?:--|[0-9:]+|[0-9]+[mgtkp]b[a-z]*)") for field in fields[1:8]]
             fields[8] = mask.public(fields[8], "D|E")
             fields[9] = mask.public(fields[9], "R|S")
             return " ".join(fields)
@@ -490,11 +489,8 @@ class PBSBatchSystem(GenericBatchSystem):
 
     def get_queues_info(self) -> "QueuesInfo":
         """Return the running and queued totals and per-queue records from qstat -q."""
-        qstatq_list = []
         qstatqs_total = self.qstat_maker.extract_qstatq(self.qstatq_file)
-
-        for qstatq in qstatqs_total[:-1]:
-            qstatq_list.append(qstatq)
+        qstatq_list = qstatqs_total[:-1]
         for _total in qstatqs_total[-1:]:  # this is at most one item
             total_running_jobs, total_queued_jobs = _total["Total_running"], _total["Total_queued"]
             break
