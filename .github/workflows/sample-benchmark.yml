@@ -1,0 +1,56 @@
+##
+## qtop is a tool to monitor queuing systems - https://github.com/qtop/qtop
+##
+## Copyright (c) 2026 qtop contributors
+##
+## SPDX-License-Identifier: MIT
+##
+
+name: sample-benchmark-qtop
+
+on:
+  schedule:
+    - cron: '15 5 * * *'
+  pull_request:
+    branches:
+      - develop
+    types:
+      - closed
+
+permissions:
+  contents: read
+
+jobs:
+  sample-benchmark:
+    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'schedule' && 'develop' || github.event.pull_request.merge_commit_sha }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: cpython
+        with:
+          python-version: '3.12.3'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: pypy
+        with:
+          python-version: 'pypy3.12'
+      - name: Run benchmark
+        env:
+          CPYTHON_PATH: ${{ steps.cpython.outputs.python-path }}
+          PYPY_PATH: ${{ steps.pypy.outputs.python-path }}
+        run: |
+          make sample-benchmark \
+            PYTHON="$CPYTHON_PATH" \
+            SAMPLE_BENCHMARK_CPYTHON="$CPYTHON_PATH" \
+            SAMPLE_BENCHMARK_PYPY="$PYPY_PATH"
+          cat artifacts/sample-benchmark/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sample-benchmark
+          path: artifacts/sample-benchmark/
+          if-no-files-found: ignore

@@ -65,6 +65,11 @@ nightly lanes; on GitHub the coverage run is also the Python 3.15 suite.
 | Coverage gate and Cobertura | `make coverage-xml` | `.github/workflows/coverage.yml` | `ci/test.gitlab-ci.yml` (`modern-python`) |
 | Python 3.6 / RHEL8 floor | `make compat-py36` | `.github/workflows/build.yml` (`almalinux-python36`) | `ci/test.gitlab-ci.yml` (`almalinux-python36`) |
 | Validated package build | `make github-build` / `make gitlab-build` | `.github/workflows/build.yml` (`build`) | `ci/build.gitlab-ci.yml` (`build`) |
+| Sample-gate timing report | `make sample-benchmark` | `.github/workflows/sample-benchmark.yml` (daily and merged PRs to `develop`) | n/a |
+
+The benchmark schedule checks out `develop`; GitHub only starts scheduled
+workflows present on the default branch. The merged-PR trigger runs after a PR
+closes as merged into `develop`, and skips closed-but-unmerged PRs.
 
 Both build entry points use `make validated-build`: build into `DIST_DIR`
 (default `dist/`), then run `make release-check` on exactly one sdist and one

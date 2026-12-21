@@ -38,6 +38,11 @@ PBS_SAMPLE_LIMIT ?= 447
 PBS_OUTPUT_DIR ?= artifacts/pbs-rendered
 SLURM_SAMPLES_DIR ?= tests/plugins/slurm_samples
 SLURM_OUTPUT_DIR ?= artifacts/slurm-rendered
+SAMPLE_BENCHMARK_CPYTHON ?= python3
+SAMPLE_BENCHMARK_PYPY ?= pypy3
+SAMPLE_BENCHMARK_RUNS ?= 5
+SAMPLE_BENCHMARK_SEED ?= 649
+SAMPLE_BENCHMARK_ARTIFACT_DIR ?= artifacts/sample-benchmark
 FUZZ_SEED ?= 488
 FUZZ_CASES ?= 5000
 FUZZ_ARTIFACT_DIR ?= artifacts/fuzz
@@ -166,6 +171,9 @@ coverage-xml:: coverage ## Write runtime Cobertura XML after the shared coverage
 
 sample-gate:: ## Run fast committed PBS/SGE/Slurm/OAR/demo qtop sample gates
 	$(PYTHON) tools/validate_scheduler_samples.py --schedulers $(SAMPLE_GATE_SCHEDULERS) --max-failures $(SAMPLE_GATE_MAX_FAILURES) --artifact-dir $(SAMPLE_GATE_ARTIFACT_DIR)
+
+sample-benchmark:: ## Compare committed sample-gate timings on CPython, CPython -O and PyPy
+	$(PYTHON) tools/benchmark_sample_gate.py --cpython "$(SAMPLE_BENCHMARK_CPYTHON)" --pypy "$(SAMPLE_BENCHMARK_PYPY)" --runs $(SAMPLE_BENCHMARK_RUNS) --seed $(SAMPLE_BENCHMARK_SEED) --artifact-dir "$(SAMPLE_BENCHMARK_ARTIFACT_DIR)"
 
 backend-validation:: sample-gate ## Validate PBS/SGE/Slurm/OAR/demo through the shared local-first path
 
