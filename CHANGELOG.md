@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261213
+
+- Release: update version metadata to 0.9.20261213
+
 ## 0.9.20261212
 
 - Bugfix: make release-notes no longer adds ', we have' to the release title it suggests
