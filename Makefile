@@ -164,6 +164,9 @@ coverage-xml:: coverage ## Write runtime Cobertura XML after the shared coverage
 	$(PYTHON) -m coverage xml --include='qtop_py/*' -o "$(COVERAGE_XML)"
 	@echo "wrote $(COVERAGE_XML)"
 
+expected-states:: ## Record each committed sample's exported counts and digest; full exports go to artifacts/expected-states
+	$(PYTHON) tools/expected_states.py
+
 sample-gate:: ## Run fast committed PBS/SGE/Slurm/OAR/demo qtop sample gates
 	$(PYTHON) tools/validate_scheduler_samples.py --schedulers $(SAMPLE_GATE_SCHEDULERS) --max-failures $(SAMPLE_GATE_MAX_FAILURES) --artifact-dir $(SAMPLE_GATE_ARTIFACT_DIR)
 

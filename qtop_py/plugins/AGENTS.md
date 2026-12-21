@@ -19,7 +19,8 @@ words are as defined there (BCP 14). The full guide is "Adding a scheduler backe
    (`qtop_py/schedulers/extensions.py`), as `oar.py` does, so validation and `-A`
    masking cover them.
 5. Commit sample traces in `tests/plugins/<mnemonic>_samples/<case>/`, each with a
-   `sample-gate.json` (extra arguments and expected output markers), and unit tests in
+   `sample-gate.json` (extra arguments and expected output markers) and its line in
+   `tests/plugins/expected-states.json`, written by `make expected-states`, and unit tests in
    `tests/plugins/test_<mnemonic>.py` built with `tests/support.py`'s `sample_backend`.
 6. Add a `Feature:` CHANGELOG item and the backend to the repo map in `AGENTS.md`;
    `tests/test_agents_md.py` fails until it is there.

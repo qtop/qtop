@@ -26,6 +26,7 @@ BACKENDS = registry.discover_qtop_batch_systems()
 CONFIG = configuration.with_backend_defaults(yaml_parser.parse(str(ROOT / "qtopconf.yaml")))
 
 sys.path.insert(0, str(ROOT / "tools"))
+from expected_states import EXPECTED_STATES, state_digest  # noqa: E402
 from validate_scheduler_samples import discover_cases  # noqa: E402
 
 SAMPLE_CASES = discover_cases(sorted(BACKENDS), ROOT / "tests/plugins/slurm_samples")
@@ -73,6 +74,8 @@ def _export(runtime, case, *extra):
 @pytest.mark.parametrize("case", [case for case in SAMPLE_CASES if case["scheduler"] not in ("demo", "demo72", "demo_arrays")], ids=lambda case: case["name"])
 def test_backend_sample_survives_export_anonymization_and_replay(case, runtime):
     state = _export(runtime, case)
+    expected = json.loads(EXPECTED_STATES.read_text(encoding="utf-8")).get(case["name"])
+    assert state_digest(state) == expected, "%s exports another state than %s records; run make expected-states" % (case["name"], EXPECTED_STATES.name)
     validated = validate_cluster_state(state)
     assert Snapshot.from_cluster_state(validated).to_cluster_state() == validated
 

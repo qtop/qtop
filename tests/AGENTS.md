@@ -18,7 +18,8 @@ the network, the real scheduler commands or the user's `$HOME`.
 
 - `tests/plugins/test_<mnemonic>.py` - one backend; its traces are in
   `tests/plugins/<mnemonic>_samples/<case>/`, with `sample-gate.json` holding the
-  arguments and output markers the sample gate checks.
+  arguments and output markers the sample gate checks; `tests/plugins/expected-states.json`
+  records what `qtop -E` must export from each (`make expected-states` rewrites it).
 - `tests/support.py` - `sample_backend(cls, sample, traces, tmp_path)` builds a backend
   over committed traces; `nodes_by_name` and `write_tar` help around it.
 - `tests/conftest.py` - `runtime(*args)` runs the CLI in-process with `HOME`, logs and
