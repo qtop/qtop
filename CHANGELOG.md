@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261214
+
+- Release: update version metadata to 0.9.20261214
+
 ## 0.9.20261213
 
 - Bugfix: an idle Torque, Slurm or OAR cluster, whose job list is empty, no longer logs an error
