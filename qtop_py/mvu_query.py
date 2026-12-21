@@ -115,7 +115,7 @@ class WNOccupancy(object):
         # snapshot.jobs_dict => job_id: job name/state/queue
 
         self.job_to_user_and_queue = {job_id: (job.user_name, job.job_queue) for job_id, job in snapshot.jobs_dict.items()}
-        self.user_machine_use = self.calculate_user_node_use(self.cluster, self.job_to_user_and_queue)
+        self.user_machine_use = self.calculate_user_node_use(self.cluster)
         # Distinct nodes with any account's job; summing per-user node counts would count shared nodes repeatedly.
         self.nodes_in_use = sum(1 for node in self.cluster.workernode_dict.values() if node["node_user_set"])
 
@@ -624,14 +624,10 @@ class WNOccupancy(object):
             jobs = {resolve_job_id(job, job_ids) for job in jobs}
         return len(jobs if job_ids is None else jobs.intersection(job_ids))
 
-    def calculate_user_node_use(self, cluster: "Cluster", job_to_user_and_queue: Mapping[str, Tuple[str, str]]) -> "Counter[str]":
-        """This calculates the number of nodes each user has jobs in (shown in User accounts and pool mappings)."""
-        user_machines = []
-        for node in cluster.workernode_dict.values():
-            node["node_user_set"] = {job_to_user_and_queue[job][0] for job in node["node_job_set"] if job in job_to_user_and_queue}
-            user_machines.extend(node["node_user_set"])
-
-        return Counter(user_machines)
+    @staticmethod
+    def calculate_user_node_use(cluster: "Cluster") -> "Counter[str]":
+        """Count the nodes each user has jobs on (shown in User accounts and pool mappings)."""
+        return Counter(user for node in cluster.workernode_dict.values() for user in node["node_user_set"])
 
     @staticmethod
     def coreline_not_there(symbol: str, switch: int, delta: int, core_x_str: str) -> bool:
@@ -711,9 +707,17 @@ class Cluster(object):
             self.highest_wn = max(self.workernode_list)
             self.workernode_dict = self.fill_non_existent_wn_nodes(self.workernode_dict)
 
-        self.workernode_dict = self.do_name_remapping(self.workernode_dict)
-        self._calculate_jobs_per_node(self.workernode_dict)
+        self.workernode_dict = {number: self._node_view(node) for number, node in self.workernode_dict.items()}
         return self
+
+    def _node_view(self, node: Mapping[str, Any]) -> Dict[str, Any]:
+        """Return a copy of node with its label host, job IDs and users, built once so later steps only read it."""
+        return dict(node, host=self._label_host(node["domainname"]), **self._node_jobs(node))
+
+    def _node_jobs(self, node: Mapping[str, Any]) -> Dict[str, Set[str]]:
+        """Return the node's job IDs (core map and backend job fields) and the users who own them."""
+        job_ids = self.MVU_model.MVU_node_job_ids(node)
+        return {"node_job_set": job_ids, "node_user_set": {self.jobs_dict[job].user_name for job in job_ids if job in self.jobs_dict}}
 
     def get_wn_list_and_stats(
         self, workernode_list: Any, node_name_prefixes: Set[str], worker_nodes: Sequence[Any], re_nodename: str
@@ -805,34 +809,23 @@ class Cluster(object):
 
         return REMAP
 
-    def do_name_remapping(self, workernode_dict: Dict[Any, Dict[str, Any]]) -> Dict[Any, Dict[str, Any]]:
-        """Renames hostnames according to user remapping in conf file (for the wn id label lines)."""
-        label_max_len = int(self.config["workernodes_matrix"][0]["wn id lines"]["max_len"])
-        for state_corejob_dn in workernode_dict.values():
-            _host = state_corejob_dn["domainname"].split(".", 1)[0]
-            changed = False
-            for remap_line in self.config["remapping"]:
-                pat, repl = next(iter(remap_line.items()))
-                if isinstance(repl, str) and repl.strip().startswith("lambda"):
-                    raise ValueError("lambda remapping is no longer supported in %s because eval is disabled" % QTOPCONF_YAML)
-                if re.search(pat, _host):
-                    changed = True
-                    state_corejob_dn["host"] = _host = re.sub(pat, repl, _host)
-            state_corejob_dn["host"] = _host if not changed else state_corejob_dn["host"]
-            # label_max_len was formerly the wn_labels_max_len setting
-            state_corejob_dn["host"] = state_corejob_dn["host"][-label_max_len:] if label_max_len else state_corejob_dn["host"]
-        return workernode_dict
+    def _label_host(self, domainname: str) -> str:
+        """Return the node's label: its short name after the configured remappings, cut to the label length."""
+        host = domainname.split(".", 1)[0]
+        for remap_line in self.config["remapping"]:
+            pat, repl = next(iter(remap_line.items()))
+            if isinstance(repl, str) and repl.strip().startswith("lambda"):
+                raise ValueError("lambda remapping is no longer supported in %s because eval is disabled" % QTOPCONF_YAML)
+            host = re.sub(pat, repl, host)
+        label_max_len = int(self.config["workernodes_matrix"][0]["wn id lines"]["max_len"])  # formerly wn_labels_max_len
+        return host[-label_max_len:] if label_max_len else host
 
     def fill_non_existent_wn_nodes(self, workernode_dict: Dict[Any, Dict[str, Any]]) -> Dict[Any, Dict[str, Any]]:
-        """Fill in non-existent WN nodes (absent from input files) with default values and count them."""
-        for node in range(1, self.highest_wn + 1):
-            if node not in workernode_dict:
-                workernode_dict[node] = {"state": "?", "np": 0, "domainname": "N/A", "host": "N/A", "core_job_map": {}}
-                default_values_for_empty_nodes = dict(
-                    [(yaml_key, "?") for yaml_key, part_name, _ in yaml_parser.get_yaml_key_part(self.config, self.MVU_model.scheduler, outermost_key="workernodes_matrix")]
-                )
-                workernode_dict[node].update(default_values_for_empty_nodes)
-        return dict(sorted(workernode_dict.items()))  # matrix columns follow node numbers, not discovery order
+        """Fill in non-existent WN nodes (absent from input files) with default values."""
+        yaml_keys = [yaml_key for yaml_key, _, _ in yaml_parser.get_yaml_key_part(self.config, self.MVU_model.scheduler, outermost_key="workernodes_matrix")]
+        placeholder = dict({"state": "?", "np": 0, "domainname": "N/A", "host": "N/A", "core_job_map": {}}, **dict.fromkeys(yaml_keys, "?"))
+        missing = {node: dict(placeholder) for node in range(1, self.highest_wn + 1) if node not in workernode_dict}
+        return dict(sorted({**workernode_dict, **missing}.items()))  # matrix columns follow node numbers, not discovery order
 
     def map_worker_nodes_to_wn_dict(self, args_remap: bool) -> Tuple[int, Dict[Any, Dict[str, Any]], Dict[int, Dict[str, Any]]]:
         """Apply active filters and sorting, then build original and compact node mappings."""
@@ -900,11 +893,6 @@ class Cluster(object):
             logger.error("Worker Nodes don't contain '%s' as a key.", e)
 
         return self.worker_nodes
-
-    def _calculate_jobs_per_node(self, workernode_dict: Dict[Any, Dict[str, Any]]) -> None:
-        for node in workernode_dict:
-            node_job_set = self.MVU_model.MVU_node_job_ids(workernode_dict[node])
-            workernode_dict[node]["node_job_set"] = node_job_set
 
 
 class WNFilter(object):

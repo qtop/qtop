@@ -27,7 +27,7 @@ from qtop_py import qtop as qtop_module
 from qtop_py import utils as qtop_utils
 from qtop_py.input_parsing import get_date_obj_from_str
 from qtop_py.mvu import MVU_colorize_nodestate, MVU_compress_colored_line
-from qtop_py.mvu_query import Cluster, WNFilter
+from qtop_py.mvu_query import Cluster, WNFilter, WNOccupancy
 from qtop_py.qtop import (
     NoSchedulerFound,
     SchedulerNotSpecified,
@@ -35,6 +35,7 @@ from qtop_py.qtop import (
 )
 from qtop_py.schedulers import registry
 from qtop_py.schedulers.registry import decide_batch_system
+from qtop_py.snapshot import JobRow
 
 
 @pytest.mark.parametrize("config,base", [({}, 0), ({"rem_empty_corelines": 0}, 0), ({"rem_empty_corelines": 2}, 2), ({"rem_empty_corelines": "1"}, 1)])
@@ -498,6 +499,28 @@ def test_python_dash_m_qtop_py_runs_the_cli():
     env = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
     output = subprocess.run([sys.executable, "-m", "qtop_py", "--version"], cwd=str(root), env=env, stdout=subprocess.PIPE, check=True)
     assert ("qtop current version: " + qtop_module.__version__).encode() in output.stdout
+
+
+def test_cluster_node_views_are_built_once_without_touching_the_input_nodes():
+    nodes = [{"domainname": "wn0%d.site" % index, "state": [qtop_utils.ColorStr("-")], "np": 2, "core_job_map": cores} for index, cores in ((1, {"0": "7"}), (3, {}))]
+    config = {
+        "filtering": [],
+        "sorting": {},
+        "remapping": [{"^wn": "node"}],
+        "percentage": 0.8,
+        "exotic_starting_wn_nr": 9000,
+        "workernodes_matrix": [{"wn id lines": {"max_len": 0}}],
+    }
+    snapshot = SimpleNamespace(jobs_dict={"7": JobRow("alice", "R", "batch")}, queues_dict={}, total_running_jobs=1, total_queued_jobs=0)
+    args = SimpleNamespace(ANONYMIZE=False, BLINDREMAP=False)
+    cluster = Cluster(snapshot, nodes, WNFilter, config, args, MVU_model=explicit_model(config, args))
+    assert [(node["host"], node["node_job_set"], node["node_user_set"]) for node in cluster.workernode_dict.values()] == [
+        ("node01", {"7"}, {"alice"}),
+        ("N/A", set(), set()),
+        ("node03", set(), set()),
+    ]
+    assert all(set(node) == {"domainname", "state", "np", "core_job_map"} for node in nodes)
+    assert WNOccupancy.calculate_user_node_use(cluster) == {"alice": 1}
 
 
 def test_summary_free_counts_nodes_not_state_letters():
