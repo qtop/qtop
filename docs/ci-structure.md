@@ -157,6 +157,21 @@ therefore fail a release, but cannot change or sign what ships; the SBOM it
 writes is still signed as written, so the attestation vouches for its origin,
 not its accuracy.
 
+## Rendered screen diff
+
+On every pull request, `render-diff.yml` runs `tools/render_diff.py`: the sample gate renders
+each committed fixture with the base commit and with the pull request, and the job summary
+lists the screens that changed, with a colourless diff of each; the changed screens are a
+workflow artifact. The pull request renders twice, so a time-seeded demo is reported as
+unstable, not as changed. The job never fails. Locally: `git worktree add --detach ../base
+origin/develop && python3 tools/render_diff.py --base ../base`.
+
+To date a change, `render-timeline.yml` runs on the first of each month (or by hand, with a
+start date): it renders the same screens with each release since the first of the previous
+month, the release before it and `develop`, and lists the screens that changed at each step,
+so the first step naming a screen is the release that changed it. Locally:
+`make render-timeline SINCE=2026-12-01` (default: the first of this month).
+
 ## Release preparation
 
 On a branch whose first eight characters are a valid next-release date
@@ -448,6 +463,13 @@ PyYAML is pinned for developer validation only; qtop keeps its stdlib parser.
 The GitHub build workflow retains the verified record in the separate
 qtop-release-evidence artifact, and the release attaches it as
 `qtop-release-evidence.json`. GitLab retains it with the build artifacts.
+
+The same `verify` job runs `make release-cast`, and the release also attaches
+`qtop-<version>.cast`: an asciinema recording of that release rendering the committed Slurm
+`nvl72` sample at a fixed terminal size. Play it with `asciinema play`; as the input never
+changes, a diff of two releases' recordings shows what changed in qtop's output. It is not
+signed or inventoried, and like the expected-states exports it can be collected in the
+`qtop-artifacts` repository later.
 
 Terminal probes also record a null revision when Git is missing or refuses the
 checkout ownership. The PTY, capture and terminal-restoration checks still run;

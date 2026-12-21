@@ -1,0 +1,41 @@
+##
+## qtop is a tool to monitor queuing systems - https://github.com/qtop/qtop
+##
+## Copyright (c) 2026 qtop contributors
+##
+## SPDX-License-Identifier: MIT
+##
+# On the first of each month, renders every committed sample screen with each release of the
+# previous month (and the one before it) and with develop, and lists in the job summary which
+# screens changed at each step: the first step that lists a screen is the release that changed
+# it. Run it by hand with another start date to look further back. It never fails.
+
+name: render-timeline
+
+on:
+  # Scheduled runs check out develop: GitHub schedules the default branch (main).
+  schedule:
+    - cron: '40 4 1 * *'
+  workflow_dispatch:
+    inputs:
+      since:
+        description: 'First release date to compare, YYYY-MM-DD (default: the first of last month)'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  render-timeline:
+    name: Rendered sample screens, release by release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
+      - run: python3 tools/render_diff.py --since "${SINCE:-$(date -u -d "$(date -u +%Y-%m-01) -1 month" +%Y-%m-%d)}"
+        env:
+          SINCE: ${{ inputs.since }}

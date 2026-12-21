@@ -2543,7 +2543,16 @@ ones) already apply to it. Its own command-line switches come from the
 the CLI; `qtop --list-backends` prints its declared commands. Then commit sample
 traces in `tests/plugins/<mnemonic>_samples/<case>/`, each with a `sample-gate.json`
 giving its extra arguments and expected output markers; the sample gate finds them,
-runs every registered backend and fails without them.
+runs every registered backend and fails without them. `make expected-states` then
+records, in `tests/plugins/expected-states.json`, what `qtop -E` exports from each case:
+its job, node and queue counts and the SHA-256 of the export as canonical JSON (sorted
+keys, no spaces). The conformance test compares every export with it, and another
+implementation of qtop can check itself against the same file. When a change is meant to
+alter what a backend reads, rerun it: it names the cases that changed and saves each full
+export as `<sha256>.json` in `EXPECTED_STATES_DIR` (default `artifacts/expected-states/`),
+the exact bytes the digest covers, so `sha256sum` checks it. Named by content, exports of
+every version can share one directory, such as `expected-states/` in the `qtop-artifacts`
+repository: `make expected-states EXPECTED_STATES_DIR=../qtop-artifacts/expected-states`.
 
 If its jobs or nodes carry fields beyond the neutral schema (array IDs, slot
 counts, job lists on nodes), describe them in one `ExtensionSpec`

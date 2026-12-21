@@ -29,6 +29,8 @@ SAMPLE_GATE_SCHEDULERS ?= all
 AUTHORS_PATHS ?= qtop_py
 SAMPLE_GATE_MAX_FAILURES ?= 0
 SAMPLE_GATE_ARTIFACT_DIR ?= artifacts/sample-gate
+# A qtop-artifacts checkout's expected-states/ works too: exports are named by content, so versions share it.
+EXPECTED_STATES_DIR ?= artifacts/expected-states
 BACKEND_COLOUR_ARTIFACT_DIR ?= artifacts/backend-colour
 TRACE_JSON_B64 ?=
 TRACE_FULLVIEW ?=
@@ -70,7 +72,8 @@ ATTEST_SOURCE_REF ?=
 ATTEST_CHECKS = --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" --deny-self-hosted-runners $(if $(ATTEST_SOURCE_REF),--source-ref "$(ATTEST_SOURCE_REF)")
 CYCLONEDX_BOM ?= cyclonedx-bom==9.0.0
 OSPS_DIR ?= artifacts/osps
-OSPS_VENV ?= build/osps-venv
+# Outside the checkout: Darnit's binary-artifact controls (OSPS-QA-05) scan every file in it, ignored ones too.
+OSPS_VENV ?= $(or $(RUNNER_TEMP),$(TMPDIR),/tmp)/qtop-osps-venv
 ZIZMOR_VENV ?= build/zizmor-venv
 OSPS_TOOLS ?= darnit-mcp==0.1.1 zizmor==1.32.0
 # agent-check: the pinned requirements-ci.txt tools on any OS with uv, cached, no venv and no uv.lock;
@@ -163,6 +166,12 @@ coverage-xml:: coverage ## Write runtime Cobertura XML after the shared coverage
 	@mkdir -p $(dir $(COVERAGE_XML))
 	$(PYTHON) -m coverage xml --include='qtop_py/*' -o "$(COVERAGE_XML)"
 	@echo "wrote $(COVERAGE_XML)"
+
+render-timeline:: ## Which sample screens changed at each release since SINCE (YYYY-MM-DD, default: first of this month)
+	$(PYTHON) tools/render_diff.py --since "$(or $(SINCE),$(shell date +%Y-%m-01))"
+
+expected-states:: ## Record each committed sample's exported counts and digest; full exports go to EXPECTED_STATES_DIR as <sha256>.json
+	$(PYTHON) tools/expected_states.py --export-dir "$(EXPECTED_STATES_DIR)"
 
 sample-gate:: ## Run fast committed PBS/SGE/Slurm/OAR/demo qtop sample gates
 	$(PYTHON) tools/validate_scheduler_samples.py --schedulers $(SAMPLE_GATE_SCHEDULERS) --max-failures $(SAMPLE_GATE_MAX_FAILURES) --artifact-dir $(SAMPLE_GATE_ARTIFACT_DIR)
@@ -324,6 +333,9 @@ legacy-install-check:: ## Install the wheel built by a modern Python (make build
 
 install-check:: ## Build from an sdist and test a clean installation on this interpreter
 	$(PYTHON) tools/validate_installation.py
+
+release-cast:: ## Record artifacts/release/qtop-<version>.cast: this checkout rendering a fixed Slurm sample, for asciinema play
+	$(PYTHON) tools/release_cast.py --output-dir artifacts/release
 
 release-check:: ## Validate the exact prebuilt sdist/wheel pair without replacing dist files
 	$(PYTHON) tools/validate_installation.py --artifacts-dir "$(DIST_DIR)" --report artifacts/release/evidence.json
