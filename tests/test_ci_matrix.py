@@ -203,6 +203,7 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert "SBOM_DIR ?= artifacts/sbom" in (ROOT / "Makefile").read_text()
     assert jobs["attest"]["permissions"] == signer["jobs"]["attest"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
     assert jobs["verify-published"]["needs"] == "publish" and jobs["verify-published"]["permissions"] == {}
+    assert "--require-hashes -r pinned.txt" in jobs["verify-published"]["steps"][-1]["run"]  # Scorecard Pinned-Dependencies
     assert jobs["release-assets"]["permissions"] == {"contents": "write"}
     assert jobs["release-assets"]["needs"] == jobs["publish"]["needs"] == "attest"
     # The offline recipe reads the bundles under the names the release attaches them as.
