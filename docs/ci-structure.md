@@ -179,7 +179,8 @@ checksum can be added (`eb --inject-checksums`) only after publication.
 `release.yml` runs `make release-tag-check` first, so a published release whose
 tag differs from `qtop_py.__version__` fails before building or reaching PyPI.
 This gate is temporary until the 1.0 namespace change. After publishing, the
-`verify-published` job installs the release from PyPI and runs the demo.
+`verify-published` job installs the release from PyPI and runs the README's job array demo
+(`-b demo_arrays`), once with `-c OFF` and once with `-c ON`.
 
 After `--write`, the helper prints the annotated `git tag -a v<version>` command to
 run on the merge commit. `make release-audit` reports CHANGELOG sections without a

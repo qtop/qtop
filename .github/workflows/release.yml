@@ -118,7 +118,11 @@ jobs:
             sleep "$delay"
           done
           test "$(venv/bin/qtop --version)" = "qtop current version: ${RELEASE_TAG#v}"
-          venv/bin/qtop -b demo -c OFF
+          # The README GIF's job array demo, once without and once with colour
+          venv/bin/qtop -b demo_arrays -G -c OFF | tee mono.txt
+          venv/bin/qtop -b demo_arrays -G -c ON | tee colour.txt
+          if grep -q $'\e\[' mono.txt; then echo "::error::-c OFF printed colour codes"; exit 1; fi
+          grep -q $'\e\[' colour.txt || { echo "::error::-c ON printed no colour codes"; exit 1; }
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
 
