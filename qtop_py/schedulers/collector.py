@@ -268,7 +268,5 @@ def _collect_frame(
     resources.start_capture(savepath, sample_filename, trace_paths, config, paths.qtoppath)
     snapshot, config = MVU_collect_snapshot(args, config, backend, trace_paths, resources.archive, collected=collected, collection_error=collection_error)
     if args.SAMPLE and args.ANONYMIZE:
-        user_to_color = user_to_color_default.copy()
-        for rule in config["user_color_mappings"]:
-            user_to_color.update(rule)
+        user_to_color = configuration.color_map(user_to_color_default, config["user_color_mappings"])
     return snapshot, config, backend, user_to_color, sample_filename

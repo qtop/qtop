@@ -9,6 +9,7 @@ Notable changes by version, newest first. See the
 - CI: after publishing, the PyPI release runs the README's job array demo with and without colour
 - Refactor: the Windows log opens like the POSIX one, which clears 13 CodeQL file-not-closed alerts
 - Refactor: per-user job counts come from one Counter and comprehensions, not zero-filled dict loops
+- Refactor: config colour rules and remappings are normalized once, when the config loads
 - Release: update version metadata to 0.9.20261213
 
 ## 0.9.20261212
