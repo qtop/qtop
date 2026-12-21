@@ -2159,8 +2159,9 @@ needs no privileges. It sees only what they show you: sites that hide other user
 | `kubernetes` (experimental) | `kubectl` | synthetic samples |
 
 `qtop --list-backends` prints the full commands. Torque's `qstat` has no `-F json`: when the
-default command exits with a usage error, qtop reads `qstat -t` (or `qstat`, where `-t` is
-missing too) and `qstat -q` instead. Commands you configure yourself are run as they are.
+default command exits with a usage error, qtop reads `qstat -f -t` (or `qstat -f`, where `-t` is
+missing too) and `qstat -q` instead. Unlike Torque's `qstat` table, which cuts user names at 15
+characters, `qstat -f` has them whole. Commands you configure yourself are run as they are.
 
 ### Slurm JSON backend
 

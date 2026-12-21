@@ -17,7 +17,7 @@ except ImportError:
 import itertools
 import logging
 import re
-from typing import TYPE_CHECKING, Any, Dict, Iterable, Iterator, List, Optional, TextIO, Tuple, Union, cast
+from typing import TYPE_CHECKING, Any, Dict, Iterable, Iterator, List, Mapping, Optional, TextIO, Tuple, Union, cast
 
 from qtop_py.core_api import FileEmptyError, GenericBatchSystem, SchedulerInputError, check_empty_file, open_input, resolve_job_id
 from qtop_py.core_safety import load_json
@@ -89,8 +89,15 @@ class PBSStatExtractor(TabularStatExtractor):
                 with open_input(orig_file, encoding="utf-8", errors="replace", options=self.options) as f:
                     _ = load_json(f)
             except json.JSONDecodeError:
-                logger.info("Extracting qstat output using regex")
-                all_qstat_values = self._extract_qstat_regex(orig_file)
+                with open_input(orig_file, encoding="utf-8", errors="replace", options=self.options) as f:
+                    first = f.readline()
+                    jobs = qstat_full_jobs(itertools.chain([first], f)) if first.startswith("Job Id:") else None
+                if jobs is not None:
+                    logger.info("Extracting qstat -f output")
+                    all_qstat_values = self._job_records(jobs)
+                else:
+                    logger.info("Extracting qstat output using regex")
+                    all_qstat_values = self._extract_qstat_regex(orig_file)
             else:
                 logger.info("Extracting qstat output using json")
                 all_qstat_values = self._extract_qstat_json(orig_file)
@@ -152,21 +159,18 @@ class PBSStatExtractor(TabularStatExtractor):
         return {"JobId": m.group("job_id"), "UnixAccount": m.group("user"), "S": state, "Queue": queue_name}
 
     def _extract_qstat_json(self, qstat_file: str) -> List[Dict[str, Any]]:
-        all_qstat_values = list()
         with open_input(qstat_file, "r", encoding="utf-8", errors="replace", options=self.options) as fin:
             data = load_json(fin)
-            # PBS Pro leaves "Jobs" out when there are none; other JSON without it is an error.
-            jobs = data.get("Jobs", {}) if "pbs_version" in data else data["Jobs"]
-            for job_id, job in jobs.items():
-                qstat_values = dict()
-                user = job["Job_Owner"].split("@")[0]
-                qstat_values["JobId"] = job_id.split(".")[0]
-                qstat_values["Queue"] = job["queue"]
-                qstat_values["JobName"] = job["Job_Name"]
-                qstat_values["UnixAccount"] = user
-                qstat_values["S"] = job["job_state"]
-                all_qstat_values.append(qstat_values)
-        return all_qstat_values
+        # PBS Pro leaves "Jobs" out when there are none; other JSON without it is an error.
+        return self._job_records(data.get("Jobs", {}) if "pbs_version" in data else data["Jobs"])
+
+    @staticmethod
+    def _job_records(jobs: Mapping[str, Mapping[str, str]]) -> List[Dict[str, Any]]:
+        """Turn {job id: {Job_Owner, Job_Name, job_state, queue}}, from JSON or qstat -f, into job records."""
+        return [
+            {"JobId": job_id.split(".")[0], "Queue": job["queue"], "JobName": job["Job_Name"], "UnixAccount": job["Job_Owner"].split("@")[0], "S": job["job_state"]}
+            for job_id, job in jobs.items()
+        ]
 
     def extract_qstatq(self, orig_file: str) -> List[Dict[str, Any]]:
         """Parse qstat -q output into queue records of this form.
@@ -255,6 +259,25 @@ class PBSStatExtractor(TabularStatExtractor):
         return all_qstatq_values
 
 
+QSTAT_FULL_FIELDS = ("Job_Name", "Job_Owner", "job_state", "queue")
+
+
+def qstat_full_jobs(lines: Iterable[str]) -> Dict[str, Dict[str, str]]:
+    """Read qstat -f text into {job id: fields}, as PBS Pro's JSON has them; unlike Torque's table, user names are whole."""
+    jobs: Dict[str, Dict[str, str]] = {}
+    job: Dict[str, str] = {}
+    for line in lines:
+        if line.startswith("Job Id:"):
+            job = jobs.setdefault(line.split(":", 1)[1].strip(), {})
+        elif " = " in line and not line.startswith("\t"):  # a tab continues the previous value
+            name, value = line.strip().split(" = ", 1)
+            if name in QSTAT_FULL_FIELDS:
+                job[name] = value
+    if any(len(fields) != len(QSTAT_FULL_FIELDS) for fields in jobs.values()):
+        raise SchedulerInputError("qstat -f job without %s" % ", ".join(QSTAT_FULL_FIELDS))
+    return jobs
+
+
 class PBSBatchSystem(GenericBatchSystem):
     """PBS/Torque and PBS Pro backend."""
 
@@ -264,8 +287,9 @@ class PBSBatchSystem(GenericBatchSystem):
         "qstatq_file": "%(savepath)s/qstat_q%(pid)s.txt, qstat -Q -f -F json",
         "qstat_file": "%(savepath)s/qstat%(pid)s.txt, qstat -f -F json",
     }
-    # Torque's qstat has no -F; -t lists each array task, and the oldest versions lack that too.
-    fallback_commands = {"qstat -Q -f -F json": "qstat -q", "qstat -f -F json": "qstat -t", "qstat -t": "qstat"}
+    # Torque's qstat has no -F; its -f text has whole user names (its table cuts them at 15 characters),
+    # -t lists each array task, and the oldest versions lack -t.
+    fallback_commands = {"qstat -Q -f -F json": "qstat -q", "qstat -f -F json": "qstat -f -t", "qstat -f -t": "qstat -f"}
     state_abbreviations = {
         "Q": "queued_of_user",
         "R": "running_of_user",
@@ -373,6 +397,8 @@ class PBSBatchSystem(GenericBatchSystem):
         """Return the masked name and text of a pbsnodes, qstat or qstat -q trace."""
         if key in ("qstat_file", "qstatq_file") and text.lstrip().startswith("{"):
             return self._mask_json_trace(key, text, mask)
+        if key == "qstat_file" and text.startswith("Job Id:"):  # qstat -f: masked like, and saved as, JSON
+            return self._mask_json_trace(key, json.dumps({"Jobs": qstat_full_jobs(text.splitlines())}), mask)
         traces = {
             "qstat_file": ("qstat.txt", self._mask_qstat_row),
             "qstatq_file": ("qstat_q.txt", self._mask_qstatq_row),
