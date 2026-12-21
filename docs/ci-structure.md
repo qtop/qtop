@@ -157,6 +157,21 @@ therefore fail a release, but cannot change or sign what ships; the SBOM it
 writes is still signed as written, so the attestation vouches for its origin,
 not its accuracy.
 
+## Rendered screen diff
+
+On every pull request, `render-diff.yml` runs `tools/render_diff.py`: the sample gate renders
+each committed fixture with the base commit and with the pull request, and the job summary
+lists the screens that changed, with a colourless diff of each; the changed screens are a
+workflow artifact. The pull request renders twice, so a time-seeded demo is reported as
+unstable, not as changed. The job never fails. Locally: `git worktree add --detach ../base
+origin/develop && python3 tools/render_diff.py --base ../base`.
+
+To date a change, `render-timeline.yml` runs on the first of each month (or by hand, with a
+start date): it renders the same screens with each release since the first of the previous
+month, the release before it and `develop`, and lists the screens that changed at each step,
+so the first step naming a screen is the release that changed it. Locally:
+`make render-timeline SINCE=2026-12-01` (default: the first of this month).
+
 ## Release preparation
 
 On a branch whose first eight characters are a valid next-release date

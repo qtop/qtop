@@ -167,6 +167,9 @@ coverage-xml:: coverage ## Write runtime Cobertura XML after the shared coverage
 	$(PYTHON) -m coverage xml --include='qtop_py/*' -o "$(COVERAGE_XML)"
 	@echo "wrote $(COVERAGE_XML)"
 
+render-timeline:: ## Which sample screens changed at each release since SINCE (YYYY-MM-DD, default: first of this month)
+	$(PYTHON) tools/render_diff.py --since "$(or $(SINCE),$(shell date +%Y-%m-01))"
+
 expected-states:: ## Record each committed sample's exported counts and digest; full exports go to EXPECTED_STATES_DIR as <sha256>.json
 	$(PYTHON) tools/expected_states.py --export-dir "$(EXPECTED_STATES_DIR)"
 
