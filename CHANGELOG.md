@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261215
 
+- Docs: on Windows, the README runs qtop with uvx, pipx run or python -m qtop_py, whatever the PATH
 - Release: update version metadata to 0.9.20261215
 
 ## 0.9.20261214

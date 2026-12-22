@@ -87,16 +87,18 @@ $HOME/.local/bin/qtop --version
 
 ### On Windows
 
-Run the checkout through Python, in Windows Terminal or PowerShell:
+In Windows Terminal or PowerShell, [uv](https://docs.astral.sh/uv/) runs the latest
+release without installing it:
 
 ```console
-python qtop --version
-python qtop -b demo -w
+uvx qtop -b demo -w
 ```
 
-After `python -m pip install --user qtop`, `python -m qtop_py.qtop` works even if
-pip warns that its `Scripts` directory is not on `PATH`. Schedulers rarely run on
-Windows, so this mostly serves the demo and captured traces (`-s`, `--load-sample`).
+With pipx, use `pipx run qtop -b demo -w`. With pip alone, run `python -m pip install qtop`,
+then `python -m qtop_py -b demo -w`. In a checkout, use `python qtop` in place of `./qtop`.
+
+Schedulers rarely run on Windows, so this mostly serves the demo and captured traces
+(`-s`, `--load-sample`).
 Output goes to the user's temporary directory; `/etc/qtop.conf` is not read there.
 
 ## Capture, inspect and replay
