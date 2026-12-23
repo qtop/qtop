@@ -247,6 +247,16 @@ def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
     assert "gh attestation verify 'oci://$(BASELINE)'" in pin and "/.github/workflows/baseline-image.yml'" in pin
 
 
+def test_live_scheduler_images_are_pinned_in_dockerfiles_that_dependabot_updates():
+    """Each ci/live/<scheduler>.sh has a Dockerfile with a digest; the Makefile holds none."""
+    schedulers = {path.stem for path in (ROOT / "ci/live").glob("*.sh")} - {"run"}
+    pins = {path.stem: path.read_text() for path in (ROOT / "ci/live").glob("*.Dockerfile")}
+    assert set(pins) == schedulers
+    assert all(re.search(r"^FROM \S+:\S+@sha256:[0-9a-f]{64}$", text, re.M) for text in pins.values())
+    assert not re.search(r"sha256:[0-9a-f]{64}", (ROOT / "Makefile").read_text())
+    assert "/ci/live" in (ROOT / ".github/dependabot.yml").read_text()
+
+
 def test_readme_states_the_enforced_coverage_floors():
     floors = re.findall(r"^COVERAGE(?:_BRANCH)?_MIN \?= (\d+)$", (ROOT / "Makefile").read_text(), re.M)
     assert "less than %s%% of statements or %s%% of branches" % tuple(floors) in (ROOT / "README.md").read_text(encoding="utf-8")

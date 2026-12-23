@@ -191,15 +191,11 @@ trace-export-validation:: ## Validate an exported qtop JSON trace when TRACE_JSO
 		echo "Skipping exported trace validation: TRACE_JSON_B64 not set"; \
 	fi
 
-# Live schedulers in stock containers (ci/live/*.sh), pinned by index digest; the weekly live-schedulers.yml runs each.
 LIVE_SCHEDULER ?= slurm
 CONTAINER ?= $(shell command -v podman || command -v docker)
-LIVE_IMAGE_slurm = docker.io/library/debian:trixie@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
-LIVE_IMAGE_torque = docker.io/library/almalinux:9@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047
-LIVE_IMAGE_flux = docker.io/fluxrm/flux-sched:latest@sha256:1c7d79a4353781642a186c56e47d17f8659da48d0e94fbf8da76afc583faaafa
 
 live-scheduler:: ## Run qtop against a live LIVE_SCHEDULER (slurm, torque or flux) in a container; compare jobs, nodes, users
-	$(CONTAINER) run --rm --hostname $(LIVE_SCHEDULER)host --ulimit memlock=-1:-1 -v "$(CURDIR):/qtop:ro" $(LIVE_IMAGE_$(LIVE_SCHEDULER)) bash /qtop/ci/live/$(LIVE_SCHEDULER).sh
+	CONTAINER="$(CONTAINER)" bash ci/live/run.sh "$(LIVE_SCHEDULER)"
 
 test-pbs-samples:: ## Render archived PBS samples and check their job and node counts, when the external corpus is available
 	@if [ -d "$(PBS_SAMPLES_DIR)" ]; then \

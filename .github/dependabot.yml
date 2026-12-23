@@ -10,7 +10,7 @@
 ## The python_version-marked pins for 3.10/3.11 lanes may receive bumps those interpreters
 ## cannot install: the nightly 3.11 lanes and tests/test_ci_requirements.py are the check.
 ## GitLab CI images and workflow `container:` images are not covered by Dependabot;
-## the BASELINE Dockerfile's base image digest is (ci/baseline).
+## the base image digests of the Dockerfiles are (ci/baseline, ci/live).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -58,7 +58,7 @@ updates:
     labels: [dependencies]
 
   - package-ecosystem: docker
-    directory: /ci/baseline
+    directories: [/ci/baseline, /ci/live]
     target-branch: develop
     schedule:
       interval: monthly
