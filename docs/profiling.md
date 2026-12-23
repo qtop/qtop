@@ -45,9 +45,11 @@ counts nested levels more than once and is left out.
 The results above led to two changes, made after them. On this trace a frame takes 20% less time
 (median of 25 alternating runs: 0.33 to 0.27 seconds with a native Python 3.13), with the same output:
 
-- A job's coloured cell is kept for the whole frame, so each further core of the job is one lookup (about 5%).
+- A job's coloured cell is kept for the whole frame, so each further core of the job is one lookup (about
+  5%). Jobs of one user and queue share the cell: one each would make 100,000 small jobs 6% slower.
 - `join_prints` groups neighbouring cells of one colour before it writes the colour codes, so
   `MVU_compress_colored_line` has little left to remove (about 15%).
 
+A cluster of 100,000 two-core jobs on 10,000 nodes takes 5% less time than before both changes.
 With `-T`, which does not use `join_prints`, the gain is about 3%. A line whose neighbouring cells all
 differ in colour takes about 19% longer to join than before (0.02 ms more for 180 cells).

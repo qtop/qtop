@@ -502,7 +502,7 @@ class WNOccupancy(object):
         if len(positions) < np:
             positions.update((str(core), core) for core in range(len(positions), np))
 
-        # One cell per job per frame: every input to its colour is frame-constant,
+        # One cell per (user, queue) per frame, also kept by job: every input to its colour is frame-constant,
         # and cells are never modified after creation, so cores of the same job share it.
         cells = self.__dict__.setdefault("_core_cells", {})  # per frame: lives on this WNOccupancy
         for core, job in corejobs.items():  # one pass: each job resolves once
@@ -518,7 +518,9 @@ class WNOccupancy(object):
                     logger.warning("Scheduler node allocation references an unlisted job (ID %r). Please check with the SysAdmin.", resolved)
                     cell = utils.ColorStr("?", color="Yellow")
                 else:
-                    cell = cells[job] = self._core_cell(user_queue[0], user_queue[1], _core_coloring)
+                    if user_queue not in cells:
+                        cells[user_queue] = self._core_cell(user_queue[0], user_queue[1], _core_coloring)
+                    cell = cells[job] = cells[user_queue]
             core_vectors[position].append(cell)
 
         return [core for core in range(np) if free[core]]
