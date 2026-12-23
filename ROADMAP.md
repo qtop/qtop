@@ -199,7 +199,7 @@ Open items here are proposals, not 1.0 release requirements.
   - [x] Publish the Best Practices project 16179 reference and dynamic badge in
     README; [readiness guidance](docs/openssf-readiness.md) separates
     registration from assessment completion.
-- [ ] Add release SBOMs/provenance and evaluate Darnit, Minder or Gemara consumers
+- [x] Add release SBOMs/provenance and evaluate Darnit, Minder or Gemara consumers
   when their evidence and permission requirements are defined.
   - [x] Generate, attest and attach release SBOMs and build provenance in
     `release.yml`; see [supply-chain plan](docs/supply-chain-sbom.md).

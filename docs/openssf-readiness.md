@@ -22,11 +22,11 @@ reusable across assessment tools; keep integrations outside qtop's runtime.
     `osps-baseline-qtop` workflow); see [OSPS Baseline audit](#osps-baseline-audit).
   - [x] Review its findings and record the outcome (2026-12-21, below).
   - [ ] Verify and record the seven controls Darnit leaves to manual checks.
-- [ ] Produce release SBOMs/provenance and document consumer verification.
+- [x] Produce release SBOMs/provenance and document consumer verification.
   - [x] Configure SBOM generation, build provenance and SBOM attestations in
     the release workflow, with online and offline verification recipes; see
     [supply-chain plan](supply-chain-sbom.md).
-  - [ ] Confirm them on the first published release.
+  - [x] Confirm them on the first published release (v0.9.20261120).
 - [x] Evaluate policy tooling against a chosen baseline and scoped permissions;
   see [Future integrations](#future-integrations).
 

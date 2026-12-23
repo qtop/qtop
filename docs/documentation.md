@@ -19,15 +19,10 @@ Introduction
 
 ### Background
 
-qtop's Python version is based on the original qtop bash script written
-by @fgeorgatos long ago. The main reason for rewriting it from scratch
-in Python was the drive to add some much-needed functionality, which was
-getting harder and harder to do in bash. The Python version is much more
-extensible and can support more Local Resource Management Systems, such
-as Oracle/Sun Grid Engine (SGE/GE), LSF, LoadLeveler, OAR, SLURM etc.
-It's also less buggy, with most of the bugs of the old version eradicated
-...and new ones
-introduced ;-)
+qtop began as a bash script by @fgeorgatos and was rewritten from scratch in Python,
+which made it extensible: each scheduler is a separate plugin that feeds the same
+display. `qtop --list-backends` names the supported ones. Every change is tested against
+sample scheduler output for each of them, on Python 3.6 and on current versions.
 
 ### Goals
 
@@ -58,10 +53,9 @@ When used, the ``-b`` switch must always be followed by one of the
 supported batch systems; ``qtop --list-backends`` names them, with their commands.
 
 That should create and destroy fictional jobs in fictional machines from
-fictional users, and display all that in a colorful but not yet very
-helpful way. The data produced will probably be more than a screenful,
-so most of it is going to scroll up and away. If you want to start
-making any sense of it, you're better off trying this:
+fictional users, and display all that in color. The data produced will
+probably be more than a screenful, so most of it scrolls up and away. To
+follow it, use:
 
 ```sh
 ./qtop -b demo -w
@@ -715,29 +709,17 @@ refused, and ``--strict-parents`` adds nothing.
 
 #### YAML Format
 
-YAML was chosen as it is human-readable and should thus be easier for
-people to read and modify to their liking. That said, the configuration
-file is in a YAML-**like** format. It does not faithfully follow the
-format 100%, as it was written quickly. It was decided against using the
-standard PyYAML module because qtop should keep its runtime dependency
-surface minimal. Users often run qtop on early or bare HPC systems where
-extra Python packages, internet access, or administrator-managed Python
-stacks may not be available.
+The configuration file uses a subset of YAML, which is easy to read and edit. qtop
+reads it with its own small parser instead of PyYAML, so that it runs without extra
+packages on hosts that have no internet access or administrator-managed Python stack.
+Three rules differ from full YAML:
 
-This has, unfortunately, resulted in some "quirks" in the YAMLish format
-now used, such as:
+-  End a single-item list with a comma, e.g. ``['^wn-26',]``.
+-  Indentation may drop by only one level at a time. To drop further, leave a
+   blank line and start the next top-level key.
+-  Anchors, aliases and tags are not supported.
 
--  having to end single-item lists in a comma, e.g. ``['^wn-26',]``
--  two consecutive unindents not being allowed. There must always exist
-   a once-unindented key-value after nested keys
--  not being able to write arbitrarily deeply nested dictionary-like
-   structures, without fear it's going to break the universe.
-
-Anyone brave enough to dive into ``core_yaml_parser.py``, or better still,
-rewrite the darn thing, is more than welcome to, by the way. It goes
-without saying that only a very basic implementation is required (what
-you can see used in the configuration file, really!) and none of the
-flashy features that YAML sports.
+The [parser contract](yaml-subset.md) has the details.
 
 Merged configuration files and CLI overrides are checked before the output
 directory is created and before scheduler collection.
@@ -965,7 +947,7 @@ repeated by `squeue -P` are merged.
 The extra job columns preserve TRES allocation
 (or requests for pending jobs), resources per node and resources per task;
 node columns preserve configured GRES and GRES usage. These raw fields are
-available in JSON; GPU occupancy rendering is not implemented yet. Named
+available in JSON; the matrix shows [GPU occupancy](#accelerators-by-node-slurm). Named
 fields use width zero so long resource descriptions are not truncated.
 
 GPU metadata is also normalized into the scheduler-neutral node fields
@@ -1199,7 +1181,7 @@ because file overrides replace the complete top-level mapping.
 ---
 ```
 
-Color mappings apply for now to three types of items:
+Color mappings apply to three types of items:
 
 -  user ids
 -  queue name initials, in the queue name lines/columns
@@ -1699,7 +1681,8 @@ nodes, mostly from the second validation.
 
 ### Experimental features
 
-These features may change or go away without notice. Each is listed with how
+These features are optional and may change or be removed between releases;
+`qtop --list-backends` marks the experimental backends. Each feature is listed with how
 to turn it on; "checked" means qtop refuses to start without the stated options.
 
 | Feature | Turn on with | Required, checked | Details |

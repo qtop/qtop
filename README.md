@@ -167,13 +167,13 @@ gates, including coverage, type checks and both parser fuzzers. See
 ## Documentation and community
 
 - [User documentation and tutorial](docs/documentation.md)
-- [Visualisation topics waiting for use cases](docs/visualisation-topics.md): tell us yours
+- [Visualisation topics](docs/visualisation-topics.md): tell us your use case
 - [Contributing guide](CONTRIBUTING.md)
 - [Maintenance roles, review routing and escalation](MAINTAINERS.md)
 - [Code of conduct](CODE_OF_CONDUCT.md)
 - [Security policy](SECURITY.md)
 - [Getting help](SUPPORT.md)
-- [OpenSSF metadata, badge preparation and future integrations](docs/openssf-readiness.md)
+- [OpenSSF metadata, badge and baseline audit](docs/openssf-readiness.md)
 - [Issue tracker](https://github.com/qtop/qtop/issues)
 
 Bug reports with captured scheduler samples are especially valuable. New scheduler plugins, sample fixtures, documentation improvements and portability fixes are welcome.
