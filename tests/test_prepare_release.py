@@ -59,7 +59,7 @@ def test_release_cli_writes_only_when_requested(tmp_path, monkeypatch, capsys, w
     monkeypatch.setattr("sys.argv", ["prepare-release", "--version", "0.9.20990101"] + (["--write"] if write else []))
     prepare_release.main()
     assert (tmp_path / "version.txt").exists() is write
-    assert ('git tag -a v0.9.20990101 -m "qtop 0.9.20990101"' in capsys.readouterr().err) is write
+    assert ('git tag -s v0.9.20990101 -m "qtop 0.9.20990101"' in capsys.readouterr().err) is write
 
 
 @pytest.mark.parametrize(

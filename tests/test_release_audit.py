@@ -25,7 +25,7 @@ def test_audit_reports_each_kind_of_release_drift():
         "0.9.20261001: tagged only as bare 0.9.20261001, no v0.9.20261001",
         "0.9.test: not a release tag name (v<version>)",
         "0.9.20261011: tag has no CHANGELOG section 0.9.20261011",
-        "0.9.20261011: lightweight tag (release tags are annotated: git tag -a)",
+        "0.9.20261011: lightweight tag (release tags are signed: git tag -s)",
         "0.9.20261011: __version__ inside the tag is 0.9.20261001",
     ]
 

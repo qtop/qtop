@@ -227,8 +227,9 @@ This gate is temporary until the 1.0 namespace change. After publishing, the
 `verify-published` job installs the release from PyPI and runs the README's job array demo
 (`-b demo_arrays`), once with `-c OFF` and once with `-c ON`.
 
-After `--write`, the helper prints the annotated `git tag -a v<version>` command to
-run on the merge commit. `make release-audit` reports CHANGELOG sections without a
+After `--write`, the helper prints the signed `git tag -s v<version>` command to
+run on the merge commit. The maintainer signs with a GPG key listed on their GitHub
+account; check a tag with `git tag -v`. Tags up to v0.9.20261215 are unsigned. `make release-audit` reports CHANGELOG sections without a
 tag, bare or lightweight tags and tags whose `__version__` differs, from local tags
 (`git fetch --tags` first). It is non-blocking for now: `--strict` (via
 `RELEASE_AUDIT_ARGS`) exits 1 on findings, and it is not part of `pre-pr` or CI.

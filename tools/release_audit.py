@@ -48,7 +48,7 @@ def audit(headings: List[str], tags: Dict[str, Tuple[bool, Optional[str]]], curr
         if base not in headings:
             findings.append(name + ": tag has no CHANGELOG section " + base)
         if not annotated:
-            findings.append(name + ": lightweight tag (release tags are annotated: git tag -a)")
+            findings.append(name + ": lightweight tag (release tags are signed: git tag -s)")
         if inside != base:
             findings.append(name + ": __version__ inside the tag is " + str(inside))
     return findings
