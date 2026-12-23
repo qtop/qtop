@@ -108,7 +108,7 @@ or a release is prepared.
   - [x] [CI] Validate the exact sdist/wheel pair in clean environments through
     `make release-check`, required by both CI build entry points.
   - [x] Retain passing artifact/compatibility evidence for the chosen release revision:
-    `release.yml` attaches the `release-check` report (`qtop-release-evidence.json`) to each release.
+    `release-draft.yml` attaches the `release-check` report (`qtop-release-evidence.json`) to each release.
   - [ ] Audit all release documentation/package contents beyond the bundled configuration and help checks.
   - [x] [CI] Run demo, CLI and committed scheduler samples from installations
     of the supplied wheel and a wheel rebuilt from the supplied sdist.
@@ -119,10 +119,10 @@ or a release is prepared.
 
 - [x] Publish a current, consistent release.
   - [x] Align the source version, Git tag, release notes and PyPI artifacts.
-    - [x] [CI] `make release-tag-check` stops `release.yml` before building or
+    - [x] [CI] `make release-tag-check` stops `release-draft.yml` before building or
       publishing unless the release tag is `v<__version__>`. Temporary: remove
       or rework it with the 1.0 namespace change.
-    - [x] [CI] `release.yml` runs the core matrix (`nightly-core.yml`) on the release tag
+    - [x] [CI] `release-draft.yml` runs the core matrix (`nightly-core.yml`) on the release tag
       and signs or publishes nothing unless it passes.
   - [x] Summarize user-visible changes ([CHANGELOG.md](CHANGELOG.md)) and
     [known limitations](docs/documentation.md#known-limitations).
@@ -210,7 +210,7 @@ Open items here are proposals, not 1.0 release requirements.
 - [x] Add release SBOMs/provenance and evaluate Darnit, Minder or Gemara consumers
   when their evidence and permission requirements are defined.
   - [x] Generate, attest and attach release SBOMs and build provenance in
-    `release.yml`; see [supply-chain plan](docs/supply-chain-sbom.md).
+    `release-draft.yml`; see [supply-chain plan](docs/supply-chain-sbom.md).
   - [x] Evaluate Darnit, Minder or Gemara consumers: Darnit runs report-only
     (`make osps-audit`); Privateer/Gemara and Minder are deferred with reasons in
     [OpenSSF readiness](docs/openssf-readiness.md#future-integrations).

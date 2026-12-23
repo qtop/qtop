@@ -175,7 +175,7 @@ jobs:
           path: artifacts/
           if-no-files-found: ignore
 
-  # Starts at once, beside the test jobs: release.yml builds releases, so waiting here only delayed the install check.
+  # Starts at once, beside the test jobs: release-draft.yml builds releases, so waiting here only delayed the install check.
   build:
     runs-on: ubuntu-24.04
     steps:

@@ -12,6 +12,7 @@ from qtop_py import __version__
 from tools import prepare_release
 from tools.changelog import section_problems, sections
 from tools.prepare_release import ROOT, release_plan
+from tools.release_audit import version_key
 
 
 @pytest.mark.checkout
@@ -27,6 +28,13 @@ def test_release_preview_preserves_history_and_does_not_write():
 
 
 @pytest.mark.checkout
+def test_a_post_release_keeps_the_date_of_the_release_it_repeats():
+    edits = release_plan(ROOT, "0.9.20990101.post1")
+    assert '"2099-01-01" "qtop 0.9.20990101.post1"' in edits["docs/qtop.1"]
+    assert "docs/qtop-0.9.20990101.post1-GCCcore-14.3.0.eb" in edits
+
+
+@pytest.mark.checkout
 def test_release_metadata_agrees_with_package_version():
     date = "%s-%s-%s" % (__version__[4:8], __version__[8:10], __version__[10:12])
     assert re.search(r"^## (.+)$", (ROOT / "CHANGELOG.md").read_text(), re.M).group(1) == __version__
@@ -36,7 +44,7 @@ def test_release_metadata_agrees_with_package_version():
     assert "version = '%s'" % __version__ in (ROOT / "docs" / recipes[0]).read_text()
 
 
-@pytest.mark.parametrize("version", ("0.9.20260230", __version__, "bad"))
+@pytest.mark.parametrize("version", ("0.9.20260230", "0.9.20990101.post0", "0.9.20990101bis", __version__, "bad"))
 def test_invalid_or_nonadvancing_releases_are_rejected(version):
     with pytest.raises(ValueError):
         release_plan(ROOT, version)
@@ -51,7 +59,7 @@ def test_release_cli_writes_only_when_requested(tmp_path, monkeypatch, capsys, w
     monkeypatch.setattr("sys.argv", ["prepare-release", "--version", "0.9.20990101"] + (["--write"] if write else []))
     prepare_release.main()
     assert (tmp_path / "version.txt").exists() is write
-    assert ('git tag -a v0.9.20990101 -m "qtop 0.9.20990101"' in capsys.readouterr().err) is write
+    assert ('git tag -s v0.9.20990101 -m "qtop 0.9.20990101"' in capsys.readouterr().err) is write
 
 
 @pytest.mark.parametrize(
@@ -110,7 +118,7 @@ def test_latest_changelog_items_are_single_lines_within_100_characters():
 def test_changelog_headings_are_unique_descending_versions():
     headings = re.findall(r"^## (.+)$", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
     assert "Unreleased" not in headings, "notes go under the latest version heading"
-    keys = [tuple(int(part) for part in heading.split(".")) for heading in headings]
+    keys = [version_key(heading) for heading in headings]
     misplaced = [heading for heading, earlier, later in zip(headings[1:], keys, keys[1:]) if earlier <= later]
     assert not misplaced, "CHANGELOG headings must be unique and newest first: %s" % misplaced
 

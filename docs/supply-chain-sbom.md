@@ -7,7 +7,7 @@ service settings or claim a SLSA level.
 ## Progress checklist
 
 - [x] Version-pin direct CI requirements in `requirements-ci.txt` and commit-pin
-  actions in `.github/workflows/release.yml`.
+  actions in `.github/workflows/release-draft.yml`.
 - [x] Provide `make license-report` and a GitLab job publishing its reports.
   This is a license inventory, not an SBOM or provenance attestation.
 - [x] Prepare tokenless PyPI Trusted Publishing in
@@ -15,7 +15,7 @@ service settings or claim a SLSA level.
 - [ ] Confirm the maintainer-managed `pypi` environment, trusted publisher and
   successful publication. Workflow configuration alone does not establish these.
 - [x] Generate the release-package SBOM (`make sbom`, CycloneDX JSON) and attest
-  it to the release distributions in `.github/workflows/release.yml`.
+  it to the release distributions in `.github/workflows/release-draft.yml`.
 - [x] Generate a separately scoped CI/build-environment SBOM (`make sbom-ci`).
 - [x] Run both SBOM targets on every PR build (GitHub and GitLab) and attach the
   SBOMs and attestation bundles to each GitHub release.
@@ -98,9 +98,10 @@ formats immediately.
    statements signed through Sigstore with the workflow's OIDC identity.
    `make verify-attestations` then checks both, as a consumer would, before
    PyPI publishing. A separate `release-assets` job, the only one with
-   `contents: write`, attaches `qtop.cdx.json`, `ci.cdx.json`,
+   `contents: write`, attaches the distributions, `qtop.cdx.json`, `ci.cdx.json`,
    `qtop-provenance.intoto.jsonl`, `qtop-sbom.intoto.jsonl` and the
-   `release-check` report `qtop-release-evidence.json` to the release.
+   `release-check` report `qtop-release-evidence.json` to the draft release;
+   `release.yml` verifies the attestations again before the upload to PyPI.
 2. **GitLab provenance:** enable
    [runner artifact provenance metadata](https://docs.gitlab.com/ci/runners/configure_runners/#artifact-provenance-metadata)
    with `RUNNER_GENERATE_ARTIFACTS_METADATA: "true"`. Its JSON statement is

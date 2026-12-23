@@ -144,18 +144,23 @@ dependencies, hash-checked with `--require-hashes`) into a fresh
 `requirements-ci.txt` separately, and the SBOM tool and zizmor have their own
 venvs. `ci.cdx.json` inventories that build venv.
 
-`release.yml` splits the release into jobs by what each may do. `build`
+Pushing a release tag starts `release-draft.yml`, split into jobs by what each may do. `build`
 (read-only) builds and records the `dist/` digests. `core-matrix` (read-only)
-calls `nightly-core.yml` on the release tag: its 8 lanes, extended properties and
-soak take about 10 minutes, and a failure stops the release before anything is
-signed or published. `verify` (read-only) starts once they pass, and runs
-the CI tools: the suite, `test-packaging`, `release-check` and both SBOMs, on
+calls `nightly-core.yml` on the release tag: its 8 lanes and extended properties
+take about 2 minutes. `soak` (read-only) calls `quick-fixture-soak.yml` beside them
+and `verify`, so only `attest` waits for it. A failure in any of them stops the
+release before anything is signed or published. `verify` (read-only) starts once the
+matrix passes, and runs the CI tools: the suite, `test-packaging`, `release-check` and both SBOMs, on
 the downloaded distributions. `attest`, the only job that can sign, is the
 reusable `attest.yml`: it runs no pip or project tool, and checks the digests
 against `build`'s before attesting. Consumers verify that workflow as the signer
-(`ATTEST_SIGNER`), so `release.yml`'s own steps cannot produce a valid
+(`ATTEST_SIGNER`), so the caller's own steps cannot produce a valid
 attestation; this is GitHub's route to SLSA Build L3, as in slsa-github-generator.
-`publish` and `release-assets` follow `attest`. A broken or hostile tool can
+`release-assets` then attaches the distributions, SBOMs, signature bundles and
+recording to the draft release, creating it if needed. Published releases are
+immutable, so publish the draft only once it lists those files: `release.yml`
+then downloads the distributions, verifies their attestations against the tag
+and uploads them to PyPI, building nothing. A broken or hostile tool can
 therefore fail a release, but cannot change or sign what ships; the SBOM it
 writes is still signed as written, so the attestation vouches for its origin,
 not its accuracy.
@@ -215,14 +220,16 @@ validation and independent release approval remain separate requirements.
 
 Tag the release `v<version>`. The EasyBuild recipe downloads the PyPI sdist, so its
 checksum can be added (`eb --inject-checksums`) only after publication.
-`release.yml` runs `make release-tag-check` first, so a published release whose
-tag differs from `qtop_py.__version__` fails before building or reaching PyPI.
+`release-draft.yml` and `release.yml` run `make release-tag-check` first, so a tag that
+differs from `qtop_py.__version__` fails before building or reaching PyPI. A second release
+of the same date is `<version>.post1`: PyPI refuses other suffixes, such as `bis`.
 This gate is temporary until the 1.0 namespace change. After publishing, the
 `verify-published` job installs the release from PyPI and runs the README's job array demo
 (`-b demo_arrays`), once with `-c OFF` and once with `-c ON`.
 
-After `--write`, the helper prints the annotated `git tag -a v<version>` command to
-run on the merge commit. `make release-audit` reports CHANGELOG sections without a
+After `--write`, the helper prints the signed `git tag -s v<version>` command to
+run on the merge commit. The maintainer signs with a GPG key listed on their GitHub
+account; check a tag with `git tag -v`. Tags up to v0.9.20261215 are unsigned. `make release-audit` reports CHANGELOG sections without a
 tag, bare or lightweight tags and tags whose `__version__` differs, from local tags
 (`git fetch --tags` first). It is non-blocking for now: `--strict` (via
 `RELEASE_AUDIT_ARGS`) exits 1 on findings, and it is not part of `pre-pr` or CI.
@@ -360,10 +367,10 @@ backend, scheduler version (with `--live`), cluster size, observed frame interva
 capture counts to `artifacts/soak/report.json`, with an ANSI transcript beside it.
 Default budgets are 256 MiB RSS, 1,000 files and 10 seconds between frames.
 Reports and raw captures may contain identities; review before sharing.
-Both nightly workflows also run `make nightly-soak`: 10 minutes on the Slurm
-`basic` fixture with a 1,500-file budget. Watch mode leaves about 2 files per
+GitHub, GitLab and each release tag also run `make quick-fixture-soak`: 2 minutes on
+the Slurm `basic` fixture with a 300-file budget. Watch mode leaves about 2 files per
 frame in `savepath` until `auto_delete_old_output_files_after` (24h) prunes them,
-so a 600-second run peaks near 1,200 files; the report artifact records it.
+so a 120-second run peaks near 240 files; the report artifact records it.
 
 ```sh
 make soak SOAK_ARGS='--duration 300 --backend slurm --source tests/plugins/slurm_samples/basic'

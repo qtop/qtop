@@ -170,8 +170,9 @@ def test_attested_sbom_keeps_the_serial_number_attest_sbom_requires():
 
 
 def test_release_attests_the_published_distributions_and_their_sbom():
-    workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
+    workflow = yaml.safe_load((ROOT / ".github/workflows/release-draft.yml").read_text())
     jobs = workflow["jobs"]
+    published = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"]
     signer = yaml.safe_load((ROOT / ".github/workflows/attest.yml").read_text())
     steps = signer["jobs"]["attest"]["steps"]
     positions = {step.get("id") or step.get("name") or step.get("run", "").split(" ATTEST")[0]: index for index, step in enumerate(steps)}
@@ -194,7 +195,7 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert "--deny-self-hosted-runners" in makefile.split("ATTEST_CHECKS = ", 1)[1].splitlines()[0]
     assert all("$(ATTEST_CHECKS)" in make_recipe(target) for target in ("verify-attestations", "verify-attestations-offline"))
     assert 'ATTEST_SOURCE_REF="$GITHUB_REF"' in steps[positions["make verify-attestations"]]["run"]
-    assert all("timeout-minutes" in job for job in list(jobs.values()) + [signer["jobs"]["attest"]] if "steps" in job)
+    assert all("timeout-minutes" in job for job in list(jobs.values()) + list(published.values()) + [signer["jobs"]["attest"]] if "steps" in job)
     assert positions["Check the build job's digests"] < positions["provenance"] < positions["sbom-attestation"]
     assert positions["sbom-attestation"] < positions["make verify-attestations"]
     assert not any(word in step.get("run", "") for step in steps for word in ("pip", "ci-deps", "PYTHON"))
@@ -203,19 +204,25 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert attest["actions/attest-sbom"]["with"]["sbom-path"] == "artifacts/sbom/qtop.cdx.json"
     assert "SBOM_DIR ?= artifacts/sbom" in (ROOT / "Makefile").read_text()
     assert jobs["attest"]["permissions"] == signer["jobs"]["attest"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
-    assert jobs["verify-published"]["needs"] == "publish" and jobs["verify-published"]["permissions"] == {}
-    assert "--require-hashes -r pinned.txt" in jobs["verify-published"]["steps"][-1]["run"]  # Scorecard Pinned-Dependencies
+    assert published["verify-published"]["needs"] == "publish" and published["verify-published"]["permissions"] == {}
+    assert "--require-hashes -r pinned.txt" in published["verify-published"]["steps"][-1]["run"]  # Scorecard Pinned-Dependencies
     assert jobs["release-assets"]["permissions"] == {"contents": "write"}
     # The release recording is made in verify, where project code runs read-only; release-assets only attaches it.
     assert not any("make " in step.get("run", "") for step in jobs["release-assets"]["steps"])
-    assert jobs["release-assets"]["needs"] == jobs["publish"]["needs"] == "attest"
+    assert jobs["release-assets"]["needs"] == "attest"
+    # A published release is immutable: its files join the draft, and publishing uploads those very files, once verified.
+    assert workflow[True] == {"push": {"tags": ["v*"]}} and "--draft" in jobs["release-assets"]["steps"][-1]["run"]
+    signed = next(step["run"] for step in published["signed-files"]["steps"] if "run" in step)
+    assert signed.index("gh release download") < signed.index("make verify-attestations") and 'ATTEST_SOURCE_REF="$GITHUB_REF"' in signed
+    assert published["publish"]["needs"] == "signed-files" and published["publish"]["permissions"] == {"id-token": "write"}
+    assert not any("gh release upload" in step.get("run", "") for job in published.values() for step in job["steps"])
     # The offline recipe reads the bundles under the names the release attaches them as.
     assets = next(step["run"] for step in steps if "artifacts/release-assets" in step.get("run", ""))
     offline = " ".join(make_recipe("verify-attestations-offline"))
     for name in ("qtop-provenance.intoto.jsonl", "qtop-sbom.intoto.jsonl"):
         assert name in assets and name in offline
     assert "qtop-release-evidence.json" in assets and "qtop.cdx.json" in assets and "ci.cdx.json" in assets
-    for job in list(jobs.values()) + [signer["jobs"]["attest"]]:
+    for job in list(jobs.values()) + list(published.values()) + [signer["jobs"]["attest"]]:
         for step in job.get("steps", []):
             if "uses" in step:
                 assert len(step["uses"].split("@")[1]) == 40, "pin %s to a commit SHA" % step["uses"]
@@ -225,14 +232,20 @@ def test_release_signs_and_publishes_only_after_the_core_matrix_passes_on_its_ta
     def workflow(name):
         return yaml.safe_load((ROOT / ".github/workflows" / name).read_text())
 
-    jobs = workflow("release.yml")["jobs"]
+    jobs = workflow("release-draft.yml")["jobs"]
     assert jobs["core-matrix"]["uses"] == "./.github/workflows/nightly-core.yml"
     assert "workflow_call" in workflow("nightly-core.yml")[True]  # YAML 1.1 reads the key "on" as true
     assert jobs["core-matrix"]["permissions"] == {"contents": "read"}
     # verify uploads the inventory that attest signs: only once no matrix image is running.
     assert "core-matrix" in jobs["verify"]["needs"] and "verify" in jobs["attest"]["needs"]
-    # No condition may let a job run past a failed one, and no lane may fail quietly.
-    assert not any("if" in job or "continue-on-error" in job for job in jobs.values())
+    # The soak gates signing too, but runs beside the matrix and verify: nothing else waits for it.
+    assert jobs["soak"]["uses"] == "./.github/workflows/quick-fixture-soak.yml" and "workflow_call" in workflow("quick-fixture-soak.yml")[True]
+    assert [name for name, job in jobs.items() if "soak" in job.get("needs", [])] == ["attest"]
+    # No condition may let a job run past a failed one, and no lane may fail quietly; build's keeps forks out.
+    published = workflow("release.yml")["jobs"]
+    only_upstream = jobs["build"].pop("if")
+    assert only_upstream == "github.repository == 'qtop/qtop'"
+    assert not any("if" in job or "continue-on-error" in job for job in list(jobs.values()) + list(published.values()))
 
 
 def test_baseline_consumers_pin_one_immutable_build_on_both_forges():

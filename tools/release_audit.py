@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 ROOT: "Final" = Path(__file__).resolve().parents[1]
 SINCE: "Final" = "0.9.20161130"  # the first tagged 0.9 release; older CHANGELOG history predates tags
-RELEASE: "Final" = re.compile(r"v?[0-9]+(\.[0-9]+)+")
+RELEASE: "Final" = re.compile(r"v?[0-9]+(\.[0-9]+)+(\.post[0-9]+)?")
 VERSION_LINE: "Final" = re.compile(r"__version__ *= *[\"']([^\"']+)[\"']")  # git grep output keeps a tag:path: prefix
 
 
@@ -48,7 +48,7 @@ def audit(headings: List[str], tags: Dict[str, Tuple[bool, Optional[str]]], curr
         if base not in headings:
             findings.append(name + ": tag has no CHANGELOG section " + base)
         if not annotated:
-            findings.append(name + ": lightweight tag (release tags are annotated: git tag -a)")
+            findings.append(name + ": lightweight tag (release tags are signed: git tag -s)")
         if inside != base:
             findings.append(name + ": __version__ inside the tag is " + str(inside))
     return findings

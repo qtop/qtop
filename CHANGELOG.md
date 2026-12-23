@@ -3,6 +3,14 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261215.post1
+
+- CI: release files are signed and attached to the draft; publishing it uploads them to PyPI
+- CI: the fixture soak takes 2 minutes, not 10, and a release runs it beside its other checks
+- Tools: release helpers accept 0.9.YYYYMMDD.postN, for a second release of the same date
+- Release: release tags are signed; the release helper prints git tag -s instead of git tag -a
+- Release: update version metadata to 0.9.20261215.post1
+
 ## 0.9.20261215
 
 - Bugfix: OpenPBS nodes show the CPUs PBS offers, not pcpus; offering more no longer stops qtop
