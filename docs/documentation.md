@@ -246,6 +246,7 @@ for example:
 -  **b**: busy
 -  **o**: offline
 -  **d**: down
+-  **v**: various, when the vnodes of one OpenPBS or PBS Pro host differ
 
 The symbol "**-**" is used when the node is free.
 
@@ -792,7 +793,17 @@ Enforcement limitations:
 PBS node input tolerates blank separators and wrapped `jobs` attributes. Array
 allocations retain exact task IDs when the job snapshot includes those tasks;
 otherwise a reported parent may supply their user/queue association. Unknown
-tasks retain their IDs. Legacy job tables support underscore usernames and full
+tasks retain their IDs. Array tasks count one by one, without finished ones or
+the array itself.
+
+On OpenPBS and PBS Pro a host's cores are the CPUs it offers
+(`resources_available.ncpus`), which can differ from its physical `pcpus`. A host
+with several vnodes is one row. `pbsnodes -a` repeats core numbers across its
+vnodes, so qtop moves repeated ones to free positions: the count of cores in use
+is right, but a position is not a physical core. A running job that asked for no
+CPUs is drawn on one core.
+
+Legacy job tables support underscore usernames and full
 queue names; legacy queue tables accept numeric node limits.
 
 SGE whole-node queues are opt-in. A running job in a queue matching
@@ -812,7 +823,7 @@ schedulers:
   pbs:
     pbsnodes_file: %(savepath)s/pbsnodes_a%(pid)s.txt, pbsnodes -a
     qstatq_file: %(savepath)s/qstat_q%(pid)s.txt, qstat -Q -f -F json
-    qstat_file: %(savepath)s/qstat%(pid)s.txt, qstat -f -F json
+    qstat_file: %(savepath)s/qstat%(pid)s.txt, qstat -t -f -F json
   oar:
     oarnodes_s_file: %(savepath)s/oarnodes_s_Y%(pid)s.txt, oarnodes -s -Y
     oarnodes_y_file: %(savepath)s/oarnodes_Y%(pid)s.txt, oarnodes -Y
@@ -2136,7 +2147,7 @@ needs no privileges. It sees only what they show you: sites that hide other user
 | --- | --- | --- |
 | `slurm` | `squeue`, `sinfo` | Slurm 26.11.0 live; text samples |
 | `slurm_json` | `scontrol` with `--json` | Slurm 26.11.0 live; synthetic samples of other versions |
-| `pbs` | `pbsnodes`, `qstat` | Torque 6.1.3 live; 447 captures from grid sites in 2012; PBS Pro samples |
+| `pbs` | `pbsnodes`, `qstat` | OpenPBS 23.06.06 (one host) and Torque 6.1.3 live; 447 captures from grid sites in 2012; PBS Pro samples |
 | `sge` | `qstat` with `-xml` | samples from sites, versions not recorded |
 | `oar` | `oarnodes`, `oarstat` | samples from sites, versions not recorded |
 | `lsf` (experimental) | `bhosts`, `bqueues`, `bjobs` | synthetic samples of the documented LSF 10.1 formats |

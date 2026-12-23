@@ -5,6 +5,9 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261215
 
+- Bugfix: OpenPBS nodes show the CPUs PBS offers, not pcpus; offering more no longer stops qtop
+- Bugfix: jobs on OpenPBS hosts with several vnodes no longer hide each other on the same core
+- Bugfix: OpenPBS job arrays count each unfinished task for its user, not the array as one job
 - CI: a release is signed and published only after the core nightly matrix passes on its own tag
 - Docs: on Windows, the README runs qtop with uvx, pipx run or python -m qtop_py, whatever the PATH
 - Docs: the guide drops jokes and stale limits; the YAML rules, GPU view and SBOM status are current

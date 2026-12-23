@@ -17,7 +17,7 @@ except ImportError:
 import itertools
 import logging
 import re
-from typing import TYPE_CHECKING, Any, Dict, Iterable, Iterator, List, Mapping, Optional, TextIO, Tuple, Union, cast
+from typing import TYPE_CHECKING, Any, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, TextIO, Tuple, Union, cast
 
 from qtop_py.core_api import FileEmptyError, GenericBatchSystem, SchedulerInputError, check_empty_file, open_input, resolve_job_id
 from qtop_py.core_safety import load_json
@@ -166,10 +166,15 @@ class PBSStatExtractor(TabularStatExtractor):
 
     @staticmethod
     def _job_records(jobs: Mapping[str, Mapping[str, str]]) -> List[Dict[str, Any]]:
-        """Turn {job id: {Job_Owner, Job_Name, job_state, queue}}, from JSON or qstat -f, into job records."""
+        """Turn {job id: {Job_Owner, Job_Name, job_state, queue}}, from JSON or qstat -f, into job records.
+
+        With -t, PBS Pro lists an array (state B) and each of its tasks, finished ones (X) too: only tasks still to end count.
+        """
+        arrays = {_array_id(job_id) for job_id in jobs if not job_id.split(".")[0].endswith("[]")}
         return [
             {"JobId": job_id.split(".")[0], "Queue": job["queue"], "JobName": job["Job_Name"], "UnixAccount": job["Job_Owner"].split("@")[0], "S": job["job_state"]}
             for job_id, job in jobs.items()
+            if job["job_state"] != "X" and not (job["job_state"] == "B" and _array_id(job_id) in arrays)
         ]
 
     def extract_qstatq(self, orig_file: str) -> List[Dict[str, Any]]:
@@ -259,6 +264,11 @@ class PBSStatExtractor(TabularStatExtractor):
         return all_qstatq_values
 
 
+def _array_id(job_id: str) -> str:
+    """Return the array's number for an array or one of its tasks (6[].pbs, 6[1].pbs), else the job's ID, bracket-free."""
+    return job_id.split(".")[0].split("[")[0]
+
+
 QSTAT_FULL_FIELDS = ("Job_Name", "Job_Owner", "job_state", "queue")
 
 
@@ -285,11 +295,11 @@ class PBSBatchSystem(GenericBatchSystem):
     default_commands = {
         "pbsnodes_file": "%(savepath)s/pbsnodes_a%(pid)s.txt, pbsnodes -a",
         "qstatq_file": "%(savepath)s/qstat_q%(pid)s.txt, qstat -Q -f -F json",
-        "qstat_file": "%(savepath)s/qstat%(pid)s.txt, qstat -f -F json",
+        "qstat_file": "%(savepath)s/qstat%(pid)s.txt, qstat -t -f -F json",
     }
     # Torque's qstat has no -F; its -f text has whole user names (its table cuts them at 15 characters),
     # -t lists each array task, and the oldest versions lack -t.
-    fallback_commands = {"qstat -Q -f -F json": "qstat -q", "qstat -f -F json": "qstat -f -t", "qstat -f -t": "qstat -f"}
+    fallback_commands = {"qstat -Q -f -F json": "qstat -q", "qstat -t -f -F json": "qstat -f -t", "qstat -f -t": "qstat -f"}
     state_abbreviations = {
         "Q": "queued_of_user",
         "R": "running_of_user",
@@ -440,12 +450,12 @@ class PBSBatchSystem(GenericBatchSystem):
             pbs_values["domainname"] = block["domainname"]
 
             nextchar = block["state"][0]
-            state = "-" if nextchar == "f" else nextchar
+            state = {"f": "-", "<": "v"}.get(nextchar, nextchar)  # <various>: the host's vnodes differ
 
             pbs_values["state"] = state
 
-            # find attribute for number of cores, default is 0
-            pbs_values["np"] = block.get("np") or block.get("pcpus") or block.get("resources_available.ncpus", 0)
+            # Torque's np, or the CPUs PBS Pro may allocate: a site can offer more or fewer than the physical pcpus; default is 0
+            pbs_values["np"] = block.get("np") or block.get("resources_available.ncpus") or block.get("pcpus", 0)
 
             raw_gpus = block.get("gpus", 0)
             try:
@@ -464,7 +474,8 @@ class PBSBatchSystem(GenericBatchSystem):
                 pbs_values["core_job_map"] = dict()  # change of behaviour: all entries should contain the key even if no value
             else:
                 jobs = re.findall(r"[0-9][0-9a-zA-Z\[\],.-]*\/[^,]+", block["jobs"])
-                pbs_values["core_job_map"] = dict((core, resolve_job_id(job, known_ids)) for job, core in self._get_jobs_cores(jobs))
+                cores = [(core, resolve_job_id(job, known_ids)) for job, core in self._get_jobs_cores(jobs)]
+                pbs_values["core_job_map"] = dict(cores) if "np" in block else self._place_vnode_cores(cores, str(pbs_values["np"]))
             finally:
                 all_pbs_values.append(pbs_values)
 
@@ -523,6 +534,27 @@ class PBSBatchSystem(GenericBatchSystem):
                     yield subjob, subcore
             else:  # job id without subjobs
                 yield job, core
+
+    @staticmethod
+    def _place_vnode_cores(cores: Sequence[Tuple[str, str]], cpus: str) -> Dict[str, str]:
+        """Return PBS Pro's {core: job}, moving a core that is taken or beyond the CPU count to the first free one.
+
+        pbsnodes -a joins a host's vnodes, each counting its CPUs from 0, so their numbers repeat. A job without
+        CPUs is listed as using CPU 0; if that leaves more entries than CPUs, the last ones are not drawn.
+        """
+        if not all(re.fullmatch(r"[0-9]+", number) for number in [cpus] + [core for core, _ in cores]):
+            raise SchedulerInputError("Invalid PBS core or CPU count")
+        np = int(cpus)
+        placed: Dict[str, str] = {}
+        displaced = []
+        for core, job in cores:
+            if core in placed or int(core) >= np:
+                displaced.append(job)
+            else:
+                placed[core] = job
+        free = (str(core) for core in range(np) if str(core) not in placed)
+        placed.update(list(zip(free, displaced)))
+        return placed
 
     def _read_all_blocks(self, orig_file: str) -> List[Dict[str, Any]]:
         """Reads pbsnodes txt file block by block."""
