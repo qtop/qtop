@@ -2,7 +2,7 @@
 ## SPDX-License-Identifier: MIT
 ##
 ## Version updates for the pinned GitHub Actions, the CI tool pins (requirements-ci.txt, and the
-## hash-pinned build set in requirements-build.txt, hashes included) and the
+## hash-pinned build set in requirements-build.txt, hashes included, and the SBOM tool's pins in ci/) and the
 ## Go modules of tools/schema-compat, whose advisories count in the OpenSSF Scorecard.
 ## qtop itself has no runtime dependencies. Dependabot reads this file from the default branch
 ## (main) and opens grouped, monthly pull requests against develop, where every change is
@@ -28,7 +28,7 @@ updates:
     labels: [dependencies]
 
   - package-ecosystem: pip
-    directory: /
+    directories: [/, /ci]
     target-branch: develop
     schedule:
       interval: monthly

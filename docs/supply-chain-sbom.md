@@ -65,7 +65,7 @@ the wheel from `DIST_DIR` alone into `build/sbom-venv` (`--no-index
 --find-links`, so no local paths enter the SBOM and the component gets its
 `pkg:pypi` purl), removes the bootstrap `pip`, and writes the validated
 CycloneDX 1.6 file `artifacts/sbom/qtop.cdx.json` with the pinned
-`cyclonedx-bom` from the CI environment. It is not `--output-reproducible`:
+`cyclonedx-bom` (`ci/requirements-sbom.txt`). It is not `--output-reproducible`:
 `actions/attest-sbom` accepts CycloneDX only with the `serialNumber` that option
 omits, as the failed first v0.9.20261119 release run showed. The generator version is recorded in
 the SBOM metadata; the wheel digest is bound by the attestation subject. This
@@ -162,6 +162,14 @@ See [OpenSSF readiness](openssf-readiness.md) for related metadata and assessmen
 - [ ] Add platform-appropriate hash locks for all CI dependencies, including the
   separately pinned license-report and SBOM helpers and their transitive
   dependencies, and enforce them with `pip install --require-hashes`.
+  Deferred on 2026-12-23: listing every PyPI file of each pin worked on all platforms
+  tried, but added about 1200 lines of hashes to review. The build set, which makes
+  what ships, is already locked (`requirements-build.txt`), and the CI and SBOM tools
+  are pinned by version, dependencies included. When resuming:
+  - find a form that keeps the hashes out of the hand-edited files, such as a
+    generated lock file, that Dependabot can still update;
+  - `uv pip compile --universal --generate-hashes` covers every platform in one file;
+  - test the PyPy and wide nightly lanes, which were not tried.
 - [ ] Compare SBOMs in reviews once generation is stable. Document expected
   differences between build tooling and shipped package inventories.
 

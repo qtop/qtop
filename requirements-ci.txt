@@ -1,6 +1,8 @@
 # CI supports Python 3.10+; modern analysis tooling starts at 3.12.
 # Python 3.9 and older use the dependency-light compat-py36 gate instead.
 build==1.6.1
+# pytest and build need it on Windows.
+colorama==0.4.6; sys_platform == "win32"
 coverage==7.16.2
 exceptiongroup==1.3.2
 execnet==2.1.2

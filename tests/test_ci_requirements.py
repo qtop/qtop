@@ -40,6 +40,15 @@ def test_build_set_is_hash_pinned_and_matches_the_ci_pins():
     assert (root / "requirements-build.txt").read_text().count("--hash=sha256:") >= len(build)
 
 
+@pytest.mark.checkout
+def test_the_sbom_tool_installs_only_pinned_packages():
+    """--no-deps installs exactly the listed pins, so a new upload to PyPI cannot change what writes the release SBOM."""
+    root = Path(__file__).resolve().parents[1]
+    pins = [line for line in (root / "ci/requirements-sbom.txt").read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
+    assert any(line.startswith("cyclonedx-bom==") for line in pins) and all(re.match(r"[A-Za-z0-9_.-]+==[^;\s]+(; .+)?$", line) for line in pins)
+    assert "--no-deps -r ci/requirements-sbom.txt" in (root / "Makefile").read_text(encoding="utf-8")
+
+
 def test_pre_commit_ruff_matches_the_ci_pin():
     root = Path(__file__).resolve().parents[1]
     hooks = (root / ".pre-commit-config.yaml").read_text()

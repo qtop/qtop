@@ -9,6 +9,7 @@ Notable changes by version, newest first. See the
 - Bugfix: jobs on OpenPBS hosts with several vnodes no longer hide each other on the same core
 - Bugfix: OpenPBS job arrays count each unfinished task for its user, not the array as one job
 - CI: a release is signed and published only after the core nightly matrix passes on its own tag
+- CI: the SBOM tool's dependencies, and colorama for pytest on Windows, are pinned by version
 - Docs: on Windows, the README runs qtop with uvx, pipx run or python -m qtop_py, whatever the PATH
 - Docs: the guide drops jokes and stale limits; the YAML rules, GPU view and SBOM status are current
 - Docs: security-insights.yml has a project section; a Gemara baseline scan's result is recorded
