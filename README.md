@@ -28,6 +28,7 @@ Schedulers expose a great deal of information, but their native commands rarely 
 - Capture scheduler output for bug reports or offline investigation.
 - Replay recent frames to understand scheduling changes over time.
 - Export normalized cluster data as JSON.
+- Record timed samples to audit GPU use and check Slurm's accounting (experimental).
 - Run without a resident service, database, or heavy runtime dependency stack.
 
 ## Quick start
@@ -167,6 +168,7 @@ gates, including coverage, type checks and both parser fuzzers. See
 ## Documentation and community
 
 - [User documentation and tutorial](docs/documentation.md)
+- [Auditing GPU use and checking sacct](docs/audit.md)
 - [Visualisation topics](docs/visualisation-topics.md): tell us your use case
 - [Contributing guide](CONTRIBUTING.md)
 - [Maintenance roles, review routing and escalation](MAINTAINERS.md)

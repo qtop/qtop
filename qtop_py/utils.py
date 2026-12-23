@@ -177,6 +177,13 @@ def parse_qtop_cmdline_args() -> Namespace:
     parser.add_argument("-d", "--debug", action="store_true", dest="DEBUG", default=False, help="print debug messages and operational-error tracebacks to stderr and the log file.")
     parser.add_argument("-E", "--export", action="store_true", dest="EXPORT", default=False, help="export cluster data to json")
     parser.add_argument(
+        "--record",
+        action="store_true",
+        dest="RECORD",
+        default=False,
+        help="save the cluster state with its UTC time in savepath, as watch mode always does; python -m qtop_py.audit reports on it",
+    )
+    parser.add_argument(
         "--metrics-out",
         dest="METRICS_OUT",
         type=os.path.abspath,

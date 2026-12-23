@@ -268,6 +268,12 @@ Save results without printing them.
 .BR \-E ", " \-\-export
 Export cluster data as JSON.
 .TP
+.B \-\-record
+Save the cluster state with its UTC time in the save directory, as watch mode
+always does.
+.B python \-m qtop_py.audit
+reports accelerator use from such samples and checks them against sacct.
+.TP
 .BR \-\-metrics\-out " \fIfile\fP"
 After each poll, write Prometheus metrics to
 .I file

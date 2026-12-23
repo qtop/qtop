@@ -1650,6 +1650,8 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
 -  ``-R WHEN`` replays saved qtop output from a point in time.
 -  ``-E`` writes gathered cluster data to a JSON file in ``savepath``; see
    [JSON export](#json-export). It does not write JSON to stdout.
+-  ``--record`` saves the cluster state with its UTC time, as watch mode always
+   does, for the [audit report](audit.md).
 -  ``--metrics-out FILE`` writes Prometheus metrics after each poll; see
    [Prometheus metrics](#prometheus-metrics). ``--metrics-users`` adds user names.
 -  ``-O`` saves output without printing the rendered view to stdout.
@@ -1693,6 +1695,7 @@ to turn it on; "checked" means qtop refuses to start without the stated options.
 | Separate private archive of unmasked inputs | `--raw-companion` | `-L -A -e` | [support archives](#support-archives) |
 | Configured GPU pairs below the matrix (Slurm) | `experimental_gpu_pairs` in user `qtopconf.yaml` | none | [GPU pairs](#experimental-configured-gpu-pairs-slurm) |
 | Topology blocks / NVLink domains (Slurm) | `experimental_nvlink_blocks: true` in user `qtopconf.yaml` | none | [Topology blocks](#experimental-topology-blocks-nvlink-domains-slurm) |
+| Audit report and `sacct` check | `python -m qtop_py.audit` on samples from `--record` or `-w` | none | [Auditing](audit.md) |
 | Hardware map: racks, blocks and device groups (any backend) | `experimental_hardware_map: FILE` in user `qtopconf.yaml`, or `-o` | none | [Hardware map](#experimental-hardware-map) |
 
 `-A` is not experimental.

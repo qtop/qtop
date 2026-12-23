@@ -165,6 +165,12 @@ or a release is prepared.
   - [x] [CI] Check scheduler exports and normalized-state round trips in `tests/test_runtime.py` and `tests/test_cluster_state.py`.
   - [ ] Open a separate proposal if live streaming has a demonstrated use case.
 
+- [ ] Make qtop's samples useful for audit and governance ([guide](docs/audit.md)).
+  - [x] Samples with a UTC time reference, a device-hours report with input hashes, and a check of `sacct`
+    against them (`qtop_py/audit.py`, `tests/test_audit.py`).
+  - [ ] Try the `sacct` check on a live Slurm cluster.
+  - [ ] Record accounts, QOS and job times, once a site says which questions its auditors ask.
+
 - [x] Separate parsing, normalized state and presentation incrementally.
   - [x] Extract normalized state, snapshot support and viewport helpers with focused interfaces ([architecture](docs/architecture.md)).
   - [x] Separate explicit MVU model/update, snapshot queries and terminal presentation.

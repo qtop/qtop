@@ -1,0 +1,176 @@
+## Copyright (c) 2026 qtop contributors
+## SPDX-License-Identifier: MIT
+"""The audit report: timed samples, device-hours, and the check of Slurm's accounting against them."""
+
+import hashlib
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from qtop_py import audit, core_api
+from qtop_py.replay import observed_utc, record_state, utc_text
+from qtop_py.schedulers.registry import discover_qtop_batch_systems
+from qtop_py.snapshot import Snapshot
+
+ROOT = Path(__file__).resolve().parents[1]
+NOON = 1797940800  # 2026-12-22T12:00:00Z
+HEADER = "|".join(audit.SACCT_FIELDS)
+# What sacct says of the nvl72 sample's three running jobs when it agrees with the sample.
+AGREES = (
+    "301|alice|gpu|RUNNING|2026-12-22T09:00:00|Unknown|cpu=576,gres/gpu=32|nvl[015-022]",
+    "302|bob|gpu|COMPLETED|2026-12-22T09:00:00|2026-12-22T15:00:00|cpu=720,gres/gpu:gb200=40|nvl[001-010]",
+    "303|carol|gpu|RUNNING|2026-12-22T09:00:00|Unknown|cpu=72,gres/gpu=4|nvl[023-024]",
+    "304|dave|gpu|PENDING|Unknown|Unknown||None assigned",
+)
+
+
+@pytest.fixture(scope="module")
+def nvl72():
+    traces = ROOT / "tests/plugins/slurm_samples/nvl72"
+    return core_api.collect_state(discover_qtop_batch_systems()["slurm"], str(traces), core_api.BackendOptions(SOURCEDIR=str(traces)))
+
+
+def _record(directory, state, start=NOON, seconds=2, scheduler="slurm", **reference):
+    reference.setdefault("observed_utc", [utc_text(start), utc_text(start + seconds)])
+    resources = SimpleNamespace(observation=None, recorded=None)
+    before = set(directory.iterdir())
+    record_state(resources, Snapshot.from_cluster_state(state), scheduler, str(directory), "20261222T120000", reference)
+    return (set(directory.iterdir()) - before).pop()
+
+
+def _report(capsys, *arguments):
+    status = audit.main([str(argument) for argument in arguments])
+    return status, json.loads(capsys.readouterr().out)
+
+
+def _check(tmp_path, capsys, records, *arguments):
+    (tmp_path / "sacct.txt").write_text("\n".join((HEADER,) + tuple(records)) + "\n")
+    status, report = _report(capsys, tmp_path, "--sacct", tmp_path / "sacct.txt", "--users", *arguments)
+    return status, {(found["job"], found["problem"]): (found["sampled"], found["sacct"]) for found in report["sacct"]["findings"]}
+
+
+def test_a_live_run_records_its_utc_time_and_an_offline_one_does_not(tmp_path):
+    before = int(time.time())
+    command = [sys.executable, str(ROOT / "qtop"), "-O", "--record", "-o", "savepath=%s" % tmp_path]
+    subprocess.run(command + ["-b", "demo"], check=True, cwd=str(ROOT))
+    (live,) = tmp_path.glob("qtop_state_*.json.gz")
+    sample = audit.load_sample(str(live))
+    assert before <= sample.start <= sample.end <= time.time() + 1 and not sample.anonymized
+    live.unlink()
+    subprocess.run(command + ["-b", "slurm", "-s", "tests/plugins/slurm_samples/basic"], check=True, cwd=str(ROOT))
+    (offline,) = tmp_path.glob("qtop_state_*.json.gz")
+    with pytest.raises(ValueError, match="no time reference"):
+        audit.load_sample(str(offline))
+
+
+def test_the_time_window_is_the_polls_not_the_redraws():
+    clock = time.monotonic()
+    start, end = observed_utc(SimpleNamespace(started=clock - 100, completed=clock - 98), began=0)
+    assert abs(audit._utc(start) - (time.time() - 100)) < 2 and 2 <= audit._utc(end) - audit._utc(start) <= 3
+
+
+def test_device_hours_count_from_sample_to_sample_and_leave_gaps_out(tmp_path, capsys, nvl72):
+    paths = [_record(tmp_path, nvl72, start=NOON + offset) for offset in (0, 360, 7200)]
+    status, report = _report(capsys, tmp_path, "--users")
+    held = {row["user"]: (row["max_held"], row["device_hours"]) for row in report["usage"]}
+    assert status == 0 and (held["alice"], held["bob"], held["carol"]) == ((32, 3.2), (40, 4.0), (4, 0.4))
+    assert report["gaps"] == [{"from": "2026-12-22T12:06:02Z", "to": "2026-12-22T14:00:00Z", "seconds": 6838}]
+    assert {(entry["file"], entry["sha256"]) for entry in report["samples"]} == {(str(path), hashlib.sha256(path.read_bytes()).hexdigest()) for path in paths}
+
+
+def test_users_are_masked_unless_asked_for(tmp_path, capsys, nvl72):
+    _record(tmp_path, nvl72)
+    assert audit.main([str(tmp_path), "--csv"]) == 0
+    text = capsys.readouterr().out
+    assert text.startswith(",".join(audit.USAGE_FIELDS) + "\nuser1,gpu,gpu,gb200,,32,0.0\n") and "alice" not in text
+
+
+def test_devices_in_use_without_a_known_job_are_reported():
+    gpu = {"type": "a100", "count": 3, "mig_profile": None}
+    node = {"gpu_used": [gpu], "gpu_bindings": [dict(gpu, count=1, job_id="1")]}
+    job = audit.SampledJob("alice", "batch", "R", frozenset(["n1"]), 1)
+    assert audit._held({"nodes": [node]}, {"1": job}) == {("alice", "batch", "gpu", "a100", ""): 1, ("?", "?", "gpu", "", ""): 2}
+
+
+def test_sacct_that_agrees_has_no_findings(tmp_path, capsys, nvl72):
+    _record(tmp_path, nvl72)
+    assert _check(tmp_path, capsys, AGREES) == (0, {})
+
+
+@pytest.mark.parametrize(
+    "number, record, finding",
+    (
+        (0, None, ("not in sacct", "running", None)),
+        (0, AGREES[0].replace("alice", "mallory"), ("user", "alice", "mallory")),
+        (0, AGREES[0].replace("|gpu|", "|debug|"), ("partition", "gpu", "debug")),
+        (0, AGREES[0].replace("=32", "=8"), ("gpus", 32, 8)),
+        (0, AGREES[0].replace("015-022", "015-021,001"), ("nodes", "nvl022", "nvl001")),
+        (0, AGREES[0].replace("Unknown", "2026-12-22T11:00:00"), ("sacct says not running", "running", "RUNNING, 2026-12-22T09:00:00Z to 2026-12-22T11:00:00Z")),
+        (0, AGREES[0].replace("Unknown", "2026-12-22T11:59:57"), None),  # within the tolerance
+    ),
+)
+def test_each_disagreement_with_sacct_is_named(tmp_path, capsys, nvl72, number, record, finding):
+    _record(tmp_path, nvl72)
+    records = [line for line in AGREES[:number] + (record,) + AGREES[number + 1 :] if line]
+    assert _check(tmp_path, capsys, records) == ((1, {("301", finding[0]): finding[1:]}) if finding else (0, {}))
+
+
+def test_a_job_only_sacct_calls_running_is_found_and_counted_per_sample(tmp_path, capsys, nvl72):
+    for offset in (0, 60, 120):
+        _record(tmp_path, nvl72, start=NOON + offset)
+    runaway = "299|erin|gpu|RUNNING|2026-12-22T12:00:30|Unknown|gres/gpu=4|nvl011"
+    closed = "298|erin|gpu|COMPLETED|2026-12-22T12:01:01|2026-12-22T12:01:59|gres/gpu=4|nvl011"
+    (tmp_path / "sacct.txt").write_text("\n".join((HEADER,) + AGREES + (runaway, closed)))
+    status, report = _report(capsys, tmp_path, "--sacct", tmp_path / "sacct.txt")
+    (found,) = report["sacct"]["findings"]
+    assert status == 1 and (found["job"], found["problem"], found["samples"], found["first"]) == ("299", "not in sample", 2, "2026-12-22T12:01:00Z")
+
+
+def test_a_requeued_job_matches_the_run_that_was_sampled(tmp_path, capsys, nvl72):
+    _record(tmp_path, nvl72)
+    earlier = AGREES[0].replace("Unknown", "2026-12-22T09:30:00").replace("RUNNING", "NODE_FAIL").replace("015-022", "001-008")
+    assert _check(tmp_path, capsys, (earlier,) + AGREES) == (0, {})
+
+
+def test_gpus_are_not_compared_when_accounting_does_not_track_them(tmp_path, capsys, nvl72):
+    _record(tmp_path, nvl72)
+    assert _check(tmp_path, capsys, [line.replace(",gres/gpu=", ",x=").replace(",gres/gpu:gb200=", ",x=") for line in AGREES]) == (0, {})
+
+
+def test_the_sacct_command_asks_for_the_sampled_time_in_utc(tmp_path, capsys, nvl72):
+    _record(tmp_path, nvl72)
+    assert audit.main([str(tmp_path), "--sacct-command"]) == 0
+    command = capsys.readouterr().out
+    assert command.startswith("TZ=UTC SLURM_TIME_FORMAT=standard sacct --allusers ")
+    assert " -S 2026-12-22T11:59:55 -E 2026-12-22T12:00:07 -o JobID,User," in command
+
+
+def test_an_unusable_sample_is_named_and_the_others_still_count(tmp_path, capsys, nvl72):
+    _record(tmp_path, nvl72)
+    (tmp_path / "qtop_state_bad.json.gz").write_bytes(b"not gzip")
+    assert audit.main([str(tmp_path)]) == 0
+    captured = capsys.readouterr()
+    assert "qtop_state_bad.json.gz" in captured.err and len(json.loads(captured.out)["skipped"]) == 1
+
+
+@pytest.mark.parametrize(
+    "scheduler, reference, sacct, message",
+    (
+        ("pbs", {}, HEADER, "sacct is Slurm's"),
+        ("slurm", {"anonymized": True}, HEADER, "recorded with -A"),
+        ("slurm", {}, "JobID|User\n1|alice", "must start with the header"),
+        ("slurm", {}, HEADER + "\n1|alice", "record 2: expected 8 fields"),
+        ("slurm", {"observed_utc": ["2026-12-22T12:00:00Z", "2026-12-22T11:00:00Z"]}, HEADER, "ends before it starts"),
+    ),
+)
+def test_input_that_cannot_support_a_verdict_is_refused(tmp_path, capsys, nvl72, scheduler, reference, sacct, message):
+    _record(tmp_path, nvl72, scheduler=scheduler, **reference)
+    (tmp_path / "sacct.txt").write_text(sacct)
+    with pytest.raises(SystemExit) as stopped:
+        audit.main([str(tmp_path), "--sacct", str(tmp_path / "sacct.txt")])
+    assert stopped.value.code == 2 and message in capsys.readouterr().err
