@@ -24,7 +24,7 @@ class ArchivedPBSCompatibility(unittest.TestCase):
         real_run = subprocess.run
 
         def scheduler_output(command, **kwargs):
-            export = Path(command[-1].split("=", 1)[1]) / "qtop_export.json"
+            export = Path(command[-1].split("=", 1)[1]) / "qtop_json_20261221.json"
             export.write_text(json.dumps({"jobs": [{}], "nodes": [{}, {}], "queues": []}))
             return real_run([sys.executable, "-c", "print('scheduler frame')"], **kwargs)
 

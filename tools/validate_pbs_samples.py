@@ -62,7 +62,7 @@ def render_sample(sample_dir, output_dir):
             stderr=subprocess.PIPE,
             timeout=8,
         )
-        exports = sorted(Path(export_dir).glob("*.json"))
+        exports = sorted(Path(export_dir).glob("qtop_json_*.json"))
         if proc.returncode != 0 or not proc.stdout.strip() or not exports:
             return None
         state = json.loads(exports[0].read_text(encoding="utf-8"))
