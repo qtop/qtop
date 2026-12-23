@@ -142,3 +142,50 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
+
+  # A rehearsal of release.yml's upload with the same signed files, before the draft is published. No job
+  # waits for it: a TestPyPI outage shows here in red and the draft still gets its files. Its publisher
+  # names this file, so the token cannot publish to PyPI, which trusts only release.yml.
+  testpypi:
+    name: Rehearse the upload on TestPyPI
+    needs: attest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/qtop/
+    permissions:
+      id-token: write  # nosemgrep - OIDC permission for TestPyPI trusted publishing, not a stored token
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true  # a rerun: an index never takes the same filename twice
+
+  # Its own job, so the package never runs where a publishing token can be requested.
+  testpypi-install:
+    name: Install the rehearsal from TestPyPI
+    needs: testpypi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+      - run: |
+          echo "qtop==${RELEASE_TAG#v} --hash=sha256:$(sha256sum dist/*.whl | cut -d ' ' -f 1)" > pinned.txt
+          rm -r dist/
+          python3 -m venv venv
+          for delay in 15 30 60 120 0; do
+            venv/bin/pip install --index-url https://test.pypi.org/simple/ --no-cache-dir --only-binary=:all: --no-deps --require-hashes -r pinned.txt && break
+            sleep "$delay"
+          done
+          test "$(venv/bin/qtop --version)" = "qtop current version: ${RELEASE_TAG#v}"
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}

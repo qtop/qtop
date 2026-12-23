@@ -228,6 +228,16 @@ def test_release_attests_the_published_distributions_and_their_sbom():
                 assert len(step["uses"].split("@")[1]) == 40, "pin %s to a commit SHA" % step["uses"]
 
 
+def test_testpypi_rehearses_the_signed_files_and_holds_nothing_up():
+    jobs = yaml.safe_load((ROOT / ".github/workflows/release-draft.yml").read_text())["jobs"]
+    published = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"]
+    rehearsal, upload = jobs["testpypi"]["steps"][-1], published["publish"]["steps"][-1]
+    assert rehearsal["uses"] == upload["uses"] and rehearsal["with"]["repository-url"] == "https://test.pypi.org/legacy/"
+    assert jobs["testpypi"]["needs"] == "attest" and jobs["testpypi"]["permissions"] == {"id-token": "write"}
+    assert jobs["testpypi-install"]["permissions"] == {}
+    assert [name for name, job in jobs.items() if "testpypi" in job.get("needs", [])] == ["testpypi-install"]
+
+
 def test_release_signs_and_publishes_only_after_the_core_matrix_passes_on_its_tag():
     def workflow(name):
         return yaml.safe_load((ROOT / ".github/workflows" / name).read_text())

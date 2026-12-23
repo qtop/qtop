@@ -165,6 +165,12 @@ therefore fail a release, but cannot change or sign what ships; the SBOM it
 writes is still signed as written, so the attestation vouches for its origin,
 not its accuracy.
 
+After signing, `testpypi` uploads the same files to TestPyPI and `testpypi-install` installs
+the wheel from there, pinned by hash: a rehearsal of `release.yml` to read before publishing the
+draft. No other job waits for them, so a TestPyPI outage does not hold a release. TestPyPI needs a
+trusted publisher once: project `qtop`, repository `qtop/qtop`, workflow `release-draft.yml`,
+environment `testpypi`.
+
 ## Rendered screen diff
 
 On every pull request, `render-diff.yml` runs `tools/render_diff.py`: the sample gate renders
