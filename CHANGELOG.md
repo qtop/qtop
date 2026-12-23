@@ -13,6 +13,7 @@ Notable changes by version, newest first. See the
 - CI: weekly, qtop runs against live Slurm 24.11, Torque 6.1.3 and Flux and must match their counts
 - CI: live scheduler image digests move from the Makefile to Dockerfiles that Dependabot updates
 - CI: pull requests must render a 100k-job cluster within 5% of their base, confirmed by a rerun
+- CI: 5 fewer checks per pull request; live schedulers, audits and base comparisons share jobs
 - Docs: profiling.md shows where a 1008-node frame spends its time, measured with line_profiler
 - Docs: on Windows, the README runs qtop with uvx, pipx run or python -m qtop_py, whatever the PATH
 - Docs: the guide drops jokes and stale limits; the YAML rules, GPU view and SBOM status are current

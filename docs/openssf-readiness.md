@@ -114,7 +114,7 @@ inside the checkout and is now outside it. Seven controls looked for policies th
 states in other words or other files; SECURITY.md and CONTRIBUTING.md now state them where
 Darnit looks, and OSPS-SA-03.02 has [threat-model.md](threat-model.md). OSPS-VM-05.02
 remains a false negative: it recognises only a few scanners by name, while the
-`dependency-audit` job runs OSV-Scanner and Dependabot is configured in
+`dependency-audit` step runs OSV-Scanner and Dependabot is configured in
 `.github/dependabot.yml`, outside the workflows it searches. The seven warnings
 (multi-factor authentication, branch protection and similar repository settings) need a
 maintainer to check them by hand.

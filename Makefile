@@ -197,6 +197,11 @@ CONTAINER ?= $(shell command -v podman || command -v docker)
 live-scheduler:: ## Run qtop against a live LIVE_SCHEDULER (slurm, torque or flux) in a container; compare jobs, nodes, users
 	CONTAINER="$(CONTAINER)" bash ci/live/run.sh "$(LIVE_SCHEDULER)"
 
+live-schedulers:: live-slurm live-torque live-flux ## Run qtop against all three live schedulers; add -j3 to run them at once
+
+live-slurm live-torque live-flux:
+	CONTAINER="$(CONTAINER)" bash ci/live/run.sh "$(@:live-%=%)"
+
 test-pbs-samples:: ## Render archived PBS samples and check their job and node counts, when the external corpus is available
 	@if [ -d "$(PBS_SAMPLES_DIR)" ]; then \
 		$(PYTHON) tools/validate_pbs_samples.py $(PBS_SAMPLES_DIR) --limit $(PBS_SAMPLE_LIMIT) --output $(PBS_OUTPUT_DIR); \

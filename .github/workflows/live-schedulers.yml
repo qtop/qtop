@@ -35,17 +35,12 @@ concurrency:
 
 jobs:
   live:
-    name: live ${{ matrix.scheduler }}
+    name: live slurm, torque and flux
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        scheduler: [slurm, torque, flux]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: make live-scheduler LIVE_SCHEDULER="$SCHEDULER" CONTAINER=docker
-        env:
-          SCHEDULER: ${{ matrix.scheduler }}
+      # All three at once; -k lets the others finish when one fails, and each prints its output in one piece.
+      - run: make -k -j3 --output-sync=target live-schedulers CONTAINER=docker
