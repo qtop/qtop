@@ -122,6 +122,8 @@ or a release is prepared.
     - [x] [CI] `make release-tag-check` stops `release.yml` before building or
       publishing unless the release tag is `v<__version__>`. Temporary: remove
       or rework it with the 1.0 namespace change.
+    - [x] [CI] `release.yml` runs the core matrix (`nightly-core.yml`) on the release tag
+      and signs or publishes nothing unless it passes.
   - [x] Summarize user-visible changes ([CHANGELOG.md](CHANGELOG.md)) and
     [known limitations](docs/documentation.md#known-limitations).
   - [x] [CI] Verify installation from the published package: `release.yml`'s `verify-published` job, first run with

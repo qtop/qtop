@@ -145,7 +145,10 @@ dependencies, hash-checked with `--require-hashes`) into a fresh
 venvs. `ci.cdx.json` inventories that build venv.
 
 `release.yml` splits the release into jobs by what each may do. `build`
-(read-only) builds and records the `dist/` digests. `verify` (read-only) runs
+(read-only) builds and records the `dist/` digests. `core-matrix` (read-only)
+calls `nightly-core.yml` on the release tag: its 8 lanes, extended properties and
+soak take about 10 minutes, and a failure stops the release before anything is
+signed or published. `verify` (read-only) starts once they pass, and runs
 the CI tools: the suite, `test-packaging`, `release-check` and both SBOMs, on
 the downloaded distributions. `attest`, the only job that can sign, is the
 reusable `attest.yml`: it runs no pip or project tool, and checks the digests
@@ -231,8 +234,10 @@ zizmor's cache-poisoning audit asks; the release workflow never caches.
 
 Scheduled runs test `develop`: GitHub schedules the default branch, `main`, which
 only moves at releases, so the checkout switches to `develop`, and the GitLab
-schedule targets `develop`. Manual runs test the ref they are started on, so
-run both workflows on `main` before tagging a release.
+schedule targets `develop`. Manual runs test the ref they are started on. The
+release workflow runs the core tier on the tag and stops if it fails; running
+it on `main` before tagging finds a failure while the tag can still move. The
+wide tier does not block a release: run it on `main` by hand before tagging.
 
 All lanes use `ci/scripts/matrix_lane.sh` and the shared CI pins.
 A failed lane gate (`ci-deps`, `nightly-ci`, `compat-py36`) is retried twice after a
