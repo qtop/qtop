@@ -2,7 +2,7 @@
 ## SPDX-License-Identifier: MIT
 ##
 ## Version updates for the pinned GitHub Actions, the CI tool pins (requirements-ci.txt, and the
-## hash-pinned build set in requirements-build.txt, hashes included) and the
+## hash-pinned build set in requirements-build.txt, hashes included, and the SBOM tool's pins in ci/) and the
 ## Go modules of tools/schema-compat, whose advisories count in the OpenSSF Scorecard.
 ## qtop itself has no runtime dependencies. Dependabot reads this file from the default branch
 ## (main) and opens grouped, monthly pull requests against develop, where every change is
@@ -10,7 +10,7 @@
 ## The python_version-marked pins for 3.10/3.11 lanes may receive bumps those interpreters
 ## cannot install: the nightly 3.11 lanes and tests/test_ci_requirements.py are the check.
 ## GitLab CI images and workflow `container:` images are not covered by Dependabot;
-## the BASELINE Dockerfile's base image digest is (ci/baseline).
+## the base image digests of the Dockerfiles are (ci/baseline, ci/live).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -28,7 +28,7 @@ updates:
     labels: [dependencies]
 
   - package-ecosystem: pip
-    directory: /
+    directories: [/, /ci]
     target-branch: develop
     schedule:
       interval: monthly
@@ -58,7 +58,7 @@ updates:
     labels: [dependencies]
 
   - package-ecosystem: docker
-    directory: /ci/baseline
+    directories: [/ci/baseline, /ci/live]
     target-branch: develop
     schedule:
       interval: monthly

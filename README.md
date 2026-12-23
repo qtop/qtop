@@ -28,6 +28,7 @@ Schedulers expose a great deal of information, but their native commands rarely 
 - Capture scheduler output for bug reports or offline investigation.
 - Replay recent frames to understand scheduling changes over time.
 - Export normalized cluster data as JSON.
+- Record timed samples to audit GPU use and check Slurm's accounting (experimental).
 - Run without a resident service, database, or heavy runtime dependency stack.
 
 ## Quick start
@@ -87,16 +88,18 @@ $HOME/.local/bin/qtop --version
 
 ### On Windows
 
-Run the checkout through Python, in Windows Terminal or PowerShell:
+In Windows Terminal or PowerShell, [uv](https://docs.astral.sh/uv/) runs the latest
+release without installing it:
 
 ```console
-python qtop --version
-python qtop -b demo -w
+uvx qtop -b demo -w
 ```
 
-After `python -m pip install --user qtop`, `python -m qtop_py.qtop` works even if
-pip warns that its `Scripts` directory is not on `PATH`. Schedulers rarely run on
-Windows, so this mostly serves the demo and captured traces (`-s`, `--load-sample`).
+With pipx, use `pipx run qtop -b demo -w`. With pip alone, run `python -m pip install qtop`,
+then `python -m qtop_py -b demo -w`. In a checkout, use `python qtop` in place of `./qtop`.
+
+Schedulers rarely run on Windows, so this mostly serves the demo and captured traces
+(`-s`, `--load-sample`).
 Output goes to the user's temporary directory; `/etc/qtop.conf` is not read there.
 
 ## Capture, inspect and replay
@@ -165,13 +168,15 @@ gates, including coverage, type checks and both parser fuzzers. See
 ## Documentation and community
 
 - [User documentation and tutorial](docs/documentation.md)
-- [Visualisation topics waiting for use cases](docs/visualisation-topics.md): tell us yours
+- [Auditing GPU use and checking sacct](docs/audit.md)
+- [Profiling results on a large cluster](docs/profiling.md)
+- [Visualisation topics](docs/visualisation-topics.md): tell us your use case
 - [Contributing guide](CONTRIBUTING.md)
 - [Maintenance roles, review routing and escalation](MAINTAINERS.md)
 - [Code of conduct](CODE_OF_CONDUCT.md)
 - [Security policy](SECURITY.md)
 - [Getting help](SUPPORT.md)
-- [OpenSSF metadata, badge preparation and future integrations](docs/openssf-readiness.md)
+- [OpenSSF metadata, badge and baseline audit](docs/openssf-readiness.md)
 - [Issue tracker](https://github.com/qtop/qtop/issues)
 
 Bug reports with captured scheduler samples are especially valuable. New scheduler plugins, sample fixtures, documentation improvements and portability fixes are welcome.

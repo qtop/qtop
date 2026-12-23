@@ -175,6 +175,7 @@ runtime globals, while the new query/view pipeline does not depend on them.
 | Replay time and account expression parsing | [input_parsing.py](../qtop_py/input_parsing.py) |
 | Run resources, frame/export I/O and extraction workspaces | [runtime.py](../qtop_py/runtime.py) |
 | Recording cluster states in watch mode; stepping through them with `-R` | [replay.py](../qtop_py/replay.py) |
+| Audit report from recorded states, and the `sacct` check | [audit.py](../qtop_py/audit.py) |
 | Common snapshot construction, validation and totals | [core_cluster_state.py](../qtop_py/core_cluster_state.py) |
 | Navigation and color definitions | [controls.py](../qtop_py/ui/controls.py), [viewport.py](../qtop_py/ui/viewport.py), [colormap.py](../qtop_py/colormap.py) |
 | Scheduler input reading for backends (core) | [core_inputs.py](../qtop_py/core_inputs.py) |

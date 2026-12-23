@@ -114,50 +114,40 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: make schema-ci
 
-  # Fails on any OSV advisory, malicious packages included, in the pinned CI tools or Go modules; the
-  # policy is in SECURITY.md. Scorecard counts uncalled Go code too, hence no call analysis.
-  dependency-audit:
+  # Three short checks in one job; each step runs even when an earlier one fails.
+  audits:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0  # brings the release tags state-compat starts from
           persist-credentials: false
-      - uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.3'
+      # Fails on any OSV advisory, malicious packages included, in the pinned CI tools or Go modules; the
+      # policy is in SECURITY.md. Scorecard counts uncalled Go code too, hence no call analysis.
+      # First, so it scans the checkout alone, without the environments that later steps install.
+      - name: dependency-audit
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
         with:
           scan-args: |-
             --recursive
             --no-resolve
             --no-call-analysis=go
             ./
-
-  # zizmor audits workflow changes before they merge, not only in the weekly OSPS audit.
-  workflow-audit:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12.3'
-      - run: make zizmor-ci PYTHON=python
-
-  # Every committed sample's state must load in the last release and vice versa (docs/cluster-state-model.md, rule 6).
-  state-compat:
-    runs-on: ubuntu-24.04
-    env:
-      FORTIFY_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/develop' }}
-      STATE_COMPAT_NOTE: ${{ github.event.pull_request.body }}  # env, not inlined: PR text never runs as shell code
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0  # brings the release tags the comparison starts from
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12.3'
-      - run: make state-compat-ci PYTHON=python
+      # zizmor audits workflow changes before they merge, not only in the weekly OSPS audit.
+      - name: workflow-audit
+        if: ${{ !cancelled() }}
+        run: make zizmor-ci PYTHON=python
+      # Every committed sample's state must load in the last release and vice versa (docs/cluster-state-model.md, rule 6).
+      - name: state-compat
+        if: ${{ !cancelled() }}
+        run: make state-compat-ci PYTHON=python
+        env:
+          FORTIFY_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/develop' }}
+          STATE_COMPAT_NOTE: ${{ github.event.pull_request.body }}  # env, not inlined: PR text never runs as shell code
 
   # The nightly-core debian:bookworm lane on every PR: root in a container, the distro's Python and
   # git owned by another user -- conditions behind most nightly failures (root-only permission

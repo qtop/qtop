@@ -1,0 +1,92 @@
+# Auditing accelerator use with qtop
+
+qtop can record who held which GPUs, when, and use those samples to check what Slurm's
+accounting (`sacct`) says about the same moments. This feature is experimental: options and
+report fields may change, and it has been tested with synthetic records, not on a live cluster yet.
+
+## 1. Take samples
+
+On a host where the scheduler's commands work, as a user who may see every job:
+
+```sh
+qtop -b slurm --all -O --record -o savepath=/var/lib/qtop-audit -o auto_delete_old_output_files_after=2160h
+```
+
+This saves one `qtop_state_*.json.gz` file: the whole cluster state, with the UTC time window
+in which the scheduler answered (`observed_utc`). Run it from cron or a systemd timer for a
+series; watch mode (`-w`) records every poll by itself. `--all` includes hidden partitions,
+which `sacct` lists too.
+
+- **Give the samples their own directory.** qtop deletes old files from `savepath`, after 24 hours
+  by default. The command above keeps 90 days (2160 hours). Each one-shot run also leaves the raw command output
+  there (`squeue_*.txt` and similar), which qtop does not delete.
+- **Keep the host's clock synchronized** (NTP). The time reference is that host's clock.
+- **Do not use `-A`** if you will compare with `sacct`: masked names cannot be matched.
+- States read from saved traces (`-s`) carry no time reference, because qtop cannot know when they
+  were taken. The report skips them and says so.
+
+## 2. Report use
+
+```sh
+python3 -m qtop_py.audit /var/lib/qtop-audit > report.json
+python3 -m qtop_py.audit /var/lib/qtop-audit --csv > usage.csv
+```
+
+This works offline, for any scheduler whose backend reports accelerators. For each user, queue and
+device type it gives the most devices held at once and the device-hours. A sample counts until the
+next one starts; samples more than `--max-gap` seconds apart (default 600) leave a gap, which is
+listed and counts nothing. Devices in use whose job the scheduler did not name appear as user `?`.
+Users appear as `user1`, `user2`, ... unless you add `--users`; file paths and job IDs are not masked.
+
+## 3. Check sacct against the samples
+
+Print the `sacct` command for the sampled time, run it, and compare its output:
+
+```sh
+python3 -m qtop_py.audit /var/lib/qtop-audit --sacct-command > ask-sacct.sh
+sh ask-sacct.sh > sacct.txt
+python3 -m qtop_py.audit /var/lib/qtop-audit --sacct sacct.txt --users > report.json
+```
+
+The command asks for every user's allocations in UTC, requeued runs included. Run it as an account
+that may see all jobs: where Slurm sets `PrivateData=jobs`, others get only their own. The exit
+status is 0 if the records agree, 1 if there are findings and 2 on an error.
+
+| Finding | Meaning |
+|---|---|
+| `not in sacct` | the sample saw the job running; accounting has no started record of it |
+| `sacct says not running` | accounting knows the job, but not as running at that time |
+| `not in sample` | accounting says the job was running; the sample does not list it. An `End` of `Unknown` here may be a "runaway" job, whose end Slurm never recorded |
+| `user`, `partition` | the two name a different user or partition |
+| `nodes` | the nodes that only the sample, and only accounting, give the job |
+| `gpus` | the GPU counts differ. Not checked if no record names GPUs (`AccountingStorageTRES` needs `gres/gpu`) |
+
+Each finding says in how many samples it was seen, first and last. Times may differ by
+`--tolerance` seconds (default 5) before they count as a disagreement. Only jobs in state `R`
+are checked against accounting, since a completing job may already be closed there.
+
+## 4. Keep the evidence
+
+The report names every sample, and the `sacct` output, by SHA-256, with the qtop version and the
+time covered. Keep those files with it: anyone can then compare the hashes (`sha256sum`) and run the
+same command again to get the same report.
+
+A hash shows that a file changed, not who wrote it. Whoever can edit both the samples and the
+report can recompute it, so store the hashes where the audited party cannot write, or sign the report.
+
+## What the numbers do not prove
+
+- **Sampling misses short jobs.** A job that ran between two samples is in `sacct` only, and is no
+  finding. Device-hours are estimates, as good as the sampling interval; `sacct` remains the record
+  for billing.
+- **Allocated is not used.** For utilization, join qtop's metrics with DCGM's:
+  [Prometheus metrics](documentation.md#prometheus-metrics).
+- **Both views come from Slurm's controller.** The check finds records that were lost, left open,
+  changed or filtered after the fact. It cannot find what the controller itself got wrong.
+- **Recording must start before the period under audit.** qtop cannot sample the past.
+
+## Privacy
+
+Samples hold user names, job IDs and node names, which are personal data at most sites. qtop writes
+them readable by their owner only. Agree on who may read them and for how long before you start, and
+set the deletion time above to match.

@@ -50,7 +50,7 @@ from qtop_py.mvu import (
     MVU_update,
 )
 from qtop_py.mvu_query import MVU_query
-from qtop_py.replay import Replay, record_state
+from qtop_py.replay import Replay, observed_utc, record_state
 from qtop_py.runtime import MVU_export_snapshot as MVU_export_snapshot
 from qtop_py.runtime import RunPaths as RunPaths
 from qtop_py.runtime import RunResources
@@ -290,13 +290,16 @@ def _prepare_replay(args: Any, paths: RunPaths) -> Optional[Replay]:
 def _next_frame(
     replay: Optional[Replay], timestr: str, resources: RunResources, args: Any, config: Dict[str, Any], user_to_color: Dict[str, str], backends: Mapping[str, Any], *rest: Any
 ) -> Tuple[Any, ...]:
-    """Collect a frame's snapshot, recording it in watch mode, or load it from the replay; return as _collect_frame does."""
+    """Collect a frame's snapshot, recording it in watch mode or with --record, or load it from the replay; return as _collect_frame does."""
     if replay is not None:
         snapshot, backend = replay.load(backends, args.ANONYMIZE)
         return snapshot, config, backend, user_to_color, rest[-1]
+    began = time.time()
     collected = _collect_frame(resources, args, config, user_to_color, backends, *rest)
-    if args.WATCH:
-        record_state(resources, collected[0], collected[2].get_mnemonic(), config["savepath"], timestr)
+    if args.WATCH or args.RECORD:
+        live = not (args.SOURCEDIR or args.load_sample or getattr(args, "source_archive", None))
+        reference = dict({"observed_utc": observed_utc(resources.observation, began)} if live else {}, anonymized=bool(args.ANONYMIZE))
+        record_state(resources, collected[0], collected[2].get_mnemonic(), config["savepath"], timestr, reference)
     return collected
 
 

@@ -1,6 +1,6 @@
 .\" Copyright (c) 2026 qtop contributors
 .\" SPDX-License-Identifier: MIT
-.TH QTOP 1 "2026-12-14" "qtop 0.9.20261214" "User Commands"
+.TH QTOP 1 "2026-12-15" "qtop 0.9.20261215" "User Commands"
 .nh
 .SH NAME
 qtop \- text-mode monitor of batch-cluster utilization and job status
@@ -267,6 +267,12 @@ Save results without printing them.
 .TP
 .BR \-E ", " \-\-export
 Export cluster data as JSON.
+.TP
+.B \-\-record
+Save the cluster state with its UTC time in the save directory, as watch mode
+always does.
+.B python \-m qtop_py.audit
+reports accelerator use from such samples and checks them against sacct.
 .TP
 .BR \-\-metrics\-out " \fIfile\fP"
 After each poll, write Prometheus metrics to

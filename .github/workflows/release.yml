@@ -41,11 +41,20 @@ jobs:
           name: python-package-distributions
           path: dist/
 
+  # The core compatibility matrix on the release tag itself: scheduled nightly runs test develop.
+  core-matrix:
+    name: Core matrix
+    needs: build
+    permissions:
+      contents: read
+    uses: ./.github/workflows/nightly-core.yml  # zizmor: ignore[self-repository] a job-level call: no workspace, the caller's commit
+
   # The CI tools test the source and inventory the downloaded distributions, read-only:
   # a broken or hostile tool can fail the release here, not change or sign what ships.
   verify:
     name: Test and inventory the distributions
-    needs: build
+    # After the matrix, so none of its distro images still runs when the inventory is uploaded for signing.
+    needs: [build, core-matrix]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

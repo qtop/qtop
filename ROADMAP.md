@@ -122,6 +122,8 @@ or a release is prepared.
     - [x] [CI] `make release-tag-check` stops `release.yml` before building or
       publishing unless the release tag is `v<__version__>`. Temporary: remove
       or rework it with the 1.0 namespace change.
+    - [x] [CI] `release.yml` runs the core matrix (`nightly-core.yml`) on the release tag
+      and signs or publishes nothing unless it passes.
   - [x] Summarize user-visible changes ([CHANGELOG.md](CHANGELOG.md)) and
     [known limitations](docs/documentation.md#known-limitations).
   - [x] [CI] Verify installation from the published package: `release.yml`'s `verify-published` job, first run with
@@ -165,6 +167,12 @@ or a release is prepared.
   - [x] [CI] Check scheduler exports and normalized-state round trips in `tests/test_runtime.py` and `tests/test_cluster_state.py`.
   - [ ] Open a separate proposal if live streaming has a demonstrated use case.
 
+- [ ] Make qtop's samples useful for audit and governance ([guide](docs/audit.md)).
+  - [x] Samples with a UTC time reference, a device-hours report with input hashes, and a check of `sacct`
+    against them (`qtop_py/audit.py`, `tests/test_audit.py`).
+  - [ ] Try the `sacct` check on a live Slurm cluster.
+  - [ ] Record accounts, QOS and job times, once a site says which questions its auditors ask.
+
 - [x] Separate parsing, normalized state and presentation incrementally.
   - [x] Extract normalized state, snapshot support and viewport helpers with focused interfaces ([architecture](docs/architecture.md)).
   - [x] Separate explicit MVU model/update, snapshot queries and terminal presentation.
@@ -199,7 +207,7 @@ Open items here are proposals, not 1.0 release requirements.
   - [x] Publish the Best Practices project 16179 reference and dynamic badge in
     README; [readiness guidance](docs/openssf-readiness.md) separates
     registration from assessment completion.
-- [ ] Add release SBOMs/provenance and evaluate Darnit, Minder or Gemara consumers
+- [x] Add release SBOMs/provenance and evaluate Darnit, Minder or Gemara consumers
   when their evidence and permission requirements are defined.
   - [x] Generate, attest and attach release SBOMs and build provenance in
     `release.yml`; see [supply-chain plan](docs/supply-chain-sbom.md).

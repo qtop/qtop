@@ -3,6 +3,27 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261215
+
+- Bugfix: OpenPBS nodes show the CPUs PBS offers, not pcpus; offering more no longer stops qtop
+- Bugfix: jobs on OpenPBS hosts with several vnodes no longer hide each other on the same core
+- Bugfix: OpenPBS job arrays count each unfinished task for its user, not the array as one job
+- CI: a release is signed and published only after the core nightly matrix passes on its own tag
+- CI: the SBOM tool's dependencies, and colorama for pytest on Windows, are pinned by version
+- CI: weekly, qtop runs against live Slurm 24.11, Torque 6.1.3 and Flux and must match their counts
+- CI: live scheduler image digests move from the Makefile to Dockerfiles that Dependabot updates
+- CI: pull requests must render a 100k-job cluster within 5% of their base, confirmed by a rerun
+- CI: 5 fewer checks per pull request; live schedulers, audits and base comparisons share jobs
+- Docs: profiling.md shows where a 1008-node frame spends its time, measured with line_profiler
+- Docs: on Windows, the README runs qtop with uvx, pipx run or python -m qtop_py, whatever the PATH
+- Docs: the guide drops jokes and stale limits; the YAML rules, GPU view and SBOM status are current
+- Docs: security-insights.yml has a project section; a Gemara baseline scan's result is recorded
+- Feature: --record saves a sample with its UTC time; qtop_py.audit reports GPU use and checks sacct
+- Performance: a 1008-node frame draws 20% faster; job cells are kept, equal colours grouped first
+- Performance: 100k small jobs draw 5% faster; jobs of one user and queue share a coloured cell
+- Refactor: the Kubernetes backend's CPU requests dict no longer reads as the HTTP library to Bandit
+- Release: update version metadata to 0.9.20261215
+
 ## 0.9.20261214
 
 - CI: the release check installs from PyPI only the wheel its run built, pinned by hash

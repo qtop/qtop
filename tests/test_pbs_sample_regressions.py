@@ -124,13 +124,13 @@ def test_cores_resolve_once_keep_free_order_unknown_markers_and_shared_cells(mon
     resolve = occupancy._resolve
     monkeypatch.setattr(occupancy, "_resolve", lambda job, jobs: resolved.append(job) or resolve(job, jobs), raising=False)
     vectors = [[] for _ in range(6)]
-    jobs = {"1": ("alice", "batch"), "2": ("bob", "long")}
-    corejobs = {4: "1", 1: "9", "0": "1", 3: "2"}  # 9 is an unlisted job; keys may be int or str
+    jobs = {"1": ("alice", "batch"), "2": ("bob", "long"), "3": ("alice", "batch")}
+    corejobs = {4: "1", 1: "9", "0": "1", 3: "2", 5: "3"}  # 9 is an unlisted job; keys may be int or str
     free = occupancy.color_cores_and_return_unused(6, vectors, corejobs, "user_to_color", jobs)
-    assert free == [2, 5] and resolved == ["1", "9", "1", "2"]  # one _resolve() per assigned core
-    assert vectors[4][0] is vectors[0][0]  # one shared cell per (user, queue)
+    assert free == [2] and resolved == ["1", "9", "2", "3"]  # one _resolve() per listed job
+    assert vectors[4][0] is vectors[0][0] is vectors[5][0]  # one shared cell per (user, queue), whatever the job
     assert (str(vectors[1][0]), vectors[1][0].color) == ("?", "Yellow")
-    assert not vectors[2] and not vectors[5]
+    assert not vectors[2]
     assert "references an unlisted job (ID '9')" in caplog.text
     for invalid in ({8: "1"}, {6: "1"}, {-1: "1"}, {"01": "1"}, {True: "1"}, {"x": "1"}, {1: "1", "1": "2"}):
         with pytest.raises(ValueError, match="x not in list"):

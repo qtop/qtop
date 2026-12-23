@@ -276,3 +276,47 @@ def test_qstat_full_text_trace_is_masked_and_saved_as_json():
     assert name == "qstat.txt" and "a_very_long_username_01" not in text and "PBS_O_HOME" not in text
     jobs = json.loads(text)["Jobs"]
     assert len(jobs) == 3 and {job["job_state"] for job in jobs.values()} == {"R", "Q"}
+
+
+def _pbspro_node(tmp_path, body, job_ids):
+    (tmp_path / "pbsnodes.txt").write_text("pbs\n" + "".join("     %s\n" % line for line in body))
+    options = BackendOptions()
+    backend = pbs.PBSBatchSystem({"pbsnodes_file": str(tmp_path / "pbsnodes.txt")}, {}, options)
+    return backend.get_worker_nodes(job_ids, ["workq"] * len(job_ids), options)[0]
+
+
+@pytest.mark.parametrize("ncpus", ("8", "3"), ids=("more-than-physical", "fewer-than-physical"))
+def test_pbs_pro_cores_are_the_cpus_offered_not_the_physical_ones(tmp_path, ncpus):
+    jobs = ", ".join("%d.pbs/%d" % (36 + core, core) for core in range(int(ncpus) - 1))
+    node = _pbspro_node(tmp_path, ["state = free", "pcpus = 5", "jobs = " + jobs, "resources_available.ncpus = " + ncpus], [])
+    assert node["np"] == ncpus
+    assert node["core_job_map"] == {str(core): str(36 + core) for core in range(int(ncpus) - 1)}
+
+
+def test_pbs_pro_vnodes_of_one_host_keep_every_running_job(tmp_path):
+    """From pbsnodes -a on OpenPBS 23.06.06: two vnodes of 4 CPUs each number theirs from 0."""
+    jobs = "1001.pbs/0, 1001.pbs/1, 1002[6].pbs/3, 1004[1].pbs/0, 1002[7].pbs/1, 1004[0].pbs/3"
+    ids = ["1001", "1002[6]", "1002[7]", "1004[0]", "1004[1]"]
+    node = _pbspro_node(tmp_path, ["state = <various>", "pcpus = 5", "jobs = " + jobs, "resources_available.ncpus = 8"], ids)
+    assert node["state"] == "v"
+    assert node["core_job_map"] == {"0": "1001", "1": "1001", "3": "1002[6]", "2": "1004[1]", "4": "1002[7]", "5": "1004[0]"}
+
+
+def test_pbs_pro_jobs_without_cpus_do_not_overflow_a_full_node(tmp_path):
+    node = _pbspro_node(tmp_path, ["state = job-busy", "jobs = 1.pbs/0, 1.pbs/1, 2.pbs/0", "resources_available.ncpus = 2"], ["1", "2"])
+    assert node["core_job_map"] == {"0": "1", "1": "1"}
+
+
+@pytest.mark.parametrize("core, ncpus", (("x", "2"), ("0", "two")))
+def test_pbs_pro_cores_and_cpu_counts_must_be_numbers(tmp_path, core, ncpus):
+    with pytest.raises(SchedulerInputError, match="Invalid PBS core or CPU count"):
+        _pbspro_node(tmp_path, ["state = free", "jobs = 1.pbs/" + core, "resources_available.ncpus = " + ncpus], ["1"])
+
+
+def test_pbs_pro_array_tasks_replace_their_array_and_finished_ones_are_left_out(tmp_path):
+    states = {"1000.pbs": "R", "1002[].pbs": "B", "1002[0].pbs": "X", "1002[6].pbs": "R", "1002[7].pbs": "Q", "1003[].pbs": "B", "1004[].pbs": "Q"}
+    jobs = {job_id: {"Job_Name": "sim", "Job_Owner": "bob@pbs", "job_state": state, "queue": "workq"} for job_id, state in states.items()}
+    (tmp_path / "qstat.txt").write_text(json.dumps({"pbs_version": "23.06.06", "Jobs": jobs}))
+    records = pbs.PBSStatExtractor({}, BackendOptions()).extract_qstat(str(tmp_path / "qstat.txt"))
+    # 1003[] has no tasks listed, as without -t, so the array itself stands for them
+    assert [(job["JobId"], job["S"]) for job in records] == [("1000", "R"), ("1002[6]", "R"), ("1002[7]", "Q"), ("1003[]", "B"), ("1004[]", "Q")]

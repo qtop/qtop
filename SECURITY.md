@@ -54,7 +54,7 @@ acknowledgement or remediation deadline.
 
 qtop has no runtime dependencies. This policy covers what builds and tests it:
 the CI tools in `requirements-ci.txt` and the Go modules of
-`tools/schema-compat`. The `dependency-audit` CI job checks them on every pull
+`tools/schema-compat`. The `dependency-audit` CI step checks them on every pull
 request against [OSV](https://osv.dev), which also lists known malicious packages.
 
 - Any advisory, whatever its severity, fails the job. Update or remove the
@@ -85,7 +85,7 @@ ID in `osv-scanner.toml` is that statement, reviewed like any other change.
 ## Security review before a release
 
 Every pull request, including the release one, passes CodeQL, zizmor's workflow
-audit and the `dependency-audit` job before it merges. Before publishing, a
+audit and the `dependency-audit` step before it merges. Before publishing, a
 maintainer also reviews open code-scanning alerts, and the
 [threat model](docs/threat-model.md) when a change adds an input, an output or a
 way to run code.

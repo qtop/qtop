@@ -117,7 +117,7 @@ same states do not need it; say so in one line.
 **Override:** the user may skip it or any step ("skip state-compat", "no compat
 table this time"), for example on a throwaway branch or while iterating. Then
 record `state-compat: skipped (<reason>)` in the commit message or PR
-description, so reviewers see it; the CI `state-compat` job honours that note.
+description, so reviewers see it; the CI `state-compat` step honours that note.
 Ask before skipping on your own judgment.
 
 Rule 5, change the contract in one PR:

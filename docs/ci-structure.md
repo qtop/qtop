@@ -24,7 +24,7 @@ Project-owned test, build, coverage, and reporting logic lives in Makefile
 targets, `tools/`, or `ci/scripts/`, called by thin platform wrappers. Provider
 setup, permissions, artifacts, and publishing stay in platform configuration.
 CodeQL's initialization/analysis actions, Scorecard's restricted publishing
-action and GitLab CLI entry point, the `dependency-audit` job's osv-scanner
+action and GitLab CLI entry point, the `dependency-audit` step's osv-scanner
 action, and included GitLab security analyzers are explicit provider-native
 exceptions. Scorecard's branch scan uses the shared
 `make scorecard-scan` target. These exceptions do not permit duplicating qtop's
@@ -145,7 +145,10 @@ dependencies, hash-checked with `--require-hashes`) into a fresh
 venvs. `ci.cdx.json` inventories that build venv.
 
 `release.yml` splits the release into jobs by what each may do. `build`
-(read-only) builds and records the `dist/` digests. `verify` (read-only) runs
+(read-only) builds and records the `dist/` digests. `core-matrix` (read-only)
+calls `nightly-core.yml` on the release tag: its 8 lanes, extended properties and
+soak take about 10 minutes, and a failure stops the release before anything is
+signed or published. `verify` (read-only) starts once they pass, and runs
 the CI tools: the suite, `test-packaging`, `release-check` and both SBOMs, on
 the downloaded distributions. `attest`, the only job that can sign, is the
 reusable `attest.yml`: it runs no pip or project tool, and checks the digests
@@ -171,6 +174,27 @@ start date): it renders the same screens with each release since the first of th
 month, the release before it and `develop`, and lists the screens that changed at each step,
 so the first step naming a screen is the release that changed it. Locally:
 `make render-timeline SINCE=2026-12-01` (default: the first of this month).
+
+## Live schedulers
+
+`live-schedulers.yml` runs weekly, and on pull requests that touch `qtop_py/plugins/`, in one
+job that runs all three at once: `make live-scheduler LIVE_SCHEDULER=slurm|torque|flux` starts a
+stock container (Debian 13's Slurm 24.11, EPEL 9's Torque 6.1.3, the `fluxrm/flux-sched` image;
+pinned by digest in `ci/live/<scheduler>.Dockerfile`, which Dependabot updates), and
+`ci/live/<scheduler>.sh` submits jobs, a job array and, where the scheduler has users, two users
+whose names share their first 15 characters. `tools/live_check.py` then compares qtop's exported
+jobs, nodes and users with the scheduler's own commands and fails on any difference. Locally the
+same target uses podman or docker; each run takes a minute or two.
+
+## Performance budget
+
+The `perf-budget` step of `render-diff.yml` runs when a pull request touches `qtop` or
+`qtop_py/`: `tools/perf_budget.py` writes a synthetic Slurm cluster (100,000 jobs on 10,000
+nodes) and times one coloured `qtop -F` render with the merge base and with the pull request,
+alternating five times on the same runner and keeping each side's fastest time. If the pull
+request is more than 5% slower, a second measurement runs and both are in the job summary; the
+job fails only when both exceed the budget, so one noisy run is visible but does not block. A
+measurement takes about 17 s.
 
 ## Release preparation
 
@@ -222,7 +246,7 @@ Pull requests also run the core `debian:bookworm` lane (job `nightly-lane` in
 a checkout owned by another user, it meets the conditions behind most nightly
 failures before merge. It needs a Linux container runtime, so on macOS rely on
 the PR job rather than reproducing it locally.
-The GitHub-only `workflow-audit` job runs `make zizmor-ci`, the zizmor pin of
+The GitHub-only `workflow-audit` step runs `make zizmor-ci`, the zizmor pin of
 the weekly OSPS audit, so a workflow change is audited before it merges.
 The 3.12 `modern-python` lane and the coverage job cache pip's downloads of the
 `requirements-ci.txt` pins; they produce only test and coverage reports. The
@@ -231,8 +255,10 @@ zizmor's cache-poisoning audit asks; the release workflow never caches.
 
 Scheduled runs test `develop`: GitHub schedules the default branch, `main`, which
 only moves at releases, so the checkout switches to `develop`, and the GitLab
-schedule targets `develop`. Manual runs test the ref they are started on, so
-run both workflows on `main` before tagging a release.
+schedule targets `develop`. Manual runs test the ref they are started on. The
+release workflow runs the core tier on the tag and stops if it fails; running
+it on `main` before tagging finds a failure while the tag can still move. The
+wide tier does not block a release: run it on `main` by hand before tagging.
 
 All lanes use `ci/scripts/matrix_lane.sh` and the shared CI pins.
 A failed lane gate (`ci-deps`, `nightly-ci`, `compat-py36`) is retried twice after a

@@ -1,13 +1,46 @@
-# Security Insights v2.2.0; repository-scoped until individual roles are confirmed.
+# Security Insights v2.2.0; administrators are the maintainers of MAINTAINERS.md: change both together.
 header:
   schema-version: 2.2.0
-  last-updated: '2026-10-30'
-  last-reviewed: '2026-10-30'
+  last-updated: '2026-12-23'
+  last-reviewed: '2026-12-23'
   url: https://raw.githubusercontent.com/qtop/qtop/develop/security-insights.yml
   comment: >-
-    Source-backed repository metadata, not a certification or external audit.
-    The core-team contact is the maintainer group; individual administrator
-    roles are not asserted. Project-level metadata can follow role confirmation.
+    Source-backed project and repository metadata, not a certification or
+    external audit.
+
+project:
+  name: qtop
+  homepage: https://github.com/qtop/qtop
+  roadmap: https://github.com/qtop/qtop/blob/develop/ROADMAP.md
+  administrators:
+    - name: Fotis Georgatos
+      primary: true
+      social: https://github.com/fgeorgatos
+    - name: Evangelos Papadopoulos
+      primary: false
+      social: https://github.com/evanspap
+    - name: Sotiris Fragkiskos
+      primary: false
+      social: https://github.com/sfranky
+  documentation:
+    detailed-guide: https://github.com/qtop/qtop/blob/develop/docs/documentation.md
+    quickstart-guide: https://github.com/qtop/qtop/blob/develop/docs/quickstart.md
+    design: https://github.com/qtop/qtop/blob/develop/docs/architecture.md
+    code-of-conduct: https://github.com/qtop/qtop/blob/develop/CODE_OF_CONDUCT.md
+    release-process: https://github.com/qtop/qtop/blob/develop/docs/ci-structure.md#release-preparation
+    support-policy: https://github.com/qtop/qtop/blob/develop/SECURITY.md#supported-versions
+    signature-verification: https://github.com/qtop/qtop/blob/develop/SECURITY.md#verifying-a-release
+  repositories:
+    - name: qtop
+      comment: The qtop program, its documentation and its release workflow.
+      url: https://github.com/qtop/qtop
+    - name: qtop-artifacts
+      comment: Test artifacts kept out of the main repository; not part of a release.
+      url: https://github.com/qtop/qtop-artifacts
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    policy: https://github.com/qtop/qtop/blob/develop/SECURITY.md
 
 repository:
   url: https://github.com/qtop/qtop

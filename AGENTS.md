@@ -147,7 +147,7 @@ validation logic MUST NOT be duplicated in YAML.
 CHANGELOG in the same PR, and run `make state-compat` (the contributors' section of
 `skills/qtop-cluster-status/SKILL.md` walks through it).
 The check MAY be skipped only when the maintainer says so; the contributor then MUST write
-`state-compat: skipped (<reason>)` in the commit message or PR description; the CI `state-compat` job honours that note and otherwise fails the PR.
+`state-compat: skipped (<reason>)` in the commit message or PR description; the CI `state-compat` step honours that note and otherwise fails the PR.
 
 ## 3. Security and contribution responsibility
 

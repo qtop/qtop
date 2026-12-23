@@ -502,23 +502,25 @@ class WNOccupancy(object):
         if len(positions) < np:
             positions.update((str(core), core) for core in range(len(positions), np))
 
-        # One cell per (user, queue) per frame: every input to its colour is frame-constant,
+        # One cell per (user, queue) per frame, also kept by job: every input to its colour is frame-constant,
         # and cells are never modified after creation, so cores of the same job share it.
         cells = self.__dict__.setdefault("_core_cells", {})  # per frame: lives on this WNOccupancy
-        for core, job in corejobs.items():  # one pass: each assigned core resolves its job once
+        for core, job in corejobs.items():  # one pass: each job resolves once
             position = core if type(core) is int else positions.get(str(core), np)
             if not 0 <= position < np or not free[position]:  # an invalid or repeated core
                 raise ValueError("list.remove(x): x not in list")
             free[position] = 0
-            resolved = self._resolve(str(job), job_to_user_and_queue)
-            user_queue = job_to_user_and_queue.get(resolved)
-            if user_queue is None:  # as str(KeyError(resolved)) in the former second pass
-                logger.warning("Scheduler node allocation references an unlisted job (ID %r). Please check with the SysAdmin.", resolved)
-                cell = utils.ColorStr("?", color="Yellow")
-            else:
-                cell = cells.get(user_queue)
-                if cell is None:
-                    cell = cells[user_queue] = self._core_cell(user_queue[0], user_queue[1], _core_coloring)
+            cell = cells.get(job)
+            if cell is None:
+                resolved = self._resolve(str(job), job_to_user_and_queue)
+                user_queue = job_to_user_and_queue.get(resolved)
+                if user_queue is None:  # not kept: every such core logs its warning
+                    logger.warning("Scheduler node allocation references an unlisted job (ID %r). Please check with the SysAdmin.", resolved)
+                    cell = utils.ColorStr("?", color="Yellow")
+                else:
+                    if user_queue not in cells:
+                        cells[user_queue] = self._core_cell(user_queue[0], user_queue[1], _core_coloring)
+                    cell = cells[job] = cells[user_queue]
             core_vectors[position].append(cell)
 
         return [core for core in range(np) if free[core]]

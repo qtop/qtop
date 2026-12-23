@@ -70,7 +70,6 @@ ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml
 # ATTEST_SOURCE_REF=refs/tags/v<version> also binds each attestation to its release tag.
 ATTEST_SOURCE_REF ?=
 ATTEST_CHECKS = --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" --deny-self-hosted-runners $(if $(ATTEST_SOURCE_REF),--source-ref "$(ATTEST_SOURCE_REF)")
-CYCLONEDX_BOM ?= cyclonedx-bom==9.0.0
 OSPS_DIR ?= artifacts/osps
 # Outside the checkout: Darnit's binary-artifact controls (OSPS-QA-05) scan every file in it, ignored ones too.
 OSPS_VENV ?= $(or $(RUNNER_TEMP),$(TMPDIR),/tmp)/qtop-osps-venv
@@ -192,6 +191,17 @@ trace-export-validation:: ## Validate an exported qtop JSON trace when TRACE_JSO
 		echo "Skipping exported trace validation: TRACE_JSON_B64 not set"; \
 	fi
 
+LIVE_SCHEDULER ?= slurm
+CONTAINER ?= $(shell command -v podman || command -v docker)
+
+live-scheduler:: ## Run qtop against a live LIVE_SCHEDULER (slurm, torque or flux) in a container; compare jobs, nodes, users
+	CONTAINER="$(CONTAINER)" bash ci/live/run.sh "$(LIVE_SCHEDULER)"
+
+live-schedulers:: live-slurm live-torque live-flux ## Run qtop against all three live schedulers; add -j3 to run them at once
+
+live-slurm live-torque live-flux:
+	CONTAINER="$(CONTAINER)" bash ci/live/run.sh "$(@:live-%=%)"
+
 test-pbs-samples:: ## Render archived PBS samples and check their job and node counts, when the external corpus is available
 	@if [ -d "$(PBS_SAMPLES_DIR)" ]; then \
 		$(PYTHON) tools/validate_pbs_samples.py $(PBS_SAMPLES_DIR) --limit $(PBS_SAMPLE_LIMIT) --output $(PBS_OUTPUT_DIR); \
@@ -240,10 +250,10 @@ osps-audit:: ## Report-only OSPS Baseline audit with pinned Darnit (needs gh aut
 
 # The generator lives in its own venv, so neither scanned environment lists it.
 # Wheels only: a dependency's sdist is never compiled here. lxml 6.2.1 once reached PyPI as an sdist minutes
-# before its wheels, mid-release; pip then tried to build it and failed. Now it takes the newest wheel.
+# before its wheels, mid-release; pip then tried to build it and failed. Dependencies are pinned too, so an upload cannot change the set.
 sbom-tool::
 	$(PYTHON) -m venv "$(SBOM_TOOL_VENV)"
-	"$(SBOM_TOOL_VENV)/bin/python" -m pip install --disable-pip-version-check -q --only-binary=:all: $(CYCLONEDX_BOM)
+	"$(SBOM_TOOL_VENV)/bin/python" -m pip install --disable-pip-version-check -q --only-binary=:all: --no-deps -r ci/requirements-sbom.txt
 
 # The release SBOM inventories the built wheel installed alone, as users get it.
 # --no-index with --find-links keeps local paths out and yields the pkg:pypi purl.

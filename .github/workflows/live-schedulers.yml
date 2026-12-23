@@ -1,0 +1,46 @@
+##
+## qtop is a tool to monitor queuing systems - https://github.com/qtop/qtop
+##
+## Copyright (c) 2026 qtop contributors
+##
+## SPDX-License-Identifier: MIT
+##
+# Runs qtop against real schedulers in stock containers (ci/live/*.sh, images pinned in their
+# Dockerfiles): each submits jobs, a job array and two users whose names share 15 characters, then
+# tools/live_check.py compares qtop's jobs, nodes and users with the scheduler's own commands.
+# Weekly, so new packaged scheduler versions are noticed, and on pull requests touching backends.
+
+name: live-schedulers
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'qtop_py/plugins/**'
+      - 'ci/live/**'
+      - 'tools/live_check.py'
+      - '.github/workflows/live-schedulers.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  live:
+    name: live slurm, torque and flux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # All three at once; -k lets the others finish when one fails, and each prints its output in one piece.
+      - run: make -k -j3 --output-sync=target live-schedulers CONTAINER=docker

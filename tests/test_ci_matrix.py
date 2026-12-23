@@ -221,6 +221,20 @@ def test_release_attests_the_published_distributions_and_their_sbom():
                 assert len(step["uses"].split("@")[1]) == 40, "pin %s to a commit SHA" % step["uses"]
 
 
+def test_release_signs_and_publishes_only_after_the_core_matrix_passes_on_its_tag():
+    def workflow(name):
+        return yaml.safe_load((ROOT / ".github/workflows" / name).read_text())
+
+    jobs = workflow("release.yml")["jobs"]
+    assert jobs["core-matrix"]["uses"] == "./.github/workflows/nightly-core.yml"
+    assert "workflow_call" in workflow("nightly-core.yml")[True]  # YAML 1.1 reads the key "on" as true
+    assert jobs["core-matrix"]["permissions"] == {"contents": "read"}
+    # verify uploads the inventory that attest signs: only once no matrix image is running.
+    assert "core-matrix" in jobs["verify"]["needs"] and "verify" in jobs["attest"]["needs"]
+    # No condition may let a job run past a failed one, and no lane may fail quietly.
+    assert not any("if" in job or "continue-on-error" in job for job in jobs.values())
+
+
 def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
     """GitHub and GitLab Python 3.6 jobs run the same BASELINE build by digest; no job follows a moving tag."""
     consumers = make_variable("BASELINE_CONSUMERS")
@@ -231,6 +245,16 @@ def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
     assert "imagetools" not in (ROOT / ".github/workflows/baseline-image.yml").read_text()
     pin = " ".join(make_recipe("baseline-pin"))
     assert "gh attestation verify 'oci://$(BASELINE)'" in pin and "/.github/workflows/baseline-image.yml'" in pin
+
+
+def test_live_scheduler_images_are_pinned_in_dockerfiles_that_dependabot_updates():
+    """Each ci/live/<scheduler>.sh has a Dockerfile with a digest; the Makefile holds none."""
+    schedulers = {path.stem for path in (ROOT / "ci/live").glob("*.sh")} - {"run"}
+    pins = {path.stem: path.read_text() for path in (ROOT / "ci/live").glob("*.Dockerfile")}
+    assert set(pins) == schedulers
+    assert all(re.search(r"^FROM \S+:\S+@sha256:[0-9a-f]{64}$", text, re.M) for text in pins.values())
+    assert not re.search(r"sha256:[0-9a-f]{64}", (ROOT / "Makefile").read_text())
+    assert "/ci/live" in (ROOT / ".github/dependabot.yml").read_text()
 
 
 def test_readme_states_the_enforced_coverage_floors():
