@@ -7,6 +7,7 @@ Notable changes by version, newest first. See the
 
 - Docs: on Windows, the README runs qtop with uvx, pipx run or python -m qtop_py, whatever the PATH
 - Docs: the guide drops jokes and stale limits; the YAML rules, GPU view and SBOM status are current
+- Docs: security-insights.yml has a project section; a Gemara baseline scan's result is recorded
 - Feature: --record saves a sample with its UTC time; qtop_py.audit reports GPU use and checks sacct
 - Release: update version metadata to 0.9.20261215
 

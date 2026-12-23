@@ -11,8 +11,8 @@ reusable across assessment tools; keep integrations outside qtop's runtime.
   and publish its dynamic README badge alongside Scorecard.
 - [x] [CI] Maintain test, coverage, fixture, type and fuzz gates through the
   [shared contract](ci-structure.md#the-makefile-contract).
-- [ ] Confirm individual administrator/core-team roles before adding the
-  project-level Security Insights section; the initial contact is the team.
+- [x] Add the project-level Security Insights section, which names the maintainers of
+  [MAINTAINERS.md](../MAINTAINERS.md) as administrators (2026-12-23).
 - [ ] Add pinned schema validation to the shared CI contract if this metadata
   becomes a required gate. Local validation is not marked `[CI]`.
 - [ ] Complete the Best Practices assessment and review every answer against
@@ -35,8 +35,8 @@ reusable across assessment tools; keep integrations outside qtop's runtime.
 The [specification](https://security-insights.openssf.org/) discovers lowercase
 `security-insights.yml` or `.yaml` at the root or forge directory. Use one
 canonical file. Update its review dates and evidence when practices change.
-The initial repository-only declaration avoids inventing individual admin
-permissions, bug-bounty commitments or release attestations. Its rejection of
+It names the administrators listed in [MAINTAINERS.md](../MAINTAINERS.md); change
+both together. Its rejection of
 automated change requests follows [CONTRIBUTING.md](../CONTRIBUTING.md);
 human-reviewed AI-assisted contributions remain allowed.
 
@@ -124,7 +124,7 @@ maintainer to check them by hand.
 | Option | Next bounded step |
 |---|---|
 | [OSPS Baseline / ORBIT](https://github.com/ossf/wg-orbit) | Map requirements to existing evidence, complete a self-assessment, then choose automation. ORBIT coordinates resources; it is not a scanner to install. |
-| [Gemara](https://gemara.openssf.org/) | A CUE data model, not a scanner. Author documents only when a consumer requires them. Its OSPS evaluator, [Privateer](https://privateerproj.com/) with `pvtr-github-repo`, was spiked on 2026-11-20 (pvtr 0.24.3, plugin 0.33.2): its docs and plugin README disagree on the config format, and that plugin needs the token in the config file. Retry once a plugin release reads `PVTR_VARS_TOKEN`, as a report-only job like Darnit's. |
+| [Gemara](https://gemara.openssf.org/) | A CUE data model, not a scanner. Author documents only when a consumer requires them. Its OSPS evaluator, [Privateer](https://privateerproj.com/) with `pvtr-github-repo`, was run by hand on 2026-12-23 (pvtr 0.27.3, plugin 0.34.2, baseline 2026-02, level 1, on `main`): 19 of 24 requirements pass, 3 fail and 2 need review. Two failures (OSPS-DO-01.01, QA-04.01) were the project section then missing from `security-insights.yml`; the other three depend on settings its read-only token could not see. It reads the token from `PVTR_VARS_TOKEN`, and reports success even when GitHub refuses the token, so check that it wrote results. Consider a report-only job once its level 2 and 3 checks are finished; at level 1 it mostly repeats Darnit. |
 | [Darnit](https://github.com/darnitdevorg/darnit) | Adopted report-only; see [OSPS Baseline audit](#osps-baseline-audit). Remediation stays disabled: it writes files and PRs and can change branch protection. |
 | [Minder](https://mindersec.dev/) | Not adopted: it needs enrolling the repository in a hosted (Custcodian) or self-hosted service with repository access, a maintainer decision. It does not map to OSPS Baseline and overlaps Scorecard, Dependabot and CodeQL. |
 | SLSA provenance | Prefer [GitHub artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) for the existing GitHub build, with verification of the exact published sdist/wheel digests. |
