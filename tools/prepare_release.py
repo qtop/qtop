@@ -15,13 +15,14 @@ if TYPE_CHECKING:
     from typing import Final
 
 ROOT: "Final" = Path(__file__).resolve().parents[1]
+RELEASE: "Final" = r"0\.9\.[0-9]{8}(?:\.post[1-9][0-9]*)?"  # .postN repeats a date (PEP 440)
 
 
 def release_plan(root, VERSION):
     """Validate a date version and return all file edits without changing files."""
-    if not re.fullmatch(r"0\.9\.[0-9]{8}", VERSION):
-        raise ValueError("expected 0.9.YYYYMMDD")
-    date = datetime.datetime.strptime(VERSION[4:], "%Y%m%d").strftime("%Y-%m-%d")
+    if not re.fullmatch(RELEASE, VERSION):
+        raise ValueError("expected 0.9.YYYYMMDD or 0.9.YYYYMMDD.postN")
+    date = datetime.datetime.strptime(VERSION[4:12], "%Y%m%d").strftime("%Y-%m-%d")
     package = root / "qtop_py/__init__.py"
     match = re.search(r'__version__ = "([^"]+)"', package.read_text())
     if match is None:
@@ -80,7 +81,7 @@ def main():
                 if content is not None:
                     path.write_text(content)
                     continue
-                renamed = re.sub(r"0\.9\.[0-9]{8}", VERSION, name)
+                renamed = re.sub(RELEASE, VERSION, name)
                 if renamed == name or renamed not in edits or subprocess.call(["git", "mv", "--", name, renamed], cwd=str(ROOT)) != 0:
                     path.unlink()
             # Bare (October) and lightweight tags crept in by hand; print the one form release-tag-check accepts.

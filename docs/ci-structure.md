@@ -144,7 +144,7 @@ dependencies, hash-checked with `--require-hashes`) into a fresh
 `requirements-ci.txt` separately, and the SBOM tool and zizmor have their own
 venvs. `ci.cdx.json` inventories that build venv.
 
-`release.yml` splits the release into jobs by what each may do. `build`
+Pushing a release tag starts `release-draft.yml`, split into jobs by what each may do. `build`
 (read-only) builds and records the `dist/` digests. `core-matrix` (read-only)
 calls `nightly-core.yml` on the release tag: its 8 lanes, extended properties and
 soak take about 10 minutes, and a failure stops the release before anything is
@@ -153,9 +153,13 @@ the CI tools: the suite, `test-packaging`, `release-check` and both SBOMs, on
 the downloaded distributions. `attest`, the only job that can sign, is the
 reusable `attest.yml`: it runs no pip or project tool, and checks the digests
 against `build`'s before attesting. Consumers verify that workflow as the signer
-(`ATTEST_SIGNER`), so `release.yml`'s own steps cannot produce a valid
+(`ATTEST_SIGNER`), so the caller's own steps cannot produce a valid
 attestation; this is GitHub's route to SLSA Build L3, as in slsa-github-generator.
-`publish` and `release-assets` follow `attest`. A broken or hostile tool can
+`release-assets` then attaches the distributions, SBOMs, signature bundles and
+recording to the draft release, creating it if needed. Published releases are
+immutable, so publish the draft only once it lists those files: `release.yml`
+then downloads the distributions, verifies their attestations against the tag
+and uploads them to PyPI, building nothing. A broken or hostile tool can
 therefore fail a release, but cannot change or sign what ships; the SBOM it
 writes is still signed as written, so the attestation vouches for its origin,
 not its accuracy.
@@ -215,8 +219,9 @@ validation and independent release approval remain separate requirements.
 
 Tag the release `v<version>`. The EasyBuild recipe downloads the PyPI sdist, so its
 checksum can be added (`eb --inject-checksums`) only after publication.
-`release.yml` runs `make release-tag-check` first, so a published release whose
-tag differs from `qtop_py.__version__` fails before building or reaching PyPI.
+`release-draft.yml` and `release.yml` run `make release-tag-check` first, so a tag that
+differs from `qtop_py.__version__` fails before building or reaching PyPI. A second release
+of the same date is `<version>.post1`: PyPI refuses other suffixes, such as `bis`.
 This gate is temporary until the 1.0 namespace change. After publishing, the
 `verify-published` job installs the release from PyPI and runs the README's job array demo
 (`-b demo_arrays`), once with `-c OFF` and once with `-c ON`.

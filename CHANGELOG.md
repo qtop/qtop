@@ -5,6 +5,8 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261215.post1
 
+- CI: release files are signed and attached to the draft; publishing it uploads them to PyPI
+- Tools: release helpers accept 0.9.YYYYMMDD.postN, for a second release of the same date
 - Release: update version metadata to 0.9.20261215.post1
 
 ## 0.9.20261215

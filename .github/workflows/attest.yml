@@ -1,9 +1,9 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
 ##
-## Reusable: release.yml calls it with the build job's dist digests. It signs only distributions
+## Reusable: release-draft.yml calls it with the build job's dist digests. It signs only distributions
 ## that match them, with no pip or project tool, so its path is the signer identity that
-## make verify-attestations checks (ATTEST_SIGNER) and release.yml's own steps cannot forge.
+## make verify-attestations checks (ATTEST_SIGNER) and its caller's own steps cannot forge.
 
 name: attest-qtop
 
@@ -11,7 +11,7 @@ on:
   workflow_call:
     inputs:
       digests:
-        description: base64 of sha256sum over dist/*, from release.yml's build job
+        description: base64 of sha256sum over dist/*, from release-draft.yml's build job
         required: true
         type: string
 

@@ -28,6 +28,13 @@ def test_release_preview_preserves_history_and_does_not_write():
 
 
 @pytest.mark.checkout
+def test_a_post_release_keeps_the_date_of_the_release_it_repeats():
+    edits = release_plan(ROOT, "0.9.20990101.post1")
+    assert '"2099-01-01" "qtop 0.9.20990101.post1"' in edits["docs/qtop.1"]
+    assert "docs/qtop-0.9.20990101.post1-GCCcore-14.3.0.eb" in edits
+
+
+@pytest.mark.checkout
 def test_release_metadata_agrees_with_package_version():
     date = "%s-%s-%s" % (__version__[4:8], __version__[8:10], __version__[10:12])
     assert re.search(r"^## (.+)$", (ROOT / "CHANGELOG.md").read_text(), re.M).group(1) == __version__
@@ -37,7 +44,7 @@ def test_release_metadata_agrees_with_package_version():
     assert "version = '%s'" % __version__ in (ROOT / "docs" / recipes[0]).read_text()
 
 
-@pytest.mark.parametrize("version", ("0.9.20260230", __version__, "bad"))
+@pytest.mark.parametrize("version", ("0.9.20260230", "0.9.20990101.post0", "0.9.20990101bis", __version__, "bad"))
 def test_invalid_or_nonadvancing_releases_are_rejected(version):
     with pytest.raises(ValueError):
         release_plan(ROOT, version)

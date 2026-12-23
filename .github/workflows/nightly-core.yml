@@ -44,7 +44,7 @@ on:
   schedule:
     - cron: '20 4 * * *'
   workflow_dispatch:
-  # release.yml calls this: its lanes then test the release tag, before anything is signed.
+  # release-draft.yml calls this: its lanes then test the release tag, before anything is signed.
   workflow_call:
 
 permissions:

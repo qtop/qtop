@@ -1,0 +1,136 @@
+##
+## qtop is a tool to monitor queuing systems - https://github.com/qtop/qtop
+## SPDX-License-Identifier: MIT
+##
+
+## On a release tag: build, test and sign, then attach every file to the DRAFT release. Published
+## releases are immutable, so nothing can be attached later; publishing the draft starts release.yml.
+
+name: release-draft-qtop
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  # Builds with only the hash-pinned build set (make build) and records the dist digests;
+  # no CI tool runs here and nothing here can sign.
+  build:
+    name: Build release distributions
+    if: github.repository == 'qtop/qtop'  # forks receive the tags too; every other job needs this one
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      digests: ${{ steps.digests.outputs.digests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.3'
+      - run: make release-tag-check build PYTHON=python
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+      - id: digests
+        run: echo "digests=$(cd dist && sha256sum -- * | base64 -w0)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+
+  # The core compatibility matrix on the release tag itself: scheduled nightly runs test develop.
+  core-matrix:
+    name: Core matrix
+    needs: build
+    permissions:
+      contents: read
+    uses: ./.github/workflows/nightly-core.yml  # zizmor: ignore[self-repository] a job-level call: no workspace, the caller's commit
+
+  # The CI tools test the source and inventory the downloaded distributions, read-only:
+  # a broken or hostile tool can fail the release here, not change or sign what ships.
+  verify:
+    name: Test and inventory the distributions
+    # After the matrix, so none of its distro images still runs when the inventory is uploaded for signing.
+    needs: [build, core-matrix]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.3'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+      # Before any CI tool runs: a second runner must build the same wheel, byte for byte.
+      - run: make rebuild-check PYTHON=python
+      # build-deps recreates the hash-identical build environment that ci.cdx.json inventories.
+      - run: make ci-deps github-ci test-packaging release-check build-deps sbom sbom-ci release-cast PYTHON=python
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qtop-release-inventory
+          path: |
+            artifacts/sbom/
+            artifacts/release/evidence.json
+      # Not signed or inventoried: a picture of this release's output, attached beside the assets.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qtop-release-cast
+          path: artifacts/release/qtop-*.cast
+
+  # Signing runs in the reusable attest.yml, the signer identity consumers verify (GitHub's route to
+  # SLSA Build L3): this file only hands it the build job's digests; attest.yml decides what it signs.
+  attest:
+    name: Attest the distributions
+    needs: [build, verify]
+    permissions:
+      contents: read
+      id-token: write # Sigstore signing in attest.yml
+      attestations: write
+    uses: ./.github/workflows/attest.yml  # zizmor: ignore[self-repository] a job-level call: no workspace, the caller's commit
+    with:
+      digests: ${{ needs.build.outputs.digests }}
+
+  # Its own job, so contents: write never reaches the build that runs project code.
+  release-assets:
+    name: Attach distributions, SBOMs and attestation bundles to the draft
+    needs: attest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qtop-release-assets
+          path: release-assets/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qtop-release-cast
+          path: release-assets/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-package-distributions
+          path: release-assets/
+      # The maintainer's draft if there is one; --clobber lets a rerun finish a partial upload.
+      - run: |
+          gh release view "$RELEASE_TAG" --json tagName > /dev/null ||
+            gh release create "$RELEASE_TAG" --draft --verify-tag --title "$RELEASE_TAG" --notes "See CHANGELOG.md"
+          gh release upload "$RELEASE_TAG" release-assets/* --clobber
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}

@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Dict, List
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-VOLATILE = re.compile(r"\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d|v\d+\.\d+\.\d+")
+VOLATILE = re.compile(r"\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d|v\d+\.\d+\.\d+(?:\.post\d+)?")
 MAX_DIFF_LINES = 40
 RELEASE_TAG = re.compile(r"^v\d+\.\d+\.(\d{8})$")
 
