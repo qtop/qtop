@@ -267,7 +267,7 @@ def _sacct_section(path: str, samples: Sequence[Sample], TOLERANCE: int) -> Dict
     }
 
 
-def _parse_args(argv: Optional[Sequence[str]]) -> Tuple[argparse.ArgumentParser, argparse.Namespace]:
+def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="python -m qtop_py.audit",
         description="Accelerator use from recorded qtop states, checked against sacct",
@@ -283,25 +283,20 @@ def _parse_args(argv: Optional[Sequence[str]]) -> Tuple[argparse.ArgumentParser,
     args = parser.parse_args(argv)
     if args.csv and args.sacct:
         parser.error("--csv prints only the usage table; use it without --sacct")
-    return parser, args
+    return args
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
-    """Print the audit report of recorded states; return 1 if sacct disagrees with them."""
-    parser, args = _parse_args(argv)
-    try:
-        samples, skipped = _load_samples(args.samples)
-        for reason in skipped:
-            sys.stderr.write("qtop audit: skipped %s\n" % safety.visible_text(reason))
-        if (args.sacct or args.sacct_command) and not samples[0].scheduler.startswith("slurm"):
-            raise ValueError("sacct is Slurm's; these samples are from %s" % samples[0].scheduler)
-        if args.sacct_command:
-            sys.stdout.write(sacct_command(samples, args.tolerance) + "\n")
-            return 0
-        rows, gaps = usage(samples, args.max_gap)
-        accounting = _sacct_section(args.sacct, samples, args.tolerance) if args.sacct else None
-    except (OSError, ValueError) as error:
-        parser.error(str(error))
+def _run(args: argparse.Namespace) -> int:
+    samples, skipped = _load_samples(args.samples)
+    for reason in skipped:
+        sys.stderr.write("qtop audit: skipped %s\n" % safety.visible_text(reason))
+    if (args.sacct or args.sacct_command) and not samples[0].scheduler.startswith("slurm"):
+        raise ValueError("sacct is Slurm's; these samples are from %s" % samples[0].scheduler)
+    if args.sacct_command:
+        sys.stdout.write(sacct_command(samples, args.tolerance) + "\n")
+        return 0
+    rows, gaps = usage(samples, args.max_gap)
+    accounting = _sacct_section(args.sacct, samples, args.tolerance) if args.sacct else None
     findings = accounting["findings"] if accounting else []
     if not args.users:
         _mask_users(rows, findings)
@@ -316,6 +311,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     report["samples"] = [{"file": sample.path, "sha256": sample.sha256, "from": utc_text(sample.start), "to": utc_text(sample.end)} for sample in samples]
     sys.stdout.write(json.dumps(report, indent=1) + "\n")
     return 1 if findings else 0
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    """Print the audit report of recorded states; return 1 if sacct disagrees with them, 2 on an error."""
+    try:
+        return _run(_parse_args(argv))
+    except (OSError, ValueError) as error:
+        sys.stderr.write("qtop audit: error: %s\n" % safety.visible_text(str(error)))
+        return 2
 
 
 if __name__ == "__main__":

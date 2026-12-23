@@ -171,6 +171,5 @@ def test_an_unusable_sample_is_named_and_the_others_still_count(tmp_path, capsys
 def test_input_that_cannot_support_a_verdict_is_refused(tmp_path, capsys, nvl72, scheduler, reference, sacct, message):
     _record(tmp_path, nvl72, scheduler=scheduler, **reference)
     (tmp_path / "sacct.txt").write_text(sacct)
-    with pytest.raises(SystemExit) as stopped:
-        audit.main([str(tmp_path), "--sacct", str(tmp_path / "sacct.txt")])
-    assert stopped.value.code == 2 and message in capsys.readouterr().err
+    assert audit.main([str(tmp_path), "--sacct", str(tmp_path / "sacct.txt")]) == 2
+    assert message in capsys.readouterr().err
