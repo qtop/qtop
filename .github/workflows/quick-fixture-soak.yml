@@ -1,0 +1,40 @@
+##
+## qtop is a tool to monitor queuing systems - https://github.com/qtop/qtop
+## SPDX-License-Identifier: MIT
+##
+
+# Two minutes of watch mode on a Slurm fixture. Its own workflow, so that release-draft.yml runs it
+# beside the core matrix and the package checks instead of making them wait for it.
+
+name: quick-fixture-soak-qtop
+
+on:
+  # develop, as in nightly-core.yml: the default branch only moves at releases.
+  schedule:
+    - cron: '20 4 * * *'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  quick-fixture-soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.3'
+      - run: make ci-deps PYTHON=python
+      - run: make quick-fixture-soak PYTHON=python
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: quick-fixture-soak-report
+          path: artifacts/soak/
+          if-no-files-found: ignore

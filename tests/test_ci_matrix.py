@@ -238,9 +238,13 @@ def test_release_signs_and_publishes_only_after_the_core_matrix_passes_on_its_ta
     assert jobs["core-matrix"]["permissions"] == {"contents": "read"}
     # verify uploads the inventory that attest signs: only once no matrix image is running.
     assert "core-matrix" in jobs["verify"]["needs"] and "verify" in jobs["attest"]["needs"]
+    # The soak gates signing too, but runs beside the matrix and verify: nothing else waits for it.
+    assert jobs["soak"]["uses"] == "./.github/workflows/quick-fixture-soak.yml" and "workflow_call" in workflow("quick-fixture-soak.yml")[True]
+    assert [name for name, job in jobs.items() if "soak" in job.get("needs", [])] == ["attest"]
     # No condition may let a job run past a failed one, and no lane may fail quietly; build's keeps forks out.
     published = workflow("release.yml")["jobs"]
-    assert jobs["build"].pop("if") == "github.repository == 'qtop/qtop'"
+    only_upstream = jobs["build"].pop("if")
+    assert only_upstream == "github.repository == 'qtop/qtop'"
     assert not any("if" in job or "continue-on-error" in job for job in list(jobs.values()) + list(published.values()))
 
 

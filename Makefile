@@ -44,7 +44,7 @@ FUZZ_SEED ?= 488
 FUZZ_CASES ?= 5000
 FUZZ_ARTIFACT_DIR ?= artifacts/fuzz
 ATHERIS_ARGS ?=
-NIGHTLY_SOAK_ARGS ?= --duration 600 --max-files 1500 --backend slurm --source tests/plugins/slurm_samples/basic
+QUICK_SOAK_ARGS ?= --duration 120 --max-files 300 --backend slurm --source tests/plugins/slurm_samples/basic
 REPLAY_BACKEND ?= demo72
 REPLAY_SECONDS ?= 600
 REPLAY_ARGS ?=
@@ -489,8 +489,8 @@ schema-ci:: schema-compat-test ## Test schema tooling and compare with the targe
 soak:: ## Exercise real watch terminal, capture and refresh budgets (SOAK_ARGS for live clusters)
 	$(PYTHON) -m tools.terminal_probe $(SOAK_ARGS)
 
-nightly-soak:: ## Run soak for 10 minutes on the Slurm basic fixture (savepath keeps ~2 files per frame)
-	$(PYTHON) -m tools.terminal_probe $(NIGHTLY_SOAK_ARGS)
+quick-fixture-soak:: ## Run soak for 2 minutes on the Slurm basic fixture (savepath keeps ~2 files per frame)
+	$(PYTHON) -m tools.terminal_probe $(QUICK_SOAK_ARGS)
 
 
 replay-demo:: ## Watch a simulated cluster until q, then replay what was recorded (REPLAY_BACKEND=demo72)

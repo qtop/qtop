@@ -146,10 +146,11 @@ venvs. `ci.cdx.json` inventories that build venv.
 
 Pushing a release tag starts `release-draft.yml`, split into jobs by what each may do. `build`
 (read-only) builds and records the `dist/` digests. `core-matrix` (read-only)
-calls `nightly-core.yml` on the release tag: its 8 lanes, extended properties and
-soak take about 10 minutes, and a failure stops the release before anything is
-signed or published. `verify` (read-only) starts once they pass, and runs
-the CI tools: the suite, `test-packaging`, `release-check` and both SBOMs, on
+calls `nightly-core.yml` on the release tag: its 8 lanes and extended properties
+take about 2 minutes. `soak` (read-only) calls `quick-fixture-soak.yml` beside them
+and `verify`, so only `attest` waits for it. A failure in any of them stops the
+release before anything is signed or published. `verify` (read-only) starts once the
+matrix passes, and runs the CI tools: the suite, `test-packaging`, `release-check` and both SBOMs, on
 the downloaded distributions. `attest`, the only job that can sign, is the
 reusable `attest.yml`: it runs no pip or project tool, and checks the digests
 against `build`'s before attesting. Consumers verify that workflow as the signer
@@ -365,10 +366,10 @@ backend, scheduler version (with `--live`), cluster size, observed frame interva
 capture counts to `artifacts/soak/report.json`, with an ANSI transcript beside it.
 Default budgets are 256 MiB RSS, 1,000 files and 10 seconds between frames.
 Reports and raw captures may contain identities; review before sharing.
-Both nightly workflows also run `make nightly-soak`: 10 minutes on the Slurm
-`basic` fixture with a 1,500-file budget. Watch mode leaves about 2 files per
+GitHub, GitLab and each release tag also run `make quick-fixture-soak`: 2 minutes on
+the Slurm `basic` fixture with a 300-file budget. Watch mode leaves about 2 files per
 frame in `savepath` until `auto_delete_old_output_files_after` (24h) prunes them,
-so a 600-second run peaks near 1,200 files; the report artifact records it.
+so a 120-second run peaks near 240 files; the report artifact records it.
 
 ```sh
 make soak SOAK_ARGS='--duration 300 --backend slurm --source tests/plugins/slurm_samples/basic'

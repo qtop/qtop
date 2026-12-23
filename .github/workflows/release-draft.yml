@@ -53,6 +53,14 @@ jobs:
       contents: read
     uses: ./.github/workflows/nightly-core.yml  # zizmor: ignore[self-repository] a job-level call: no workspace, the caller's commit
 
+  # Beside core-matrix and verify, so it does not delay them; attest still waits for it.
+  soak:
+    name: Quick soak
+    needs: build
+    permissions:
+      contents: read
+    uses: ./.github/workflows/quick-fixture-soak.yml  # zizmor: ignore[self-repository] a job-level call: no workspace, the caller's commit
+
   # The CI tools test the source and inventory the downloaded distributions, read-only:
   # a broken or hostile tool can fail the release here, not change or sign what ships.
   verify:
@@ -95,7 +103,7 @@ jobs:
   # SLSA Build L3): this file only hands it the build job's digests; attest.yml decides what it signs.
   attest:
     name: Attest the distributions
-    needs: [build, verify]
+    needs: [build, verify, soak]
     permissions:
       contents: read
       id-token: write # Sigstore signing in attest.yml

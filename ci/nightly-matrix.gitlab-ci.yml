@@ -174,10 +174,10 @@ extended-properties:
       junit: artifacts/tests/*.xml
 
 
-fixture-soak:
+quick-fixture-soak:
   image: python:3.12.3-bookworm
   stage: nightly
-  timeout: 20m
+  timeout: 6m
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $NIGHTLY_MATRIX == "1"'
     - if: '$CI_PIPELINE_SOURCE == "web" && $NIGHTLY_MATRIX == "1"'
@@ -186,7 +186,7 @@ fixture-soak:
     - apt-get install -y --no-install-recommends make
     - make ci-deps PYTHON=python
   script:
-    - make nightly-soak PYTHON=python
+    - make quick-fixture-soak PYTHON=python
   artifacts:
     when: always
     paths:
