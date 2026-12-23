@@ -169,6 +169,7 @@ gates, including coverage, type checks and both parser fuzzers. See
 
 - [User documentation and tutorial](docs/documentation.md)
 - [Auditing GPU use and checking sacct](docs/audit.md)
+- [Profiling results on a large cluster](docs/profiling.md)
 - [Visualisation topics](docs/visualisation-topics.md): tell us your use case
 - [Contributing guide](CONTRIBUTING.md)
 - [Maintenance roles, review routing and escalation](MAINTAINERS.md)
