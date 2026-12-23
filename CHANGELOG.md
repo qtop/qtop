@@ -9,6 +9,7 @@ Notable changes by version, newest first. See the
 - Docs: the guide drops jokes and stale limits; the YAML rules, GPU view and SBOM status are current
 - Docs: security-insights.yml has a project section; a Gemara baseline scan's result is recorded
 - Feature: --record saves a sample with its UTC time; qtop_py.audit reports GPU use and checks sacct
+- Refactor: the Kubernetes backend's CPU requests dict no longer reads as the HTTP library to Bandit
 - Release: update version metadata to 0.9.20261215
 
 ## 0.9.20261214

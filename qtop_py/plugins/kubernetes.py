@@ -235,7 +235,7 @@ class KubernetesBatchSystem(GenericBatchSystem):
             name, node = self._node(item)
             nodes[name], labels[name] = node, (item.get("metadata") or {}).get("labels") or {}
         used: Dict[str, Dict[Tuple[str, Optional[str], Optional[str]], int]] = {}
-        requests: Dict[str, List[Tuple[str, int]]] = {}
+        cpu_requests: Dict[str, List[Tuple[str, int]]] = {}
         for job in self._jobs():
             host = job["node"]
             if not host or job["state"] == "Q":
@@ -243,7 +243,7 @@ class KubernetesBatchSystem(GenericBatchSystem):
             node = nodes.setdefault(host, OrderedDict([("domainname", host), ("np", 0), ("core_job_map", {}), ("state", "?")]))
             node.setdefault("cpu_allocation_source", "estimated")
             if self.cpu_accounting == "shared":
-                requests.setdefault(host, []).append((job["id"], job["millicores"]))
+                cpu_requests.setdefault(host, []).append((job["id"], job["millicores"]))
             else:
                 first = len(node["core_job_map"])
                 node["core_job_map"].update((first + core, job["id"]) for core in range(job["cores"]))
@@ -254,7 +254,7 @@ class KubernetesBatchSystem(GenericBatchSystem):
                 host_used = used.setdefault(host, OrderedDict())
                 host_used[(kind, gpu_type, profile)] = host_used.get((kind, gpu_type, profile), 0) + count
         for host, node in nodes.items():
-            node["core_job_map"].update(shared_cores(requests.get(host, [])))
+            node["core_job_map"].update(shared_cores(cpu_requests.get(host, [])))
             node["np"] = max(node["np"], len(node["core_job_map"]))
             if node["np"] > MAX_CORES_PER_NODE:
                 raise SchedulerInputError("Kubernetes node %s has more than %d cores" % (host, MAX_CORES_PER_NODE))
