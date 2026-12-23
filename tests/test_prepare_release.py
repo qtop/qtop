@@ -12,6 +12,7 @@ from qtop_py import __version__
 from tools import prepare_release
 from tools.changelog import section_problems, sections
 from tools.prepare_release import ROOT, release_plan
+from tools.release_audit import version_key
 
 
 @pytest.mark.checkout
@@ -110,7 +111,7 @@ def test_latest_changelog_items_are_single_lines_within_100_characters():
 def test_changelog_headings_are_unique_descending_versions():
     headings = re.findall(r"^## (.+)$", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
     assert "Unreleased" not in headings, "notes go under the latest version heading"
-    keys = [tuple(int(part) for part in heading.split(".")) for heading in headings]
+    keys = [version_key(heading) for heading in headings]
     misplaced = [heading for heading, earlier, later in zip(headings[1:], keys, keys[1:]) if earlier <= later]
     assert not misplaced, "CHANGELOG headings must be unique and newest first: %s" % misplaced
 

@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261215.post1
+
+- Release: update version metadata to 0.9.20261215.post1
+
 ## 0.9.20261215
 
 - Bugfix: OpenPBS nodes show the CPUs PBS offers, not pcpus; offering more no longer stops qtop
