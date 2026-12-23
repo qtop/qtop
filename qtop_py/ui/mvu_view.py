@@ -18,7 +18,8 @@ import re
 import tempfile
 from collections import Counter, OrderedDict
 from functools import lru_cache, partial
-from itertools import islice, zip_longest
+from itertools import groupby, islice, zip_longest
+from operator import itemgetter
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple, overload
 
 if TYPE_CHECKING:
@@ -136,8 +137,8 @@ class TextDisplay(object):
         self.config = config
         self.wns_occupancy = wns_occupancy
         self.args = args
-        # A cell's escape sequence depends only on (char, colour) within a frame: compute each pair once.
-        self._cell_text = lru_cache(maxsize=None)(lambda char, color: MVU_model.MVU_colorize(char, color_func=color))
+        # A run's escape sequence depends only on (text, colour) within a frame: compute each pair once.
+        self._cell_text = lru_cache(maxsize=None)(lambda text, color: MVU_model.MVU_colorize(text, color_func=color))
 
     def watch_keys_line(self) -> str:
         """Return the watch keys line: yellow, its keys in the light blue of the line above; bold, keys underlined, without colour."""
@@ -698,8 +699,9 @@ class TextDisplay(object):
             joined_list.append(utils.ColorStr(string=kwargs["sep"]))
         # display the full output if nocutoff is True
         cells = joined_list if kwargs.get("nocutoff", False) else joined_list[self.viewport.h_start : self.viewport.h_stop]
-        s = "".join([self._cell_text(char.initial, char.color) if isinstance(char, utils.ColorStr) else char for char in cells])
-        print(compress_colored_line(s))
+        pairs = [(char.color, char.initial) if isinstance(char, utils.ColorStr) else (None, char) for char in cells]
+        runs = [(color, "".join([text for _, text in run])) for color, run in groupby(pairs, key=itemgetter(0))]
+        print(compress_colored_line("".join([text if color is None else self._cell_text(text, color) for color, text in runs])))
         return joined_list
 
     def print_cores_and_accelerators(self, core_user_map: Dict[str, Any], *opts: Any, **kwargs: Any) -> None:

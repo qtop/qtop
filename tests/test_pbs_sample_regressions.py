@@ -127,8 +127,8 @@ def test_cores_resolve_once_keep_free_order_unknown_markers_and_shared_cells(mon
     jobs = {"1": ("alice", "batch"), "2": ("bob", "long")}
     corejobs = {4: "1", 1: "9", "0": "1", 3: "2"}  # 9 is an unlisted job; keys may be int or str
     free = occupancy.color_cores_and_return_unused(6, vectors, corejobs, "user_to_color", jobs)
-    assert free == [2, 5] and resolved == ["1", "9", "1", "2"]  # one _resolve() per assigned core
-    assert vectors[4][0] is vectors[0][0]  # one shared cell per (user, queue)
+    assert free == [2, 5] and resolved == ["1", "9", "2"]  # one _resolve() per listed job
+    assert vectors[4][0] is vectors[0][0]  # one shared cell per job
     assert (str(vectors[1][0]), vectors[1][0].color) == ("?", "Yellow")
     assert not vectors[2] and not vectors[5]
     assert "references an unlisted job (ID '9')" in caplog.text

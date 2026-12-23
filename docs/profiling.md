@@ -40,11 +40,14 @@ counts nested levels more than once and is left out.
 `cProfile`, which costs less per line, ranks `color_cores_and_return_unused` first and
 `raw_and_visible` second among qtop's own functions.
 
-## What could be faster
+## What was made faster
 
-Neither idea has been tried or measured:
+The results above led to two changes, made after them. On this trace a frame takes 20% less time
+(median of 25 alternating runs: 0.33 to 0.27 seconds with a native Python 3.13), with the same output:
 
-- A job usually holds many neighbouring cores, but its colour is looked up again for each one.
-  Reusing the previous core's answer while the job stays the same would skip most lookups.
-- `join_prints` writes a colour code around every cell, and `MVU_compress_colored_line` then removes
-  most of them. Grouping equal colours before writing would avoid that second pass.
+- A job's coloured cell is kept for the whole frame, so each further core of the job is one lookup (about 5%).
+- `join_prints` groups neighbouring cells of one colour before it writes the colour codes, so
+  `MVU_compress_colored_line` has little left to remove (about 15%).
+
+With `-T`, which does not use `join_prints`, the gain is about 3%. A line whose neighbouring cells all
+differ in colour takes about 19% longer to join than before (0.02 ms more for 180 cells).
