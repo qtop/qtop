@@ -4,7 +4,7 @@
 """Time one qtop render of a large synthetic Slurm cluster with a base checkout and this one.
 
 Usage:
-    python3 tools/perf_budget.py --base ../base [--jobs 100000 --nodes 10000 --budget 10]
+    python3 tools/perf_budget.py --base ../base [--jobs 100000 --nodes 10000 --budget 5]
 
 A measurement alternates base and head renders --repeats times on the same machine and keeps each
 side's fastest wall time, the least noisy estimate. When the head is more than --budget percent
@@ -41,8 +41,10 @@ def write_cluster(directory: Path, jobs: int, nodes: int) -> None:
 def render_seconds(checkout: Path, source: Path) -> float:
     """Return the wall time of one qtop -b slurm render of source by checkout's qtop."""
     command = [sys.executable, str(checkout / "qtop"), "-b", "slurm", "-s", str(source), "-c", "ON", "-F"]
+    # Both checkouts compile into a fresh cache: one with .pyc files already would look 5% faster.
+    env = dict(os.environ, XDG_STATE_HOME=str(source), PYTHONPYCACHEPREFIX=str(source / "pycache"), PYTHONDONTWRITEBYTECODE="")
     start = time.perf_counter()
-    subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, env=dict(os.environ, XDG_STATE_HOME=str(source)))
+    subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, env=env)
     return time.perf_counter() - start
 
 
@@ -74,7 +76,7 @@ def main(argv: List[str]) -> int:
     parser.add_argument("--jobs", type=int, default=100000)
     parser.add_argument("--nodes", type=int, default=10000)
     parser.add_argument("--repeats", type=int, default=5, help="alternating base/head renders per run (default: %(default)s)")
-    parser.add_argument("--budget", type=float, default=10.0, help="allowed slowdown in percent (default: %(default)s)")
+    parser.add_argument("--budget", type=float, default=5.0, help="allowed slowdown in percent (default: %(default)s)")
     args = parser.parse_args(argv)
     with tempfile.TemporaryDirectory() as scratch:
         source = Path(scratch).resolve()

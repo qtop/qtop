@@ -1,6 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""tools/perf_budget.py: synthetic cluster, the 10% budget and the confirming second run."""
+"""tools/perf_budget.py: synthetic cluster, the 5% budget and the confirming second run."""
 
 import tempfile
 from pathlib import Path
@@ -25,12 +25,12 @@ def _run(monkeypatch, tmp_path, timings):
 
 
 def test_within_budget_measures_once(monkeypatch, tmp_path):
-    code, text = _run(monkeypatch, tmp_path, [(1.0, 1.09)])
-    assert code == 0 and "| 1 | 1.000 | 1.090 | +9.0% |" in text and "| 2 |" not in text
+    code, text = _run(monkeypatch, tmp_path, [(1.0, 1.04)])
+    assert code == 0 and "| 1 | 1.000 | 1.040 | +4.0% |" in text and "| 2 |" not in text
 
 
 def test_over_budget_reruns_and_fails_only_when_both_runs_exceed(monkeypatch, tmp_path):
-    code, text = _run(monkeypatch, tmp_path, [(1.0, 1.2), (1.0, 1.05)])
-    assert code == 0 and "+20.0%" in text and "+5.0%" in text and "a fluctuation" in text
-    code, text = _run(monkeypatch, tmp_path, [(1.0, 1.2), (1.0, 1.15)])
+    code, text = _run(monkeypatch, tmp_path, [(1.0, 1.2), (1.0, 1.04)])
+    assert code == 0 and "+20.0%" in text and "+4.0%" in text and "a fluctuation" in text
+    code, text = _run(monkeypatch, tmp_path, [(1.0, 1.2), (1.0, 1.06)])
     assert code == 1 and "both exceed it" in text and "Over budget" in text

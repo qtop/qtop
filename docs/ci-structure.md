@@ -190,7 +190,7 @@ difference. Locally the same target uses podman or docker; each run takes a minu
 `perf-budget.yml` runs on pull requests that touch `qtop` or `qtop_py/`: `tools/perf_budget.py`
 writes a synthetic Slurm cluster (100,000 jobs on 10,000 nodes) and times one coloured `qtop -F` render
 with the merge base and with the pull request, alternating five times on the same runner and
-keeping each side's fastest time. If the pull request is more than 10% slower, a second
+keeping each side's fastest time. If the pull request is more than 5% slower, a second
 measurement runs and both are in the job summary; the job fails only when both exceed the budget,
 so one noisy run is visible but does not block. A measurement takes about 17 s.
 

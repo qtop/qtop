@@ -6,7 +6,7 @@
 ## SPDX-License-Identifier: MIT
 ##
 # Times one render of a synthetic 100k-job, 10k-node Slurm cluster with the pull request's base and
-# with the pull request, alternating on the same runner (tools/perf_budget.py). Over +10%, a second
+# with the pull request, alternating on the same runner (tools/perf_budget.py). Over +5%, a second
 # measurement runs and both are in the job summary; the job fails only when both exceed the budget.
 
 name: perf-budget
@@ -41,6 +41,6 @@ jobs:
           persist-credentials: false
       - run: |
           git worktree add --detach ../base "$(git merge-base HEAD "origin/$BASE_REF")"
-          python3 tools/perf_budget.py --base ../base --budget 10
+          python3 tools/perf_budget.py --base ../base --budget 5
         env:
           BASE_REF: ${{ github.base_ref }}
