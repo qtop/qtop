@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261217
+
+- Release: update version metadata to 0.9.20261217
+
 ## 0.9.20261216
 
 - CI: a release tag also uploads its signed files to TestPyPI and installs qtop from there
