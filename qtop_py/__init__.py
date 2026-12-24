@@ -2,4 +2,4 @@
 ## SPDX-License-Identifier: MIT
 """qtop: a text-mode monitor for Slurm, PBS, SGE and OAR clusters."""
 
-__version__ = "0.9.20261216"
+__version__ = "0.9.20261217"

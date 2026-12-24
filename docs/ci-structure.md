@@ -144,26 +144,29 @@ dependencies, hash-checked with `--require-hashes`) into a fresh
 `requirements-ci.txt` separately, and the SBOM tool and zizmor have their own
 venvs. `ci.cdx.json` inventories that build venv.
 
-Pushing a release tag starts `release-draft.yml`, split into jobs by what each may do. `build`
-(read-only) builds and records the `dist/` digests. `core-matrix` (read-only)
-calls `nightly-core.yml` on the release tag: its 8 lanes and extended properties
-take about 2 minutes. `soak` (read-only) calls `quick-fixture-soak.yml` beside them
-and `verify`, so only `attest` waits for it. A failure in any of them stops the
-release before anything is signed or published. `verify` (read-only) starts once the
-matrix passes, and runs the CI tools: the suite, `test-packaging`, `release-check` and both SBOMs, on
-the downloaded distributions. `attest`, the only job that can sign, is the
-reusable `attest.yml`: it runs no pip or project tool, and checks the digests
-against `build`'s before attesting. Consumers verify that workflow as the signer
-(`ATTEST_SIGNER`), so the caller's own steps cannot produce a valid
-attestation; this is GitHub's route to SLSA Build L3, as in slsa-github-generator.
-`release-assets` then attaches the distributions, SBOMs, signature bundles and
-recording to the draft release, creating it if needed. Published releases are
-immutable, so publish the draft only once it lists those files: `release.yml`
-then downloads the distributions, verifies their attestations against the tag
-and uploads them to PyPI, building nothing. A broken or hostile tool can
-therefore fail a release, but cannot change or sign what ships; the SBOM it
-writes is still signed as written, so the attestation vouches for its origin,
-not its accuracy.
+Pushing a release tag starts `release-draft.yml`. `core-matrix` (read-only) calls `nightly-core.yml`
+on the tag: its 8 lanes and extended properties take about 2 minutes, and a failure there stops the
+release before anything is built. `soak` (read-only) calls `quick-fixture-soak.yml` beside it; no job
+waits for it, so a failed soak turns the run red without holding the draft: read the run before
+publishing. After the matrix, `attest` calls the reusable `attest.yml`, split into jobs by what each
+may do:
+
+- `build` (read-only) builds and records the `dist/` digests.
+- `verify` (read-only) rebuilds the wheel, and runs `release-check` and both SBOMs on the built
+  distributions, without CI tools: the matrix has run the suite and `test-packaging` on the same
+  commit, and the pull request the linters and fuzzers.
+- `attest`, the only job that can sign, runs no pip, make or project code. It signs only files that
+  match the digests of the two jobs before it.
+- `check` (read-only) verifies the new attestations as a consumer would.
+
+Consumers verify `attest.yml` as the signer (`ATTEST_SIGNER`), so no step of its caller can produce a
+valid attestation; [SLSA Build L3](supply-chain-sbom.md#slsa-build-level-3) lists what this covers.
+`release-assets` then attaches the distributions, SBOMs, signature bundles and recording to the draft
+release, creating it if needed. Published releases are immutable, so publish the draft only once it
+lists those files: `release.yml` then downloads the distributions, verifies their attestations
+against the tag and uploads them to PyPI, building nothing. A broken or hostile tool can therefore
+fail a release, but cannot change or sign what ships; the SBOM it writes is still signed as written,
+so the attestation vouches for its origin, not its accuracy.
 
 After signing, `testpypi` uploads the same files to TestPyPI and `testpypi-install` installs
 the wheel from there, pinned by hash: a rehearsal of `release.yml` to read before publishing the
@@ -233,9 +236,10 @@ This gate is temporary until the 1.0 namespace change. After publishing, the
 `verify-published` job installs the release from PyPI and runs the README's job array demo
 (`-b demo_arrays`), once with `-c OFF` and once with `-c ON`.
 
-After `--write`, the helper prints the signed `git tag -s v<version>` command to
-run on the merge commit. The maintainer signs with a GPG key listed on their GitHub
-account; check a tag with `git tag -v`. Tags up to v0.9.20261215 are unsigned. `make release-audit` reports CHANGELOG sections without a
+After the release pull request merges, the maintainer runs `make release-sign` in a terminal: it
+reads the version from qtop/qtop's `develop`, signs `v<version>` there with the GPG key listed on
+their GitHub account, verifies it and pushes nothing. `CHECK=1` only shows what it would sign;
+`COMMIT=<sha>` picks an earlier commit of `develop`. Check a tag with `git tag -v`. Tags up to v0.9.20261215 are unsigned. `make release-audit` reports CHANGELOG sections without a
 tag, bare or lightweight tags and tags whose `__version__` differs, from local tags
 (`git fetch --tags` first). It is non-blocking for now: `--strict` (via
 `RELEASE_AUDIT_ARGS`) exits 1 on findings, and it is not part of `pre-pr` or CI.

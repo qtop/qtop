@@ -84,9 +84,9 @@ def main():
                 renamed = re.sub(RELEASE, VERSION, name)
                 if renamed == name or renamed not in edits or subprocess.call(["git", "mv", "--", name, renamed], cwd=str(ROOT)) != 0:
                     path.unlink()
-            # Bare (October) and lightweight tags crept in by hand; print the one form to use, signed.
-            print("next: after the release PR merges, tag its merge commit and push the tag to qtop/qtop:", file=sys.stderr)
-            print('  git tag -s v%s -m "qtop %s" <merge-commit>' % (VERSION, VERSION), file=sys.stderr)
+            # Bare (October) and lightweight tags crept in by hand; name the one way to make them, signed.
+            print("next: after the release PR merges, sign its merge commit and push the tag to qtop/qtop:", file=sys.stderr)
+            print("  make release-sign", file=sys.stderr)
             print("  git push <qtop/qtop remote> v%s" % VERSION, file=sys.stderr)
     except (ValueError, OSError) as error:
         parser.error(str(error))

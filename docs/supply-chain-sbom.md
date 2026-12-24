@@ -2,12 +2,12 @@
 
 Repository configuration reviewed on 2026-11-02. This checklist records
 implemented tooling separately from proposed work; it does not verify external
-service settings or claim a SLSA level.
+service settings.
 
 ## Progress checklist
 
 - [x] Version-pin direct CI requirements in `requirements-ci.txt` and commit-pin
-  actions in `.github/workflows/release-draft.yml`.
+  actions in `.github/workflows/`.
 - [x] Provide `make license-report` and a GitLab job publishing its reports.
   This is a license inventory, not an SBOM or provenance attestation.
 - [x] Prepare tokenless PyPI Trusted Publishing in
@@ -15,7 +15,7 @@ service settings or claim a SLSA level.
 - [ ] Confirm the maintainer-managed `pypi` environment, trusted publisher and
   successful publication. Workflow configuration alone does not establish these.
 - [x] Generate the release-package SBOM (`make sbom`, CycloneDX JSON) and attest
-  it to the release distributions in `.github/workflows/release-draft.yml`.
+  it to the release distributions in `.github/workflows/attest.yml`.
 - [x] Generate a separately scoped CI/build-environment SBOM (`make sbom-ci`).
 - [x] Run both SBOM targets on every PR build (GitHub and GitLab) and attach the
   SBOMs and attestation bundles to each GitHub release.
@@ -90,11 +90,11 @@ formats immediately.
    [artifact-attestation integration](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
    with an action pinned to a reviewed commit, binding provenance to the exact
    `dist/*` files. This requires `contents: read`, `id-token: write` and
-   `attestations: write` in the generating job. The release `attest` job, the
-   reusable `.github/workflows/attest.yml`, runs
+   `attestations: write` in the generating job. The `attest` job of the
+   reusable `.github/workflows/attest.yml` runs
    `actions/attest-build-provenance` and `actions/attest-sbom` over `dist/*`,
-   commit-pinned, once the digests match those the `build` job recorded; the
-   CI tools ran in the read-only `verify` job (docs/ci-structure.md). Both produce in-toto
+   commit-pinned, once the digests match those its `build` and `verify`
+   jobs recorded (docs/ci-structure.md). Both produce in-toto
    statements signed through Sigstore with the workflow's OIDC identity.
    `make verify-attestations` then checks both, as a consumer would, before
    PyPI publishing. A separate `release-assets` job, the only one with
@@ -115,6 +115,21 @@ formats immediately.
    signing systems before documenting one working verification recipe.
 
 See [OpenSSF readiness](openssf-readiness.md) for related metadata and assessments.
+
+## SLSA Build Level 3
+
+Releases after 0.9.20261216 are built to meet [SLSA v1.1 Build L3](https://slsa.dev/spec/v1.1/requirements),
+by the route GitHub documents: a reusable workflow that builds and signs. This is a self-assessment, not a
+certification.
+
+| Requirement | How |
+|---|---|
+| Provenance exists, is authentic and distributed | Sigstore-signed provenance for each wheel and sdist, on GitHub and attached to the release |
+| Hosted, isolated build | GitHub-hosted runners, a new one per job; `--deny-self-hosted-runners` when verifying; no build cache |
+| Unforgeable provenance | only `attest.yml`'s `attest` job can sign; it runs no project code and accepts only the digests of `build` |
+
+It covers how the files are built, not the source: who may tag, review and merge is set on GitHub.
+Earlier releases were signed too, but built outside the signing workflow.
 
 ## Phase 3 -- consumption and enforcement
 

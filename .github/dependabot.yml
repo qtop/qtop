@@ -5,71 +5,53 @@
 ## hash-pinned build set in requirements-build.txt, hashes included, and the SBOM tool's pins in ci/) and the
 ## Go modules of tools/schema-compat, whose advisories count in the OpenSSF Scorecard.
 ## qtop itself has no runtime dependencies. Dependabot reads this file from the default branch
-## (main) and opens grouped, monthly pull requests against develop, where every change is
-## reviewed under the four-eyes rule (MAINTAINERS.md); a pin is merged only once CI is green.
+## (main) and opens one pull request a month against develop, with every version that has been out for
+## 21 days, reviewed under the four-eyes rule (MAINTAINERS.md) and merged only once CI is green. Pins
+## move in that pull request and nowhere else; only security updates come outside it, without a wait.
 ## The python_version-marked pins for 3.10/3.11 lanes may receive bumps those interpreters
 ## cannot install: the nightly 3.11 lanes and tests/test_ci_requirements.py are the check.
 ## GitLab CI images and workflow `container:` images are not covered by Dependabot;
 ## the base image digests of the Dockerfiles are (ci/baseline, ci/live).
 version: 2
+multi-ecosystem-groups:
+  monthly-pins:
+    target-branch: develop
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: CI
+    labels: [dependencies]
+
 updates:
   - package-ecosystem: github-actions
     directory: /
-    target-branch: develop
-    schedule:
-      interval: monthly
+    patterns: ["*"]
+    multi-ecosystem-group: monthly-pins
     cooldown:
-      default-days: 7  # let a fresh release settle before proposing it
-    groups:
-      github-actions:
-        patterns: ["*"]
-    commit-message:
-      prefix: CI
-    labels: [dependencies]
+      default-days: 21  # let a bad or hostile release be found before proposing it
 
   - package-ecosystem: pip
     directories: [/, /ci]
-    target-branch: develop
-    schedule:
-      interval: monthly
+    patterns: ["*"]
+    multi-ecosystem-group: monthly-pins
     cooldown:
-      default-days: 7
-    groups:
-      ci-tools:
-        patterns: ["*"]
-    commit-message:
-      prefix: CI
-    labels: [dependencies, python]
+      default-days: 21
 
   - package-ecosystem: gomod
     directory: /tools/schema-compat
-    target-branch: develop
-    schedule:
-      interval: monthly
+    patterns: ["*"]
+    multi-ecosystem-group: monthly-pins
     cooldown:
-      default-days: 7
+      default-days: 21
     allow:
       - dependency-type: all  # only the CUE library is direct; advisories also hit indirect modules
-    groups:
-      schema-compat:
-        patterns: ["*"]
-    commit-message:
-      prefix: CI
-    labels: [dependencies]
 
   - package-ecosystem: docker
     directories: [/ci/baseline, /ci/live]
-    target-branch: develop
-    schedule:
-      interval: monthly
+    patterns: ["*"]
+    multi-ecosystem-group: monthly-pins
     cooldown:
-      default-days: 7
+      default-days: 21
     ignore:  # the images stand for one OS release (AlmaLinux 8 has Python 3.6): only their digests move
       - dependency-name: "*"
         update-types: [version-update:semver-major, version-update:semver-minor]
-    groups:
-      docker:
-        patterns: ["*"]
-    commit-message:
-      prefix: CI
-    labels: [dependencies]
