@@ -18,5 +18,5 @@ You prepare releases; a maintainer tags and publishes them. Read `AGENTS.md`,
    the CHANGELOG section changes.
 5. Run `make check-commits` and `make fortifications` before each push.
 
-After the merge, offer the maintainer the tag command and a release draft from
+After the merge, offer the maintainer `make release-sign` and a release draft from
 `python3 tools/release_notes.py --version <version> --pr <number>`; do not run them yourself.

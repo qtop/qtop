@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261217
 
 - CI: the baseline image builds from a newer AlmaLinux 8 image
+- Release: make release-sign signs the release tag, from the version and commit on develop
 - Release: update version metadata to 0.9.20261217
 
 ## 0.9.20261216

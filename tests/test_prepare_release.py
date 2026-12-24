@@ -59,7 +59,34 @@ def test_release_cli_writes_only_when_requested(tmp_path, monkeypatch, capsys, w
     monkeypatch.setattr("sys.argv", ["prepare-release", "--version", "0.9.20990101"] + (["--write"] if write else []))
     prepare_release.main()
     assert (tmp_path / "version.txt").exists() is write
-    assert ('git tag -s v0.9.20990101 -m "qtop 0.9.20990101"' in capsys.readouterr().err) is write
+    assert ("make release-sign" in capsys.readouterr().err) is write
+
+
+def test_release_sign_takes_the_version_from_develop_and_refuses_a_second_tag(tmp_path):
+    if shutil.which("make") is None or shutil.which("git") is None:
+        pytest.skip("make or git is not installed")
+    repo = str(tmp_path)
+
+    def git(*args):
+        subprocess.run(("git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.org") + args, check=True)
+
+    def check():
+        env = dict(os.environ, RELEASE_REPO=repo, GIT_DIR=str(tmp_path / ".git"))
+        command = ["make", "-s", "--no-print-directory", "release-sign", "CHECK=1"]
+        done = subprocess.run(command, cwd=str(ROOT), env=env, stdout=subprocess.PIPE, universal_newlines=True)
+        return done.returncode, done.stdout
+
+    (tmp_path / "qtop_py").mkdir()
+    (tmp_path / "qtop_py/__init__.py").write_text('__version__ = "0.9.20990101"\n')
+    git("init", "-q")
+    git("checkout", "-q", "-b", "develop")
+    git("add", ".")
+    git("commit", "-q", "-m", "release")
+    code, output = check()
+    assert code == 0 and output.startswith("v0.9.20990101 on ") and output.endswith(" release\n")
+    git("tag", "v0.9.20990101")
+    code, output = check()
+    assert code and "already tagged, nothing signed" in output
 
 
 @pytest.mark.parametrize(

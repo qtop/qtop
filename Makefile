@@ -363,6 +363,10 @@ release-tag-check:: ## Fail unless RELEASE_TAG is v<package version>
 release-audit:: ## Report CHANGELOG headings, tags and tagged versions that disagree
 	$(PYTHON) tools/release_audit.py $(RELEASE_AUDIT_ARGS)
 
+# Run it in a terminal, after the release PR merges: GPG asks for the passphrase there.
+release-sign:: ## Sign v<version> on qtop/qtop's develop, as a new local tag (CHECK=1 only shows it, COMMIT=<sha> picks another)
+	@CHECK="$(CHECK)" COMMIT="$(COMMIT)" sh ci/scripts/release_sign.sh
+
 # Read-only; RELEASE_NOTES_ARGS e.g. --pr 632 --theme "Query filters" (gh reads the PR titles).
 release-notes:: ## Print the GitHub release notes of the latest CHANGELOG version
 	$(PYTHON) tools/release_notes.py $(RELEASE_NOTES_ARGS)
