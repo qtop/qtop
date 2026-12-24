@@ -53,3 +53,13 @@ The results above led to two changes, made after them. On this trace a frame tak
 A cluster of 100,000 two-core jobs on 10,000 nodes takes 5% less time than before both changes.
 With `-T`, which does not use `join_prints`, the gain is about 3%. A line whose neighbouring cells all
 differ in colour takes about 19% longer to join than before (0.02 ms more for 180 cells).
+
+## PyPy and PYTHONOPTIMIZE
+
+CPython is the interpreter to use. Measured on 2026-12-24 with qtop 0.9.20261216, PyPy 8.0.0 (Python 3.11.16)
+and CPython 3.11.17, on macOS with Slurm data:
+
+- One frame takes PyPy 3.5 times as long with 1,000 jobs and 1.4 times with 40,000: loading the modules and
+  compiling the busy code cost more than they save. With 100,000 jobs PyPy is 1.5 times faster.
+- In watch mode on about 1,000 nodes, PyPy catches up after about 20 frames and is 14% ahead after 60.
+- `PYTHONOPTIMIZE=1` or `2` makes no measurable difference on either: qtop has no `assert` to strip.

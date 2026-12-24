@@ -1,10 +1,10 @@
 # make sbom-tool: the CycloneDX generator and all its dependencies, whose output each release attests.
-# Regenerate: echo 'cyclonedx-bom==9.0.0' | uv pip compile - --universal --python-version 3.12 --no-header --no-annotate
+# Regenerate: echo 'cyclonedx-bom==9.0.2' | uv pip compile - --universal --python-version 3.12 --no-header --no-annotate
 arrow==1.4.0
 attrs==26.1.0
 boolean-py==5.0
 chardet==7.7.0
-cyclonedx-bom==9.0.0
+cyclonedx-bom==9.0.2
 cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
 fqdn==1.6.0
