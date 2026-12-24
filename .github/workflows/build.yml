@@ -130,7 +130,7 @@ jobs:
       # policy is in SECURITY.md. Scorecard counts uncalled Go code too, hence no call analysis.
       # First, so it scans the checkout alone, without the environments that later steps install.
       - name: dependency-audit
-        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        uses: google/osv-scanner-action/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
         with:
           scan-args: |-
             --recursive
