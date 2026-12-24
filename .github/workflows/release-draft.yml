@@ -53,7 +53,8 @@ jobs:
       contents: read
     uses: ./.github/workflows/nightly-core.yml  # zizmor: ignore[self-repository] a job-level call: no workspace, the caller's commit
 
-  # Beside core-matrix and verify, so it does not delay them; attest still waits for it.
+  # No job waits for it, so GitHub draws it below the release's own path: a failure turns the run red,
+  # to read before publishing the draft. The same soak runs nightly on develop.
   soak:
     name: Quick soak
     needs: build
@@ -103,7 +104,7 @@ jobs:
   # SLSA Build L3): this file only hands it the build job's digests; attest.yml decides what it signs.
   attest:
     name: Attest the distributions
-    needs: [build, verify, soak]
+    needs: [build, verify]
     permissions:
       contents: read
       id-token: write # Sigstore signing in attest.yml

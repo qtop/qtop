@@ -147,10 +147,10 @@ venvs. `ci.cdx.json` inventories that build venv.
 Pushing a release tag starts `release-draft.yml`, split into jobs by what each may do. `build`
 (read-only) builds and records the `dist/` digests. `core-matrix` (read-only)
 calls `nightly-core.yml` on the release tag: its 8 lanes and extended properties
-take about 2 minutes. `soak` (read-only) calls `quick-fixture-soak.yml` beside them
-and `verify`, so only `attest` waits for it. A failure in any of them stops the
-release before anything is signed or published. `verify` (read-only) starts once the
-matrix passes, and runs the CI tools: the suite, `test-packaging`, `release-check` and both SBOMs, on
+take about 2 minutes. A failure there stops the release before anything is signed or
+published. `soak` (read-only) calls `quick-fixture-soak.yml` beside them; no job waits for it, so
+a failed soak turns the run red without holding the draft: read the run before publishing.
+`verify` (read-only) starts once the matrix passes, and runs the CI tools: the suite, `test-packaging`, `release-check` and both SBOMs, on
 the downloaded distributions. `attest`, the only job that can sign, is the
 reusable `attest.yml`: it runs no pip or project tool, and checks the digests
 against `build`'s before attesting. Consumers verify that workflow as the signer
