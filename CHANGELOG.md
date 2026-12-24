@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261216
 
 - CI: a release tag also uploads its signed files to TestPyPI and installs qtop from there
+- CI: Dependabot keeps the OS release of Docker images and groups their digest updates in one PR
 - Docs: when PyPy is faster than CPython, and why PYTHONOPTIMIZE does not help
 - Release: update version metadata to 0.9.20261216
 

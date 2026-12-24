@@ -64,6 +64,12 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
+    ignore:  # the images stand for one OS release (AlmaLinux 8 has Python 3.6): only their digests move
+      - dependency-name: "*"
+        update-types: [version-update:semver-major, version-update:semver-minor]
+    groups:
+      docker:
+        patterns: ["*"]
     commit-message:
       prefix: CI
     labels: [dependencies]
