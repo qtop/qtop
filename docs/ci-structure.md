@@ -150,20 +150,19 @@ calls `nightly-core.yml` on the release tag: its 8 lanes and extended properties
 take about 2 minutes. A failure there stops the release before anything is signed or
 published. `soak` (read-only) calls `quick-fixture-soak.yml` beside them; no job waits for it, so
 a failed soak turns the run red without holding the draft: read the run before publishing.
-`verify` (read-only) starts once the matrix passes, and runs the CI tools: the suite, `test-packaging`, `release-check` and both SBOMs, on
-the downloaded distributions. `attest`, the only job that can sign, is the
-reusable `attest.yml`: it runs no pip or project tool, and checks the digests
-against `build`'s before attesting. Consumers verify that workflow as the signer
-(`ATTEST_SIGNER`), so the caller's own steps cannot produce a valid
-attestation; this is GitHub's route to SLSA Build L3, as in slsa-github-generator.
-`release-assets` then attaches the distributions, SBOMs, signature bundles and
-recording to the draft release, creating it if needed. Published releases are
-immutable, so publish the draft only once it lists those files: `release.yml`
-then downloads the distributions, verifies their attestations against the tag
-and uploads them to PyPI, building nothing. A broken or hostile tool can
-therefore fail a release, but cannot change or sign what ships; the SBOM it
-writes is still signed as written, so the attestation vouches for its origin,
-not its accuracy.
+`verify` (read-only) starts once the matrix passes. It rebuilds the wheel, and runs `release-check`
+and both SBOMs on the downloaded distributions, without CI tools: the matrix has run the suite and
+`test-packaging` on the same commit, and the pull request the linters and fuzzers. `attest`, the
+only job that can sign, is the reusable `attest.yml`: it runs no pip or project tool, and checks
+the digests against `build`'s before attesting. Consumers verify that workflow as the signer
+(`ATTEST_SIGNER`), so the caller's own steps cannot produce a valid attestation; this is GitHub's
+route to SLSA Build L3, as in slsa-github-generator. `release-assets` then attaches the
+distributions, SBOMs, signature bundles and recording to the draft release, creating it if needed.
+Published releases are immutable, so publish the draft only once it lists those files:
+`release.yml` then downloads the distributions, verifies their attestations against the tag and
+uploads them to PyPI, building nothing. A broken or hostile tool can therefore fail a release, but
+cannot change or sign what ships; the SBOM it writes is still signed as written, so the
+attestation vouches for its origin, not its accuracy.
 
 After signing, `testpypi` uploads the same files to TestPyPI and `testpypi-install` installs
 the wheel from there, pinned by hash: a rehearsal of `release.yml` to read before publishing the

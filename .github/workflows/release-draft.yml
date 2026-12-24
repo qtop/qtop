@@ -62,8 +62,8 @@ jobs:
       contents: read
     uses: ./.github/workflows/quick-fixture-soak.yml  # zizmor: ignore[self-repository] a job-level call: no workspace, the caller's commit
 
-  # The CI tools test the source and inventory the downloaded distributions, read-only:
-  # a broken or hostile tool can fail the release here, not change or sign what ships.
+  # Installs and inventories the downloaded distributions, read-only: a broken or hostile tool can
+  # fail the release here, not change or sign what ships. The suite ran in core-matrix, on this commit.
   verify:
     name: Test and inventory the distributions
     # After the matrix, so none of its distro images still runs when the inventory is uploaded for signing.
@@ -84,10 +84,12 @@ jobs:
         with:
           name: python-package-distributions
           path: dist/
-      # Before any CI tool runs: a second runner must build the same wheel, byte for byte.
+      # First: a second runner must build the same wheel, byte for byte.
       - run: make rebuild-check PYTHON=python
+      # Installing the sdist needs setuptools: the hash-pinned build set has it, so no CI tool is installed.
+      - run: make release-check PYTHON=build/build-venv/bin/python
       # build-deps recreates the hash-identical build environment that ci.cdx.json inventories.
-      - run: make ci-deps github-ci test-packaging release-check build-deps sbom sbom-ci release-cast PYTHON=python
+      - run: make build-deps sbom sbom-ci release-cast PYTHON=python
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: qtop-release-inventory

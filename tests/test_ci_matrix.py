@@ -177,13 +177,15 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     steps = signer["jobs"]["attest"]["steps"]
     positions = {step.get("id") or step.get("name") or step.get("run", "").split(" ATTEST")[0]: index for index, step in enumerate(steps)}
     attest = {step["uses"].split("@")[0]: step for step in steps if step.get("uses", "").startswith("actions/attest")}
-    # Only build writes dist/ (with the build set alone); CI tools run in verify, which cannot sign.
+    # Only build writes dist/ (with the build set alone); verify, which cannot sign, installs no CI tool either.
     assert [step["run"] for step in jobs["build"]["steps"] if "make" in step.get("run", "")] == ["make release-tag-check build PYTHON=python"]
     assert make_recipe("build-deps")[-4:] == ["--require-hashes", "--only-binary=:all:", "-r", "requirements-build.txt"]
-    verify_make = next(step["run"] for step in jobs["verify"]["steps"] if "release-check" in step.get("run", ""))
-    assert {"ci-deps", "github-ci", "release-check", "sbom", "sbom-ci", "release-cast"} <= set(verify_make.split())
-    # verify first rebuilds the wheel, dated by the commit, before a CI tool can touch the tree.
-    assert next(step["run"] for step in jobs["verify"]["steps"] if "run" in step) == "make rebuild-check PYTHON=python"
+    # verify first rebuilds the wheel, dated by the commit, before anything else can touch the tree.
+    assert [step["run"] for step in jobs["verify"]["steps"] if "run" in step] == [
+        "make rebuild-check PYTHON=python",
+        "make release-check PYTHON=build/build-venv/bin/python",
+        "make build-deps sbom sbom-ci release-cast PYTHON=python",
+    ]
     assert '$(SOURCE_DATE_EPOCH),SOURCE_DATE_EPOCH="$(SOURCE_DATE_EPOCH)")' in make_recipe("build") and "cmp" in make_recipe("rebuild-check")
     assert jobs["build"]["permissions"] == jobs["verify"]["permissions"] == {"contents": "read"}
     # The reusable attest.yml, the verified signer, signs only what build hashed and runs no pip or CI tool.
