@@ -7,6 +7,7 @@ Notable changes by version, newest first. See the
 
 - CI: the baseline image builds from a newer AlmaLinux 8 image
 - CI: a release no longer waits for the quick soak, which moves below its path in the run graph
+- CI: Dependabot opens one PR a month, for pins at least 21 days old; security fixes come any time
 - Docs: the README introduces plugins as a generic mechanism
 - Release: make release-sign signs the release tag, from the version and commit on develop
 - Release: update version metadata to 0.9.20261217

@@ -47,7 +47,8 @@ Please follow these contribution conventions:
   protoclusters or early HPC environments before extra packages,
   internet access, or administrator-managed Python stacks are available.
   CI and developer-only dependencies MUST stay pinned and isolated from
-  the runtime path. Dependency updates are tracked by Dependabot and checked
+  the runtime path. Version updates SHOULD wait for
+  Dependabot's monthly pull request, except for security fixes; they are checked
   against OSV in CI; see [vulnerable dependencies](SECURITY.md#vulnerable-dependencies)
 - PRs SHOULD provide at least one screenshot proving good conformance on python3.6/rhel8 because several clusters still use that
 - For source code contributions either a Developer Certificate of Origin (DCO) [1] [2] or a Contributor License Agreement (CLA) [3] may be acceptable. DCO is enforced across the qtop project: every commit MUST be signed off (`git commit -s`)

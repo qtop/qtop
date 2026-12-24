@@ -280,6 +280,13 @@ def test_live_scheduler_images_are_pinned_in_dockerfiles_that_dependabot_updates
     assert "/ci/live" in (ROOT / ".github/dependabot.yml").read_text()
 
 
+def test_dependabot_moves_all_pins_in_one_monthly_pull_request():
+    config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())
+    (name, group), *others = config["multi-ecosystem-groups"].items()
+    assert not others and group["schedule"] == {"interval": "monthly"} and group["target-branch"] == "develop"
+    assert {(entry["multi-ecosystem-group"], entry["cooldown"]["default-days"]) for entry in config["updates"]} == {(name, 21)}
+
+
 def test_readme_states_the_enforced_coverage_floors():
     floors = re.findall(r"^COVERAGE(?:_BRANCH)?_MIN \?= (\d+)$", (ROOT / "Makefile").read_text(), re.M)
     assert "less than %s%% of statements or %s%% of branches" % tuple(floors) in (ROOT / "README.md").read_text(encoding="utf-8")
