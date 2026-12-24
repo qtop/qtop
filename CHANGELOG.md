@@ -10,6 +10,7 @@ Notable changes by version, newest first. See the
 - CI: Dependabot opens one PR a month, for pins at least 21 days old; security fixes come any time
 - CI: a release no longer runs the test suite again after the core matrix, about a minute less
 - Docs: the README introduces plugins as a generic mechanism
+- Security: releases are built in the workflow that signs them, as SLSA Build L3 asks
 - Release: make release-sign signs the release tag, from the version and commit on develop
 - Release: update version metadata to 0.9.20261217
 

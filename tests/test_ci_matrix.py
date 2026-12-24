@@ -173,39 +173,42 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     workflow = yaml.safe_load((ROOT / ".github/workflows/release-draft.yml").read_text())
     jobs = workflow["jobs"]
     published = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"]
-    signer = yaml.safe_load((ROOT / ".github/workflows/attest.yml").read_text())
-    steps = signer["jobs"]["attest"]["steps"]
-    positions = {step.get("id") or step.get("name") or step.get("run", "").split(" ATTEST")[0]: index for index, step in enumerate(steps)}
+    signer = yaml.safe_load((ROOT / ".github/workflows/attest.yml").read_text())["jobs"]
+    steps = signer["attest"]["steps"]
+    every_job = list(jobs.values()) + list(published.values()) + list(signer.values())
+    positions = {step.get("id") or step.get("name") or step.get("run", "")[:40]: index for index, step in enumerate(steps)}
     attest = {step["uses"].split("@")[0]: step for step in steps if step.get("uses", "").startswith("actions/attest")}
     # Only build writes dist/ (with the build set alone); verify, which cannot sign, installs no CI tool either.
-    assert [step["run"] for step in jobs["build"]["steps"] if "make" in step.get("run", "")] == ["make release-tag-check build PYTHON=python"]
+    assert [step["run"] for step in signer["build"]["steps"] if "make" in step.get("run", "")] == ["make release-tag-check build PYTHON=python"]
     assert make_recipe("build-deps")[-4:] == ["--require-hashes", "--only-binary=:all:", "-r", "requirements-build.txt"]
     # verify first rebuilds the wheel, dated by the commit, before anything else can touch the tree.
-    assert [step["run"] for step in jobs["verify"]["steps"] if "run" in step] == [
+    assert [step["run"] for step in signer["verify"]["steps"] if "make" in step.get("run", "")] == [
         "make rebuild-check PYTHON=python",
         "make release-check PYTHON=build/build-venv/bin/python",
         "make build-deps sbom sbom-ci release-cast PYTHON=python",
     ]
     assert '$(SOURCE_DATE_EPOCH),SOURCE_DATE_EPOCH="$(SOURCE_DATE_EPOCH)")' in make_recipe("build") and "cmp" in make_recipe("rebuild-check")
-    assert jobs["build"]["permissions"] == jobs["verify"]["permissions"] == {"contents": "read"}
-    # The reusable attest.yml, the verified signer, signs only what build hashed and runs no pip or CI tool.
+    assert signer["build"]["permissions"] == signer["verify"]["permissions"] == {"contents": "read"}
+    # SLSA Build L3: the reusable attest.yml, the verified signer, also builds, and takes nothing from its caller.
+    # Its signing job signs only what build and verify hashed, and runs no project code: no checkout, make or pip.
     assert jobs["attest"]["uses"] == "./.github/workflows/attest.yml"
-    assert jobs["attest"]["with"] == {"digests": "${{ needs.build.outputs.digests }}"}
+    assert not {"with", "secrets"} & set(jobs["attest"]) and signer["attest"]["needs"] == ["build", "verify"]
+    assert {name for name, job in signer.items() if "id-token" in job["permissions"]} == {"attest"}
     makefile = (ROOT / "Makefile").read_text()
     assert "ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml" in makefile
     # Consumers and the release reject self-hosted signers; the release also binds its own tag.
     assert "--deny-self-hosted-runners" in makefile.split("ATTEST_CHECKS = ", 1)[1].splitlines()[0]
     assert all("$(ATTEST_CHECKS)" in make_recipe(target) for target in ("verify-attestations", "verify-attestations-offline"))
-    assert 'ATTEST_SOURCE_REF="$GITHUB_REF"' in steps[positions["make verify-attestations"]]["run"]
-    assert all("timeout-minutes" in job for job in list(jobs.values()) + list(published.values()) + [signer["jobs"]["attest"]] if "steps" in job)
-    assert positions["Check the build job's digests"] < positions["provenance"] < positions["sbom-attestation"]
-    assert positions["sbom-attestation"] < positions["make verify-attestations"]
-    assert not any(word in step.get("run", "") for step in steps for word in ("pip", "ci-deps", "PYTHON"))
+    assert "make verify-attestations" in signer["check"]["steps"][-1]["run"] and 'ATTEST_SOURCE_REF="$GITHUB_REF"' in signer["check"]["steps"][-1]["run"]
+    assert signer["check"]["needs"] == "attest"
+    assert all("timeout-minutes" in job for job in every_job if "steps" in job)
+    assert positions["Check the digests of the build and verify jobs"] < positions["provenance"] < positions["sbom-attestation"]
+    assert not any("checkout" in step.get("uses", "") or re.search(r"\b(make|pip|python3?)\b", step.get("run", "")) for step in steps)
     assert set(attest) == {"actions/attest-build-provenance", "actions/attest-sbom"}
     assert all(step["with"]["subject-path"] == "dist/*" for step in attest.values())
     assert attest["actions/attest-sbom"]["with"]["sbom-path"] == "artifacts/sbom/qtop.cdx.json"
     assert "SBOM_DIR ?= artifacts/sbom" in (ROOT / "Makefile").read_text()
-    assert jobs["attest"]["permissions"] == signer["jobs"]["attest"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
+    assert jobs["attest"]["permissions"] == signer["attest"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
     assert published["verify-published"]["needs"] == "publish" and published["verify-published"]["permissions"] == {}
     assert "--require-hashes -r pinned.txt" in published["verify-published"]["steps"][-1]["run"]  # Scorecard Pinned-Dependencies
     assert jobs["release-assets"]["permissions"] == {"contents": "write"}
@@ -224,7 +227,7 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     for name in ("qtop-provenance.intoto.jsonl", "qtop-sbom.intoto.jsonl"):
         assert name in assets and name in offline
     assert "qtop-release-evidence.json" in assets and "qtop.cdx.json" in assets and "ci.cdx.json" in assets
-    for job in list(jobs.values()) + list(published.values()) + [signer["jobs"]["attest"]]:
+    for job in every_job:
         for step in job.get("steps", []):
             if "uses" in step:
                 assert len(step["uses"].split("@")[1]) == 40, "pin %s to a commit SHA" % step["uses"]
@@ -248,16 +251,15 @@ def test_release_signs_and_publishes_only_after_the_core_matrix_passes_on_its_ta
     assert jobs["core-matrix"]["uses"] == "./.github/workflows/nightly-core.yml"
     assert "workflow_call" in workflow("nightly-core.yml")[True]  # YAML 1.1 reads the key "on" as true
     assert jobs["core-matrix"]["permissions"] == {"contents": "read"}
-    # verify uploads the inventory that attest signs: only once no matrix image is running.
-    assert "core-matrix" in jobs["verify"]["needs"] and "verify" in jobs["attest"]["needs"]
+    # attest.yml builds, inventories and signs: only once no matrix image is running.
+    assert jobs["attest"]["needs"] == "core-matrix"
     # The soak reports beside the release's own path: nothing waits for it.
     assert jobs["soak"]["uses"] == "./.github/workflows/quick-fixture-soak.yml" and "workflow_call" in workflow("quick-fixture-soak.yml")[True]
     assert [name for name, job in jobs.items() if "soak" in job.get("needs", [])] == []
-    # No condition may let a job run past a failed one, and no lane may fail quietly; build's keeps forks out.
-    published = workflow("release.yml")["jobs"]
-    only_upstream = jobs["build"].pop("if")
-    assert only_upstream == "github.repository == 'qtop/qtop'"
-    assert not any("if" in job or "continue-on-error" in job for job in list(jobs.values()) + list(published.values()))
+    # No condition may let a job run past a failed one, and no lane may fail quietly; the first two keep forks out.
+    others = list(workflow("release.yml")["jobs"].values()) + list(workflow("attest.yml")["jobs"].values())
+    assert {jobs[name].pop("if") for name in ("core-matrix", "soak")} == {"github.repository == 'qtop/qtop'"}
+    assert not any("if" in job or "continue-on-error" in job for job in list(jobs.values()) + others)
 
 
 def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
