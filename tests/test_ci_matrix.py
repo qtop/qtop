@@ -258,7 +258,8 @@ def test_release_signs_and_publishes_only_after_the_core_matrix_passes_on_its_ta
     assert [name for name, job in jobs.items() if "soak" in job.get("needs", [])] == []
     # No condition may let a job run past a failed one, and no lane may fail quietly; the first two keep forks out.
     others = list(workflow("release.yml")["jobs"].values()) + list(workflow("attest.yml")["jobs"].values())
-    assert {jobs[name].pop("if") for name in ("core-matrix", "soak")} == {"github.repository == 'qtop/qtop'"}
+    only_upstream = {jobs[name].pop("if") for name in ("core-matrix", "soak")}
+    assert only_upstream == {"github.repository == 'qtop/qtop'"}
     assert not any("if" in job or "continue-on-error" in job for job in list(jobs.values()) + others)
 
 
