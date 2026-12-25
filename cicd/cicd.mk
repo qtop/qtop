@@ -41,7 +41,7 @@ sbom-tool::
 
 # The release SBOM inventories the built wheel installed alone, as users get it.
 # --no-index with --find-links keeps local paths out and yields the pkg:pypi purl.
-# Not --output-reproducible: actions/attest-sbom accepts CycloneDX only with a serialNumber.
+# Not --output-reproducible: actions/attest accepts CycloneDX only with a serialNumber.
 sbom:: sbom-tool ## Write a CycloneDX SBOM of the wheel in DIST_DIR (run build first)
 	$(PYTHON) -m venv --clear "$(SBOM_VENV)"
 	VERSION="$$($(PYTHON) -c 'from $(CICD_PACKAGE) import __version__; print(__version__)')"; \

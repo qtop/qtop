@@ -66,7 +66,7 @@ the wheel from `DIST_DIR` alone into `build/sbom-venv` (`--no-index
 `pkg:pypi` purl), removes the bootstrap `pip`, and writes the validated
 CycloneDX 1.6 file `artifacts/sbom/qtop.cdx.json` with the pinned
 `cyclonedx-bom` (`cicd/ci/requirements-sbom.txt`). It is not `--output-reproducible`:
-`actions/attest-sbom` accepts CycloneDX only with the `serialNumber` that option
+`actions/attest` accepts CycloneDX only with the `serialNumber` that option
 omits, as the failed first v0.9.20261119 release run showed. The generator version is recorded in
 the SBOM metadata; the wheel digest is bound by the attestation subject. This
 installed-wheel scan does not inventory every file in the sdist. `make sbom-ci` implements the build row: it scans the hash-pinned build venv
@@ -92,7 +92,7 @@ formats immediately.
    `dist/*` files. This requires `contents: read`, `id-token: write` and
    `attestations: write` in the generating job. The `attest` job of the
    reusable `.github/workflows/attest.yml` runs
-   `actions/attest-build-provenance` and `actions/attest-sbom` over `dist/*`,
+   `actions/attest-build-provenance` and `actions/attest` (for the SBOM) over `dist/*`,
    commit-pinned, once the digests match those its `build` and `verify`
    jobs recorded (docs/ci-structure.md). Both produce in-toto
    statements signed through Sigstore with the workflow's OIDC identity.

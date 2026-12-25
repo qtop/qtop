@@ -172,7 +172,7 @@ def test_nightly_matrix_drift_is_detected(change):
 
 
 def test_attested_sbom_keeps_the_serial_number_attest_sbom_requires():
-    """actions/attest-sbom rejects CycloneDX without serialNumber, which --output-reproducible omits."""
+    """actions/attest rejects CycloneDX without serialNumber, which --output-reproducible omits."""
     assert "--output-reproducible" not in make_recipe("sbom")
     assert "--output-format JSON" in " ".join(make_recipe("sbom"))
 
@@ -212,9 +212,9 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert all("timeout-minutes" in job for job in every_job if "steps" in job)
     assert positions["Check the digests of the build and verify jobs"] < positions["provenance"] < positions["sbom-attestation"]
     assert not any("checkout" in step.get("uses", "") or re.search(r"\b(make|pip|python3?)\b", step.get("run", "")) for step in steps)
-    assert set(attest) == {"actions/attest-build-provenance", "actions/attest-sbom"}
+    assert set(attest) == {"actions/attest-build-provenance", "actions/attest"}
     assert all(step["with"]["subject-path"] == "dist/*" for step in attest.values())
-    assert attest["actions/attest-sbom"]["with"]["sbom-path"] == "artifacts/sbom/qtop.cdx.json"
+    assert attest["actions/attest"]["with"]["sbom-path"] == "artifacts/sbom/qtop.cdx.json"
     assert "SBOM_DIR ?= artifacts/sbom" in MAKEFILE
     assert jobs["attest"]["permissions"] == signer["attest"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
     assert published["verify-published"]["needs"] == "publish" and published["verify-published"]["permissions"] == {}
