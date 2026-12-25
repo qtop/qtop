@@ -4,7 +4,7 @@
 easyblock = 'PythonPackage'
 
 name = 'qtop'
-version = '0.9.20261218'
+version = '0.9.20261219'
 
 homepage = 'https://github.com/qtop/qtop'
 description = """qtop is a text-mode monitor of batch-cluster utilization and job status.

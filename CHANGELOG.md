@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261219
+
+- Release: update version metadata to 0.9.20261219
+
 ## 0.9.20261218
 
 - CI: the AlmaLinux 8 baseline image 20261224-2350 updates shadow-utils and sqlite-libs
