@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261219
 
+- CI: the release recording plays in full; asciinema on macOS showed only its first lines
 - CI: the release SBOM is attested with actions/attest, as actions/attest-sbom is deprecated
 - Refactor: CI files move from ci/ to cicd/ci/ and the release tools from tools/ to cicd/cd/
 - Refactor: build, SBOM, attestation, release and baseline targets move to a reusable cicd/cicd.mk
