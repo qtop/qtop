@@ -40,7 +40,7 @@ def read_matrices():
     def load(path):
         return yaml.safe_load((ROOT / path).read_text())
 
-    return {tier: load(".github/workflows/nightly-%s.yml" % tier) for tier in TIERS}, load("ci/nightly-matrix.gitlab-ci.yml")
+    return {tier: load(".github/workflows/nightly-%s.yml" % tier) for tier in TIERS}, load("cicd/ci/nightly-matrix.gitlab-ci.yml")
 
 
 def test_committed_nightly_matrices_match():
@@ -99,10 +99,10 @@ def test_pull_requests_run_the_core_debian_lane_on_both_forges():
     """Most nightly failures came from lane conditions (root, distro toolchain); PRs now run one such lane."""
     github, _ = read_matrices()
     lane = next(lane for lane in github["core"]["jobs"]["lane"]["strategy"]["matrix"]["include"] if lane["image"] == "debian:bookworm")
-    command = "bash ci/scripts/matrix_lane.sh %s %s %s %s" % tuple(dict(DEFAULTS, **lane)[field] for field in ("family", "pkgs", "pybin", "target"))
+    command = "bash cicd/ci/scripts/matrix_lane.sh %s %s %s %s" % tuple(dict(DEFAULTS, **lane)[field] for field in ("family", "pkgs", "pybin", "target"))
     build = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text())["jobs"]["nightly-lane"]
     assert build["container"] == "debian:bookworm" and command in [step.get("run") for step in build["steps"]]
-    gitlab = yaml.safe_load((ROOT / "ci/test.gitlab-ci.yml").read_text())["nightly-lane"]
+    gitlab = yaml.safe_load((ROOT / "cicd/ci/test.gitlab-ci.yml").read_text())["nightly-lane"]
     assert gitlab["image"] == "debian:bookworm" and gitlab["script"] == [command]
 
 
@@ -111,13 +111,13 @@ def test_pull_request_lanes_do_not_retry_but_nightlies_do():
     build = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text())["jobs"]["nightly-lane"]
     lane_step = next(step for step in build["steps"] if "matrix_lane.sh" in step.get("run", ""))
     assert lane_step["env"]["LANE_RETRIES"] == "0"
-    assert yaml.safe_load((ROOT / "ci/test.gitlab-ci.yml").read_text())["nightly-lane"]["variables"]["LANE_RETRIES"] == "0"
-    assert 'LANE_RETRIES="${LANE_RETRIES:-2}"' in (ROOT / "ci/scripts/retry.sh").read_text()
+    assert yaml.safe_load((ROOT / "cicd/ci/test.gitlab-ci.yml").read_text())["nightly-lane"]["variables"]["LANE_RETRIES"] == "0"
+    assert 'LANE_RETRIES="${LANE_RETRIES:-2}"' in (ROOT / "cicd/ci/scripts/retry.sh").read_text()
 
 
 def run_retry(script, **env):
-    """Source ci/scripts/retry.sh with sleep stubbed out, then run script in bash."""
-    stub = "sleep() { :; }; source ci/scripts/retry.sh; " + script
+    """Source cicd/ci/scripts/retry.sh with sleep stubbed out, then run script in bash."""
+    stub = "sleep() { :; }; source cicd/ci/scripts/retry.sh; " + script
     return subprocess.run(["bash", "-c", stub], cwd=str(ROOT), env=dict(env, PATH="/usr/bin:/bin"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
 
 
@@ -276,20 +276,20 @@ def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
     refs = re.findall(r"ghcr\.io/qtop/qtop-baseline\S*", "".join((ROOT / path).read_text() for path in consumers))
     assert len(refs) == 4 and len(set(refs)) == 1, refs
     assert re.fullmatch(r"ghcr\.io/qtop/qtop-baseline:\d{8}-\d{4}@sha256:[0-9a-f]{64}", refs[0])
-    assert {".github/workflows/build.yml", "ci/build.gitlab-ci.yml", "ci/test.gitlab-ci.yml"} == set(consumers)
+    assert {".github/workflows/build.yml", "cicd/ci/build.gitlab-ci.yml", "cicd/ci/test.gitlab-ci.yml"} == set(consumers)
     assert "imagetools" not in (ROOT / ".github/workflows/baseline-image.yml").read_text()
     pin = " ".join(make_recipe("baseline-pin"))
     assert "gh attestation verify 'oci://$(BASELINE)'" in pin and "/.github/workflows/baseline-image.yml'" in pin
 
 
 def test_live_scheduler_images_are_pinned_in_dockerfiles_that_dependabot_updates():
-    """Each ci/live/<scheduler>.sh has a Dockerfile with a digest; the Makefile holds none."""
-    schedulers = {path.stem for path in (ROOT / "ci/live").glob("*.sh")} - {"run"}
-    pins = {path.stem: path.read_text() for path in (ROOT / "ci/live").glob("*.Dockerfile")}
+    """Each cicd/ci/live/<scheduler>.sh has a Dockerfile with a digest; the Makefile holds none."""
+    schedulers = {path.stem for path in (ROOT / "cicd/ci/live").glob("*.sh")} - {"run"}
+    pins = {path.stem: path.read_text() for path in (ROOT / "cicd/ci/live").glob("*.Dockerfile")}
     assert set(pins) == schedulers
     assert all(re.search(r"^FROM \S+:\S+@sha256:[0-9a-f]{64}$", text, re.M) for text in pins.values())
     assert not re.search(r"sha256:[0-9a-f]{64}", (ROOT / "Makefile").read_text())
-    assert "/ci/live" in (ROOT / ".github/dependabot.yml").read_text()
+    assert "/cicd/ci/live" in (ROOT / ".github/dependabot.yml").read_text()
 
 
 def test_dependabot_moves_all_pins_in_one_monthly_pull_request():

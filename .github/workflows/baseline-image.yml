@@ -1,10 +1,10 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
 ##
-## Builds a BASELINE candidate (ci/baseline/Dockerfile) and publishes it to the public GHCR package
+## Builds a BASELINE candidate (cicd/ci/baseline/Dockerfile) and publishes it to the public GHCR package
 ## ghcr.io/<owner>/qtop-baseline as :YYYYMMDD-HHMM (one per build, UTC, never moved), with a provenance
 ## attestation and its RPM manifest; make baseline-check and make compat-py36 must pass in it.
-## No job follows a tag: build.yml and ci/*.gitlab-ci.yml pin one tag@digest, bumped by hand with
+## No job follows a tag: build.yml and cicd/ci/*.gitlab-ci.yml pin one tag@digest, bumped by hand with
 ## make baseline-pin (adoption and rollback: docs/ci-structure.md#baseline-image).
 
 name: 'CI: baseline image'
@@ -17,7 +17,7 @@ on:
     branches:
       - develop
     paths:
-      - ci/baseline/**
+      - cicd/ci/baseline/**
       - .github/workflows/baseline-image.yml
 
 permissions:
@@ -55,8 +55,8 @@ jobs:
             --label "org.opencontainers.image.source=$SOURCE" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.opencontainers.image.created=$(date -u -d "@$NOW" +%Y-%m-%dT%H:%M:%SZ)" \
-            --label "org.opencontainers.image.base.name=$(sed -n 's/^FROM //p' ci/baseline/Dockerfile)" \
-            ci/baseline
+            --label "org.opencontainers.image.base.name=$(sed -n 's/^FROM //p' cicd/ci/baseline/Dockerfile)" \
+            cicd/ci/baseline
       - name: Smoke test, RPM changes and security advisories
         run: |
           docker run --rm "$IMAGE:$STAMP" sh -c 'python3.6 --version && make --version && find --version' | head -3

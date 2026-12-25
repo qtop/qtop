@@ -320,7 +320,7 @@ The [Makefile](../Makefile) supplies the shared checks:
 [requirements-ci.txt](../requirements-ci.txt) is the version source for pinned
 build/test/analysis tools. Interpreter markers retain compatible older tools;
 Python 3.6-3.9 use the dependency-light compatibility path. The
-[matrix runner](../ci/scripts/matrix_lane.sh) still gives pytest a random
+[matrix runner](../cicd/ci/scripts/matrix_lane.sh) still gives pytest a random
 mode-0700 parent and a child `--basetemp`, as defence in depth now that every
 pytest lane runs the patched 9.x release.
 
@@ -351,7 +351,7 @@ source scan scopes with `bandit -r qtop_py tools` and
 record rule versions and triage against the current implementation.
 
 [GitHub workflows](../.github/workflows/) and
-[GitLab security configuration](../ci/security.gitlab-ci.yml) configure provider
+[GitLab security configuration](../cicd/ci/security.gitlab-ci.yml) configure provider
 analyzers and secret scanning. Configuration does not establish successful
 execution or enabled repository settings. See [CI structure](ci-structure.md)
 and [supply-chain controls](supply-chain-sbom.md); the old Scorecard table is

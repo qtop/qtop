@@ -4,16 +4,18 @@ qtop's GitLab pipeline follows the layout of
 [pvgis](https://code.europa.eu/pvgis/pvgis/): a thin root `.gitlab-ci.yml`
 holding only shared defaults (`image`, `variables`, `stages`) and one
 `include: local:` line per concern, with the actual jobs living in
-per-concern child files under `ci/`. CI-only helper scripts go to
-`ci/scripts/`. GitLab-side templates (merge requests) live under `.gitlab/`,
+per-concern child files under `cicd/ci/`. CI-only helper scripts go to
+`cicd/ci/scripts/`. GitLab-side templates (merge requests) live under `.gitlab/`,
 mirroring `.github/`.
 
 ```
 .gitlab-ci.yml              # root: defaults + stages + includes, no jobs
-ci/
-  test.gitlab-ci.yml        # test concern: modern python + py3.6/rhel8 gate
-  build.gitlab-ci.yml       # build concern: sdist/wheel
-  scripts/                  # CI-only helpers (never on the runtime path)
+cicd/
+  ci/
+    test.gitlab-ci.yml      # test concern: modern python + py3.6/rhel8 gate
+    build.gitlab-ci.yml     # build concern: sdist/wheel
+    scripts/                # CI-only helpers (never on the runtime path)
+  cd/                       # release tools: version metadata, notes, tag audit, signing
 .gitlab/
   merge_request_templates/  # mirrors .github/PULL_REQUEST_TEMPLATE.md
 ```
@@ -21,7 +23,7 @@ ci/
 ## The Makefile contract
 
 Project-owned test, build, coverage, and reporting logic lives in Makefile
-targets, `tools/`, or `ci/scripts/`, called by thin platform wrappers. Provider
+targets, `tools/`, or `cicd/ci/scripts/`, called by thin platform wrappers. Provider
 setup, permissions, artifacts, and publishing stay in platform configuration.
 CodeQL's initialization/analysis actions, Scorecard's restricted publishing
 action and GitLab CLI entry point, the `dependency-audit` step's osv-scanner
@@ -34,7 +36,7 @@ Baseline controls read GitHub repository settings; it calls the shared
 `make osps-audit` target and is report-only (see
 [OpenSSF readiness](openssf-readiness.md#osps-baseline-audit)).
 Codacy analyses `qtop_py/` and the CI configuration; `.codacy.yml` excludes
-`tests/` and `tools/`, harnesses that run subprocesses and use fixture paths by
+`tests/`, `tools/` and `cicd/cd/`, harnesses that run subprocesses and use fixture paths by
 design and are covered by ruff, CodeQL and the gates above. Runtime findings left
 by design carry `# nosec <rule> - reason` (and `nosemgrep` where Semgrep also
 matches) at the line; Bandit reports none in `qtop_py/` (Bandit 1.9.4, since 0.9.20261129,
@@ -61,10 +63,10 @@ nightly lanes; on GitHub the coverage run is also the Python 3.15 suite.
 
 | Concern | Makefile target | GitHub Actions | GitLab CI |
 |---|---|---|---|
-| Primary PR validation | `make pre-pr coverage-xml` | `.github/workflows/build.yml` (`modern-python`, all but coverage) | `ci/test.gitlab-ci.yml` (`modern-python`) |
-| Coverage gate and Cobertura | `make coverage-xml` | `.github/workflows/coverage.yml` | `ci/test.gitlab-ci.yml` (`modern-python`) |
-| Python 3.6 / RHEL8 floor | `make compat-py36` | `.github/workflows/build.yml` (`almalinux-python36`) | `ci/test.gitlab-ci.yml` (`almalinux-python36`) |
-| Validated package build | `make github-build` / `make gitlab-build` | `.github/workflows/build.yml` (`build`) | `ci/build.gitlab-ci.yml` (`build`) |
+| Primary PR validation | `make pre-pr coverage-xml` | `.github/workflows/build.yml` (`modern-python`, all but coverage) | `cicd/ci/test.gitlab-ci.yml` (`modern-python`) |
+| Coverage gate and Cobertura | `make coverage-xml` | `.github/workflows/coverage.yml` | `cicd/ci/test.gitlab-ci.yml` (`modern-python`) |
+| Python 3.6 / RHEL8 floor | `make compat-py36` | `.github/workflows/build.yml` (`almalinux-python36`) | `cicd/ci/test.gitlab-ci.yml` (`almalinux-python36`) |
+| Validated package build | `make github-build` / `make gitlab-build` | `.github/workflows/build.yml` (`build`) | `cicd/ci/build.gitlab-ci.yml` (`build`) |
 
 Both build entry points use `make validated-build`: build into `DIST_DIR`
 (default `dist/`), then run `make release-check` on exactly one sdist and one
@@ -102,16 +104,16 @@ Neither path requires an external coverage service.
 ### BASELINE image
 
 BASELINE is `almalinux:8` with `make`, `findutils` and `python36` preinstalled
-(`ci/baseline/Dockerfile`), so the Python 3.6 jobs `almalinux-python36` and
+(`cicd/ci/baseline/Dockerfile`), so the Python 3.6 jobs `almalinux-python36` and
 `almalinux-python36-install` run no `dnf` (about 25 s each) and a slow mirror can
 break only the image rebuild, never a push. Both platforms run the same public
 build, pinned as `ghcr.io/qtop/qtop-baseline:YYYYMMDD-HHMM@sha256:<digest>` in
-`build.yml` and `ci/*.gitlab-ci.yml` (a test keeps the four in step); the digest
+`build.yml` and `cicd/ci/*.gitlab-ci.yml` (a test keeps the four in step); the digest
 decides what runs, the date tag only names it. GitLab runs it as root, which owns
 its checkout, and GitHub as the image's user 1001, the runner's own UID.
 
 `.github/workflows/baseline-image.yml` builds a candidate weekly, on `develop`
-changes to `ci/baseline/`, or by hand: `almalinux:8` (pinned by digest, bumped by
+changes to `cicd/ci/baseline/`, or by hand: `almalinux:8` (pinned by digest, bumped by
 Dependabot) upgraded to the latest AlmaLinux 8 errata. Each candidate gets a new
 date tag that is never moved and a provenance attestation
 (`gh attestation verify oci://<tag@digest> -R qtop/qtop`). Before that,
@@ -204,8 +206,8 @@ so the first step naming a screen is the release that changed it. Locally:
 `live-schedulers.yml` runs weekly, and on pull requests that touch `qtop_py/plugins/`, in one
 job that runs all three at once: `make live-scheduler LIVE_SCHEDULER=slurm|torque|flux` starts a
 stock container (Debian 13's Slurm 24.11, EPEL 9's Torque 6.1.3, the `fluxrm/flux-sched` image;
-pinned by digest in `ci/live/<scheduler>.Dockerfile`, which Dependabot updates), and
-`ci/live/<scheduler>.sh` submits jobs, a job array and, where the scheduler has users, two users
+pinned by digest in `cicd/ci/live/<scheduler>.Dockerfile`, which Dependabot updates), and
+`cicd/ci/live/<scheduler>.sh` submits jobs, a job array and, where the scheduler has users, two users
 whose names share their first 15 characters. `tools/live_check.py` then compares qtop's exported
 jobs, nodes and users with the scheduler's own commands and fails on any difference. Locally the
 same target uses podman or docker; each run takes a minute or two.
@@ -226,8 +228,8 @@ On a branch whose first eight characters are a valid next-release date
 (`YYYYMMDD`), preview changes before writing them:
 
 ```sh
-python -m tools.prepare_release
-python -m tools.prepare_release --write
+python -m cicd.cd.prepare_release
+python -m cicd.cd.prepare_release --write
 ```
 
 `--version` overrides the derived `0.9.YYYYMMDD`. The version must advance;
@@ -269,7 +271,7 @@ python.org CPython 3.12 and 3.15, Debian bookworm and Ubuntu 24.04 system
 Python, Fedora 42, AlmaLinux 9 with Python 3.12, and the runtime floors
 AlmaLinux 8 Python 3.6 and Rocky Linux 9 system Python 3.9 (`compat-py36`).
 Pull requests also run the core `debian:bookworm` lane (job `nightly-lane` in
-`build.yml` and `ci/test.gitlab-ci.yml`): as root, with the distro's Python and
+`build.yml` and `cicd/ci/test.gitlab-ci.yml`): as root, with the distro's Python and
 a checkout owned by another user, it meets the conditions behind most nightly
 failures before merge. It needs a Linux container runtime, so on macOS rely on
 the PR job rather than reproducing it locally.
@@ -287,9 +289,9 @@ release workflow runs the core tier on the tag and stops if it fails; running
 it on `main` before tagging finds a failure while the tag can still move. The
 wide tier does not block a release: run it on `main` by hand before tagging.
 
-All lanes use `ci/scripts/matrix_lane.sh` and the shared CI pins.
+All lanes use `cicd/ci/scripts/matrix_lane.sh` and the shared CI pins.
 A failed lane gate (`ci-deps`, `nightly-ci`, `compat-py36`) is retried twice after a
-one-minute wait that prints a dot a second, ten per line (`ci/scripts/retry.sh`;
+one-minute wait that prints a dot a second, ten per line (`cicd/ci/scripts/retry.sh`;
 `LANE_RETRIES`, `LANE_RETRY_WAIT`). Each retry is logged, and annotated on GitHub,
 so a flake stays visible on a green run. The PR lanes set `LANE_RETRIES=0`.
 Every lane that installs them runs Python 3.10+, so all get the patched
@@ -502,7 +504,7 @@ The revision is null for archive checkouts or when Git is unavailable;
 the installation validator does not require Git.
 
 
-Preview release-file changes with `python -m tools.prepare_release`. It derives
+Preview release-file changes with `python -m cicd.cd.prepare_release`. It derives
 `0.9.YYYYMMDD` from the branch prefix, or accepts `--version`. `--write` applies
 the reviewed plan only when release files are clean and no matching local tag
 exists. It does not commit, tag, fetch checksums or publish. Run the release

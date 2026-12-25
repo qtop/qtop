@@ -157,7 +157,7 @@ coverage:: ## Run tests with coverage.py and print a terminal report
 	$(PYTHON) -m coverage combine
 	@mkdir -p $(dir $(COVERAGE_JSON))
 	$(PYTHON) -m coverage json -o "$(COVERAGE_JSON)"
-	$(PYTHON) -m coverage report --include='tools/*'
+	$(PYTHON) -m coverage report --include='tools/*,cicd/*'
 	$(PYTHON) -m coverage report --include='qtop_py/*'
 	$(PYTHON) tools/check_coverage.py "$(COVERAGE_JSON)" --statements $(COVERAGE_MIN) --branches $(COVERAGE_BRANCH_MIN)
 
@@ -195,12 +195,12 @@ LIVE_SCHEDULER ?= slurm
 CONTAINER ?= $(shell command -v podman || command -v docker)
 
 live-scheduler:: ## Run qtop against a live LIVE_SCHEDULER (slurm, torque or flux) in a container; compare jobs, nodes, users
-	CONTAINER="$(CONTAINER)" bash ci/live/run.sh "$(LIVE_SCHEDULER)"
+	CONTAINER="$(CONTAINER)" bash cicd/ci/live/run.sh "$(LIVE_SCHEDULER)"
 
 live-schedulers:: live-slurm live-torque live-flux ## Run qtop against all three live schedulers; add -j3 to run them at once
 
 live-slurm live-torque live-flux:
-	CONTAINER="$(CONTAINER)" bash ci/live/run.sh "$(@:live-%=%)"
+	CONTAINER="$(CONTAINER)" bash cicd/ci/live/run.sh "$(@:live-%=%)"
 
 test-pbs-samples:: ## Render archived PBS samples and check their job and node counts, when the external corpus is available
 	@if [ -d "$(PBS_SAMPLES_DIR)" ]; then \
@@ -220,10 +220,10 @@ coverage-fuzz:: ## Run bounded Atheris fuzzing (Linux CPython 3.12 CI dependenci
 	$(PYTHON) -m tools.atheris_fuzz --seed-corpus -runs=$(FUZZ_CASES) -seed=$(FUZZ_SEED) -max_total_time=120 -max_len=256 -timeout=10 -artifact_prefix="$(FUZZ_ARTIFACT_DIR)/" $(ATHERIS_ARGS) "$(FUZZ_ARTIFACT_DIR)/corpus"
 
 fortifications:: ## Check added diff text and generated/binary paths
-	$(PYTHON) tools/repo_sanity.py --base-ref "$(FORTIFY_BASE_REF)"
+	$(PYTHON) -m tools.repo_sanity --base-ref "$(FORTIFY_BASE_REF)"
 
 repo-sanity:: ## Audit tracked UTF-8 text for bidi/invisible/confusable characters (qtop/qtop#488)
-	$(PYTHON) tools/repo_sanity.py --report-dir $(REPO_SANITY_DIR)
+	$(PYTHON) -m tools.repo_sanity --report-dir $(REPO_SANITY_DIR)
 
 code-quality:: ## Emit GitLab Code Quality JSON from ruff (upstream CodeClimate template is deprecated)
 	@mkdir -p $(dir $(CODE_QUALITY_JSON))
@@ -253,7 +253,7 @@ osps-audit:: ## Report-only OSPS Baseline audit with pinned Darnit (needs gh aut
 # before its wheels, mid-release; pip then tried to build it and failed. Dependencies are pinned too, so an upload cannot change the set.
 sbom-tool::
 	$(PYTHON) -m venv "$(SBOM_TOOL_VENV)"
-	"$(SBOM_TOOL_VENV)/bin/python" -m pip install --disable-pip-version-check -q --only-binary=:all: --no-deps -r ci/requirements-sbom.txt
+	"$(SBOM_TOOL_VENV)/bin/python" -m pip install --disable-pip-version-check -q --only-binary=:all: --no-deps -r cicd/ci/requirements-sbom.txt
 
 # The release SBOM inventories the built wheel installed alone, as users get it.
 # --no-index with --find-links keeps local paths out and yields the pkg:pypi purl.
@@ -361,28 +361,28 @@ release-tag-check:: ## Fail unless RELEASE_TAG is v<package version>
 
 # Non-blocking for now: reports CHANGELOG/tag drift from local tags (git fetch --tags first); not in pre-pr or CI.
 release-audit:: ## Report CHANGELOG headings, tags and tagged versions that disagree
-	$(PYTHON) tools/release_audit.py $(RELEASE_AUDIT_ARGS)
+	$(PYTHON) cicd/cd/release_audit.py $(RELEASE_AUDIT_ARGS)
 
 # Run it in a terminal, after the release PR merges: GPG asks for the passphrase there.
 release-sign:: ## Sign v<version> on qtop/qtop's develop, as a new local tag (CHECK=1 only shows it, COMMIT=<sha> picks another)
-	@CHECK="$(CHECK)" COMMIT="$(COMMIT)" sh ci/scripts/release_sign.sh
+	@CHECK="$(CHECK)" COMMIT="$(COMMIT)" sh cicd/cd/release_sign.sh
 
 # Read-only; RELEASE_NOTES_ARGS e.g. --pr 632 --theme "Query filters" (gh reads the PR titles).
 release-notes:: ## Print the GitHub release notes of the latest CHANGELOG version
-	$(PYTHON) tools/release_notes.py $(RELEASE_NOTES_ARGS)
+	$(PYTHON) cicd/cd/release_notes.py $(RELEASE_NOTES_ARGS)
 
 validated-build:: build ## Build once, validate those exact release artifacts and inventory them
 	$(MAKE) rebuild-check release-check sbom sbom-ci
 
 
 compat-py36:: ## Run dependency-light Python 3.6 compatibility checks
-	find qtop_py tools -name '*.py' -print | xargs $(PYTHON) -m py_compile
+	find qtop_py tools cicd -name '*.py' -print | xargs $(PYTHON) -m py_compile
 	$(PYTHON) -m unittest discover -s tests -p test_legacy_helpers.py
 	$(PYTHON) -m unittest discover -s tests -p test_legacy_contracts.py
 	$(PYTHON) tools/validate_scheduler_samples.py --schedulers $(SAMPLE_GATE_SCHEDULERS) --max-failures $(SAMPLE_GATE_MAX_FAILURES) --artifact-dir $(SAMPLE_GATE_ARTIFACT_DIR)-py36
 
-# BASELINE (ci/baseline): one tag@digest shared by the GitHub and GitLab Python 3.6 jobs, bumped by hand.
-BASELINE_CONSUMERS = .github/workflows/build.yml ci/build.gitlab-ci.yml ci/test.gitlab-ci.yml
+# BASELINE (cicd/ci/baseline): one tag@digest shared by the GitHub and GitLab Python 3.6 jobs, bumped by hand.
+BASELINE_CONSUMERS = .github/workflows/build.yml cicd/ci/build.gitlab-ci.yml cicd/ci/test.gitlab-ci.yml
 BASELINE_PINNED = $(shell grep -ho 'ghcr\.io/qtop/qtop-baseline[^ ]*' $(BASELINE_CONSUMERS) | sort -u)
 DOCKER ?= docker
 # baseline-pin adopts only a build that baseline-image.yml attested; BASELINE_ATTESTED=no for builds before 20261219.
@@ -457,7 +457,7 @@ confirm:: ## Ask for human confirmation before release-like tasks
 	@echo "Are you sure? [y/N]" && read ans && [ $${ans:-N} = y ]
 
 scorecard-scan:: ## Scan an exact GitHub commit with Scorecard (requires Docker and GITHUB_AUTH_TOKEN)
-	sh ci/scripts/scorecard-scan.sh
+	sh cicd/ci/scripts/scorecard-scan.sh
 
 state-compat:: ## Check cluster states load across this checkout and the last release, both ways (STATE_COMPAT_BASE=tag)
 	$(PYTHON) tools/state_compat.py $(if $(STATE_COMPAT_BASE),--base "$(STATE_COMPAT_BASE)")

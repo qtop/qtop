@@ -65,7 +65,7 @@ the wheel from `DIST_DIR` alone into `build/sbom-venv` (`--no-index
 --find-links`, so no local paths enter the SBOM and the component gets its
 `pkg:pypi` purl), removes the bootstrap `pip`, and writes the validated
 CycloneDX 1.6 file `artifacts/sbom/qtop.cdx.json` with the pinned
-`cyclonedx-bom` (`ci/requirements-sbom.txt`). It is not `--output-reproducible`:
+`cyclonedx-bom` (`cicd/ci/requirements-sbom.txt`). It is not `--output-reproducible`:
 `actions/attest-sbom` accepts CycloneDX only with the `serialNumber` that option
 omits, as the failed first v0.9.20261119 release run showed. The generator version is recorded in
 the SBOM metadata; the wheel digest is bound by the attestation subject. This

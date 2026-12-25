@@ -21,7 +21,7 @@ old entry point and updates its callers; it does not remove its guarantees.
 | tools/local_tests.py | Replaced in 0.9.20261122 by noxfile.py (environment and Make gates; no snapshot or manifest) | Windows wrapper and documented Linux CLI; fresh native snapshot and evidence | 0 |
 | tools/parser_fuzz.py | Merge into deterministic_fuzz | Atheris and parser tests; six bounded document targets | counted above |
 | tools/prepare_fuzz_corpus.py | Merge into Atheris startup | Make coverage-fuzz; seed without overwriting discovered corpus | counted above |
-| tools/prepare_release.py | Keep | Release documentation and tests; synchronized metadata and release guards | 0 |
+| cicd/cd/prepare_release.py | Keep | Release documentation and tests; synchronized metadata and release guards | 0 |
 | tools/private_output.py | Keep | Report tools and security tests; ownership, links, atomic replacement | 0 |
 | tools/repo_sanity.py | Keep and simplify | Make repo-sanity/lint and tests; tracked-text trust and diff policy | 100 |
 | tools/terminal_probe.py | Keep | Make soak and tests; real PTY, captures, refresh/resource budgets | 0 |
@@ -32,10 +32,10 @@ old entry point and updates its callers; it does not remove its guarantees.
 | tools/validate_trace_export.py | Keep | Make trace-export-validation and tests; masked exports and rendering checks | 0 |
 | tools/schema-compat/main.go | Keep | Make schema-compat; CUE structural subsumption | 0 |
 | tools/schema-compat/main_test.go | Keep | Make schema-compat-test/schema-ci; negative schema contracts | 0 |
-| ci/scripts/matrix_lane.sh | Keep | Both nightly matrices; distro setup and git-free Make dispatch | 0 |
+| cicd/ci/scripts/matrix_lane.sh | Keep | Both nightly matrices; distro setup and git-free Make dispatch | 0 |
 | ci/scripts/schema_compat.sh | Merge into Make schema-ci | Make only; merge-base contract and first-introduction handling | 3 |
-| ci/scripts/scorecard-scan.sh | Keep | Make scorecard-scan; exact-commit container scan and token handling | 0 |
-| ci/baseline/Dockerfile | Keep | Weekly baseline candidates; the Python 3.6 CI jobs run its pinned digest | 0 |
+| cicd/ci/scripts/scorecard-scan.sh | Keep | Make scorecard-scan; exact-commit container scan and token handling | 0 |
+| cicd/ci/baseline/Dockerfile | Keep | Weekly baseline candidates; the Python 3.6 CI jobs run its pinned digest | 0 |
 
 ## Workflow and configuration decisions
 
@@ -49,12 +49,12 @@ old entry point and updates its callers; it does not remove its guarantees.
 | .github/workflows/codeql.yml | Keep provider-owned security-and-quality analyzer | 0 |
 | .github/workflows/scorecard.yml | Keep provider-owned analyzer and security permissions | 0 |
 | .github/workflows/baseline-image.yml | Keep weekly candidate publication, provenance, scan and compatibility proof | 0 |
-| ci/test.gitlab-ci.yml | Keep; pre-pr/Cobertura/code-quality in modern job; keep 3.6/schema jobs | -10 |
+| cicd/ci/test.gitlab-ci.yml | Keep; pre-pr/Cobertura/code-quality in modern job; keep 3.6/schema jobs | -10 |
 | ci/coverage.gitlab-ci.yml | Delete; move Cobertura declaration to modern test job | 42 |
-| ci/security.gitlab-ci.yml | Keep native scanners/license report; absorb Ruff and text-audit jobs into tests | 40 |
-| ci/build.gitlab-ci.yml | Keep exact artifacts and legacy wheel installation | 0 |
-| ci/nightly-matrix.gitlab-ci.yml | Keep all lanes/properties; same contract as GitHub | 0 |
-| ci/scorecard.gitlab-ci.yml, ci/scorecard-policy.yml | Keep provider integration and policy | 0 |
+| cicd/ci/security.gitlab-ci.yml | Keep native scanners/license report; absorb Ruff and text-audit jobs into tests | 40 |
+| cicd/ci/build.gitlab-ci.yml | Keep exact artifacts and legacy wheel installation | 0 |
+| cicd/ci/nightly-matrix.gitlab-ci.yml | Keep all lanes/properties; same contract as GitHub | 0 |
+| cicd/ci/scorecard.gitlab-ci.yml, cicd/ci/scorecard-policy.yml | Keep provider integration and policy | 0 |
 | .gitlab-ci.yml | Keep native includes; remove obsolete coverage include | 1 |
 | .pre-commit-config.yaml | Keep pinned Ruff lint/format as fast commit path; remove parked hook comments | 6 |
 | pyproject.toml | Keep Ruff/type/coverage contracts; remove obsolete parked Pylama config | 8 |

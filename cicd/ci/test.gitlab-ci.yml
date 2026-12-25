@@ -63,7 +63,7 @@ nightly-lane:
   variables:
     LANE_RETRIES: "0"  # MR lane: a flaky change fails its review; nightlies retry
   script:
-    - bash ci/scripts/matrix_lane.sh debian python3,python3-venv,python3-pip python3 ci
+    - bash cicd/ci/scripts/matrix_lane.sh debian python3,python3-venv,python3-pip python3 ci
   artifacts:
     when: always
     paths:
@@ -72,7 +72,7 @@ nightly-lane:
       junit: artifacts/tests/*.xml
 
 almalinux-python36:
-  # BASELINE (ci/baseline), the tag@digest build.yml runs (make baseline-pin); root writes the GitLab checkout.
+  # BASELINE (cicd/ci/baseline), the tag@digest build.yml runs (make baseline-pin); root writes the GitLab checkout.
   image:
     name: ghcr.io/qtop/qtop-baseline:20261224-2350@sha256:dd5ab2fcd741014068e7d40e1a4ee4e15264fb5f2d008e7ab48ab0ee463b768f
     docker:

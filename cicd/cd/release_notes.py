@@ -3,7 +3,7 @@
 ## SPDX-License-Identifier: MIT
 """Print the GitHub release notes of a version from its CHANGELOG section; read-only.
 
-Each item gets the emoji of its prefix (tools/changelog.py). With --pr, the pull requests are
+Each item gets the emoji of its prefix (cicd/cd/changelog.py). With --pr, the pull requests are
 listed by title and author, read with the gh CLI; the leading date and tags of a title are left
 out. The suggested release title and the gh command that drafts the release go to stderr.
 --pr-summary prints the section's items as the Summary bullets of a pull request description instead.
@@ -17,11 +17,11 @@ import sys
 from pathlib import Path
 
 try:
-    from tools.changelog import EMOJI, prefix_of, sections
+    from cicd.cd.changelog import EMOJI, prefix_of, sections
 except ImportError:
     from changelog import EMOJI, prefix_of, sections
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 TITLE_TAGS = re.compile(r"^(?:\d{8}\s+)?(?:\([^)]*\)\s*)*")
 
 

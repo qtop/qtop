@@ -114,7 +114,7 @@ or a release is prepared.
     of the supplied wheel and a wheel rebuilt from the supplied sdist.
   - [x] [CI] Run `make legacy-install-check` in the required AlmaLinux 8 / Python 3.6 jobs.
   - [x] Provide preview/write release preparation with dirty-file, version and
-    tag checks in `tools.prepare_release` and `tests/test_prepare_release.py`;
+    tag checks in `cicd.cd.prepare_release` and `tests/test_prepare_release.py`;
     see [release preparation](docs/ci-structure.md#release-preparation).
 
 - [x] Publish a current, consistent release.
@@ -238,7 +238,7 @@ Open items here are proposals, not 1.0 release requirements.
 
 - [ ] Provide EasyBuild packaging.
   - [x] Track a version-matched EasyBuild recipe under `docs/`, synchronized by
-    `tools.prepare_release`; site deployment is not certified by this file.
+    `cicd.cd.prepare_release`; site deployment is not certified by this file.
   - [x] The recipe passes EasyBuild 5.4.2's contribution checks, and installs and runs on Python 3.13 and 3.14
     with stand-in compiler modules; a full toolchain build remains.
   - [ ] Requires a site use case and a maintainer able to validate deployment.
@@ -333,30 +333,30 @@ chosen release revision.
   configuration with duplicate-push-pipeline suppression
   ([.gitlab-ci.yml](.gitlab-ci.yml)).
 - [x] Modern-Python validation and AlmaLinux 8 / Python 3.6 compatibility
-  jobs using shared Makefile targets ([test configuration](ci/test.gitlab-ci.yml)).
+  jobs using shared Makefile targets ([test configuration](cicd/ci/test.gitlab-ci.yml)).
 - [x] Source/wheel builds after validation, with retained distribution
-  artifacts ([build configuration](ci/build.gitlab-ci.yml)).
+  artifacts ([build configuration](cicd/ci/build.gitlab-ci.yml)).
 - [x] Cobertura coverage reports for merge-request presentation
-  ([test/coverage configuration](ci/test.gitlab-ci.yml)).
+  ([test/coverage configuration](cicd/ci/test.gitlab-ci.yml)).
 - [x] SAST, IaC SAST and Secret Detection template integration
-  ([security configuration](ci/security.gitlab-ci.yml)).
+  ([security configuration](cicd/ci/security.gitlab-ci.yml)).
 - [x] Dependency Scanning v2 template integration targeting
   `requirements-ci.txt`; execution requires the applicable GitLab tier.
 - [x] Ruff-derived GitLab Code Quality reports, pinned pip-licenses
   Markdown/JSON reports and repository-sanity report jobs.
 - [x] Scheduled/manual compatibility matrix using `NIGHTLY_MATRIX=1`
-  ([matrix configuration](ci/nightly-matrix.gitlab-ci.yml)); a GitLab
+  ([matrix configuration](cicd/ci/nightly-matrix.gitlab-ci.yml)); a GitLab
   pipeline schedule must be configured separately.
 - [x] Optional scheduled/manual Scorecard job using `SCORECARD=1`, with
   a digest-pinned image and JSON artifacts
-  ([Scorecard configuration](ci/scorecard.gitlab-ci.yml)); requires
+  ([Scorecard configuration](cicd/ci/scorecard.gitlab-ci.yml)); requires
   schedule/variable setup and the documented GitHub authentication token.
 
 #### Compatibility Matrix and Packaging Helpers
 
 - [x] Shared distro bootstrap/lane runner for both CI providers, including
   isolated environments for modern distro interpreters and private
-  pytest temporary roots ([ci/scripts/matrix_lane.sh](ci/scripts/matrix_lane.sh)).
+  pytest temporary roots ([cicd/ci/scripts/matrix_lane.sh](cicd/ci/scripts/matrix_lane.sh)).
 - [x] Source and wheel builds through `build`, `github-build`,
   `gitlab-build` and `dist`, plus package-version reporting.
 - [x] Generated-output cleanup and complete local rerun helpers;

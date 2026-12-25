@@ -48,7 +48,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.mark.checkout
 def test_both_ci_providers_run_the_check():
     github = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8"))["jobs"]["audits"]
-    gitlab = yaml.safe_load((ROOT / "ci/test.gitlab-ci.yml").read_text(encoding="utf-8"))["state-compat"]
+    gitlab = yaml.safe_load((ROOT / "cicd/ci/test.gitlab-ci.yml").read_text(encoding="utf-8"))["state-compat"]
     assert github["steps"][-1]["run"] == "make state-compat-ci PYTHON=python" and github["steps"][0]["with"]["fetch-depth"] == 0
     assert gitlab["script"] == ["make state-compat-ci PYTHON=python"] and gitlab["variables"]["GIT_DEPTH"] == "0"
 

@@ -54,7 +54,8 @@ For schema changes, run `make schema-compat BASE_SCHEMA=... PROPOSED_SCHEMA=...`
 - `tests/` (`tests/plugins/` per scheduler, `tests/plugins/<mnemonic>_samples/`) and `qtop_py/contrib/` - fixtures and
   reference scheduler outputs; `tests/AGENTS.md` gives the test conventions.
 - `tools/` - validation gates invoked by the Makefile.
-- `.github/workflows/`, `.gitlab-ci.yml`, `ci/` - thin platform wrappers around `make` targets.
+- `.github/workflows/`, `.gitlab-ci.yml`, `cicd/ci/` - thin platform wrappers around `make` targets.
+- `cicd/cd/` - release tools: version metadata, notes, tag audit and signing.
 - `docs/` - CI structure, sample gates, PySCG alignment, SBOM/supply chain.
 
 ## Invariants
@@ -134,7 +135,7 @@ target or evidence and scope. Optional/report-only tooling and external service
 activation are not enforced checks; a marker does not certify a particular run.
 
 2.5 Project-owned validation logic MUST live in the Makefile, `tools/`, or
-`ci/scripts/`, with thin platform wrappers. GitHub and GitLab MUST use the same
+`cicd/ci/scripts/`, with thin platform wrappers. GitHub and GitLab MUST use the same
 checks and coverage floor; both coverage paths use Cobertura. Provider-owned
 analyzers (CodeQL, Scorecard, included GitLab scanners) and platform setup,
 permissions, and publishing MAY use native actions, templates, or entry points.

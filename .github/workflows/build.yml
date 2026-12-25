@@ -81,7 +81,7 @@ jobs:
       - run: python tools/smoke_cli.py
 
   # No git in the AlmaLinux jobs: it pulled in 55 packages, and checkout falls back to a REST download.
-  # BASELINE (ci/baseline): AlmaLinux 8 with make, findutils and python36; one tag@digest on both forges (make baseline-pin).
+  # BASELINE (cicd/ci/baseline): AlmaLinux 8 with make, findutils and python36; one tag@digest on both forges (make baseline-pin).
   almalinux-python36:
     runs-on: ubuntu-24.04
     container: ghcr.io/qtop/qtop-baseline:20261224-2350@sha256:dd5ab2fcd741014068e7d40e1a4ee4e15264fb5f2d008e7ab48ab0ee463b768f
@@ -165,7 +165,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: bash ci/scripts/matrix_lane.sh debian python3,python3-venv,python3-pip python3 ci
+      - run: bash cicd/ci/scripts/matrix_lane.sh debian python3,python3-venv,python3-pip python3 ci
         env:
           LANE_RETRIES: "0"  # PR lane: a flaky change fails its review; nightlies retry
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

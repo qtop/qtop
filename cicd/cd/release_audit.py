@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 if TYPE_CHECKING:
     from typing import Final
 
-ROOT: "Final" = Path(__file__).resolve().parents[1]
+ROOT: "Final" = Path(__file__).resolve().parents[2]
 SINCE: "Final" = "0.9.20161130"  # the first tagged 0.9 release; older CHANGELOG history predates tags
 RELEASE: "Final" = re.compile(r"v?[0-9]+(\.[0-9]+)+(\.post[0-9]+)?")
 VERSION_LINE: "Final" = re.compile(r"__version__ *= *[\"']([^\"']+)[\"']")  # git grep output keeps a tag:path: prefix

@@ -16,6 +16,6 @@ for format in json sarif; do
         --mount "type=bind,source=$(pwd),target=/workspace" \
         --workdir /workspace "$image" \
         --repo="$SCORECARD_REPO" --commit="$SCORECARD_COMMIT" \
-        --format="$format" --show-details --policy=ci/scorecard-policy.yml \
+        --format="$format" --show-details --policy=cicd/ci/scorecard-policy.yml \
         --output="artifacts/scorecard/scorecard.$format"
 done

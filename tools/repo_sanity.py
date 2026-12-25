@@ -25,12 +25,8 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
-try:
-    from tools.changelog import subject_problems
-    from tools.private_output import private_output_dir, write_private_file
-except ImportError:
-    from changelog import subject_problems
-    from private_output import private_output_dir, write_private_file
+from cicd.cd.changelog import subject_problems
+from tools.private_output import private_output_dir, write_private_file
 
 ROOT = Path(__file__).resolve().parents[1]
 

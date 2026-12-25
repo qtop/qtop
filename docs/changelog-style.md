@@ -8,7 +8,7 @@ appear in all capitals, as shown here.
 
 qtop uses one closed list of prefixes for commit subjects and `CHANGELOG.md` items.
 The release notes are generated from the CHANGELOG, so the three agree. The list
-lives in `tools/changelog.py`; this page explains it. A new prefix MUST be added
+lives in `cicd/cd/changelog.py`; this page explains it. A new prefix MUST be added
 to both.
 
 ## The prefixes

@@ -6,9 +6,9 @@ import subprocess
 
 import pytest
 
-from tools import release_notes
+from cicd.cd import release_notes
+from cicd.cd.changelog import NAMES, PREFIXES, prefix_problem, section_problems, subject_problems
 from tools import repo_sanity as fortifications
-from tools.changelog import NAMES, PREFIXES, prefix_problem, section_problems, subject_problems
 
 CHANGELOG = """# Changelog
 

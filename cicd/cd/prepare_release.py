@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from typing import Final
 
-ROOT: "Final" = Path(__file__).resolve().parents[1]
+ROOT: "Final" = Path(__file__).resolve().parents[2]
 RELEASE: "Final" = r"0\.9\.[0-9]{8}(?:\.post[1-9][0-9]*)?"  # .postN repeats a date (PEP 440)
 
 

@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261219
 
+- Refactor: CI files move from ci/ to cicd/ci/ and the release tools from tools/ to cicd/cd/
 - Release: update version metadata to 0.9.20261219
 
 ## 0.9.20261218

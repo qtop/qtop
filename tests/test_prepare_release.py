@@ -8,11 +8,11 @@ import sys
 
 import pytest
 
+from cicd.cd import prepare_release
+from cicd.cd.changelog import section_problems, sections
+from cicd.cd.prepare_release import ROOT, release_plan
+from cicd.cd.release_audit import version_key
 from qtop_py import __version__
-from tools import prepare_release
-from tools.changelog import section_problems, sections
-from tools.prepare_release import ROOT, release_plan
-from tools.release_audit import version_key
 
 
 @pytest.mark.checkout

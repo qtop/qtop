@@ -13,7 +13,7 @@
 # and Fuzzing as the obvious uplift candidates (see
 # docs/secure-coding-pyscg.md for the gap-to-action mapping).
 #
-# The GitLab twin (ci/scorecard.gitlab-ci.yml) runs the scorecard CLI on a
+# The GitLab twin (cicd/ci/scorecard.gitlab-ci.yml) runs the scorecard CLI on a
 # schedule against the same GitHub repository, so a pegged mirror reports
 # the same numbers.
 #

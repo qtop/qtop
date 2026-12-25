@@ -8,7 +8,7 @@
 ##
 # Shared nightly-matrix lane runner, used identically by GitHub Actions
 # (.github/workflows/nightly-core.yml, nightly-wide.yml and the PR lane in
-# build.yml) and GitLab CI (ci/nightly-matrix.gitlab-ci.yml, ci/test.gitlab-ci.yml)
+# build.yml) and GitLab CI (cicd/ci/nightly-matrix.gitlab-ci.yml, cicd/ci/test.gitlab-ci.yml)
 # so the 34 distro x python lanes stay DRY across forges (#488). The lane purpose is interpreter/runtime
 # compatibility -- diff-health checks stay in the merge-request pipelines,
 # which is why lanes call git-free Makefile targets only:
@@ -30,7 +30,7 @@ PYBIN="${3:?PYBIN required}"
 TARGET="${4:?TARGET required (ci|compat-py36)}"
 
 log() { printf '\n=== %s ===\n' "$*"; }
-# shellcheck source=ci/scripts/retry.sh
+# shellcheck source=cicd/ci/scripts/retry.sh
 source "$(dirname "${BASH_SOURCE[0]}")/retry.sh"
 
 PKG_LIST=""

@@ -6,8 +6,8 @@ import sys
 
 import pytest
 
-from tools import release_audit
-from tools.release_audit import audit
+from cicd.cd import release_audit
+from cicd.cd.release_audit import audit
 
 
 def test_audit_reports_each_kind_of_release_drift():
