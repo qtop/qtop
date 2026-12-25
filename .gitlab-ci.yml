@@ -7,7 +7,7 @@
 ##
 # Root pipeline: shared defaults plus one include per concern, mirroring the
 # layout of https://code.europa.eu/pvgis/pvgis/ (thin root ``.gitlab-ci.yml``,
-# per-concern child files under ``ci/``, CI-only helpers under ``cicd/ci/scripts/``).
+# per-concern child files under ``cicd/ci/``, CI-only helpers under ``cicd/ci/scripts/``).
 #
 # Concerns included below:
 #

@@ -1,10 +1,11 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
 ##
-## Build, SBOM, attestation, release and baseline-image targets, with nothing in them about one project,
-## so that they can move to a repository of their own. Include this from the project's Makefile after
-## setting CICD_PACKAGE (the importable package with __version__), CICD_DIST (its name on PyPI),
-## ATTEST_REPO (<owner>/<repo>), BASELINE_IMAGE and BASELINE_CONSUMERS (the files that pin it).
+## Build, SBOM, attestation, release and baseline-image targets, whose recipes name no project, so that
+## they can move to a repository of their own; cd/release_audit.py and cd/prepare_release.py are still
+## project-specific. Include this from the project's Makefile after setting CICD_PACKAGE (the
+## importable package with __version__), CICD_DIST (its name on PyPI), ATTEST_REPO
+## (<owner>/<repo>), BASELINE_IMAGE and BASELINE_CONSUMERS (the files that pin it).
 
 CICD_DIR := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
 SBOM_DIR ?= artifacts/sbom
@@ -89,12 +90,14 @@ release-audit:: ## Report CHANGELOG headings, tags and tagged versions that disa
 	$(PYTHON) $(CICD_DIR)/cd/release_audit.py $(RELEASE_AUDIT_ARGS)
 
 # Run it in a terminal, after the release PR merges: GPG asks for the passphrase there.
+RELEASE_REPO ?= https://github.com/$(ATTEST_REPO).git
 release-sign:: ## Sign v<version> on ATTEST_REPO's develop, as a new local tag (CHECK=1 only shows it, COMMIT=<sha> picks another)
-	@CHECK="$(CHECK)" COMMIT="$(COMMIT)" sh $(CICD_DIR)/cd/release_sign.sh
+	@CHECK="$(CHECK)" COMMIT="$(COMMIT)" RELEASE_REPO="$(RELEASE_REPO)" PACKAGE="$(CICD_PACKAGE)" DIST="$(CICD_DIST)" \
+		sh $(CICD_DIR)/cd/release_sign.sh
 
 # Read-only; RELEASE_NOTES_ARGS e.g. --pr 632 --theme "Query filters" (gh reads the PR titles).
 release-notes:: ## Print the GitHub release notes of the latest CHANGELOG version
-	$(PYTHON) $(CICD_DIR)/cd/release_notes.py $(RELEASE_NOTES_ARGS)
+	$(PYTHON) $(CICD_DIR)/cd/release_notes.py --repo "$(ATTEST_REPO)" $(RELEASE_NOTES_ARGS)
 
 BASELINE_RE = $(subst .,\.,$(BASELINE_IMAGE))
 BASELINE_PINNED = $(shell grep -ho '$(BASELINE_RE)[^ ]*' $(BASELINE_CONSUMERS) | sort -u)
