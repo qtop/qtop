@@ -10,7 +10,7 @@ import pytest
 pytestmark = pytest.mark.checkout
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = (ROOT / "AGENTS.md", ROOT / "qtop_py/plugins/AGENTS.md", ROOT / "tests/AGENTS.md")
-TARGETS = set(re.findall(r"^([A-Za-z0-9_-]+)::?", (ROOT / "Makefile").read_text(encoding="utf-8"), re.M))
+TARGETS = set(re.findall(r"^([A-Za-z0-9_-]+)::?", "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ("Makefile", "cicd/cicd.mk")), re.M))
 
 
 def expand(token):

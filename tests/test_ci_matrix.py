@@ -17,6 +17,7 @@ import yaml
 
 pytestmark = pytest.mark.checkout
 ROOT: "Final" = Path(__file__).resolve().parents[1]
+MAKEFILE = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ("Makefile", "cicd/cicd.mk"))
 FIELDS: "Final" = ("image", "family", "pkgs", "pybin", "target", "tier")
 DEFAULTS: "Final" = {"pkgs": "-", "pybin": "python3", "target": "ci"}
 TIERS: "Final" = ("core", "wide")  # GitHub: nightly-<tier>.yml; GitLab: job nightly-<tier>
@@ -57,7 +58,7 @@ def test_only_wide_lanes_may_fail_without_failing_their_run():
 
 def make_prerequisites(target):
     """Return the prerequisite targets of a double-colon Makefile rule."""
-    for line in (ROOT / "Makefile").read_text().splitlines():
+    for line in MAKEFILE.splitlines():
         if line.startswith(target + "::"):
             return line.split("::", 1)[1].split("##", 1)[0].split()
     raise AssertionError("Makefile has no %s:: rule" % target)
@@ -65,13 +66,13 @@ def make_prerequisites(target):
 
 def make_variable(name):
     """Return the words of a simple Makefile variable assignment."""
-    line = next(line for line in (ROOT / "Makefile").read_text().splitlines() if line.startswith(name + " = "))
+    line = next(line for line in MAKEFILE.splitlines() if line.startswith(name + " = "))
     return line.split(" = ", 1)[1].split()
 
 
 def make_recipe(target):
     """Return the words of a double-colon Makefile rule's recipe lines."""
-    lines = (ROOT / "Makefile").read_text().splitlines()
+    lines = MAKEFILE.splitlines()
     start = next(index for index, line in enumerate(lines) if line.startswith(target + "::"))
     recipe = []
     for line in lines[start + 1 :]:
@@ -201,7 +202,7 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert jobs["attest"]["uses"] == "./.github/workflows/attest.yml"
     assert not {"with", "secrets"} & set(jobs["attest"]) and signer["attest"]["needs"] == ["build", "verify"]
     assert {name for name, job in signer.items() if "id-token" in job["permissions"]} == {"attest"}
-    makefile = (ROOT / "Makefile").read_text()
+    makefile = MAKEFILE
     assert "ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml" in makefile
     # Consumers and the release reject self-hosted signers; the release also binds its own tag.
     assert "--deny-self-hosted-runners" in makefile.split("ATTEST_CHECKS = ", 1)[1].splitlines()[0]
@@ -214,7 +215,7 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert set(attest) == {"actions/attest-build-provenance", "actions/attest-sbom"}
     assert all(step["with"]["subject-path"] == "dist/*" for step in attest.values())
     assert attest["actions/attest-sbom"]["with"]["sbom-path"] == "artifacts/sbom/qtop.cdx.json"
-    assert "SBOM_DIR ?= artifacts/sbom" in (ROOT / "Makefile").read_text()
+    assert "SBOM_DIR ?= artifacts/sbom" in MAKEFILE
     assert jobs["attest"]["permissions"] == signer["attest"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
     assert published["verify-published"]["needs"] == "publish" and published["verify-published"]["permissions"] == {}
     assert "--require-hashes -r pinned.txt" in published["verify-published"]["steps"][-1]["run"]  # Scorecard Pinned-Dependencies
@@ -230,7 +231,7 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert not any("gh release upload" in step.get("run", "") for job in published.values() for step in job["steps"])
     # The offline recipe reads the bundles under the names the release attaches them as.
     assets = next(step["run"] for step in steps if "artifacts/release-assets" in step.get("run", ""))
-    offline = " ".join(make_recipe("verify-attestations-offline"))
+    offline = " ".join(make_recipe("verify-attestations-offline")).replace("$(CICD_DIST)", "qtop")
     for name in ("qtop-provenance.intoto.jsonl", "qtop-sbom.intoto.jsonl"):
         assert name in assets and name in offline
     assert "qtop-release-evidence.json" in assets and "qtop.cdx.json" in assets and "ci.cdx.json" in assets
@@ -270,6 +271,12 @@ def test_release_signs_and_publishes_only_after_the_core_matrix_passes_on_its_ta
     assert not any("if" in job or "continue-on-error" in job for job in list(jobs.values()) + others)
 
 
+def test_the_reusable_makefile_names_no_project():
+    """cicd/cicd.mk can move to a repository of its own: this project's names stay in the Makefile that includes it."""
+    code = (ROOT / "cicd/cicd.mk").read_text(encoding="utf-8").split("\n", 1)[1]
+    assert "qtop" not in code.lower() and "include cicd/cicd.mk" in MAKEFILE
+
+
 def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
     """GitHub and GitLab Python 3.6 jobs run the same BASELINE build by digest; no job follows a moving tag."""
     consumers = make_variable("BASELINE_CONSUMERS")
@@ -288,7 +295,7 @@ def test_live_scheduler_images_are_pinned_in_dockerfiles_that_dependabot_updates
     pins = {path.stem: path.read_text() for path in (ROOT / "cicd/ci/live").glob("*.Dockerfile")}
     assert set(pins) == schedulers
     assert all(re.search(r"^FROM \S+:\S+@sha256:[0-9a-f]{64}$", text, re.M) for text in pins.values())
-    assert not re.search(r"sha256:[0-9a-f]{64}", (ROOT / "Makefile").read_text())
+    assert not re.search(r"sha256:[0-9a-f]{64}", MAKEFILE)
     assert "/cicd/ci/live" in (ROOT / ".github/dependabot.yml").read_text()
 
 
@@ -300,5 +307,5 @@ def test_dependabot_moves_all_pins_in_one_monthly_pull_request():
 
 
 def test_readme_states_the_enforced_coverage_floors():
-    floors = re.findall(r"^COVERAGE(?:_BRANCH)?_MIN \?= (\d+)$", (ROOT / "Makefile").read_text(), re.M)
+    floors = re.findall(r"^COVERAGE(?:_BRANCH)?_MIN \?= (\d+)$", MAKEFILE, re.M)
     assert "less than %s%% of statements or %s%% of branches" % tuple(floors) in (ROOT / "README.md").read_text(encoding="utf-8")

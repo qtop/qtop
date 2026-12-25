@@ -11,6 +11,7 @@ mirroring `.github/`.
 ```
 .gitlab-ci.yml              # root: defaults + stages + includes, no jobs
 cicd/
+  cicd.mk                   # build, SBOM, attestation, release and baseline targets, project-neutral
   ci/
     test.gitlab-ci.yml      # test concern: modern python + py3.6/rhel8 gate
     build.gitlab-ci.yml     # build concern: sdist/wheel
@@ -28,7 +29,9 @@ setup, permissions, artifacts, and publishing stay in platform configuration.
 CodeQL's initialization/analysis actions, Scorecard's restricted publishing
 action and GitLab CLI entry point, the `dependency-audit` step's osv-scanner
 action, and included GitLab security analyzers are explicit provider-native
-exceptions. Scorecard's branch scan uses the shared
+exceptions. The targets any Python project could reuse live in `cicd/cicd.mk`,
+which the Makefile includes after setting `CICD_PACKAGE`, `CICD_DIST`,
+`ATTEST_REPO` and the baseline image. Scorecard's branch scan uses the shared
 `make scorecard-scan` target. These exceptions do not permit duplicating qtop's
 own validation logic in YAML.
 The weekly `CI: OSPS baseline` workflow is GitHub-only because its OSPS

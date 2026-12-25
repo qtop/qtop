@@ -46,7 +46,7 @@ def test_the_sbom_tool_installs_only_pinned_packages():
     root = Path(__file__).resolve().parents[1]
     pins = [line for line in (root / "cicd/ci/requirements-sbom.txt").read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
     assert any(line.startswith("cyclonedx-bom==") for line in pins) and all(re.match(r"[A-Za-z0-9_.-]+==[^;\s]+(; .+)?$", line) for line in pins)
-    assert "--no-deps -r cicd/ci/requirements-sbom.txt" in (root / "Makefile").read_text(encoding="utf-8")
+    assert "--no-deps -r $(CICD_DIR)/ci/requirements-sbom.txt" in (root / "cicd/cicd.mk").read_text(encoding="utf-8")
 
 
 def test_pre_commit_ruff_matches_the_ci_pin():
