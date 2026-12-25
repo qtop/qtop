@@ -1,11 +1,12 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
 ##
-## Build, SBOM, attestation, release and baseline-image targets, whose recipes name no project, so that
-## they can move to a repository of their own; cd/release_audit.py and cd/prepare_release.py are still
-## project-specific. Include this from the project's Makefile after setting CICD_PACKAGE (the
-## importable package with __version__), CICD_DIST (its name on PyPI), ATTEST_REPO
-## (<owner>/<repo>), BASELINE_IMAGE and BASELINE_CONSUMERS (the files that pin it).
+## Build, SBOM, attestation, release and baseline-image targets. The code in this folder names no project,
+## so that it can move to a repository of its own. Include this from the project's Makefile after setting
+## CICD_PACKAGE (the importable package with __version__), CICD_DIST (its name on PyPI), CICD_VERSION_FILES
+## (the files that hold the version, the package's first; {version} stands for it in a name),
+## CICD_FIRST_RELEASE (older versions have no tag), ATTEST_REPO (<owner>/<repo>), BASELINE_IMAGE and
+## BASELINE_CONSUMERS (the files that pin it).
 
 CICD_DIR := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
 SBOM_DIR ?= artifacts/sbom
@@ -86,8 +87,11 @@ release-tag-check:: ## Fail unless RELEASE_TAG is v<package version>
 	echo "Release tag $$RELEASE_TAG matches $(CICD_DIST) $$VERSION"
 
 # Non-blocking for now: reports CHANGELOG/tag drift from local tags (git fetch --tags first); not in pre-pr or CI.
+release-prepare:: ## Preview the version files and CHANGELOG of the branch's YYYYMMDD; WRITE=1 edits them, never commits
+	$(PYTHON) $(CICD_DIR)/cd/prepare_release.py $(if $(WRITE),--write) $(RELEASE_PREPARE_ARGS) $(CICD_VERSION_FILES)
+
 release-audit:: ## Report CHANGELOG headings, tags and tagged versions that disagree
-	$(PYTHON) $(CICD_DIR)/cd/release_audit.py $(RELEASE_AUDIT_ARGS)
+	$(PYTHON) $(CICD_DIR)/cd/release_audit.py --package "$(CICD_PACKAGE)" --since "$(CICD_FIRST_RELEASE)" $(RELEASE_AUDIT_ARGS)
 
 # Run it in a terminal, after the release PR merges: GPG asks for the passphrase there.
 RELEASE_REPO ?= https://github.com/$(ATTEST_REPO).git

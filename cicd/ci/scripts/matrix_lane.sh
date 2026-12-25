@@ -117,8 +117,8 @@ case "${TARGET}" in
             LANE_PY="${PYBIN}"
         else
             log "creating lane venv"
-            "${PYBIN}" -m venv /tmp/qtop-lane-venv
-            LANE_PY=/tmp/qtop-lane-venv/bin/python
+            "${PYBIN}" -m venv /tmp/lane-venv
+            LANE_PY=/tmp/lane-venv/bin/python
         fi
         # pytest before 9.0.3 used a predictable shared /tmp parent on Unix; every
         # lane now has the patched pytest, and keeps a random mode-0700 parent as

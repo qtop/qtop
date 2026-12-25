@@ -26,8 +26,8 @@ openssf-scorecard:
   allow_failure: true
   script:
     - mkdir -p artifacts/scorecard
-    - /scorecard --repo=github.com/qtop/qtop --format=json --show-details > artifacts/scorecard/scorecard.json
-    - /scorecard --repo=github.com/qtop/qtop || true
+    - /scorecard --repo="$SCORECARD_REPO" --format=json --show-details > artifacts/scorecard/scorecard.json
+    - /scorecard --repo="$SCORECARD_REPO" || true
   artifacts:
     when: always
     paths:

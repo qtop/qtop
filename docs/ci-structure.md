@@ -111,7 +111,7 @@ BASELINE is `almalinux:8` with `make`, `findutils` and `python36` preinstalled
 `almalinux-python36-install` run no `dnf` (about 25 s each) and a slow mirror can
 break only the image rebuild, never a push. Both platforms run the same public
 build, pinned as `ghcr.io/qtop/qtop-baseline:YYYYMMDD-HHMM@sha256:<digest>` in
-`build.yml` and `cicd/ci/*.gitlab-ci.yml` (a test keeps the four in step); the digest
+`build.yml` and `.gitlab-ci.yml` (a test keeps the three in step); the digest
 decides what runs, the date tag only names it. GitLab runs it as root, which owns
 its checkout, and GitHub as the image's user 1001, the runner's own UID.
 
@@ -128,7 +128,7 @@ in the candidate, and the run summary prints the command that adopts it.
 Adoption is a reviewed pull request, by hand: `make baseline-pin
 BASELINE=<tag@digest>` first verifies that `baseline-image.yml` attested that
 digest on a GitHub-hosted runner (needs `gh`; `BASELINE_ATTESTED=no` only for
-builds from before attestations), then rewrites all four references, and that pull request's CI
+builds from before attestations), then rewrites all three references, and that pull request's CI
 runs both Python 3.6 jobs on the candidate (GitLab's run when the branch is
 mirrored there). Rollback is the same command with an earlier date tag and digest
 from the package's versions, or reverting the bump commit; keep the versions
@@ -232,13 +232,14 @@ On a branch whose first eight characters are a valid next-release date
 (`YYYYMMDD`), preview changes before writing them:
 
 ```sh
-python -m cicd.cd.prepare_release
-python -m cicd.cd.prepare_release --write
+make release-prepare
+make release-prepare WRITE=1
 ```
 
-`--version` overrides the derived `0.9.YYYYMMDD`. The version must advance;
+`RELEASE_PREPARE_ARGS="--version <version>"` overrides the derived `0.9.YYYYMMDD`. The version must advance;
 existing tags and dirty release-file overwrites are rejected. The helper
-synchronizes package metadata, the manpage, changelog and EasyBuild recipe.
+synchronizes package metadata, the manpage, changelog and EasyBuild recipe
+(`CICD_VERSION_FILES` in the Makefile).
 `tests/test_prepare_release.py` covers preview/history preservation and invalid
 inputs. Preparation neither commits nor tags nor publishes; exact artifact
 validation and independent release approval remain separate requirements.
@@ -508,8 +509,8 @@ The revision is null for archive checkouts or when Git is unavailable;
 the installation validator does not require Git.
 
 
-Preview release-file changes with `python -m cicd.cd.prepare_release`. It derives
-`0.9.YYYYMMDD` from the branch prefix, or accepts `--version`. `--write` applies
+Preview release-file changes with `make release-prepare`. It derives `0.9.YYYYMMDD` from the
+branch prefix, or takes `RELEASE_PREPARE_ARGS="--version <version>"`. `WRITE=1` applies
 the reviewed plan only when release files are clean and no matching local tag
 exists. It does not commit, tag, fetch checksums or publish. Run the release
 gates and obtain independent review before those separate operations.

@@ -62,11 +62,13 @@ LICENSE_DIR ?= artifacts/license
 # setting of that file can be overridden here or on the command line.
 CICD_PACKAGE = qtop_py
 CICD_DIST = qtop
+CICD_VERSION_FILES = qtop_py/__init__.py docs/qtop.1 docs/qtop-{version}-GCCcore-14.3.0.eb
+CICD_FIRST_RELEASE = 0.9.20161130
 # Releases up to 0.9.20261209 were signed by release.yml itself: pass ATTEST_SIGNER=$(ATTEST_REPO)/.github/workflows/release.yml.
 ATTEST_REPO ?= qtop/qtop
 # BASELINE (cicd/ci/baseline): one tag@digest shared by the GitHub and GitLab Python 3.6 jobs, bumped by hand.
 BASELINE_IMAGE = ghcr.io/qtop/qtop-baseline
-BASELINE_CONSUMERS = .github/workflows/build.yml cicd/ci/build.gitlab-ci.yml cicd/ci/test.gitlab-ci.yml
+BASELINE_CONSUMERS = .github/workflows/build.yml .gitlab-ci.yml
 include cicd/cicd.mk
 OSPS_DIR ?= artifacts/osps
 # Outside the checkout: Darnit's binary-artifact controls (OSPS-QA-05) scan every file in it, ignored ones too.
@@ -347,7 +349,7 @@ confirm:: ## Ask for human confirmation before release-like tasks
 	@echo "Are you sure? [y/N]" && read ans && [ $${ans:-N} = y ]
 
 scorecard-scan:: ## Scan an exact GitHub commit with Scorecard (requires Docker and GITHUB_AUTH_TOKEN)
-	sh cicd/ci/scripts/scorecard-scan.sh
+	SCORECARD_REPO="$${SCORECARD_REPO:-github.com/$(ATTEST_REPO)}" sh cicd/ci/scripts/scorecard-scan.sh
 
 state-compat:: ## Check cluster states load across this checkout and the last release, both ways (STATE_COMPAT_BASE=tag)
 	$(PYTHON) tools/state_compat.py $(if $(STATE_COMPAT_BASE),--base "$(STATE_COMPAT_BASE)")

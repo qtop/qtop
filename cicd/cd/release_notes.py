@@ -63,9 +63,12 @@ def parse_args(argv=None):
     parser.add_argument("--version", help="CHANGELOG version (default: the latest)")
     parser.add_argument("--pr", type=int, action="append", default=[], help="pull request number to list; repeatable")
     parser.add_argument("--theme", default="", help="words after 'v<version>: ' in the suggested title")
-    parser.add_argument("--repo", default="qtop/qtop", help="GitHub repository (default: qtop/qtop)")
+    parser.add_argument("--repo", help="GitHub repository, <owner>/<name>; only --pr-summary does without")
     parser.add_argument("--pr-summary", action="store_true", help="print only the items, as pull request Summary bullets")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if not (args.repo or args.pr_summary):
+        parser.error("--repo is needed")
+    return args
 
 
 def main(argv=None, read_pr=gh_pull_request):

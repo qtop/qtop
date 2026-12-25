@@ -270,19 +270,24 @@ def test_release_signs_and_publishes_only_after_the_core_matrix_passes_on_its_ta
     assert not any("if" in job or "continue-on-error" in job for job in list(jobs.values()) + others)
 
 
-def test_the_reusable_makefile_names_no_project():
-    """cicd/cicd.mk can move to a repository of its own: this project's names stay in the Makefile that includes it."""
-    code = (ROOT / "cicd/cicd.mk").read_text(encoding="utf-8").split("\n", 1)[1]
-    assert "qtop" not in code.lower() and "include cicd/cicd.mk" in MAKEFILE
+def test_nothing_in_cicd_names_the_project():
+    """cicd/ can move to a repository of its own: the Makefile and .gitlab-ci.yml pass this project's names in."""
+    paths = [path for path in (ROOT / "cicd").rglob("*") if path.is_file() and path.suffix != ".pyc"]
+    lines = [(path.relative_to(ROOT).as_posix(), line) for path in paths for line in path.read_text(encoding="utf-8").splitlines()]
+    named = {path for path, line in lines if "qtop" in line.lower() and not line.lstrip().startswith("#")}
+    assert paths and named == {"cicd/ci/baseline/Dockerfile"}  # its user: renaming it takes a new image
+    assert "include cicd/cicd.mk" in MAKEFILE
 
 
 def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
     """GitHub and GitLab Python 3.6 jobs run the same BASELINE build by digest; no job follows a moving tag."""
     consumers = make_variable("BASELINE_CONSUMERS")
     refs = re.findall(r"ghcr\.io/qtop/qtop-baseline\S*", "".join((ROOT / path).read_text() for path in consumers))
-    assert len(refs) == 4 and len(set(refs)) == 1, refs
+    assert len(refs) == 3 and len(set(refs)) == 1, refs
     assert re.fullmatch(r"ghcr\.io/qtop/qtop-baseline:\d{8}-\d{4}@sha256:[0-9a-f]{64}", refs[0])
-    assert {".github/workflows/build.yml", "cicd/ci/build.gitlab-ci.yml", "cicd/ci/test.gitlab-ci.yml"} == set(consumers)
+    assert {".github/workflows/build.yml", ".gitlab-ci.yml"} == set(consumers)
+    gitlab = [yaml.safe_load((ROOT / "cicd/ci" / name).read_text()) for name in ("build.gitlab-ci.yml", "test.gitlab-ci.yml")]
+    assert [job["image"]["name"] for jobs in gitlab for name, job in jobs.items() if name.startswith("almalinux-python36")] == ["$PY36_IMAGE"] * 2
     assert "imagetools" not in (ROOT / ".github/workflows/baseline-image.yml").read_text()
     pin = " ".join(make_recipe("baseline-pin"))
     assert "gh attestation verify 'oci://$(BASELINE)'" in pin and "/.github/workflows/baseline-image.yml'" in pin

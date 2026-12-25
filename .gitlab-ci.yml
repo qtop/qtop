@@ -40,6 +40,10 @@ workflow:
 
 variables:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  # What cicd/ci/*.gitlab-ci.yml need to know about this project.
+  SCORECARD_REPO: github.com/qtop/qtop
+  # BASELINE (cicd/ci/baseline), the tag@digest that GitHub's build.yml runs too (make baseline-pin).
+  PY36_IMAGE: ghcr.io/qtop/qtop-baseline:20261224-2350@sha256:dd5ab2fcd741014068e7d40e1a4ee4e15264fb5f2d008e7ab48ab0ee463b768f
   NIGHTLY_MATRIX:
     value: "0"
     options:

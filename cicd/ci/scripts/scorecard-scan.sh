@@ -4,7 +4,7 @@
 set -eu
 
 : "${GITHUB_AUTH_TOKEN:?Set a read-only GitHub token}"
-: "${SCORECARD_REPO:=github.com/qtop/qtop}"
+: "${SCORECARD_REPO:?Set github.com/<owner>/<name>}"
 : "${SCORECARD_COMMIT:=$(git rev-parse HEAD)}"
 image=ghcr.io/ossf/scorecard@sha256:3f24714e9366917adb7a05635382c97dfecb14b21eaef3dfa2ea48c8e23e0795 # v5.5.0
 mkdir -p artifacts/scorecard

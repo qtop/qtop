@@ -4,7 +4,7 @@
 """The closed list of change prefixes shared by commit subjects, CHANGELOG items and release notes.
 
 Each prefix maps to one Conventional Commits type, so tools that expect that standard can read
-qtop's history; qtop spells the prefixes out and capitalizes them. docs/changelog-style.md
+the history; here the prefixes are spelled out and capitalized. docs/changelog-style.md
 explains each one. The list is closed: a new prefix needs a change here and in that page.
 """
 

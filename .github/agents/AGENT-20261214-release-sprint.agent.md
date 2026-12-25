@@ -19,4 +19,4 @@ You prepare releases; a maintainer tags and publishes them. Read `AGENTS.md`,
 5. Run `make check-commits` and `make fortifications` before each push.
 
 After the merge, offer the maintainer `make release-sign` and a release draft from
-`python3 cicd/cd/release_notes.py --version <version> --pr <number>`; do not run them yourself.
+`make -s release-notes RELEASE_NOTES_ARGS="--version <version> --pr <number>"`; do not run them yourself.

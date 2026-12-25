@@ -9,6 +9,7 @@ Notable changes by version, newest first. See the
 - CI: the release SBOM is attested with actions/attest, as actions/attest-sbom is deprecated
 - Refactor: CI files move from ci/ to cicd/ci/ and the release tools from tools/ to cicd/cd/
 - Refactor: build, SBOM, attestation, release and baseline targets move to a reusable cicd/cicd.mk
+- Refactor: code in cicd/ names no project; the Makefile and .gitlab-ci.yml pass in names and files
 - Refactor: the live scheduler tests move to cicd-tests/live, which LIVE_DIR in the Makefile names
 - Release: update version metadata to 0.9.20261219
 

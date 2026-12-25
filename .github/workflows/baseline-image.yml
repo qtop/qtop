@@ -4,7 +4,7 @@
 ## Builds a BASELINE candidate (cicd/ci/baseline/Dockerfile) and publishes it to the public GHCR package
 ## ghcr.io/<owner>/qtop-baseline as :YYYYMMDD-HHMM (one per build, UTC, never moved), with a provenance
 ## attestation and its RPM manifest; make baseline-check and make compat-py36 must pass in it.
-## No job follows a tag: build.yml and cicd/ci/*.gitlab-ci.yml pin one tag@digest, bumped by hand with
+## No job follows a tag: build.yml and .gitlab-ci.yml pin one tag@digest, bumped by hand with
 ## make baseline-pin (adoption and rollback: docs/ci-structure.md#baseline-image).
 
 name: 'CI: baseline image'
