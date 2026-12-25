@@ -11,7 +11,7 @@
 ## The python_version-marked pins for 3.10/3.11 lanes may receive bumps those interpreters
 ## cannot install: the nightly 3.11 lanes and tests/test_ci_requirements.py are the check.
 ## GitLab CI images and workflow `container:` images are not covered by Dependabot;
-## the base image digests of the Dockerfiles are (cicd/ci/baseline, cicd/ci/live).
+## the base image digests of the Dockerfiles are (cicd/ci/baseline, cicd-tests/live).
 version: 2
 multi-ecosystem-groups:
   monthly-pins:
@@ -47,7 +47,7 @@ updates:
       - dependency-type: all  # only the CUE library is direct; advisories also hit indirect modules
 
   - package-ecosystem: docker
-    directories: [/cicd/ci/baseline, /cicd/ci/live]
+    directories: [/cicd/ci/baseline, /cicd-tests/live]
     patterns: ["*"]
     multi-ecosystem-group: monthly-pins
     cooldown:

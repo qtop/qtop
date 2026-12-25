@@ -55,6 +55,7 @@ For schema changes, run `make schema-compat BASE_SCHEMA=... PROPOSED_SCHEMA=...`
   reference scheduler outputs; `tests/AGENTS.md` gives the test conventions.
 - `tools/` - validation gates invoked by the Makefile.
 - `.github/workflows/`, `.gitlab-ci.yml`, `cicd/ci/` - thin platform wrappers around `make` targets.
+- `cicd-tests/live/` - qtop against real schedulers in containers (`make live-scheduler`); `LIVE_DIR` names the folder.
 - `cicd/cd/` - release tools: version metadata, notes, tag audit and signing.
 - `docs/` - CI structure, sample gates, PySCG alignment, SBOM/supply chain.
 

@@ -209,11 +209,12 @@ so the first step naming a screen is the release that changed it. Locally:
 `live-schedulers.yml` runs weekly, and on pull requests that touch `qtop_py/plugins/`, in one
 job that runs all three at once: `make live-scheduler LIVE_SCHEDULER=slurm|torque|flux` starts a
 stock container (Debian 13's Slurm 24.11, EPEL 9's Torque 6.1.3, the `fluxrm/flux-sched` image;
-pinned by digest in `cicd/ci/live/<scheduler>.Dockerfile`, which Dependabot updates), and
-`cicd/ci/live/<scheduler>.sh` submits jobs, a job array and, where the scheduler has users, two users
+pinned by digest in `cicd-tests/live/<scheduler>.Dockerfile`, which Dependabot updates), and
+`cicd-tests/live/<scheduler>.sh` submits jobs, a job array and, where the scheduler has users, two users
 whose names share their first 15 characters. `tools/live_check.py` then compares qtop's exported
 jobs, nodes and users with the scheduler's own commands and fails on any difference. Locally the
-same target uses podman or docker; each run takes a minute or two.
+same target uses podman or docker; each run takes a minute or two. `LIVE_DIR` points the target at
+another folder of such files.
 
 ## Performance budget
 

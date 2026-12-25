@@ -66,8 +66,7 @@ def make_prerequisites(target):
 
 def make_variable(name):
     """Return the words of a simple Makefile variable assignment."""
-    line = next(line for line in MAKEFILE.splitlines() if line.startswith(name + " = "))
-    return line.split(" = ", 1)[1].split()
+    return re.search(r"^%s \??= (.*)$" % name, MAKEFILE, re.M).group(1).split()
 
 
 def make_recipe(target):
@@ -290,13 +289,14 @@ def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
 
 
 def test_live_scheduler_images_are_pinned_in_dockerfiles_that_dependabot_updates():
-    """Each cicd/ci/live/<scheduler>.sh has a Dockerfile with a digest; the Makefile holds none."""
-    schedulers = {path.stem for path in (ROOT / "cicd/ci/live").glob("*.sh")} - {"run"}
-    pins = {path.stem: path.read_text() for path in (ROOT / "cicd/ci/live").glob("*.Dockerfile")}
+    """Each LIVE_DIR/<scheduler>.sh has a Dockerfile with a digest; the Makefile holds none."""
+    (live,) = make_variable("LIVE_DIR")
+    schedulers = {path.stem for path in (ROOT / live).glob("*.sh")} - {"run"}
+    pins = {path.stem: path.read_text() for path in (ROOT / live).glob("*.Dockerfile")}
     assert set(pins) == schedulers
     assert all(re.search(r"^FROM \S+:\S+@sha256:[0-9a-f]{64}$", text, re.M) for text in pins.values())
     assert not re.search(r"sha256:[0-9a-f]{64}", MAKEFILE)
-    assert "/cicd/ci/live" in (ROOT / ".github/dependabot.yml").read_text()
+    assert schedulers and "/%s]" % live in (ROOT / ".github/dependabot.yml").read_text()
 
 
 def test_dependabot_moves_all_pins_in_one_monthly_pull_request():

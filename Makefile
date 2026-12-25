@@ -190,15 +190,17 @@ trace-export-validation:: ## Validate an exported qtop JSON trace when TRACE_JSO
 	fi
 
 LIVE_SCHEDULER ?= slurm
+# One <scheduler>.sh and <scheduler>.Dockerfile per scheduler, and the run.sh that starts them.
+LIVE_DIR ?= cicd-tests/live
 CONTAINER ?= $(shell command -v podman || command -v docker)
 
 live-scheduler:: ## Run qtop against a live LIVE_SCHEDULER (slurm, torque or flux) in a container; compare jobs, nodes, users
-	CONTAINER="$(CONTAINER)" bash cicd/ci/live/run.sh "$(LIVE_SCHEDULER)"
+	CONTAINER="$(CONTAINER)" bash "$(LIVE_DIR)/run.sh" "$(LIVE_SCHEDULER)"
 
 live-schedulers:: live-slurm live-torque live-flux ## Run qtop against all three live schedulers; add -j3 to run them at once
 
 live-slurm live-torque live-flux:
-	CONTAINER="$(CONTAINER)" bash cicd/ci/live/run.sh "$(@:live-%=%)"
+	CONTAINER="$(CONTAINER)" bash "$(LIVE_DIR)/run.sh" "$(@:live-%=%)"
 
 test-pbs-samples:: ## Render archived PBS samples and check their job and node counts, when the external corpus is available
 	@if [ -d "$(PBS_SAMPLES_DIR)" ]; then \
