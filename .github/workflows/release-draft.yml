@@ -6,7 +6,7 @@
 ## On a release tag: test, build and sign, then attach every file to the DRAFT release. Published
 ## releases are immutable, so nothing can be attached later; publishing the draft starts release.yml.
 
-name: release-draft-qtop
+name: 'CD: release draft'
 
 on:
   push:

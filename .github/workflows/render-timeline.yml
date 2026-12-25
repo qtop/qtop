@@ -10,7 +10,7 @@
 # screens changed at each step: the first step that lists a screen is the release that changed
 # it. Run it by hand with another start date to look further back. It never fails.
 
-name: render-timeline
+name: 'CI: render timeline'
 
 on:
   # Scheduled runs check out develop: GitHub schedules the default branch (main).

@@ -3,6 +3,13 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261218
+
+- CI: the AlmaLinux 8 baseline image 20261224-2350 updates shadow-utils and sqlite-libs
+- CI: GitHub workflow names start with CI: or CD:, and a test keeps the release ones under CD:
+- Docs: the SLSA Build L3 self-assessment cites SLSA v1.2 and the v* tag protection now in place
+- Release: update version metadata to 0.9.20261218
+
 ## 0.9.20261217
 
 - CI: the baseline image builds from a newer AlmaLinux 8 image

@@ -118,7 +118,7 @@ See [OpenSSF readiness](openssf-readiness.md) for related metadata and assessmen
 
 ## SLSA Build Level 3
 
-Releases after 0.9.20261216 are built to meet [SLSA v1.1 Build L3](https://slsa.dev/spec/v1.1/requirements),
+Releases after 0.9.20261216 are built to meet [SLSA v1.2 Build L3](https://slsa.dev/spec/v1.2/build-requirements),
 by the route GitHub documents: a reusable workflow that builds and signs. This is a self-assessment, not a
 certification.
 
@@ -128,7 +128,8 @@ certification.
 | Hosted, isolated build | GitHub-hosted runners, a new one per job; `--deny-self-hosted-runners` when verifying; no build cache |
 | Unforgeable provenance | only `attest.yml`'s `attest` job can sign; it runs no project code and accepts only the digests of `build` |
 
-It covers how the files are built, not the source: who may tag, review and merge is set on GitHub.
+It covers how the files are built, not the source: who may tag, review and merge is set on GitHub, and no level
+of the Source track that SLSA v1.2 adds is claimed.
 Earlier releases were signed too, but built outside the signing workflow.
 
 ## Phase 3 -- consumption and enforcement

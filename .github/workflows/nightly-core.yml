@@ -29,7 +29,7 @@
 # - openSUSE Leap base images lack tar (checkout's tarball fallback), so the
 #   bootstrap step below installs git first.
 
-name: nightly-core-qtop
+name: 'CI: nightly core'
 
 on:
   # A challenge branch push can validate its exact head in a contributor fork.

@@ -6,7 +6,7 @@
 ## On publishing a release: upload to PyPI the files release-draft.yml built, signed and attached to
 ## its draft. PyPI's trusted publisher names this file, so publishing stays here.
 
-name: release-qtop
+name: 'CD: release publish'
 
 on:
   release:

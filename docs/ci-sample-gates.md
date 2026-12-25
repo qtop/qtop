@@ -10,8 +10,8 @@ make ci
 That target runs unit tests, the fast committed scheduler sample gate, and the
 fortification checks. The GitLab PR lane uses `make pre-pr coverage-xml`,
 sharing this contract and running the full suite once under coverage. GitHub
-runs the same checks, with the coverage run in `coverage-qtop` and the rest of
-`pre-pr` in `build-qtop`; the coverage run is GitHub's Python 3.15 suite.
+runs the same checks, with the coverage run in `CI: coverage` and the rest of
+`pre-pr` in `CI: build`; the coverage run is GitHub's Python 3.15 suite.
 
 For the complete local pre-PR gate, install the pinned dependencies with
 `make ci-deps` in a Linux x86-64 CPython 3.12 virtual environment, then run

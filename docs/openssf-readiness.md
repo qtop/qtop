@@ -19,7 +19,7 @@ reusable across assessment tools; keep integrations outside qtop's runtime.
   evidence; registration alone does not establish a passing status.
 - [ ] Complete an OSPS Baseline assessment and resolve or document gaps.
   - [x] Run a pinned, report-only Darnit audit (`make osps-audit`, weekly
-    `osps-baseline-qtop` workflow); see [OSPS Baseline audit](#osps-baseline-audit).
+    `CI: OSPS baseline` workflow); see [OSPS Baseline audit](#osps-baseline-audit).
   - [x] Review its findings and record the outcome (2026-12-21, below).
   - [ ] Verify and record the seven controls Darnit leaves to manual checks.
 - [x] Produce release SBOMs/provenance and document consumer verification.
@@ -90,7 +90,7 @@ json` on the checkout. Remediation is never invoked. The raw audit stays in
 `build/` because its evidence includes command output such as the caller's
 GitHub profile; `tools/osps_report.py` writes only each control's ID, level,
 status and details to `artifacts/osps/osps-baseline.{json,md}`. The weekly
-`osps-baseline-qtop` workflow runs it on the default branch with a read-only
+`CI: OSPS baseline` workflow runs it on the default branch with a read-only
 workflow token and posts the Markdown to the job summary. It is not a gate.
 
 Run it on the default branch: branch-protection controls inspect the
@@ -127,5 +127,5 @@ maintainer to check them by hand.
 | [Gemara](https://gemara.openssf.org/) | A CUE data model, not a scanner. Author documents only when a consumer requires them. Its OSPS evaluator, [Privateer](https://privateerproj.com/) with `pvtr-github-repo`, was run by hand on 2026-12-23 (pvtr 0.27.3, plugin 0.34.2, baseline 2026-02, level 1, on `main`): 19 of 24 requirements pass, 3 fail and 2 need review. Two failures (OSPS-DO-01.01, QA-04.01) were the project section then missing from `security-insights.yml`; the other three depend on settings its read-only token could not see. It reads the token from `PVTR_VARS_TOKEN`, and reports success even when GitHub refuses the token, so check that it wrote results. Consider a report-only job once its level 2 and 3 checks are finished; at level 1 it mostly repeats Darnit. |
 | [Darnit](https://github.com/darnitdevorg/darnit) | Adopted report-only; see [OSPS Baseline audit](#osps-baseline-audit). Remediation stays disabled: it writes files and PRs and can change branch protection. |
 | [Minder](https://mindersec.dev/) | Not adopted: it needs enrolling the repository in a hosted (Custcodian) or self-hosted service with repository access, a maintainer decision. It does not map to OSPS Baseline and overlaps Scorecard, Dependabot and CodeQL. |
-| SLSA provenance | Adopted: releases are built and signed for [SLSA Build L3](supply-chain-sbom.md#slsa-build-level-3), self-assessed. Next: protect `v*` tags with a ruleset, and limit the `pypi` environment to them. |
+| SLSA provenance | Adopted: releases are built and signed for [SLSA v1.2 Build L3](supply-chain-sbom.md#slsa-build-level-3), self-assessed. A ruleset protects `v*` tags (admins can bypass it), and the `pypi` environment accepts only them. Next: assess the Source track. |
 | Harness or another CI platform | If adopted, reuse Makefile gates and specify the build identity, evidence retention and consumer verification contract before adding provider configuration. |

@@ -24,7 +24,7 @@
 # https://github.com/ossf/scorecard/blob/main/docs/checks.md#vulnerabilities
 # and docs/secure-coding-pyscg.md (PySCG-0053).
 
-name: scorecard-qtop
+name: 'CI: Scorecard'
 
 on:
   schedule:

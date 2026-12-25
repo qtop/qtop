@@ -62,7 +62,7 @@ or a release is prepared.
   - [x] State native Windows/WSL scope and POSIX-only test limits in
     [local testing](docs/local-testing.md); a GitHub job smoke-tests native Windows.
   - [x] Newer Python compatibility ([#546](https://github.com/qtop/qtop/issues/546)): CPython 3.15 runs the suite in
-    the GitHub `coverage-qtop` job, and the GitLab nightly matrix adds PyPy lanes.
+    the GitHub `CI: coverage` job, and the GitLab nightly matrix adds PyPy lanes.
 
 ### Scheduler Validation and Soak Testing
 

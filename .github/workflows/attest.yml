@@ -6,7 +6,7 @@
 ## code. Its path is the signer identity that make verify-attestations checks (ATTEST_SIGNER), which no
 ## step of its caller can forge.
 
-name: attest-qtop
+name: 'CD: attest'
 
 on:
   workflow_call:

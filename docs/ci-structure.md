@@ -29,7 +29,7 @@ action, and included GitLab security analyzers are explicit provider-native
 exceptions. Scorecard's branch scan uses the shared
 `make scorecard-scan` target. These exceptions do not permit duplicating qtop's
 own validation logic in YAML.
-The weekly `osps-baseline-qtop` workflow is GitHub-only because its OSPS
+The weekly `CI: OSPS baseline` workflow is GitHub-only because its OSPS
 Baseline controls read GitHub repository settings; it calls the shared
 `make osps-audit` target and is report-only (see
 [OpenSSF readiness](openssf-readiness.md#osps-baseline-audit)).
@@ -51,7 +51,7 @@ scheduler samples, deterministic and Atheris fuzzing, lint/format, and type
 checks. It requires Linux x86-64 CPython 3.12 with `make ci-deps` installed and
 runs pytest once. GitLab runs `make pre-pr coverage-xml` in its primary PR job:
 coverage, samples, lint, types and fuzzing share one environment. GitHub runs
-the same checks split across two workflows, so the `coverage-qtop` badge
+the same checks split across two workflows, so the `CI: coverage` badge
 reports only the coverage gate: `.github/workflows/coverage.yml` runs
 `make coverage-xml`, and the 3.12 lane of `build.yml` runs the other `pre-pr`
 prerequisites. `tests/test_ci_matrix.py` fails if the split drifts from `pre-pr`.
@@ -134,6 +134,16 @@ and advisories of any pinned digest at any time.
 The nightly `almalinux:8` lanes still install `python36` with `dnf` on a fresh
 image, so a Python 3.6 package change in AlmaLinux 8 shows up there even before
 an adoption.
+
+### CI and CD workflows
+
+A GitHub workflow's `name` starts with `CI: ` or `CD: `; a test checks it. CD is what a release tag
+or a published release starts and what changes something users receive: `attest.yml`,
+`release-draft.yml` and `release.yml`. Everything else is CI, including the two workflows that
+`release-draft.yml` calls to test the tag. Only the names carry the prefix. The CD file names are
+identities: PyPI and TestPyPI trust `release.yml` and `release-draft.yml` by name, and
+consumers verify `attest.yml` as the signer, so renaming or moving one breaks publishing or the
+documented verification of releases.
 
 ### Build and release compartments
 
@@ -459,7 +469,7 @@ inherited by instrumented subprocesses and contaminate their stderr. GitHub
 and GitLab therefore use the same branch-capable default, keeping exact-output
 assertions intact. Explicit local core overrides remain available.
 
-The GitHub coverage-qtop job is the exception: it runs on CPython 3.15.2, GitHub's
+GitHub's `CI: coverage` job is the exception: it runs on CPython 3.15.2, GitHub's
 only Python 3.15 suite run on pull requests, where the sysmon core measures branches, with
 `COVERAGE_CORE=sysmon`. That cuts the
 instrumented suite by about a quarter. The gate covers `qtop_py/` only, so the

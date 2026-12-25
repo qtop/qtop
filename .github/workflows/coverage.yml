@@ -11,7 +11,7 @@
 # pre-pr; GitLab keeps both in one modern-python job. The Cobertura report is a
 # workflow artifact, so no external coverage service or token is required.
 
-name: coverage-qtop
+name: 'CI: coverage'
 
 on:
   workflow_dispatch:
