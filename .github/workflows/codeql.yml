@@ -4,7 +4,7 @@
 ##
 # Requires Advanced setup: GitHub rejects these uploads while Default setup
 # is enabled. See docs/ci-sample-gates.md#codeql-analysis.
-name: codeql-qtop
+name: 'CI: CodeQL'
 
 on:
   push:

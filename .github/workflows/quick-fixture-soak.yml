@@ -6,7 +6,7 @@
 # Two minutes of watch mode on a Slurm fixture. Its own workflow, so that release-draft.yml runs it
 # beside the core matrix and the package checks instead of making them wait for it.
 
-name: quick-fixture-soak-qtop
+name: 'CI: quick fixture soak'
 
 on:
   # develop, as in nightly-core.yml: the default branch only moves at releases.

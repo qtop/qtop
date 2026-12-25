@@ -10,7 +10,7 @@
 # interpreter and distro drift and may be flaky: a red wide run is a prompt
 # to look, not a release blocker. Same lane runner and steps as the core run.
 
-name: nightly-wide-qtop
+name: 'CI: nightly wide'
 
 on:
   # A challenge branch push can validate its exact head in a contributor fork.

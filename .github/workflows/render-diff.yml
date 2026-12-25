@@ -12,7 +12,7 @@
 # 10k-node Slurm cluster with both, alternating. Over +5%, a second measurement runs and both are in
 # the job summary; the job fails only when both exceed the budget.
 
-name: render-diff
+name: 'CI: render diff'
 
 on:
   pull_request:

@@ -10,7 +10,7 @@
 # tools/live_check.py compares qtop's jobs, nodes and users with the scheduler's own commands.
 # Weekly, so new packaged scheduler versions are noticed, and on pull requests touching backends.
 
-name: live-schedulers
+name: 'CI: live schedulers'
 
 on:
   schedule:

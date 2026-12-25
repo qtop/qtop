@@ -8,7 +8,7 @@
 # not a gate. It never remediates and only reads, with the workflow token.
 # GitHub-only: the controls inspect this repository's GitHub settings.
 
-name: osps-baseline-qtop
+name: 'CI: OSPS baseline'
 
 on:
   schedule:

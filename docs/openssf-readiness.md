@@ -19,7 +19,7 @@ reusable across assessment tools; keep integrations outside qtop's runtime.
   evidence; registration alone does not establish a passing status.
 - [ ] Complete an OSPS Baseline assessment and resolve or document gaps.
   - [x] Run a pinned, report-only Darnit audit (`make osps-audit`, weekly
-    `osps-baseline-qtop` workflow); see [OSPS Baseline audit](#osps-baseline-audit).
+    `CI: OSPS baseline` workflow); see [OSPS Baseline audit](#osps-baseline-audit).
   - [x] Review its findings and record the outcome (2026-12-21, below).
   - [ ] Verify and record the seven controls Darnit leaves to manual checks.
 - [x] Produce release SBOMs/provenance and document consumer verification.
@@ -90,7 +90,7 @@ json` on the checkout. Remediation is never invoked. The raw audit stays in
 `build/` because its evidence includes command output such as the caller's
 GitHub profile; `tools/osps_report.py` writes only each control's ID, level,
 status and details to `artifacts/osps/osps-baseline.{json,md}`. The weekly
-`osps-baseline-qtop` workflow runs it on the default branch with a read-only
+`CI: OSPS baseline` workflow runs it on the default branch with a read-only
 workflow token and posts the Markdown to the job summary. It is not a gate.
 
 Run it on the default branch: branch-protection controls inspect the

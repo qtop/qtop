@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261218
 
 - CI: the AlmaLinux 8 baseline image 20261224-2350 updates shadow-utils and sqlite-libs
+- CI: GitHub workflow names start with CI: or CD:, and a test keeps the release ones under CD:
 - Release: update version metadata to 0.9.20261218
 
 ## 0.9.20261217

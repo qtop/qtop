@@ -81,6 +81,13 @@ def make_recipe(target):
     return recipe
 
 
+def test_workflow_names_tell_ci_from_cd():
+    names = {path.name: yaml.safe_load(path.read_text())["name"] for path in (ROOT / ".github/workflows").glob("*.yml")}
+    assert all(name.startswith(("CI: ", "CD: ")) for name in names.values()), names
+    # PyPI, TestPyPI and the signature checks know these files by name (docs/ci-structure.md#ci-and-cd-workflows).
+    assert {path for path, name in names.items() if name.startswith("CD: ")} == {"attest.yml", "release-draft.yml", "release.yml"}
+
+
 def test_scheduled_nightly_runs_test_develop():
     """GitHub schedules main, which only moves at releases; scheduled runs check out develop instead."""
     github, _ = read_matrices()

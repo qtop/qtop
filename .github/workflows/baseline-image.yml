@@ -7,7 +7,7 @@
 ## No job follows a tag: build.yml and ci/*.gitlab-ci.yml pin one tag@digest, bumped by hand with
 ## make baseline-pin (adoption and rollback: docs/ci-structure.md#baseline-image).
 
-name: baseline-image
+name: 'CI: baseline image'
 
 on:
   workflow_dispatch:
