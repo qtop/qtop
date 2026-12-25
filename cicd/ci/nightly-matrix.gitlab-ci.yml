@@ -9,7 +9,7 @@
 # that mirror .github/workflows/nightly-core.yml and nightly-wide.yml lane for
 # lane, all routed through cicd/ci/scripts/matrix_lane.sh and the Makefile contract:
 # - nightly-core: 8 lanes, one per dimension that has caught regressions; a
-#   failure fails the pipeline and is a qtop regression to fix.
+#   failure fails the pipeline and is a regression to fix.
 # - nightly-wide: the other 26 lanes (more releases, EOL-archived images, PyPy,
 #   rolling distros) watch drift and may be flaky, so they are allow_failure:
 #   a warning to look at, not a red pipeline.

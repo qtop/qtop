@@ -274,8 +274,8 @@ def test_nothing_in_cicd_names_the_project():
     """cicd/ can move to a repository of its own: the Makefile and .gitlab-ci.yml pass this project's names in."""
     paths = [path for path in (ROOT / "cicd").rglob("*") if path.is_file() and path.suffix != ".pyc"]
     lines = [(path.relative_to(ROOT).as_posix(), line) for path in paths for line in path.read_text(encoding="utf-8").splitlines()]
-    named = {path for path, line in lines if "qtop" in line.lower() and not line.lstrip().startswith("#")}
-    assert paths and named == {"cicd/ci/baseline/Dockerfile"}  # its user: renaming it takes a new image
+    header = re.compile(r"## (Copyright \(c\) \d{4} qtop contributors|qtop is a tool to monitor queuing systems - https://github.com/qtop/qtop)")
+    assert paths and [(path, line) for path, line in lines if "qtop" in line.lower() and not header.fullmatch(line)] == []
     assert "include cicd/cicd.mk" in MAKEFILE
 
 

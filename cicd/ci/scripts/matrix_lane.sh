@@ -75,9 +75,7 @@ case "${FAMILY}" in
         apt_install
         ;;
     rhel|fedora|amazon)
-        # No "which" package needed: qtop autodetection now uses stdlib
-        # shutil.which() (qtop_py/qtop.py), so the external binary the first
-        # live run tripped over on minimal images is no longer a dependency.
+        # Minimal images lack the "which" package, and it stays out: the project must not need it.
         dnf -y install make findutils ${PKG_LIST}
         ;;
     suse)
