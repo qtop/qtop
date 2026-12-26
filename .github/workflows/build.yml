@@ -40,7 +40,7 @@ jobs:
           # pre-pr without its coverage run, which coverage.yml owns so its badge reports only the coverage gate;
           # that run is also the Python 3.15 suite, so no lane here repeats it.
           - python-version: '3.12.3'
-            checks: 'lint format-check type-check backend-validation deterministic-fuzz coverage-fuzz'
+            checks: 'lint format-check type-check backend-validation dev-deterministic-fuzz dev-coverage-fuzz'
     env:
       MAKE_CHECKS: ${{ matrix.checks }}
       FORTIFY_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/develop' }}
@@ -81,7 +81,7 @@ jobs:
       - run: python tools/smoke_cli.py
 
   # No git in the AlmaLinux jobs: it pulled in 55 packages, and checkout falls back to a REST download.
-  # BASELINE (ci/baseline): AlmaLinux 8 with make, findutils and python36; one tag@digest on both forges (make baseline-pin).
+  # BASELINE (cicd/ci/baseline): AlmaLinux 8 with make, findutils and python36; one tag@digest on both forges (make ci-baseline-pin).
   almalinux-python36:
     runs-on: ubuntu-24.04
     container: ghcr.io/qtop/qtop-baseline:20261224-2350@sha256:dd5ab2fcd741014068e7d40e1a4ee4e15264fb5f2d008e7ab48ab0ee463b768f
@@ -112,7 +112,7 @@ jobs:
           persist-credentials: false
       - name: Trust the mounted checkout for container Git commands
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - run: make schema-ci
+      - run: make ci-schema
 
   # Three short checks in one job; each step runs even when an earlier one fails.
   audits:
@@ -140,11 +140,11 @@ jobs:
       # zizmor audits workflow changes before they merge, not only in the weekly OSPS audit.
       - name: workflow-audit
         if: ${{ !cancelled() }}
-        run: make zizmor-ci PYTHON=python
+        run: make ci-zizmor-venv PYTHON=python
       # Every committed sample's state must load in the last release and vice versa (docs/cluster-state-model.md, rule 6).
       - name: state-compat
         if: ${{ !cancelled() }}
-        run: make state-compat-ci PYTHON=python
+        run: make ci-state-compat PYTHON=python
         env:
           FORTIFY_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/develop' }}
           STATE_COMPAT_NOTE: ${{ github.event.pull_request.body }}  # env, not inlined: PR text never runs as shell code
@@ -165,7 +165,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: bash ci/scripts/matrix_lane.sh debian python3,python3-venv,python3-pip python3 ci
+      - run: bash cicd/ci/scripts/matrix_lane.sh debian python3,python3-venv,python3-pip python3 ci
         env:
           LANE_RETRIES: "0"  # PR lane: a flaky change fails its review; nightlies retry
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -185,7 +185,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12.3'
-      - run: make github-build PYTHON=python
+      - run: make ci-github-build PYTHON=python
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: qtop-dist
@@ -209,4 +209,4 @@ jobs:
         with:
           name: qtop-dist
           path: dist/
-      - run: make legacy-install-check PYTHON="$(command -v python3.6)" DIST_DIR=dist
+      - run: make ci-legacy-install-check PYTHON="$(command -v python3.6)" DIST_DIR=dist

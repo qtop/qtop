@@ -6,7 +6,7 @@
 tests/plugins/expected-states.json holds one line per sample; the conformance test compares every
 export with it. The digest is SHA-256 over canonical JSON (sorted keys, no spaces), so another
 implementation of qtop, in any language, can check itself against the same file. Run
-make expected-states after a change meant to alter what qtop reads: it rewrites the file, names the
+make dev-expected-states after a change meant to alter what qtop reads: it rewrites the file, names the
 samples that changed and saves each full export, those canonical bytes, as <sha256>.json in
 --export-dir. Named by content, the exports of every version can share one directory, such as
 expected-states/ in the qtop-artifacts repository, and the recorded digest finds each one there.

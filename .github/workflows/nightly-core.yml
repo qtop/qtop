@@ -10,9 +10,9 @@
 # system interpreters, Fedora's new toolchain, RHEL-family Python 3.12, and the
 # Python 3.6 and RHEL 9 system 3.9 runtime floors (compat-py36). A red core
 # run is a qtop regression to fix. nightly-wide.yml runs the other lanes,
-# where distro and mirror drift is expected; ci/nightly-matrix.gitlab-ci.yml
+# where distro and mirror drift is expected; cicd/ci/nightly-matrix.gitlab-ci.yml
 # mirrors both lane for lane. Every lane routes through
-# ci/scripts/matrix_lane.sh and the Makefile contract.
+# cicd/ci/scripts/matrix_lane.sh and the Makefile contract.
 #
 # Lane targets are git-free on purpose: the nightly matrix watches
 # interpreter/runtime drift; diff-health checks stay in MR/PR pipelines.
@@ -62,7 +62,7 @@ jobs:
         with:
           python-version: '3.12.3'
       - run: make ci-deps PYTHON=python
-      - run: make nightly-properties PYTHON=python
+      - run: make ci-nightly-properties PYTHON=python
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -109,7 +109,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
-      - run: bash ci/scripts/matrix_lane.sh "${{ matrix.family }}" "${{ matrix.pkgs || '-' }}" "${{ matrix.pybin || 'python3' }}" "${{ matrix.target || 'ci' }}"
+      - run: bash cicd/ci/scripts/matrix_lane.sh "${{ matrix.family }}" "${{ matrix.pkgs || '-' }}" "${{ matrix.pybin || 'python3' }}" "${{ matrix.target || 'ci' }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

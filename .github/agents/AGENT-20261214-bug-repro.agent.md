@@ -15,7 +15,7 @@ and `tests/AGENTS.md` first; their rules apply to everything you do here.
    the relevant lines of the screen or error in your pull request.
 3. Commit the traces as a new case `tests/plugins/<mnemonic>_samples/<case>/` with a
    `sample-gate.json` whose markers show the correct output, and run
-   `make expected-states` to record its export.
+   `make dev-expected-states` to record its export.
 4. Add the smallest test in `tests/plugins/test_<mnemonic>.py` that fails because of the bug,
    marked `xfail(strict=True)` with the issue number, so the suite stays green until the fix.
 5. Run `make check-commits`; use the `Tests:` prefix for the commit and the CHANGELOG line.

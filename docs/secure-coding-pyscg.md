@@ -308,11 +308,11 @@ The [Makefile](../Makefile) supplies the shared checks:
 | Check | Command / scope |
 |---|---|
 | Lint and source/diff checks | `make lint format-check`; override `FORTIFY_BASE_REF` if necessary |
-| Tracked text and detector proof | `make repo-sanity`; `python3 tools/repo_sanity.py --selftest` |
+| Tracked text and detector proof | `make ci-repo-sanity`; `python3 tools/repo_sanity.py --selftest` |
 | Tests, coverage and backend rendering | `make test coverage backend-validation` |
-| Property checks | `make property-test` (also part of the full pytest suite) |
-| Deterministic fuzzing | `make deterministic-fuzz`; defaults: seed 488, 5,000 cases |
-| Coverage-guided fuzzing | `make coverage-fuzz`; bounded Atheris adapter, Linux x86-64 CPython 3.12 |
+| Property checks | `make dev-property-test` (also part of the full pytest suite) |
+| Deterministic fuzzing | `make dev-deterministic-fuzz`; defaults: seed 488, 5,000 cases |
+| Coverage-guided fuzzing | `make dev-coverage-fuzz`; bounded Atheris adapter, Linux x86-64 CPython 3.12 |
 | Static contracts and types | `make type-check`; Mypy, Pyright and ty |
 | Python 3.6 compatibility | `make compat-py36 PYTHON=python3.6` in a suitable environment |
 | Complete PR gate | `make pre-pr`; coverage, backend gates, fuzzers, lint/format and types |
@@ -320,7 +320,7 @@ The [Makefile](../Makefile) supplies the shared checks:
 [requirements-ci.txt](../requirements-ci.txt) is the version source for pinned
 build/test/analysis tools. Interpreter markers retain compatible older tools;
 Python 3.6-3.9 use the dependency-light compatibility path. The
-[matrix runner](../ci/scripts/matrix_lane.sh) still gives pytest a random
+[matrix runner](../cicd/ci/scripts/matrix_lane.sh) still gives pytest a random
 mode-0700 parent and a child `--basetemp`, as defence in depth now that every
 pytest lane runs the patched 9.x release.
 
@@ -329,7 +329,7 @@ and wheel releases for Python 3.6 (21.3.1, 59.6.0, 0.37.1) carry 13 known
 advisories, each fixed only in releases that need a newer Python, and pinning
 them made the repository's own dependency scan report them. So the sdist and
 wheel are built once on CPython 3.12 with the current pins, and
-`make legacy-install-check` installs that exact wheel on Python 3.6-3.8 with the
+`make ci-legacy-install-check` installs that exact wheel on Python 3.6-3.8 with the
 interpreter's bundled pip, `--no-deps --no-index`, then runs the CLI and every
 backend. The `python_version < '3.9'` build requirement in
 [pyproject.toml](../pyproject.toml) stays a range, for anyone building from
@@ -351,7 +351,7 @@ source scan scopes with `bandit -r qtop_py tools` and
 record rule versions and triage against the current implementation.
 
 [GitHub workflows](../.github/workflows/) and
-[GitLab security configuration](../ci/security.gitlab-ci.yml) configure provider
+[GitLab security configuration](../cicd/ci/security.gitlab-ci.yml) configure provider
 analyzers and secret scanning. Configuration does not establish successful
 execution or enabled repository settings. See [CI structure](ci-structure.md)
 and [supply-chain controls](supply-chain-sbom.md); the old Scorecard table is

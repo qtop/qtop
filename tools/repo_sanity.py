@@ -25,12 +25,8 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
-try:
-    from tools.changelog import subject_problems
-    from tools.private_output import private_output_dir, write_private_file
-except ImportError:
-    from changelog import subject_problems
-    from private_output import private_output_dir, write_private_file
+from cicd.cd.changelog import subject_problems
+from tools.private_output import private_output_dir, write_private_file
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -65,7 +61,7 @@ GENERATED_OR_BINARY = re.compile(
 # Binary files a maintainer has reviewed, by the SHA-256 of the exact bytes reviewed: any other
 # content of these paths still needs manual review. Pin a new hash only after looking at the file.
 REVIEWED_BINARIES = {
-    "qtop_py/contrib/qtop_demo.gif": "4b1e14a75eb203723853da1e37344353bf3c7951d3d296592644e3c3c97d224c",  # make demo-gif
+    "qtop_py/contrib/qtop_demo.gif": "4b1e14a75eb203723853da1e37344353bf3c7951d3d296592644e3c3c97d224c",  # make dev-demo-gif
 }
 
 

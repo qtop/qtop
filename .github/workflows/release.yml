@@ -29,9 +29,9 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          make release-tag-check PYTHON=python3
+          make cd-release-tag-check PYTHON=python3
           gh release download "$RELEASE_TAG" --dir dist --pattern '*.whl' --pattern '*.tar.gz'
-          make verify-attestations ATTEST_REPO="$GITHUB_REPOSITORY" ATTEST_SOURCE_REF="$GITHUB_REF"
+          make cd-verify-attestations CICD_REPO="$GITHUB_REPOSITORY" ATTEST_SOURCE_REF="$GITHUB_REF"
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}

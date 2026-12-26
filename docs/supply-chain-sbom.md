@@ -8,15 +8,15 @@ service settings.
 
 - [x] Version-pin direct CI requirements in `requirements-ci.txt` and commit-pin
   actions in `.github/workflows/`.
-- [x] Provide `make license-report` and a GitLab job publishing its reports.
+- [x] Provide `make ci-license-report` and a GitLab job publishing its reports.
   This is a license inventory, not an SBOM or provenance attestation.
 - [x] Prepare tokenless PyPI Trusted Publishing in
   `.github/workflows/release.yml`.
 - [ ] Confirm the maintainer-managed `pypi` environment, trusted publisher and
   successful publication. Workflow configuration alone does not establish these.
-- [x] Generate the release-package SBOM (`make sbom`, CycloneDX JSON) and attest
+- [x] Generate the release-package SBOM (`make cd-sbom`, CycloneDX JSON) and attest
   it to the release distributions in `.github/workflows/attest.yml`.
-- [x] Generate a separately scoped CI/build-environment SBOM (`make sbom-ci`).
+- [x] Generate a separately scoped CI/build-environment SBOM (`make cd-sbom-build`).
 - [x] Run both SBOM targets on every PR build (GitHub and GitLab) and attach the
   SBOMs and attestation bundles to each GitHub release.
 - [x] Configure GitHub build provenance for `dist/*` and document consumer
@@ -60,21 +60,21 @@ cyclonedx-py environment /path/to/ci-venv/bin/python \
   --output-format JSON --output-file artifacts/sbom/ci.cdx.json
 ```
 
-`make sbom` implements the release-package row: after `make build`, it installs
+`make cd-sbom` implements the release-package row: after `make build`, it installs
 the wheel from `DIST_DIR` alone into `build/sbom-venv` (`--no-index
 --find-links`, so no local paths enter the SBOM and the component gets its
 `pkg:pypi` purl), removes the bootstrap `pip`, and writes the validated
 CycloneDX 1.6 file `artifacts/sbom/qtop.cdx.json` with the pinned
-`cyclonedx-bom` (`ci/requirements-sbom.txt`). It is not `--output-reproducible`:
-`actions/attest-sbom` accepts CycloneDX only with the `serialNumber` that option
+`cyclonedx-bom` (`cicd/ci/requirements-sbom.txt`). It is not `--output-reproducible`:
+`actions/attest` accepts CycloneDX only with the `serialNumber` that option
 omits, as the failed first v0.9.20261119 release run showed. The generator version is recorded in
 the SBOM metadata; the wheel digest is bound by the attestation subject. This
-installed-wheel scan does not inventory every file in the sdist. `make sbom-ci` implements the build row: it scans the hash-pinned build venv
+installed-wheel scan does not inventory every file in the sdist. `make cd-sbom-build` implements the build row: it scans the hash-pinned build venv
 that `make build` writes `dist/` with (`build/build-venv`) into
 `artifacts/sbom/ci.cdx.json`; CI tools are not in it. Both targets run the generator
 from its own `build/sbom-tool` venv, so neither inventory lists it. `make
-validated-build` (behind `github-build` and `gitlab-build`) runs both after
-`release-check`, so every PR build exercises them and keeps them as artifacts
+cd-validated-build` (behind `ci-github-build` and `ci-gitlab-build`) runs both after
+`cd-release-check`, so every PR build exercises them and keeps them as artifacts
 (`qtop-sbom` on GitHub, `artifacts/sbom/` on GitLab). The deployment row stays
 with each site.
 
@@ -92,15 +92,15 @@ formats immediately.
    `dist/*` files. This requires `contents: read`, `id-token: write` and
    `attestations: write` in the generating job. The `attest` job of the
    reusable `.github/workflows/attest.yml` runs
-   `actions/attest-build-provenance` and `actions/attest-sbom` over `dist/*`,
+   `actions/attest-build-provenance` and `actions/attest` (for the SBOM) over `dist/*`,
    commit-pinned, once the digests match those its `build` and `verify`
    jobs recorded (docs/ci-structure.md). Both produce in-toto
    statements signed through Sigstore with the workflow's OIDC identity.
-   `make verify-attestations` then checks both, as a consumer would, before
+   `make cd-verify-attestations` then checks both, as a consumer would, before
    PyPI publishing. A separate `release-assets` job, the only one with
    `contents: write`, attaches the distributions, `qtop.cdx.json`, `ci.cdx.json`,
    `qtop-provenance.intoto.jsonl`, `qtop-sbom.intoto.jsonl` and the
-   `release-check` report `qtop-release-evidence.json` to the draft release;
+   `cd-release-check` report `qtop-release-evidence.json` to the draft release;
    `release.yml` verifies the attestations again before the upload to PyPI.
 2. **GitLab provenance:** enable
    [runner artifact provenance metadata](https://docs.gitlab.com/ci/runners/configure_runners/#artifact-provenance-metadata)
@@ -136,7 +136,7 @@ Earlier releases were signed too, but built outside the signing workflow.
 
 - [x] Test this verification recipe against the first attested release
   (v0.9.20261120: the wheel and sdist downloaded from PyPI pass
-  `make verify-attestations`):
+  `make cd-verify-attestations`):
 
   ```sh
   gh attestation verify qtop-<version>-py3-none-any.whl --repo qtop/qtop \
@@ -153,7 +153,7 @@ Earlier releases were signed too, but built outside the signing workflow.
 
   The first checks build provenance; the second checks and prints the attested
   SBOM, also attached to the release as `qtop.cdx.json`. With the release files
-  in a directory, `make verify-attestations DIST_DIR=<dir>` runs both checks for
+  in a directory, `make cd-verify-attestations DIST_DIR=<dir>` runs both checks for
   each file, rejecting signatures made on self-hosted runners; add
   `ATTEST_SOURCE_REF=refs/tags/v<version>` to also require the release tag, as
   the release workflow does on `dist/` right after attesting.
@@ -169,7 +169,7 @@ Earlier releases were signed too, but built outside the signing workflow.
   Transfer the directory, then verify both attestations with no network access:
 
   ```sh
-  make verify-attestations-offline DIST_DIR=<dir>
+  make cd-verify-attestations-offline DIST_DIR=<dir>
   ```
 
   The target runs `gh attestation verify --bundle <dir>/qtop-*.intoto.jsonl

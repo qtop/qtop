@@ -3,7 +3,7 @@
 """Report drift between CHANGELOG headings, release tags and the version inside each tag; read-only.
 
 Non-blocking for now: prints findings and exits 0; --strict exits 1 when there are any.
-It reads local tags, so run `git fetch --tags <qtop/qtop remote>` first (CI checkouts are tagless).
+It reads local tags, so run `git fetch --tags <upstream remote>` first (CI checkouts are tagless).
 """
 
 import argparse
@@ -16,8 +16,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 if TYPE_CHECKING:
     from typing import Final
 
-ROOT: "Final" = Path(__file__).resolve().parents[1]
-SINCE: "Final" = "0.9.20161130"  # the first tagged 0.9 release; older CHANGELOG history predates tags
+ROOT: "Final" = Path(__file__).resolve().parents[2]
 RELEASE: "Final" = re.compile(r"v?[0-9]+(\.[0-9]+)+(\.post[0-9]+)?")
 VERSION_LINE: "Final" = re.compile(r"__version__ *= *[\"']([^\"']+)[\"']")  # git grep output keeps a tag:path: prefix
 
@@ -27,7 +26,7 @@ def version_key(version: str) -> Tuple[int, ...]:
     return tuple(int(part) for part in re.findall(r"[0-9]+", version))
 
 
-def audit(headings: List[str], tags: Dict[str, Tuple[bool, Optional[str]]], current: str, since: str = SINCE) -> List[str]:
+def audit(headings: List[str], tags: Dict[str, Tuple[bool, Optional[str]]], current: str, since: str) -> List[str]:
     """Return one finding per drift; tags maps name -> (annotated, __version__ inside the tag)."""
     floor = version_key(since)
     findings: List[str] = []
@@ -59,9 +58,9 @@ def git(*args: str) -> str:
     return subprocess.check_output(("git",) + args, cwd=str(ROOT), universal_newlines=True, stderr=subprocess.DEVNULL)
 
 
-def tag_version(name: str) -> Optional[str]:
+def tag_version(name: str, package: str) -> Optional[str]:
     """Return the __version__ string as committed in the tag, wherever the package kept it then."""
-    for command in (("show", name + ":qtop_py/__init__.py"), ("grep", "-h", "-E", "^__version__ *=", name, "--", "*.py")):
+    for command in (("show", name + ":" + package + "/__init__.py"), ("grep", "-h", "-E", "^__version__ *=", name, "--", "*.py")):
         try:
             match = VERSION_LINE.search(git(*command))
         except subprocess.CalledProcessError:
@@ -74,22 +73,23 @@ def tag_version(name: str) -> Optional[str]:
 def main() -> int:
     """Print the findings; exit 1 only with --strict and findings."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--since", default=SINCE, help="ignore versions older than this (default %(default)s)")
+    parser.add_argument("--package", required=True, help="the importable package that holds __version__")
+    parser.add_argument("--since", default="0", help="ignore versions older than this, such as those from before the first tag")
     parser.add_argument("--strict", action="store_true", help="exit 1 when there are findings")
     args = parser.parse_args()
     headings = re.findall(r"^## (.+)$", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
-    package = VERSION_LINE.search((ROOT / "qtop_py/__init__.py").read_text(encoding="utf-8"))
+    package = VERSION_LINE.search((ROOT / args.package / "__init__.py").read_text(encoding="utf-8"))
     if package is None:
         parser.error("package version assignment was not found")
     current = package.group(1)
     tags: Dict[str, Tuple[bool, Optional[str]]] = {}
     for line in git("for-each-ref", "refs/tags", "--format=%(refname:short) %(objecttype)").splitlines():
         name, kind = line.rsplit(" ", 1)
-        tags[name] = (kind == "tag", tag_version(name))
+        tags[name] = (kind == "tag", tag_version(name, args.package))
     findings = audit(headings, tags, current, args.since)
     for finding in findings:
         print(finding)
-    print("release-audit: %d finding(s) across %d headings and %d tags%s" % (len(findings), len(headings), len(tags), "" if args.strict else " (non-blocking)"))
+    print("cd-release-audit: %d finding(s) across %d headings and %d tags%s" % (len(findings), len(headings), len(tags), "" if args.strict else " (non-blocking)"))
     return 1 if findings and args.strict else 0
 
 

@@ -3,6 +3,21 @@
 Notable changes by version, newest first. See the
 [roadmap](ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261219
+
+- CI: the release recording plays in full; asciinema on macOS showed only its first lines
+- CI: the release recording takes 3 seconds, not 1, so that slow terminals show every line too
+- CI: the release SBOM is attested with actions/attest, as actions/attest-sbom is deprecated
+- Docs: the SonarQube review covers the 28 vulnerability findings of the 2026-12-26 scan
+- Refactor: ATTEST_REPO, the make variable for the project's GitHub repository, is now CICD_REPO
+- Refactor: CI files move from ci/ to cicd/ci/ and the release tools from tools/ to cicd/cd/
+- Refactor: build, SBOM, attestation, release and baseline targets move to a reusable cicd/cicd.mk
+- Refactor: code in cicd/ names no project; the Makefile and .gitlab-ci.yml pass in names and files
+- Refactor: the live scheduler tests move to cicd-tests/live, which LIVE_DIR in the Makefile names
+- Tools: state-compat refuses a base that starts with a dash, which git took for an option
+- Tools: make help groups the targets; CI, release and helper ones now start with ci-, cd- or dev-
+- Release: update version metadata to 0.9.20261219
+
 ## 0.9.20261218
 
 - CI: the AlmaLinux 8 baseline image 20261224-2350 updates shadow-utils and sqlite-libs

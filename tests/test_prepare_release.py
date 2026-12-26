@@ -8,17 +8,19 @@ import sys
 
 import pytest
 
+from cicd.cd import prepare_release
+from cicd.cd.changelog import section_problems, sections
+from cicd.cd.prepare_release import ROOT, release_plan
+from cicd.cd.release_audit import version_key
 from qtop_py import __version__
-from tools import prepare_release
-from tools.changelog import section_problems, sections
-from tools.prepare_release import ROOT, release_plan
-from tools.release_audit import version_key
+
+FILES = re.search(r"^CICD_VERSION_FILES = (.*)$", (ROOT / "Makefile").read_text(encoding="utf-8"), re.M).group(1).split()
 
 
 @pytest.mark.checkout
 def test_release_preview_preserves_history_and_does_not_write():
     before = (ROOT / "CHANGELOG.md").read_text()
-    edits = release_plan(ROOT, "0.9.20990101")
+    edits = release_plan(ROOT, "0.9.20990101", FILES)
     assert (ROOT / "CHANGELOG.md").read_text() == before
     assert edits["CHANGELOG.md"].split("## " + __version__, 1)[1] == before.split("## " + __version__, 1)[1]
     assert '"2099-01-01" "qtop 0.9.20990101"' in edits["docs/qtop.1"]
@@ -29,7 +31,7 @@ def test_release_preview_preserves_history_and_does_not_write():
 
 @pytest.mark.checkout
 def test_a_post_release_keeps_the_date_of_the_release_it_repeats():
-    edits = release_plan(ROOT, "0.9.20990101.post1")
+    edits = release_plan(ROOT, "0.9.20990101.post1", FILES)
     assert '"2099-01-01" "qtop 0.9.20990101.post1"' in edits["docs/qtop.1"]
     assert "docs/qtop-0.9.20990101.post1-GCCcore-14.3.0.eb" in edits
 
@@ -47,7 +49,7 @@ def test_release_metadata_agrees_with_package_version():
 @pytest.mark.parametrize("version", ("0.9.20260230", "0.9.20990101.post0", "0.9.20990101bis", __version__, "bad"))
 def test_invalid_or_nonadvancing_releases_are_rejected(version):
     with pytest.raises(ValueError):
-        release_plan(ROOT, version)
+        release_plan(ROOT, version, FILES)
 
 
 @pytest.mark.parametrize("write", (False, True))
@@ -56,10 +58,10 @@ def test_release_cli_writes_only_when_requested(tmp_path, monkeypatch, capsys, w
     monkeypatch.setattr(prepare_release, "release_plan", lambda *args: {"version.txt": "new"})
     monkeypatch.setattr(prepare_release.subprocess, "check_output", lambda *args, **kwargs: "")
     monkeypatch.setattr(prepare_release.subprocess, "call", lambda *args, **kwargs: 1)
-    monkeypatch.setattr("sys.argv", ["prepare-release", "--version", "0.9.20990101"] + (["--write"] if write else []))
+    monkeypatch.setattr("sys.argv", ["prepare-release", "--version", "0.9.20990101", "version.txt"] + (["--write"] if write else []))
     prepare_release.main()
     assert (tmp_path / "version.txt").exists() is write
-    assert ("make release-sign" in capsys.readouterr().err) is write
+    assert ("make cd-release-sign" in capsys.readouterr().err) is write
 
 
 def test_release_sign_takes_the_version_from_develop_and_refuses_a_second_tag(tmp_path):
@@ -72,7 +74,7 @@ def test_release_sign_takes_the_version_from_develop_and_refuses_a_second_tag(tm
 
     def check():
         env = dict(os.environ, RELEASE_REPO=repo, GIT_DIR=str(tmp_path / ".git"))
-        command = ["make", "-s", "--no-print-directory", "release-sign", "CHECK=1"]
+        command = ["make", "-s", "--no-print-directory", "cd-release-sign", "CHECK=1"]
         done = subprocess.run(command, cwd=str(ROOT), env=env, stdout=subprocess.PIPE, universal_newlines=True)
         return done.returncode, done.stdout
 
@@ -100,7 +102,7 @@ def test_release_tag_check_requires_v_package_version(tag, passes):
         pytest.skip("make is not installed")
     env = dict(os.environ, RELEASE_TAG=tag)
     result = subprocess.run(
-        [make, "--no-print-directory", "release-tag-check", "PYTHON=" + sys.executable],
+        [make, "--no-print-directory", "cd-release-tag-check", "PYTHON=" + sys.executable],
         cwd=str(ROOT),
         env=env,
         stdout=subprocess.PIPE,
@@ -126,7 +128,7 @@ def test_release_write_stages_recipe_rename_with_git_mv(tmp_path, monkeypatch):
     monkeypatch.setattr(prepare_release, "ROOT", tmp_path)
     monkeypatch.setattr(prepare_release, "release_plan", lambda *args: {old: None, new: "version = '0.9.20990101'\n"})
     monkeypatch.setattr(prepare_release.subprocess, "check_output", lambda *args, **kwargs: "")
-    monkeypatch.setattr("sys.argv", ["prepare-release", "--version", "0.9.20990101", "--write"])
+    monkeypatch.setattr("sys.argv", ["prepare-release", "--version", "0.9.20990101", "--write", "version.txt"])
     prepare_release.main()
     status = check_output([git, "status", "--porcelain"], cwd=str(tmp_path), universal_newlines=True)
     assert status.startswith("R") and "%s -> %s" % (old, new) in status

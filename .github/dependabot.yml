@@ -2,7 +2,7 @@
 ## SPDX-License-Identifier: MIT
 ##
 ## Version updates for the pinned GitHub Actions, the CI tool pins (requirements-ci.txt, and the
-## hash-pinned build set in requirements-build.txt, hashes included, and the SBOM tool's pins in ci/) and the
+## hash-pinned build set in requirements-build.txt, hashes included, and the SBOM tool's pins in cicd/ci/) and the
 ## Go modules of tools/schema-compat, whose advisories count in the OpenSSF Scorecard.
 ## qtop itself has no runtime dependencies. Dependabot reads this file from the default branch
 ## (main) and opens one pull request a month against develop, with every version that has been out for
@@ -11,7 +11,7 @@
 ## The python_version-marked pins for 3.10/3.11 lanes may receive bumps those interpreters
 ## cannot install: the nightly 3.11 lanes and tests/test_ci_requirements.py are the check.
 ## GitLab CI images and workflow `container:` images are not covered by Dependabot;
-## the base image digests of the Dockerfiles are (ci/baseline, ci/live).
+## the base image digests of the Dockerfiles are (cicd/ci/baseline, cicd-tests/live).
 version: 2
 multi-ecosystem-groups:
   monthly-pins:
@@ -31,7 +31,7 @@ updates:
       default-days: 21  # let a bad or hostile release be found before proposing it
 
   - package-ecosystem: pip
-    directories: [/, /ci]
+    directories: [/, /cicd/ci]
     patterns: ["*"]
     multi-ecosystem-group: monthly-pins
     cooldown:
@@ -47,7 +47,7 @@ updates:
       - dependency-type: all  # only the CUE library is direct; advisories also hit indirect modules
 
   - package-ecosystem: docker
-    directories: [/ci/baseline, /ci/live]
+    directories: [/cicd/ci/baseline, /cicd-tests/live]
     patterns: ["*"]
     multi-ecosystem-group: monthly-pins
     cooldown:

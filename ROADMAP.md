@@ -33,9 +33,9 @@ or a release is prepared.
 ## Progress Checklist
 
 - [x] [CI] Shared tests, scheduler fixtures, lint/format and deterministic fuzzing
-  run through `make github-ci` / `make gitlab-ci`.
+  run through `make ci-github` / `make ci-gitlab`.
 - [x] [CI] Python 3.6 syntax, samples and clean source-to-wheel installation have
-  dedicated AlmaLinux 8 gates (`compat-py36`, `legacy-install-check`).
+  dedicated AlmaLinux 8 gates (`compat-py36`, `ci-legacy-install-check`).
 - [x] [CI] Static contracts/types, bounded Atheris fuzzing and the configured
   coverage floor have dedicated modern-Python jobs.
 - [x] [CI] Capture/replay, anonymous snapshots and representative CLI failures
@@ -51,8 +51,8 @@ or a release is prepared.
 - [ ] Validate Python 3.6 compatibility throughout the release path.
   - [x] [CI] Compile runtime/tooling syntax with Python 3.6 through `make compat-py36`; preserve this compatibility in new work.
   - [x] [CI] Implement the dependency-light AlmaLinux 8 / Python 3.6 lane on both CI providers.
-  - [x] [CI] Exercise Python 3.6 installed version/help/demo and source scheduler fixtures through `legacy-install-check` and `compat-py36`.
-  - [x] [CI] Check package metadata, bundled defaults and the release wheel's installation on Python 3.6, with no legacy build tools (`legacy-install-check`).
+  - [x] [CI] Exercise Python 3.6 installed version/help/demo and source scheduler fixtures through `ci-legacy-install-check` and `compat-py36`.
+  - [x] [CI] Check package metadata, bundled defaults and the release wheel's installation on Python 3.6, with no legacy build tools (`ci-legacy-install-check`).
   - [x] [CI] Check the installed wheel has no runtime dependency declarations; legacy installation uses a separate pinned tool environment.
   - [ ] Record passing compatibility and installation evidence for the chosen 1.0 revision.
 
@@ -68,9 +68,9 @@ or a release is prepared.
 
 - [ ] Complete a documented soak-testing campaign.
   - [ ] Track reports in [#609](https://github.com/qtop/qtop/issues/609) to [#614](https://github.com/qtop/qtop/issues/614).
-  - [x] `make soak SOAK_ARGS='--backend slurm --live'` records qtop revision, scheduler version, Python version,
+  - [x] `make dev-soak SOAK_ARGS='--backend slurm --live'` records qtop revision, scheduler version, Python version,
     cluster size, duration and resource use; it stops with the error at a failure.
-  - [x] Add a bounded PTY watch/resize/capture harness with resource reports (`make soak`) and terminal-restoration regressions.
+  - [x] Add a bounded PTY watch/resize/capture harness with resource reports (`make dev-soak`) and terminal-restoration regressions.
   - [ ] Exercise sustained live watch mode, filtering and replay on each supported scheduler.
   - [ ] Observe memory use, refresh latency and temporary-file growth.
   - [ ] Triage findings and resolve release blockers before declaring 1.0 ready.
@@ -106,20 +106,20 @@ or a release is prepared.
 - [ ] Validate release artifacts before publication.
   - [x] [CI] Build sdist/wheel artifacts; legacy installation checks version metadata against the source.
   - [x] [CI] Validate the exact sdist/wheel pair in clean environments through
-    `make release-check`, required by both CI build entry points.
+    `make cd-release-check`, required by both CI build entry points.
   - [x] Retain passing artifact/compatibility evidence for the chosen release revision:
-    `release-draft.yml` attaches the `release-check` report (`qtop-release-evidence.json`) to each release.
+    `release-draft.yml` attaches the `cd-release-check` report (`qtop-release-evidence.json`) to each release.
   - [ ] Audit all release documentation/package contents beyond the bundled configuration and help checks.
   - [x] [CI] Run demo, CLI and committed scheduler samples from installations
     of the supplied wheel and a wheel rebuilt from the supplied sdist.
-  - [x] [CI] Run `make legacy-install-check` in the required AlmaLinux 8 / Python 3.6 jobs.
+  - [x] [CI] Run `make ci-legacy-install-check` in the required AlmaLinux 8 / Python 3.6 jobs.
   - [x] Provide preview/write release preparation with dirty-file, version and
-    tag checks in `tools.prepare_release` and `tests/test_prepare_release.py`;
+    tag checks in `cicd.cd.prepare_release` and `tests/test_prepare_release.py`;
     see [release preparation](docs/ci-structure.md#release-preparation).
 
 - [x] Publish a current, consistent release.
   - [x] Align the source version, Git tag, release notes and PyPI artifacts.
-    - [x] [CI] `make release-tag-check` stops `release-draft.yml` before building or
+    - [x] [CI] `make cd-release-tag-check` stops `release-draft.yml` before building or
       publishing unless the release tag is `v<__version__>`. Temporary: remove
       or rework it with the 1.0 namespace change.
     - [x] [CI] `release-draft.yml` runs the core matrix (`nightly-core.yml`) on the release tag
@@ -193,7 +193,7 @@ or a release is prepared.
   - [ ] Add a focused fixture for each further parsing or accounting failure.
   - [ ] Use synthetic or explicitly approved anonymized snapshots.
   - [ ] Document fixture provenance and expected behavior.
-  - [x] Provide `test-fast` and a one-command local gate run (`uvx nox`);
+  - [x] Provide `dev-test-fast` and a one-command local gate run (`uvx nox`);
     [local testing](docs/local-testing.md) keeps the full gate distinct.
 
 ## Later: Conditional Expansion
@@ -212,7 +212,7 @@ Open items here are proposals, not 1.0 release requirements.
   - [x] Generate, attest and attach release SBOMs and build provenance in
     `release-draft.yml`; see [supply-chain plan](docs/supply-chain-sbom.md).
   - [x] Evaluate Darnit, Minder or Gemara consumers: Darnit runs report-only
-    (`make osps-audit`); Privateer/Gemara and Minder are deferred with reasons in
+    (`make ci-osps-audit`); Privateer/Gemara and Minder are deferred with reasons in
     [OpenSSF readiness](docs/openssf-readiness.md#future-integrations).
 
 - [ ] Add HTCondor support.
@@ -238,7 +238,7 @@ Open items here are proposals, not 1.0 release requirements.
 
 - [ ] Provide EasyBuild packaging.
   - [x] Track a version-matched EasyBuild recipe under `docs/`, synchronized by
-    `tools.prepare_release`; site deployment is not certified by this file.
+    `cicd.cd.prepare_release`; site deployment is not certified by this file.
   - [x] The recipe passes EasyBuild 5.4.2's contribution checks, and installs and runs on Python 3.13 and 3.14
     with stand-in compiler modules; a full toolchain build remains.
   - [ ] Requires a site use case and a maintainer able to validate deployment.
@@ -271,40 +271,40 @@ chosen release revision.
 
 #### Shared Local Validation and Artifacts
 
-- [x] [CI] Shared Makefile validation entry points: `ci`, `github-ci`,
-  `gitlab-ci` and the git-free `nightly-ci` path ([Makefile](Makefile)).
+- [x] [CI] Shared Makefile validation entry points: `ci`, `ci-github`,
+  `ci-gitlab` and the git-free `ci-nightly` path ([Makefile](Makefile)).
 - [x] [CI] Ruff lint and format checks through `make lint format-check`.
 - [x] Local fix targets and a pre-commit Ruff hook ([.pre-commit-config.yaml](.pre-commit-config.yaml)).
 - [x] [CI] Modern-Python contracts and type checking with Mypy, Pyright and ty
   through `make type-check`.
-- [x] [CI] Bounded coverage-guided parser fuzzing through `make coverage-fuzz`.
+- [x] [CI] Bounded coverage-guided parser fuzzing through `make dev-coverage-fuzz`.
 - [x] [CI] Hypothesis property regressions included in the full pytest suite.
 - [x] Pinned modern CI dependencies with a separate dependency-light legacy
   path ([requirements-ci.txt](requirements-ci.txt)).
 - [x] [CI] pytest suite execution through `make test`.
 - [x] [CI] coverage.py terminal reporting and Cobertura XML through
-  `make coverage` and `make coverage-xml`.
+  `make coverage` and `make ci-coverage-xml`.
 - [x] [CI] Diff/source fortifications: generated-file review warnings, added-text
   checks in [repo_sanity.py](tools/repo_sanity.py), with unsuppressible Ruff
   rules rejecting `eval()` and wildcard imports.
 - [x] [CI] Tracked-text UTF-8, bidi, invisible-character and confusable-character
-  audits with report artifacts through `make repo-sanity` (both primary PR lanes;
+  audits with report artifacts through `make ci-repo-sanity` (both primary PR lanes;
   critical findings fail, warnings require `--strict`).
-- [x] [CI] Seeded parser stress checks through `make deterministic-fuzz`.
+- [x] [CI] Seeded parser stress checks through `make dev-deterministic-fuzz`.
 - [x] [CI] Committed PBS, SGE, Slurm, OAR and demo fixture gates through
   `make sample-gate` / `make backend-validation`.
 - [x] ANSI-colour text and SVG backend review artifacts through
-  `make backend-colour-artifacts` / `make render-backends`.
-- [x] Exported JSON trace validation through `make trace-export-validation`;
+  `make dev-backend-colour-artifacts` / `make dev-render-backends`.
+- [x] Exported JSON trace validation through `make dev-trace-export-validation`;
   requires a supplied `TRACE_JSON_B64` payload.
-- [x] Larger archived PBS sample sweep through `make test-pbs-samples`;
+- [x] Larger archived PBS sample sweep through `make dev-test-pbs-samples`;
   requires the external sample corpus and skips when it is absent.
 - [x] Slurm parser tests and committed-sample rendering through
-  `make test-slurm-samples`.
+  `make dev-test-slurm-samples`.
 - [x] [CI] Python 3.6 syntax compilation and dependency-light scheduler sample
   validation through `make compat-py36`.
 - [x] Independent GitHub Actions auditing and safe fixes through
-  `make zizmor` / `make zizmor-fix`.
+  `make ci-zizmor` / `make dev-zizmor-fix`.
 
 #### GitHub Actions
 
@@ -333,32 +333,32 @@ chosen release revision.
   configuration with duplicate-push-pipeline suppression
   ([.gitlab-ci.yml](.gitlab-ci.yml)).
 - [x] Modern-Python validation and AlmaLinux 8 / Python 3.6 compatibility
-  jobs using shared Makefile targets ([test configuration](ci/test.gitlab-ci.yml)).
+  jobs using shared Makefile targets ([test configuration](cicd/ci/test.gitlab-ci.yml)).
 - [x] Source/wheel builds after validation, with retained distribution
-  artifacts ([build configuration](ci/build.gitlab-ci.yml)).
+  artifacts ([build configuration](cicd/ci/build.gitlab-ci.yml)).
 - [x] Cobertura coverage reports for merge-request presentation
-  ([test/coverage configuration](ci/test.gitlab-ci.yml)).
+  ([test/coverage configuration](cicd/ci/test.gitlab-ci.yml)).
 - [x] SAST, IaC SAST and Secret Detection template integration
-  ([security configuration](ci/security.gitlab-ci.yml)).
+  ([security configuration](cicd/ci/security.gitlab-ci.yml)).
 - [x] Dependency Scanning v2 template integration targeting
   `requirements-ci.txt`; execution requires the applicable GitLab tier.
 - [x] Ruff-derived GitLab Code Quality reports, pinned pip-licenses
   Markdown/JSON reports and repository-sanity report jobs.
 - [x] Scheduled/manual compatibility matrix using `NIGHTLY_MATRIX=1`
-  ([matrix configuration](ci/nightly-matrix.gitlab-ci.yml)); a GitLab
+  ([matrix configuration](cicd/ci/nightly-matrix.gitlab-ci.yml)); a GitLab
   pipeline schedule must be configured separately.
 - [x] Optional scheduled/manual Scorecard job using `SCORECARD=1`, with
   a digest-pinned image and JSON artifacts
-  ([Scorecard configuration](ci/scorecard.gitlab-ci.yml)); requires
+  ([Scorecard configuration](cicd/ci/scorecard.gitlab-ci.yml)); requires
   schedule/variable setup and the documented GitHub authentication token.
 
 #### Compatibility Matrix and Packaging Helpers
 
 - [x] Shared distro bootstrap/lane runner for both CI providers, including
   isolated environments for modern distro interpreters and private
-  pytest temporary roots ([ci/scripts/matrix_lane.sh](ci/scripts/matrix_lane.sh)).
-- [x] Source and wheel builds through `build`, `github-build`,
-  `gitlab-build` and `dist`, plus package-version reporting.
+  pytest temporary roots ([cicd/ci/scripts/matrix_lane.sh](cicd/ci/scripts/matrix_lane.sh)).
+- [x] Source and wheel builds through `build`, `ci-github-build`,
+  `ci-gitlab-build` and `dist`, plus package-version reporting.
 - [x] Generated-output cleanup and complete local rerun helpers;
   cleanup requires explicit confirmation. These helpers are local tooling,
   not enforced CI acceptance checks.

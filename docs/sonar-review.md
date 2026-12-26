@@ -60,7 +60,7 @@ has a `Sonar ... finding` comment at its line that points here.
 | Scanned file and lines | Change |
 | --- | --- |
 | `tools/repo_sanity.py:66` | `check_diff` refuses a `--base-ref` starting with `-` (or empty) before running git. |
-| `ci/scripts/matrix_lane.sh:35,42,92,114` (6) | `[[ ]]` tests; the script is bash. |
+| `cicd/ci/scripts/matrix_lane.sh:35,42,92,114` (6) | `[[ ]]` tests; the script is bash. |
 | `qtop_py/web/index.html:1,3` (3) | DOCTYPE, `lang="en"` and `<title>`. |
 | `tools/repo_sanity.py` `GENERATED_OR_BINARY` | Each alternative grouped explicitly; same matches. |
 | `qtop_py/plugins/slurm.py:381,383` | `\S+?=` became `\S[^\s=]*=`: the same names, checked on 200000 random strings. |
@@ -95,7 +95,7 @@ archive is still the caller's choice, which no allowed-root policy restricts.
 | --- | --- |
 | `qtop_py/trace_archive.py:37` | The archive is opened once, without following a final symlink, and must be a regular file; a FIFO or device (e.g. `-s /dev/stdin`) is refused instead of read. `tarfile` reads that descriptor, not the path. |
 | `qtop_py/trace_archive.py:76` | Traces are created through a descriptor of the workspace, which must be a non-symlink directory owned by the current user with no group or other access. Each configured name must be a single path component, and each file is created with `O_EXCL`, `O_NOFOLLOW` and mode 0600. No destination path is joined from CLI input. |
-| `ci/baseline/Dockerfile:7` | The image ends with `USER 1001:1001`, an unprivileged `qtop` user whose uid matches the GitHub Actions runner, so the container job can still write its mounted workspace. |
+| `cicd/ci/baseline/Dockerfile:7` | The image ends with `USER 1001:1001`, an unprivileged `ci` user whose uid matches the GitHub Actions runner, so the container job can still write its mounted workspace. |
 
 ## Suppressed in code (2026-11-20)
 
@@ -161,6 +161,41 @@ left as they are.
 | `tools/private_output.py:27,60`, `tools/validate_trace_export.py:39,172` | Caller-selected inputs and output root, as in the 2026-11-20 review. |
 | `tools/repo_sanity.py:66` | `check_diff` already refuses a `--base-ref` starting with `-`, as in the 2026-11-20 review. |
 | `qtop_py/fileutils.py:187` | The `/dev/shm` fallback parent, as in the 2026-11-25 review. |
+
+As before, these need marking "Safe" or "Accepted" in that SonarCloud project
+with a link to this section.
+
+## Review 2026-12-26 (scan of c067ede)
+
+Twenty-eight findings of type Vulnerability in the testOrgan/qtop project: one
+changed, twenty-seven left as they are. Paths are those of the scanned source;
+`ci/live/` has since moved to `cicd-tests/live/`, so its four findings may be
+raised again under the new paths.
+
+### Changed (1)
+
+| Scanned file and lines | Change |
+| --- | --- |
+| `tools/state_compat.py:82` | `git worktree add` gets `--` before the path and the `--base` value, so a value starting with `-` is refused as an invalid reference instead of read as an option. |
+
+### Left as they are (27)
+
+| Scanned file and lines | Reason |
+| --- | --- |
+| `qtop_py/core_inputs.py:25`, `qtop_py/runtime.py:215` | The `-s` input or savepath the caller chose, as in the earlier reviews. |
+| `qtop_py/schedulers/collector.py:261` | The trace name is a basename inside the working directory, as in the 2026-11-20 review. |
+| `qtop_py/trace_archive.py:37,54,153` | As under "Suppressed in code": the `-s` archive, and qtop's own 0700 workspace. Traces are created there under configured names, never the archive's own. |
+| `qtop_py/audit.py:110,256` | The recorded samples and the sacct file the caller names; read only. A sample's size is limited. |
+| `qtop_py/metrics.py:159,180` | The export the caller names, and the textfile they ask for with `-o`, replaced atomically. |
+| `tools/gen_rack_trace.py:735,814`, `tools/release_cast.py:47,49`, `tools/replay_soak.py:89` | Developer tools that write into the output directory the caller names. |
+| `tools/private_output.py:27,60` | Caller-selected output root, as in the 2026-11-20 review. |
+| `tools/repo_sanity.py:85` | `check_diff` already refuses a `--base-ref` starting with `-`, as in the 2026-11-20 review. |
+| `tools/live_check.py:28`, `tools/replay_soak.py:88` | Argument lists without a shell; the values only name a scheduler or a sample path for qtop itself. |
+| `qtop_py/fileutils.py:203` | The `/dev/shm` fallback parent, as in the 2026-11-25 review. |
+| `qtop_py/windows.py:53` | `/tmp/` is only recognized there, and replaced by the user's own temporary directory; it is never opened. |
+| `qtop_py/metrics.py:157` | Mode 0644 is intended: node_exporter runs as another user and must read the textfile. |
+| `ci/live/flux.Dockerfile:4`, `ci/live/slurm.Dockerfile:4`, `ci/live/torque.Dockerfile:4` | These files only pin the images. The containers are removed after each test, install and start real scheduler daemons, which takes root, and mount the checkout read-only. |
+| `ci/live/torque.sh:16` | Mode 1777 on Torque's spool and undelivered directories, inside that container: jobs of every user write there, and the sticky bit protects each user's files. |
 
 As before, these need marking "Safe" or "Accepted" in that SonarCloud project
 with a link to this section.

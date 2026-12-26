@@ -6,7 +6,7 @@ words are as defined there (BCP 14).
 ## Running
 
 ```console
-make test-changed     # the tests that cover what changed since origin/develop
+make dev-test-changed     # the tests that cover what changed since origin/develop
 make agent-check      # everything, on any OS with uv
 ```
 
@@ -19,7 +19,7 @@ the network, the real scheduler commands or the user's `$HOME`.
 - `tests/plugins/test_<mnemonic>.py` - one backend; its traces are in
   `tests/plugins/<mnemonic>_samples/<case>/`, with `sample-gate.json` holding the
   arguments and output markers the sample gate checks; `tests/plugins/expected-states.json`
-  records what `qtop -E` must export from each (`make expected-states` rewrites it).
+  records what `qtop -E` must export from each (`make dev-expected-states` rewrites it).
 - `tests/support.py` - `sample_backend(cls, sample, traces, tmp_path)` builds a backend
   over committed traces; `nodes_by_name` and `write_tar` help around it.
 - `tests/conftest.py` - `runtime(*args)` runs the CLI in-process with `HOME`, logs and
@@ -38,7 +38,7 @@ the network, the real scheduler commands or the user's `$HOME`.
 - A test SHOULD pin behaviour through the public path (a backend over a committed trace,
   `runtime(*args)`, a `make` target) rather than private helpers, so one test covers the
   whole chain and survives refactoring.
-- `make mutation-sample` lists mutants no test catches: a surviving one points at an
+- `make dev-mutation-sample` lists mutants no test catches: a surviving one points at an
   assertion to add to an existing test, not at a new test file.
 - When a failure seen in the session (a CI job, a reviewer's finding, a retry) could have
   been caught by a cheap targeted test or check, the agent SHOULD offer to add it, naming

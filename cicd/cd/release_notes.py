@@ -3,7 +3,7 @@
 ## SPDX-License-Identifier: MIT
 """Print the GitHub release notes of a version from its CHANGELOG section; read-only.
 
-Each item gets the emoji of its prefix (tools/changelog.py). With --pr, the pull requests are
+Each item gets the emoji of its prefix (cicd/cd/changelog.py). With --pr, the pull requests are
 listed by title and author, read with the gh CLI; the leading date and tags of a title are left
 out. The suggested release title and the gh command that drafts the release go to stderr.
 --pr-summary prints the section's items as the Summary bullets of a pull request description instead.
@@ -17,11 +17,11 @@ import sys
 from pathlib import Path
 
 try:
-    from tools.changelog import EMOJI, prefix_of, sections
+    from cicd.cd.changelog import EMOJI, prefix_of, sections
 except ImportError:
     from changelog import EMOJI, prefix_of, sections
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 TITLE_TAGS = re.compile(r"^(?:\d{8}\s+)?(?:\([^)]*\)\s*)*")
 
 
@@ -63,9 +63,12 @@ def parse_args(argv=None):
     parser.add_argument("--version", help="CHANGELOG version (default: the latest)")
     parser.add_argument("--pr", type=int, action="append", default=[], help="pull request number to list; repeatable")
     parser.add_argument("--theme", default="", help="words after 'v<version>: ' in the suggested title")
-    parser.add_argument("--repo", default="qtop/qtop", help="GitHub repository (default: qtop/qtop)")
+    parser.add_argument("--repo", help="GitHub repository, <owner>/<name>; only --pr-summary does without")
     parser.add_argument("--pr-summary", action="store_true", help="print only the items, as pull request Summary bullets")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if not (args.repo or args.pr_summary):
+        parser.error("--repo is needed")
+    return args
 
 
 def main(argv=None, read_pr=gh_pull_request):
@@ -79,7 +82,7 @@ def main(argv=None, read_pr=gh_pull_request):
             return 0
         body = notes(changelog, version, args.repo, [read_pr(args.repo, number) for number in args.pr])
     except (ValueError, subprocess.CalledProcessError, OSError) as exc:
-        print("release-notes: %s" % exc, file=sys.stderr)
+        print("cd-release-notes: %s" % exc, file=sys.stderr)
         return 2
     sys.stdout.write(body)
     title = "v%s: %s" % (version, args.theme) if args.theme else "v" + version

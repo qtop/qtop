@@ -8,12 +8,12 @@
 ##
 # Shared nightly-matrix lane runner, used identically by GitHub Actions
 # (.github/workflows/nightly-core.yml, nightly-wide.yml and the PR lane in
-# build.yml) and GitLab CI (ci/nightly-matrix.gitlab-ci.yml, ci/test.gitlab-ci.yml)
+# build.yml) and GitLab CI (cicd/ci/nightly-matrix.gitlab-ci.yml, cicd/ci/test.gitlab-ci.yml)
 # so the 34 distro x python lanes stay DRY across forges (#488). The lane purpose is interpreter/runtime
 # compatibility -- diff-health checks stay in the merge-request pipelines,
 # which is why lanes call git-free Makefile targets only:
 #
-#   ci          -> make nightly-ci   (pinned CI deps, pytest, sample gates)
+#   ci          -> make ci-nightly   (pinned CI deps, pytest, sample gates)
 #   compat-py36 -> make compat-py36  (dependency-light stdlib-only gate)
 #
 # Usage: matrix_lane.sh FAMILY PKGS PYBIN TARGET
@@ -30,7 +30,7 @@ PYBIN="${3:?PYBIN required}"
 TARGET="${4:?TARGET required (ci|compat-py36)}"
 
 log() { printf '\n=== %s ===\n' "$*"; }
-# shellcheck source=ci/scripts/retry.sh
+# shellcheck source=cicd/ci/scripts/retry.sh
 source "$(dirname "${BASH_SOURCE[0]}")/retry.sh"
 
 PKG_LIST=""
@@ -75,9 +75,7 @@ case "${FAMILY}" in
         apt_install
         ;;
     rhel|fedora|amazon)
-        # No "which" package needed: qtop autodetection now uses stdlib
-        # shutil.which() (qtop_py/qtop.py), so the external binary the first
-        # live run tripped over on minimal images is no longer a dependency.
+        # Minimal images lack the "which" package, and it stays out: the project must not need it.
         dnf -y install make findutils ${PKG_LIST}
         ;;
     suse)
@@ -117,8 +115,8 @@ case "${TARGET}" in
             LANE_PY="${PYBIN}"
         else
             log "creating lane venv"
-            "${PYBIN}" -m venv /tmp/qtop-lane-venv
-            LANE_PY=/tmp/qtop-lane-venv/bin/python
+            "${PYBIN}" -m venv /tmp/lane-venv
+            LANE_PY=/tmp/lane-venv/bin/python
         fi
         # pytest before 9.0.3 used a predictable shared /tmp parent on Unix; every
         # lane now has the patched pytest, and keeps a random mode-0700 parent as
@@ -129,8 +127,8 @@ case "${TARGET}" in
         export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:+${PYTEST_ADDOPTS} }--basetemp=${PYTEST_PRIVATE_ROOT}/basetemp"
         log "make ci-deps"
         retry make ci-deps PYTHON="${LANE_PY}"
-        log "make nightly-ci"
-        retry make nightly-ci PYTHON="${LANE_PY}"
+        log "make ci-nightly"
+        retry make ci-nightly PYTHON="${LANE_PY}"
         ;;
     compat-py36)
         log "make compat-py36"

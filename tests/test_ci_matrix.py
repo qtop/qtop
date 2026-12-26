@@ -17,6 +17,7 @@ import yaml
 
 pytestmark = pytest.mark.checkout
 ROOT: "Final" = Path(__file__).resolve().parents[1]
+MAKEFILE = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ("Makefile", "cicd/cicd.mk"))
 FIELDS: "Final" = ("image", "family", "pkgs", "pybin", "target", "tier")
 DEFAULTS: "Final" = {"pkgs": "-", "pybin": "python3", "target": "ci"}
 TIERS: "Final" = ("core", "wide")  # GitHub: nightly-<tier>.yml; GitLab: job nightly-<tier>
@@ -40,7 +41,7 @@ def read_matrices():
     def load(path):
         return yaml.safe_load((ROOT / path).read_text())
 
-    return {tier: load(".github/workflows/nightly-%s.yml" % tier) for tier in TIERS}, load("ci/nightly-matrix.gitlab-ci.yml")
+    return {tier: load(".github/workflows/nightly-%s.yml" % tier) for tier in TIERS}, load("cicd/ci/nightly-matrix.gitlab-ci.yml")
 
 
 def test_committed_nightly_matrices_match():
@@ -57,7 +58,7 @@ def test_only_wide_lanes_may_fail_without_failing_their_run():
 
 def make_prerequisites(target):
     """Return the prerequisite targets of a double-colon Makefile rule."""
-    for line in (ROOT / "Makefile").read_text().splitlines():
+    for line in MAKEFILE.splitlines():
         if line.startswith(target + "::"):
             return line.split("::", 1)[1].split("##", 1)[0].split()
     raise AssertionError("Makefile has no %s:: rule" % target)
@@ -65,13 +66,12 @@ def make_prerequisites(target):
 
 def make_variable(name):
     """Return the words of a simple Makefile variable assignment."""
-    line = next(line for line in (ROOT / "Makefile").read_text().splitlines() if line.startswith(name + " = "))
-    return line.split(" = ", 1)[1].split()
+    return re.search(r"^%s \??= (.*)$" % name, MAKEFILE, re.M).group(1).split()
 
 
 def make_recipe(target):
     """Return the words of a double-colon Makefile rule's recipe lines."""
-    lines = (ROOT / "Makefile").read_text().splitlines()
+    lines = MAKEFILE.splitlines()
     start = next(index for index, line in enumerate(lines) if line.startswith(target + "::"))
     recipe = []
     for line in lines[start + 1 :]:
@@ -79,6 +79,14 @@ def make_recipe(target):
             break
         recipe += line.split()
     return recipe
+
+
+def test_every_make_target_ci_calls_exists():
+    files = [ROOT / ".gitlab-ci.yml", *(ROOT / ".github/workflows").glob("*.yml"), *(ROOT / "cicd").rglob("*.yml"), ROOT / "cicd/ci/scripts/matrix_lane.sh"]
+    calls = [call for path in files for call in re.findall(r"^[ -]*(?:run: |retry )?make ([^|&;'\n]*)|^ *checks: '([^']*)", path.read_text(encoding="utf-8"), re.M)]
+    called = {word for call in calls for word in re.sub(r'\S+="[^"]*"', "", " ".join(call)).split() if re.fullmatch(r"[a-z][a-z0-9-]*", word)}
+    assert {"dev-live-schedulers", "ci-nightly", "dev-coverage-fuzz", "cd-verify-attestations"} <= called  # one of each form
+    assert called - set(re.findall(r"^([a-z][a-z0-9-]*)::", MAKEFILE, re.M)) == set()
 
 
 def test_workflow_names_tell_ci_from_cd():
@@ -99,10 +107,10 @@ def test_pull_requests_run_the_core_debian_lane_on_both_forges():
     """Most nightly failures came from lane conditions (root, distro toolchain); PRs now run one such lane."""
     github, _ = read_matrices()
     lane = next(lane for lane in github["core"]["jobs"]["lane"]["strategy"]["matrix"]["include"] if lane["image"] == "debian:bookworm")
-    command = "bash ci/scripts/matrix_lane.sh %s %s %s %s" % tuple(dict(DEFAULTS, **lane)[field] for field in ("family", "pkgs", "pybin", "target"))
+    command = "bash cicd/ci/scripts/matrix_lane.sh %s %s %s %s" % tuple(dict(DEFAULTS, **lane)[field] for field in ("family", "pkgs", "pybin", "target"))
     build = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text())["jobs"]["nightly-lane"]
     assert build["container"] == "debian:bookworm" and command in [step.get("run") for step in build["steps"]]
-    gitlab = yaml.safe_load((ROOT / "ci/test.gitlab-ci.yml").read_text())["nightly-lane"]
+    gitlab = yaml.safe_load((ROOT / "cicd/ci/test.gitlab-ci.yml").read_text())["nightly-lane"]
     assert gitlab["image"] == "debian:bookworm" and gitlab["script"] == [command]
 
 
@@ -111,13 +119,13 @@ def test_pull_request_lanes_do_not_retry_but_nightlies_do():
     build = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text())["jobs"]["nightly-lane"]
     lane_step = next(step for step in build["steps"] if "matrix_lane.sh" in step.get("run", ""))
     assert lane_step["env"]["LANE_RETRIES"] == "0"
-    assert yaml.safe_load((ROOT / "ci/test.gitlab-ci.yml").read_text())["nightly-lane"]["variables"]["LANE_RETRIES"] == "0"
-    assert 'LANE_RETRIES="${LANE_RETRIES:-2}"' in (ROOT / "ci/scripts/retry.sh").read_text()
+    assert yaml.safe_load((ROOT / "cicd/ci/test.gitlab-ci.yml").read_text())["nightly-lane"]["variables"]["LANE_RETRIES"] == "0"
+    assert 'LANE_RETRIES="${LANE_RETRIES:-2}"' in (ROOT / "cicd/ci/scripts/retry.sh").read_text()
 
 
 def run_retry(script, **env):
-    """Source ci/scripts/retry.sh with sleep stubbed out, then run script in bash."""
-    stub = "sleep() { :; }; source ci/scripts/retry.sh; " + script
+    """Source cicd/ci/scripts/retry.sh with sleep stubbed out, then run script in bash."""
+    stub = "sleep() { :; }; source cicd/ci/scripts/retry.sh; " + script
     return subprocess.run(["bash", "-c", stub], cwd=str(ROOT), env=dict(env, PATH="/usr/bin:/bin"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
 
 
@@ -149,8 +157,8 @@ def test_github_split_runs_every_pre_pr_check_once():
     lanes = workflow("build.yml")["jobs"]["modern-python"]["strategy"]["matrix"]["include"]
     build_checks = next(lane["checks"].split() for lane in lanes if lane["python-version"] == "3.12.3")
     coverage_runs = [step["run"] for step in workflow("coverage.yml")["jobs"]["coverage"]["steps"] if "run" in step]
-    assert "make coverage-xml PYTHON=python" in coverage_runs
-    assert "coverage" in make_prerequisites("coverage-xml")
+    assert "make ci-coverage-xml PYTHON=python" in coverage_runs
+    assert "coverage" in make_prerequisites("ci-coverage-xml")
     assert Counter(build_checks + ["coverage"]) == Counter(make_prerequisites("pre-pr"))
 
 
@@ -171,9 +179,9 @@ def test_nightly_matrix_drift_is_detected(change):
 
 
 def test_attested_sbom_keeps_the_serial_number_attest_sbom_requires():
-    """actions/attest-sbom rejects CycloneDX without serialNumber, which --output-reproducible omits."""
-    assert "--output-reproducible" not in make_recipe("sbom")
-    assert "--output-format JSON" in " ".join(make_recipe("sbom"))
+    """actions/attest rejects CycloneDX without serialNumber, which --output-reproducible omits."""
+    assert "--output-reproducible" not in make_recipe("cd-sbom")
+    assert "--output-format JSON" in " ".join(make_recipe("cd-sbom"))
 
 
 def test_release_attests_the_published_distributions_and_their_sbom():
@@ -186,35 +194,35 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     positions = {step.get("id") or step.get("name") or step.get("run", "")[:40]: index for index, step in enumerate(steps)}
     attest = {step["uses"].split("@")[0]: step for step in steps if step.get("uses", "").startswith("actions/attest")}
     # Only build writes dist/ (with the build set alone); verify, which cannot sign, installs no CI tool either.
-    assert [step["run"] for step in signer["build"]["steps"] if "make" in step.get("run", "")] == ["make release-tag-check build PYTHON=python"]
+    assert [step["run"] for step in signer["build"]["steps"] if "make" in step.get("run", "")] == ["make cd-release-tag-check build PYTHON=python"]
     assert make_recipe("build-deps")[-4:] == ["--require-hashes", "--only-binary=:all:", "-r", "requirements-build.txt"]
     # verify first rebuilds the wheel, dated by the commit, before anything else can touch the tree.
     assert [step["run"] for step in signer["verify"]["steps"] if "make" in step.get("run", "")] == [
-        "make rebuild-check PYTHON=python",
-        "make release-check PYTHON=build/build-venv/bin/python",
-        "make build-deps sbom sbom-ci release-cast PYTHON=python",
+        "make cd-rebuild-check PYTHON=python",
+        "make cd-release-check PYTHON=build/build-venv/bin/python",
+        "make build-deps cd-sbom cd-sbom-build cd-release-cast PYTHON=python",
     ]
-    assert '$(SOURCE_DATE_EPOCH),SOURCE_DATE_EPOCH="$(SOURCE_DATE_EPOCH)")' in make_recipe("build") and "cmp" in make_recipe("rebuild-check")
+    assert '$(SOURCE_DATE_EPOCH),SOURCE_DATE_EPOCH="$(SOURCE_DATE_EPOCH)")' in make_recipe("build") and "cmp" in make_recipe("cd-rebuild-check")
     assert signer["build"]["permissions"] == signer["verify"]["permissions"] == {"contents": "read"}
     # SLSA Build L3: the reusable attest.yml, the verified signer, also builds, and takes nothing from its caller.
     # Its signing job signs only what build and verify hashed, and runs no project code: no checkout, make or pip.
     assert jobs["attest"]["uses"] == "./.github/workflows/attest.yml"
     assert not {"with", "secrets"} & set(jobs["attest"]) and signer["attest"]["needs"] == ["build", "verify"]
     assert {name for name, job in signer.items() if "id-token" in job["permissions"]} == {"attest"}
-    makefile = (ROOT / "Makefile").read_text()
-    assert "ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml" in makefile
+    makefile = MAKEFILE
+    assert "ATTEST_SIGNER ?= $(CICD_REPO)/.github/workflows/attest.yml" in makefile
     # Consumers and the release reject self-hosted signers; the release also binds its own tag.
     assert "--deny-self-hosted-runners" in makefile.split("ATTEST_CHECKS = ", 1)[1].splitlines()[0]
-    assert all("$(ATTEST_CHECKS)" in make_recipe(target) for target in ("verify-attestations", "verify-attestations-offline"))
-    assert "make verify-attestations" in signer["check"]["steps"][-1]["run"] and 'ATTEST_SOURCE_REF="$GITHUB_REF"' in signer["check"]["steps"][-1]["run"]
+    assert all("$(ATTEST_CHECKS)" in make_recipe(target) for target in ("cd-verify-attestations", "cd-verify-attestations-offline"))
+    assert "make cd-verify-attestations" in signer["check"]["steps"][-1]["run"] and 'ATTEST_SOURCE_REF="$GITHUB_REF"' in signer["check"]["steps"][-1]["run"]
     assert signer["check"]["needs"] == "attest"
     assert all("timeout-minutes" in job for job in every_job if "steps" in job)
     assert positions["Check the digests of the build and verify jobs"] < positions["provenance"] < positions["sbom-attestation"]
     assert not any("checkout" in step.get("uses", "") or re.search(r"\b(make|pip|python3?)\b", step.get("run", "")) for step in steps)
-    assert set(attest) == {"actions/attest-build-provenance", "actions/attest-sbom"}
+    assert set(attest) == {"actions/attest-build-provenance", "actions/attest"}
     assert all(step["with"]["subject-path"] == "dist/*" for step in attest.values())
-    assert attest["actions/attest-sbom"]["with"]["sbom-path"] == "artifacts/sbom/qtop.cdx.json"
-    assert "SBOM_DIR ?= artifacts/sbom" in (ROOT / "Makefile").read_text()
+    assert attest["actions/attest"]["with"]["sbom-path"] == "artifacts/sbom/qtop.cdx.json"
+    assert "SBOM_DIR ?= artifacts/sbom" in MAKEFILE
     assert jobs["attest"]["permissions"] == signer["attest"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
     assert published["verify-published"]["needs"] == "publish" and published["verify-published"]["permissions"] == {}
     assert "--require-hashes -r pinned.txt" in published["verify-published"]["steps"][-1]["run"]  # Scorecard Pinned-Dependencies
@@ -225,12 +233,12 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     # A published release is immutable: its files join the draft, and publishing uploads those very files, once verified.
     assert workflow[True] == {"push": {"tags": ["v*"]}} and "--draft" in jobs["release-assets"]["steps"][-1]["run"]
     signed = next(step["run"] for step in published["signed-files"]["steps"] if "run" in step)
-    assert signed.index("gh release download") < signed.index("make verify-attestations") and 'ATTEST_SOURCE_REF="$GITHUB_REF"' in signed
+    assert signed.index("gh release download") < signed.index("make cd-verify-attestations") and 'ATTEST_SOURCE_REF="$GITHUB_REF"' in signed
     assert published["publish"]["needs"] == "signed-files" and published["publish"]["permissions"] == {"id-token": "write"}
     assert not any("gh release upload" in step.get("run", "") for job in published.values() for step in job["steps"])
     # The offline recipe reads the bundles under the names the release attaches them as.
     assets = next(step["run"] for step in steps if "artifacts/release-assets" in step.get("run", ""))
-    offline = " ".join(make_recipe("verify-attestations-offline"))
+    offline = " ".join(make_recipe("cd-verify-attestations-offline")).replace("$(CICD_DIST)", "qtop")
     for name in ("qtop-provenance.intoto.jsonl", "qtop-sbom.intoto.jsonl"):
         assert name in assets and name in offline
     assert "qtop-release-evidence.json" in assets and "qtop.cdx.json" in assets and "ci.cdx.json" in assets
@@ -270,26 +278,38 @@ def test_release_signs_and_publishes_only_after_the_core_matrix_passes_on_its_ta
     assert not any("if" in job or "continue-on-error" in job for job in list(jobs.values()) + others)
 
 
+def test_nothing_in_cicd_names_the_project():
+    """cicd/ can move to a repository of its own: the Makefile and .gitlab-ci.yml pass this project's names in."""
+    paths = [path for path in (ROOT / "cicd").rglob("*") if path.is_file() and path.suffix != ".pyc"]
+    lines = [(path.relative_to(ROOT).as_posix(), line) for path in paths for line in path.read_text(encoding="utf-8").splitlines()]
+    header = re.compile(r"## (Copyright \(c\) \d{4} qtop contributors|qtop is a tool to monitor queuing systems - https://github.com/qtop/qtop)")
+    assert paths and [(path, line) for path, line in lines if "qtop" in line.lower() and not header.fullmatch(line)] == []
+    assert "include cicd/cicd.mk" in MAKEFILE
+
+
 def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
     """GitHub and GitLab Python 3.6 jobs run the same BASELINE build by digest; no job follows a moving tag."""
     consumers = make_variable("BASELINE_CONSUMERS")
     refs = re.findall(r"ghcr\.io/qtop/qtop-baseline\S*", "".join((ROOT / path).read_text() for path in consumers))
-    assert len(refs) == 4 and len(set(refs)) == 1, refs
+    assert len(refs) == 3 and len(set(refs)) == 1, refs
     assert re.fullmatch(r"ghcr\.io/qtop/qtop-baseline:\d{8}-\d{4}@sha256:[0-9a-f]{64}", refs[0])
-    assert {".github/workflows/build.yml", "ci/build.gitlab-ci.yml", "ci/test.gitlab-ci.yml"} == set(consumers)
+    assert {".github/workflows/build.yml", ".gitlab-ci.yml"} == set(consumers)
+    gitlab = [yaml.safe_load((ROOT / "cicd/ci" / name).read_text()) for name in ("build.gitlab-ci.yml", "test.gitlab-ci.yml")]
+    assert [job["image"]["name"] for jobs in gitlab for name, job in jobs.items() if name.startswith("almalinux-python36")] == ["$PY36_IMAGE"] * 2
     assert "imagetools" not in (ROOT / ".github/workflows/baseline-image.yml").read_text()
-    pin = " ".join(make_recipe("baseline-pin"))
+    pin = " ".join(make_recipe("ci-baseline-pin"))
     assert "gh attestation verify 'oci://$(BASELINE)'" in pin and "/.github/workflows/baseline-image.yml'" in pin
 
 
 def test_live_scheduler_images_are_pinned_in_dockerfiles_that_dependabot_updates():
-    """Each ci/live/<scheduler>.sh has a Dockerfile with a digest; the Makefile holds none."""
-    schedulers = {path.stem for path in (ROOT / "ci/live").glob("*.sh")} - {"run"}
-    pins = {path.stem: path.read_text() for path in (ROOT / "ci/live").glob("*.Dockerfile")}
+    """Each LIVE_DIR/<scheduler>.sh has a Dockerfile with a digest; the Makefile holds none."""
+    (live,) = make_variable("LIVE_DIR")
+    schedulers = {path.stem for path in (ROOT / live).glob("*.sh")} - {"run"}
+    pins = {path.stem: path.read_text() for path in (ROOT / live).glob("*.Dockerfile")}
     assert set(pins) == schedulers
     assert all(re.search(r"^FROM \S+:\S+@sha256:[0-9a-f]{64}$", text, re.M) for text in pins.values())
-    assert not re.search(r"sha256:[0-9a-f]{64}", (ROOT / "Makefile").read_text())
-    assert "/ci/live" in (ROOT / ".github/dependabot.yml").read_text()
+    assert not re.search(r"sha256:[0-9a-f]{64}", MAKEFILE)
+    assert schedulers and "/%s]" % live in (ROOT / ".github/dependabot.yml").read_text()
 
 
 def test_dependabot_moves_all_pins_in_one_monthly_pull_request():
@@ -300,5 +320,5 @@ def test_dependabot_moves_all_pins_in_one_monthly_pull_request():
 
 
 def test_readme_states_the_enforced_coverage_floors():
-    floors = re.findall(r"^COVERAGE(?:_BRANCH)?_MIN \?= (\d+)$", (ROOT / "Makefile").read_text(), re.M)
+    floors = re.findall(r"^COVERAGE(?:_BRANCH)?_MIN \?= (\d+)$", MAKEFILE, re.M)
     assert "less than %s%% of statements or %s%% of branches" % tuple(floors) in (ROOT / "README.md").read_text(encoding="utf-8")

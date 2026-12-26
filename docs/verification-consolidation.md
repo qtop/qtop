@@ -11,31 +11,31 @@ old entry point and updates its callers; it does not remove its guarantees.
 
 | File | Decision | Callers and unique responsibility | Expected net LOC saved |
 | --- | --- | --- | ---: |
-| tools/atheris_fuzz.py | Keep, absorb corpus seeding | Make coverage-fuzz; byte-guided instrumentation, replay, crashes | 15 with seed helper |
+| tools/atheris_fuzz.py | Keep, absorb corpus seeding | Make dev-coverage-fuzz; byte-guided instrumentation, replay, crashes | 15 with seed helper |
 | tools/build_py.py | Keep | setuptools configuration and setup.py; installed default assets | 0 |
 | tools/check_ci_matrix.py | Merge into existing test | Make lint and tests/test_ci_matrix.py; expanded lane/failure-policy parity | 15 |
 | tools/check_coverage.py | Keep | Make coverage; independent runtime statement and branch floors | 0 |
-| tools/deterministic_fuzz.py | Keep, absorb parser targets | Make deterministic-fuzz, Atheris and tests; seeded primitive invariants | 5 with parser helper |
+| tools/deterministic_fuzz.py | Keep, absorb parser targets | Make dev-deterministic-fuzz, Atheris and tests; seeded primitive invariants | 5 with parser helper |
 | tools/fortifications.py | Merge unique diff checks into repo_sanity | Make lint and focused tests; added-line ASCII and generated-path review | 70 |
-| tools/loc_authors.py | Keep | Make authors; blame attribution merged by identity, unlike authors-lines | 0 |
+| tools/loc_authors.py | Keep | Make dev-authors; blame attribution merged by identity, unlike dev-authors-lines | 0 |
 | tools/local_tests.py | Replaced in 0.9.20261122 by noxfile.py (environment and Make gates; no snapshot or manifest) | Windows wrapper and documented Linux CLI; fresh native snapshot and evidence | 0 |
 | tools/parser_fuzz.py | Merge into deterministic_fuzz | Atheris and parser tests; six bounded document targets | counted above |
-| tools/prepare_fuzz_corpus.py | Merge into Atheris startup | Make coverage-fuzz; seed without overwriting discovered corpus | counted above |
-| tools/prepare_release.py | Keep | Release documentation and tests; synchronized metadata and release guards | 0 |
+| tools/prepare_fuzz_corpus.py | Merge into Atheris startup | Make dev-coverage-fuzz; seed without overwriting discovered corpus | counted above |
+| cicd/cd/prepare_release.py | Keep | Release documentation and tests; synchronized metadata and release guards | 0 |
 | tools/private_output.py | Keep | Report tools and security tests; ownership, links, atomic replacement | 0 |
-| tools/repo_sanity.py | Keep and simplify | Make repo-sanity/lint and tests; tracked-text trust and diff policy | 100 |
-| tools/terminal_probe.py | Keep | Make soak and tests; real PTY, captures, refresh/resource budgets | 0 |
+| tools/repo_sanity.py | Keep and simplify | Make ci-repo-sanity/lint and tests; tracked-text trust and diff policy | 100 |
+| tools/terminal_probe.py | Keep | Make dev-soak and tests; real PTY, captures, refresh/resource budgets | 0 |
 | tools/test-local.ps1 | Removed in 0.9.20261122; run `uvx nox` inside WSL | Windows contributors; argument-safe WSL entry | 0 |
 | tools/validate_installation.py | Keep | Make install/release checks and tests; exact distributions, clean installs | 0 |
-| tools/validate_pbs_samples.py | Keep | Make test-pbs-samples, docs, legacy/security tests; curated external corpus | 0 |
+| tools/validate_pbs_samples.py | Keep | Make dev-test-pbs-samples, docs, legacy/security tests; curated external corpus | 0 |
 | tools/validate_scheduler_samples.py | Keep, merge repeated result assembly | Make sample/render gates and tests; semantic ANSI and sample evidence | 40 |
-| tools/validate_trace_export.py | Keep | Make trace-export-validation and tests; masked exports and rendering checks | 0 |
-| tools/schema-compat/main.go | Keep | Make schema-compat; CUE structural subsumption | 0 |
-| tools/schema-compat/main_test.go | Keep | Make schema-compat-test/schema-ci; negative schema contracts | 0 |
-| ci/scripts/matrix_lane.sh | Keep | Both nightly matrices; distro setup and git-free Make dispatch | 0 |
-| ci/scripts/schema_compat.sh | Merge into Make schema-ci | Make only; merge-base contract and first-introduction handling | 3 |
-| ci/scripts/scorecard-scan.sh | Keep | Make scorecard-scan; exact-commit container scan and token handling | 0 |
-| ci/baseline/Dockerfile | Keep | Weekly baseline candidates; the Python 3.6 CI jobs run its pinned digest | 0 |
+| tools/validate_trace_export.py | Keep | Make dev-trace-export-validation and tests; masked exports and rendering checks | 0 |
+| tools/schema-compat/main.go | Keep | Make dev-schema-compat; CUE structural subsumption | 0 |
+| tools/schema-compat/main_test.go | Keep | Make dev-schema-compat-test/ci-schema; negative schema contracts | 0 |
+| cicd/ci/scripts/matrix_lane.sh | Keep | Both nightly matrices; distro setup and git-free Make dispatch | 0 |
+| ci/scripts/schema_compat.sh | Merge into Make ci-schema | Make only; merge-base contract and first-introduction handling | 3 |
+| cicd/ci/scripts/scorecard-scan.sh | Keep | Make ci-scorecard-scan; exact-commit container scan and token handling | 0 |
+| cicd/ci/baseline/Dockerfile | Keep | Weekly baseline candidates; the Python 3.6 CI jobs run its pinned digest | 0 |
 
 ## Workflow and configuration decisions
 
@@ -49,12 +49,12 @@ old entry point and updates its callers; it does not remove its guarantees.
 | .github/workflows/codeql.yml | Keep provider-owned security-and-quality analyzer | 0 |
 | .github/workflows/scorecard.yml | Keep provider-owned analyzer and security permissions | 0 |
 | .github/workflows/baseline-image.yml | Keep weekly candidate publication, provenance, scan and compatibility proof | 0 |
-| ci/test.gitlab-ci.yml | Keep; pre-pr/Cobertura/code-quality in modern job; keep 3.6/schema jobs | -10 |
+| cicd/ci/test.gitlab-ci.yml | Keep; pre-pr/Cobertura/code-quality in modern job; keep 3.6/schema jobs | -10 |
 | ci/coverage.gitlab-ci.yml | Delete; move Cobertura declaration to modern test job | 42 |
-| ci/security.gitlab-ci.yml | Keep native scanners/license report; absorb Ruff and text-audit jobs into tests | 40 |
-| ci/build.gitlab-ci.yml | Keep exact artifacts and legacy wheel installation | 0 |
-| ci/nightly-matrix.gitlab-ci.yml | Keep all lanes/properties; same contract as GitHub | 0 |
-| ci/scorecard.gitlab-ci.yml, ci/scorecard-policy.yml | Keep provider integration and policy | 0 |
+| cicd/ci/security.gitlab-ci.yml | Keep native scanners/license report; absorb Ruff and text-audit jobs into tests | 40 |
+| cicd/ci/build.gitlab-ci.yml | Keep exact artifacts and legacy wheel installation | 0 |
+| cicd/ci/nightly-matrix.gitlab-ci.yml | Keep all lanes/properties; same contract as GitHub | 0 |
+| cicd/ci/scorecard.gitlab-ci.yml, cicd/ci/scorecard-policy.yml | Keep provider integration and policy | 0 |
 | .gitlab-ci.yml | Keep native includes; remove obsolete coverage include | 1 |
 | .pre-commit-config.yaml | Keep pinned Ruff lint/format as fast commit path; remove parked hook comments | 6 |
 | pyproject.toml | Keep Ruff/type/coverage contracts; remove obsolete parked Pylama config | 8 |
@@ -69,40 +69,40 @@ below include local use in addition to the named automatic callers.
 | Targets | Callers / responsibility |
 | --- | --- |
 | help | Default target; documented command menu |
-| all, rerun | Local complete verification; rerun calls clean then all |
+| all, dev-rerun | Local complete verification; dev-rerun calls clean then all |
 | clean, confirm | Local cleanup; confirm guards clean |
-| validation-suite | Local sample/render/trace convenience aggregate |
+| dev-validation-suite | Local sample/render/trace convenience aggregate |
 | ci-entrypoints | Local shared/provider alias parity |
 | packaging | all; shared build aliases and version |
 | ci-deps | Provider setup, build and all; pinned environment |
-| test | ci, nightly-ci; full suite, serial web subprocess tests |
-| test-fast | Local parser/model/UI inner loop |
-| coverage, coverage-xml | pre-pr and primary PR jobs; independent floors and Cobertura |
-| sample-gate, backend-validation | ci, pre-pr, nightly-ci, validation-suite |
-| backend-colour-artifacts, render-backends | Local/validation-suite; explicit alternate artifact location |
-| trace-export-validation, test-pbs-samples | all, validation-suite; optional supplied trace/external corpus |
-| test-slurm-samples | Local/validation-suite; focused Slurm parsing and rendering |
-| deterministic-fuzz, coverage-fuzz | pre-pr; ci also runs deterministic mode |
-| fortifications, repo-sanity | lint; diff-only policy and tracked-text audit respectively |
-| code-quality | GitLab primary job after_script; Ruff report even on failure |
-| license-report | GitLab security inventory; pinned in-job pip-licenses |
-| type-contracts, type-check | pre-pr; mypy, Pyright and ty |
-| property-test, nightly-properties | Nightly extended properties; normal properties also in full suite |
-| ruff-check, lint | ci/pre-pr; normal rules plus unsuppressible F403/S307 |
-| lint-fix, format-fix, normalize-crlf | Local edits only |
+| test | ci, ci-nightly; full suite, serial web subprocess tests |
+| dev-test-fast | Local parser/model/UI inner loop |
+| coverage, ci-coverage-xml | pre-pr and primary PR jobs; independent floors and Cobertura |
+| sample-gate, backend-validation | ci, pre-pr, ci-nightly, dev-validation-suite |
+| dev-backend-colour-artifacts, dev-render-backends | Local/dev-validation-suite; explicit alternate artifact location |
+| dev-trace-export-validation, dev-test-pbs-samples | all, dev-validation-suite; optional supplied trace/external corpus |
+| dev-test-slurm-samples | Local/dev-validation-suite; focused Slurm parsing and rendering |
+| dev-deterministic-fuzz, dev-coverage-fuzz | pre-pr; ci also runs deterministic mode |
+| fortifications, ci-repo-sanity | lint; diff-only policy and tracked-text audit respectively |
+| ci-code-quality | GitLab primary job after_script; Ruff report even on failure |
+| ci-license-report | GitLab security inventory; pinned in-job pip-licenses |
+| dev-type-contracts, type-check | pre-pr; mypy, Pyright and ty |
+| dev-property-test, ci-nightly-properties | Nightly extended properties; normal properties also in full suite |
+| dev-ruff-check, lint | ci/pre-pr; normal rules plus unsuppressible F403/S307 |
+| dev-lint-fix, dev-format-fix, dev-normalize-crlf | Local edits only |
 | format-check | ci/pre-pr; one formatter pass and merge-base whitespace |
-| zizmor, zizmor-fix | Independent local workflow audit/safe fixes |
+| ci-zizmor, dev-zizmor-fix | Independent local workflow audit/safe fixes |
 | compat-py36 | Both providers, nightly legacy lanes and all |
-| install-check, release-check, legacy-install-check | Local install; validated-build; both legacy install jobs |
-| validated-build, build, dist | Packaging and provider build aliases; exact distribution pair |
-| ci, github-ci, gitlab-ci | Portable/shared aliases; release and extra modern interpreter |
+| dev-install-check, cd-release-check, ci-legacy-install-check | Local install; cd-validated-build; both legacy install jobs |
+| cd-validated-build, build, dist | Packaging and provider build aliases; exact distribution pair |
+| ci, ci-github, ci-gitlab | Portable/shared aliases; release and extra modern interpreter |
 | pre-pr | Primary PR jobs and local complete gate, cheap checks first |
-| nightly-ci | Shared matrix runner; Git-free runtime verification |
-| github-build, gitlab-build | Both providers and packaging; validated-build aliases |
-| authors-lines, authors, version | Local attribution/version; packaging prints version |
-| scorecard-scan | Local and GitHub branch Scorecard job |
-| schema-compat, schema-compat-test, schema-ci | Both schema jobs; structural subsumption and negative contracts |
-| soak, quick-fixture-soak | Local real terminal/capture/refresh probe; nightly and release 2-minute fixture soak |
+| ci-nightly | Shared matrix runner; Git-free runtime verification |
+| ci-github-build, ci-gitlab-build | Both providers and packaging; cd-validated-build aliases |
+| dev-authors-lines, dev-authors, version | Local attribution/version; packaging prints version |
+| ci-scorecard-scan | Local and GitHub branch Scorecard job |
+| dev-schema-compat, dev-schema-compat-test, ci-schema | Both schema jobs; structural subsumption and negative contracts |
+| dev-soak, ci-quick-fixture-soak | Local real terminal/capture/refresh probe; nightly and release 2-minute fixture soak |
 | ci-matrix-check | Focused pytest invocation for matrix configuration changes |
 
 `all` no longer invokes ci-entrypoints after coverage or rerenders identical
@@ -184,7 +184,7 @@ from 2 to 1 and sample-renderer invocations from 4 to 2; packaging remains one
 build. ci/github-ci/gitlab-ci together share one test execution. CI runner-time
 and dependency-download savings remain estimates until hosted runs complete.
 
-Validation: final pre-pr plus coverage-xml/schema-ci passed 1,612 parallel
+Validation: final pre-pr plus ci-coverage-xml/ci-schema passed 1,612 parallel
 pytest cases and 4 serial web cases. Added cases cover 40 text-policy/fixture
 regressions, five additional Ruff scenarios, corpus retention and input replay
 plus the existing scenario visibility. Both fuzzers ran 5,000 cases, seed 488;
@@ -199,9 +199,9 @@ tests passed. Actual CPython 3.6.9 compiled runtime/tools, passed eight unittest
 methods and all 13 scheduler samples. The compiler was extracted from Ubuntu's
 published packages into /tmp; no system install or runtime dependency changed.
 
-Independent checks: actionlint 1.7.12 and Zizmor passed. Make schema-ci accepts
+Independent checks: actionlint 1.7.12 and Zizmor passed. Make ci-schema accepts
 the identical HEAD contract, rejects a narrowed contract and rejects an invalid
-base; the first-introduction path also passed. github-build and gitlab-build
+base; the first-introduction path also passed. ci-github-build and ci-gitlab-build
 shared one build and exact-artifact validation, including wheel and sdist-derived
 wheel installations outside the source tree, with unchanged input hashes.
 

@@ -6,9 +6,9 @@ import subprocess
 
 import pytest
 
-from tools import release_notes
+from cicd.cd import release_notes
+from cicd.cd.changelog import NAMES, PREFIXES, prefix_problem, section_problems, subject_problems
 from tools import repo_sanity as fortifications
-from tools.changelog import NAMES, PREFIXES, prefix_problem, section_problems, subject_problems
 
 CHANGELOG = """# Changelog
 
@@ -87,10 +87,12 @@ def test_release_notes_add_emoji_pull_requests_and_the_compare_link():
 def test_release_notes_main_prints_notes_and_the_draft_command(monkeypatch, tmp_path, capsys):
     (tmp_path / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
     monkeypatch.setattr(release_notes, "ROOT", tmp_path)
-    assert release_notes.main(["--pr", "7", "--theme", "Prefixes"], read_pr=lambda repo, number: ("t", "a", "u/%d" % number)) == 0
+    assert release_notes.main(["--repo", "o/r", "--pr", "7", "--theme", "Prefixes"], read_pr=lambda repo, number: ("t", "a", "u/%d" % number)) == 0
     out, err = capsys.readouterr()
     assert "* t by @a in u/7" in out and "--title 'v0.9.20261203: Prefixes'" in err
-    assert release_notes.main(["--version", "0.9.1"]) == 2
+    assert release_notes.main(["--repo", "o/r", "--version", "0.9.1"]) == 2
+    with pytest.raises(SystemExit):
+        release_notes.main([])
 
 
 def test_the_pr_summary_is_the_changelog_section_as_bullets(monkeypatch, tmp_path, capsys):

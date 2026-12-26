@@ -12,7 +12,7 @@ compatible, and fields beyond the neutral schema go in one `ExtensionSpec`.
   small one) rather than from scratch.
 - Sample traces MUST come from a real cluster or the scheduler's own documentation, masked;
   never invent output. Name the source and version in the case's `README.md`.
-- Run `make expected-states` after adding samples, then `make agent-check`, `make sample-gate`
+- Run `make dev-expected-states` after adding samples, then `make agent-check`, `make sample-gate`
   and `make check-commits` before opening the pull request.
 - Mark the backend experimental until it has been checked against a live cluster, as LSF is.
 - Use the `Feature:` prefix and add the backend to the repo map in `AGENTS.md`.

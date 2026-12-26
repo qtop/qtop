@@ -14,17 +14,24 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from typing import Final
 
-ROOT: "Final" = Path(__file__).resolve().parents[1]
+ROOT: "Final" = Path(__file__).resolve().parents[2]
 RELEASE: "Final" = r"0\.9\.[0-9]{8}(?:\.post[1-9][0-9]*)?"  # .postN repeats a date (PEP 440)
 
 
-def release_plan(root, VERSION):
-    """Validate a date version and return all file edits without changing files."""
+def iso_date(version):
+    """Return the date inside a version as YYYY-MM-DD."""
+    return datetime.datetime.strptime(version[4:12], "%Y%m%d").strftime("%Y-%m-%d")
+
+
+def release_plan(root, VERSION, files):
+    """Validate a date version and return all file edits without changing files.
+
+    files hold the version, and maybe its date; the first is the package's, {version} in a name renames it.
+    """
     if not re.fullmatch(RELEASE, VERSION):
         raise ValueError("expected 0.9.YYYYMMDD or 0.9.YYYYMMDD.postN")
-    date = datetime.datetime.strptime(VERSION[4:12], "%Y%m%d").strftime("%Y-%m-%d")
-    package = root / "qtop_py/__init__.py"
-    match = re.search(r'__version__ = "([^"]+)"', package.read_text())
+    date = iso_date(VERSION)
+    match = re.search(r'__version__ = "([^"]+)"', (root / files[0]).read_text())
     if match is None:
         raise ValueError("package version assignment was not found")
     old = match.group(1)
@@ -40,31 +47,28 @@ def release_plan(root, VERSION):
     notes = notes.strip()
     changelog = intro + "## " + VERSION + "\n\n" + (notes + "\n" if notes else "")
     changelog += "- Release: update version metadata to " + VERSION + "\n\n## " + history
-    old_recipe = "docs/qtop-%s-GCCcore-14.3.0.eb" % old
-    new_recipe = old_recipe.replace(old, VERSION)
-    if (root / new_recipe).exists():
-        raise ValueError("new EasyBuild recipe already exists")
-    manpage = (root / "docs/qtop.1").read_text()
-    manpage = re.sub(r'(.TH QTOP 1 ")[^"]+(" "qtop )[^"]+', lambda m: m[1] + date + m[2] + VERSION, manpage, count=1)
-    return {
-        "qtop_py/__init__.py": package.read_text().replace(old, VERSION),
-        "docs/qtop.1": manpage,
-        "CHANGELOG.md": changelog,
-        old_recipe: None,
-        new_recipe: (root / old_recipe).read_text().replace(old, VERSION),
-    }
+    edits = {"CHANGELOG.md": changelog}
+    for name in files:
+        before, after = name.format(version=old), name.format(version=VERSION)
+        if after != before:
+            if (root / after).exists():
+                raise ValueError(after + " already exists")
+            edits[before] = None
+        edits[after] = (root / before).read_text().replace(iso_date(old), date).replace(old, VERSION)
+    return edits
 
 
 def main():
     """Preview the branch-derived release, requiring --write to edit files."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("files", nargs="+", help="files that hold the version, the package's first; {version} stands for it in a name")
     parser.add_argument("--version")
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
     branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=str(ROOT), universal_newlines=True).strip()
     VERSION = args.version or "0.9." + branch[:8]
     try:
-        edits = release_plan(ROOT, VERSION)
+        edits = release_plan(ROOT, VERSION, args.files)
         for tag in (VERSION, "v" + VERSION):
             if subprocess.call(["git", "show-ref", "--verify", "--quiet", "refs/tags/" + tag], cwd=str(ROOT)) == 0:
                 raise ValueError("release tag already exists: " + tag)
@@ -85,9 +89,8 @@ def main():
                 if renamed == name or renamed not in edits or subprocess.call(["git", "mv", "--", name, renamed], cwd=str(ROOT)) != 0:
                     path.unlink()
             # Bare (October) and lightweight tags crept in by hand; name the one way to make them, signed.
-            print("next: after the release PR merges, sign its merge commit and push the tag to qtop/qtop:", file=sys.stderr)
-            print("  make release-sign", file=sys.stderr)
-            print("  git push <qtop/qtop remote> v%s" % VERSION, file=sys.stderr)
+            print("next: after the release PR merges, sign its merge commit and push the tag:", file=sys.stderr)
+            print("  make cd-release-sign", file=sys.stderr)
     except (ValueError, OSError) as error:
         parser.error(str(error))
 

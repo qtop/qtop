@@ -6,8 +6,8 @@ import sys
 
 import pytest
 
-from tools import release_audit
-from tools.release_audit import audit
+from cicd.cd import release_audit
+from cicd.cd.release_audit import audit
 
 
 def test_audit_reports_each_kind_of_release_drift():
@@ -38,7 +38,7 @@ def test_audit_skips_the_untagged_top_section_and_history_before_since():
 def test_release_audit_cli_is_non_blocking_unless_strict(monkeypatch, capsys, strict):
     monkeypatch.setattr(release_audit, "git", lambda *args: "v0.9.20990101 tag\n" if args[0] == "for-each-ref" else '__version__ = "0.9.20990101"')
     monkeypatch.setattr(release_audit, "audit", lambda headings, tags, *rest: ["%d tag: %s" % (len(tags), tags["v0.9.20990101"])])
-    monkeypatch.setattr(sys, "argv", ["release-audit"] + (["--strict"] if strict else []))
+    monkeypatch.setattr(sys, "argv", ["release-audit", "--package", "qtop_py"] + (["--strict"] if strict else []))
     assert release_audit.main() == int(strict)
     out = capsys.readouterr().out
     assert "1 tag: (True, '0.9.20990101')" in out and ("(non-blocking)" in out) is not strict
@@ -57,7 +57,7 @@ def test_tag_version_falls_back_to_older_layouts(monkeypatch, show, grep, expect
         return output
 
     monkeypatch.setattr(release_audit, "git", git)
-    assert release_audit.tag_version("v1") == expected
+    assert release_audit.tag_version("v1", "qtop_py") == expected
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")

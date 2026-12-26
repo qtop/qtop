@@ -7,9 +7,9 @@
 ##
 # Nightly concern: interpreter/distro compatibility matrix (#488), in two tiers
 # that mirror .github/workflows/nightly-core.yml and nightly-wide.yml lane for
-# lane, all routed through ci/scripts/matrix_lane.sh and the Makefile contract:
+# lane, all routed through cicd/ci/scripts/matrix_lane.sh and the Makefile contract:
 # - nightly-core: 8 lanes, one per dimension that has caught regressions; a
-#   failure fails the pipeline and is a qtop regression to fix.
+#   failure fails the pipeline and is a regression to fix.
 # - nightly-wide: the other 26 lanes (more releases, EOL-archived images, PyPy,
 #   rolling distros) watch drift and may be flaky, so they are allow_failure:
 #   a warning to look at, not a red pipeline.
@@ -29,7 +29,7 @@
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $NIGHTLY_MATRIX == "1"'
     - if: '$CI_PIPELINE_SOURCE == "web" && $NIGHTLY_MATRIX == "1"'
   script:
-    - bash ci/scripts/matrix_lane.sh "$FAMILY" "$PKGS" "$PYBIN" "$TARGET"
+    - bash cicd/ci/scripts/matrix_lane.sh "$FAMILY" "$PKGS" "$PYBIN" "$TARGET"
   artifacts:
     when: always
     paths:
@@ -164,7 +164,7 @@ extended-properties:
     - apt-get install -y --no-install-recommends make
     - make ci-deps PYTHON=python
   script:
-    - make nightly-properties PYTHON=python
+    - make ci-nightly-properties PYTHON=python
   artifacts:
     when: always
     paths:
@@ -186,7 +186,7 @@ quick-fixture-soak:
     - apt-get install -y --no-install-recommends make
     - make ci-deps PYTHON=python
   script:
-    - make quick-fixture-soak PYTHON=python
+    - make ci-quick-fixture-soak PYTHON=python
   artifacts:
     when: always
     paths:

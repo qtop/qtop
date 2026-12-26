@@ -96,7 +96,7 @@ lint.extend-select = [
 lint.ignore = ["D105", "D107"]
 lint.per-file-ignores = { "tests/**" = ["D", "S101"], "tools/**" = ["S101"] }
 lint.pydocstyle.convention = "google"
-# C90 (mccabe): 10 is mccabe's default, since 0.9.20261205; do not raise it, as make ruff-check enforces 10 anyway.
+# C90 (mccabe): 10 is mccabe's default, since 0.9.20261205; do not raise it, as make dev-ruff-check enforces 10 anyway.
 lint.mccabe.max-complexity = 10
 
 # Ruff still exposes py37 as its lowest target; Python 3.6 runtime
@@ -119,7 +119,7 @@ python-platform = "linux"
 [tool.ty.src]
 # Type-check production and developer tooling. Test doubles deliberately use
 # duck typing and are validated by pytest instead.
-include = ["qtop_py", "tools"]
+include = ["qtop_py", "tools", "cicd"]
 
 [tool.ty.analysis]
 # Both imports are optional accelerators; qtop has stdlib fallbacks.
@@ -179,7 +179,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["qtop_py", "tools"]
+source = ["qtop_py", "tools", "cicd"]
 branch = true
 parallel = true
 patch = ["subprocess"]
@@ -187,6 +187,7 @@ patch = ["subprocess"]
 [tool.coverage.paths]
 source = ["qtop_py", "*/qtop_py"]
 tools = ["tools", "*/tools"]
+cicd = ["cicd", "*/cicd"]
 
 [tool.coverage.report]
 show_missing = true

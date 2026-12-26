@@ -2020,7 +2020,7 @@ the afternoon; it may also requeue `gpu`, `batch` and `transfer` jobs. CPU-only
 while its GPUs are idle. `events.log` lists the failures, drains and
 preemptions, and `sacct.txt` has a `PREEMPTED` row for each requeued run.
 
-`make demo-gif` records `./qtop -b demo_arrays -Gw` in `artifacts/demo/` and turns it
+`make dev-demo-gif` records `./qtop -b demo_arrays -Gw` in `artifacts/demo/` and turns it
 into the README's demo GIF, `qtop_py/contrib/qtop_demo.gif`, with asciinema's `agg`.
 The README links the GIF by the commit that added it, so a pull request and
 each PyPI release show their own GIF: after committing a new one, point the
@@ -2540,7 +2540,7 @@ ones) already apply to it. Its own command-line switches come from the
 the CLI; `qtop --list-backends` prints its declared commands. Then commit sample
 traces in `tests/plugins/<mnemonic>_samples/<case>/`, each with a `sample-gate.json`
 giving its extra arguments and expected output markers; the sample gate finds them,
-runs every registered backend and fails without them. `make expected-states` then
+runs every registered backend and fails without them. `make dev-expected-states` then
 records, in `tests/plugins/expected-states.json`, what `qtop -E` exports from each case:
 its job, node and queue counts and the SHA-256 of the export as canonical JSON (sorted
 keys, no spaces). The conformance test compares every export with it, and another
@@ -2549,7 +2549,7 @@ alter what a backend reads, rerun it: it names the cases that changed and saves 
 export as `<sha256>.json` in `EXPECTED_STATES_DIR` (default `artifacts/expected-states/`),
 the exact bytes the digest covers, so `sha256sum` checks it. Named by content, exports of
 every version can share one directory, such as `expected-states/` in the `qtop-artifacts`
-repository: `make expected-states EXPECTED_STATES_DIR=../qtop-artifacts/expected-states`.
+repository: `make dev-expected-states EXPECTED_STATES_DIR=../qtop-artifacts/expected-states`.
 
 If its jobs or nodes carry fields beyond the neutral schema (array IDs, slot
 counts, job lists on nodes), describe them in one `ExtensionSpec`

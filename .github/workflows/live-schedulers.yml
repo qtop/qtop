@@ -5,7 +5,7 @@
 ##
 ## SPDX-License-Identifier: MIT
 ##
-# Runs qtop against real schedulers in stock containers (ci/live/*.sh, images pinned in their
+# Runs qtop against real schedulers in stock containers (cicd-tests/live/*.sh, images pinned in their
 # Dockerfiles): each submits jobs, a job array and two users whose names share 15 characters, then
 # tools/live_check.py compares qtop's jobs, nodes and users with the scheduler's own commands.
 # Weekly, so new packaged scheduler versions are noticed, and on pull requests touching backends.
@@ -22,7 +22,7 @@ on:
       - develop
     paths:
       - 'qtop_py/plugins/**'
-      - 'ci/live/**'
+      - 'cicd-tests/live/**'
       - 'tools/live_check.py'
       - '.github/workflows/live-schedulers.yml'
 
@@ -43,4 +43,4 @@ jobs:
         with:
           persist-credentials: false
       # All three at once; -k lets the others finish when one fails, and each prints its output in one piece.
-      - run: make -k -j3 --output-sync=target live-schedulers CONTAINER=docker
+      - run: make -k -j3 --output-sync=target dev-live-schedulers CONTAINER=docker

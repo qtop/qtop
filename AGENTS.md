@@ -15,12 +15,12 @@ replace, project policies; where they overlap, `CONTRIBUTING.md` wins.
 
 ```console
 make agent-check      # any OS with uv: lint, format, mypy/Pyright/ty, tests, with the pinned tools
-make test-changed     # only the tests that cover files changed since origin/develop
+make dev-test-changed     # only the tests that cover files changed since origin/develop
 make check-commits    # before pushing: each branch commit passes ruff and its tests on its own
 make ci-deps          # once, in a Linux x86-64 CPython 3.12 venv (pinned toolchain)
 make lint test        # inner loop inside that venv: ruff, text/diff fortifications, pytest
-make mutation-sample  # 10 random mutants of the core; a survivor is behaviour no test pins
-make codeql           # the CI CodeQL suite, with the codeql CLI or gh codeql; skipped otherwise
+make dev-mutation-sample  # 10 random mutants of the core; a survivor is behaviour no test pins
+make dev-codeql           # the CI CodeQL suite, with the codeql CLI or gh codeql; skipped otherwise
 make pre-pr           # coverage, scheduler samples, both fuzzers, lint/format, all type checks
 make compat-py36 PYTHON=python3.6   # if a 3.6 interpreter exists; otherwise rely on the CI rhel8 lane
 ```
@@ -40,7 +40,7 @@ x86-64 CPython 3.12 environment. On other platforms use
 that CI lane.
 Run times depend on the environment and are not fixed budgets.
 
-For schema changes, run `make schema-compat BASE_SCHEMA=... PROPOSED_SCHEMA=...`; the proposed supported-version union MUST subsume the baseline (CUE structural contract only).
+For schema changes, run `make dev-schema-compat BASE_SCHEMA=... PROPOSED_SCHEMA=...`; the proposed supported-version union MUST subsume the baseline (CUE structural contract only).
 
 ## Repo map
 
@@ -54,7 +54,9 @@ For schema changes, run `make schema-compat BASE_SCHEMA=... PROPOSED_SCHEMA=...`
 - `tests/` (`tests/plugins/` per scheduler, `tests/plugins/<mnemonic>_samples/`) and `qtop_py/contrib/` - fixtures and
   reference scheduler outputs; `tests/AGENTS.md` gives the test conventions.
 - `tools/` - validation gates invoked by the Makefile.
-- `.github/workflows/`, `.gitlab-ci.yml`, `ci/` - thin platform wrappers around `make` targets.
+- `.github/workflows/`, `.gitlab-ci.yml`, `cicd/ci/` - thin platform wrappers around `make` targets.
+- `cicd-tests/live/` - qtop against real schedulers in containers (`make dev-live-scheduler`); `LIVE_DIR` names the folder.
+- `cicd/cd/` - release tools: version metadata, notes, tag audit and signing.
 - `docs/` - CI structure, sample gates, PySCG alignment, SBOM/supply chain.
 
 ## Invariants
@@ -69,10 +71,10 @@ These rules fail a check rather than a review; the check names the rule and what
 | Commit subjects and CHANGELOG items use the closed prefix list, items at most 100 characters, sorted | `make fortifications`, `tests/test_prepare_release.py` | `docs/changelog-style.md` |
 | Booleans in qtop YAML files and `-o` values are Python literals | `_flag()` in `configuration.py` | `True`, `False`, `0` or `1`; a new flag needs a `_flag()` call, as the text `false` counts as true |
 | `-o` sets only keys qtop reads | `tests/test_configuration.py` | add a key the code reads to `OPTION_KEYS` |
-| No `eval`, `exec` or `shell=True` (3.2) | `make ruff-check` | `ast.literal_eval`, argument lists |
-| No function has a ruff complexity above 10 | `make ruff-check`, which ignores `noqa` and `pyproject.toml` here | simplify it or split it; never raise the limit |
-| Typed core contracts hold | `make type-contracts` (mypy, Pyright) | annotations that Python 3.6 can read (2.1) |
-| Patterns CodeQL reports and ruff misses | `tests/test_codeql_patterns.py`, `make codeql` | the patterns that test names |
+| No `eval`, `exec` or `shell=True` (3.2) | `make dev-ruff-check` | `ast.literal_eval`, argument lists |
+| No function has a ruff complexity above 10 | `make dev-ruff-check`, which ignores `noqa` and `pyproject.toml` here | simplify it or split it; never raise the limit |
+| Typed core contracts hold | `make dev-type-contracts` (mypy, Pyright) | annotations that Python 3.6 can read (2.1) |
+| Patterns CodeQL reports and ruff misses | `tests/test_codeql_patterns.py`, `make dev-codeql` | the patterns that test names |
 | Every backend meets the shared contract and has sample traces | `tests/test_plugin_conformance.py`, `make sample-gate` | `qtop_py/plugins/AGENTS.md` |
 | This file names only paths, backends and targets that exist | `tests/test_agents_md.py` | update this file with the change |
 
@@ -134,7 +136,7 @@ target or evidence and scope. Optional/report-only tooling and external service
 activation are not enforced checks; a marker does not certify a particular run.
 
 2.5 Project-owned validation logic MUST live in the Makefile, `tools/`, or
-`ci/scripts/`, with thin platform wrappers. GitHub and GitLab MUST use the same
+`cicd/ci/scripts/`, with thin platform wrappers. GitHub and GitLab MUST use the same
 checks and coverage floor; both coverage paths use Cobertura. Provider-owned
 analyzers (CodeQL, Scorecard, included GitLab scanners) and platform setup,
 permissions, and publishing MAY use native actions, templates, or entry points.
@@ -144,7 +146,7 @@ validation logic MUST NOT be duplicated in YAML.
 2.6 A change to what a cluster state holds or how it is validated (fields, values,
 `*_diagnostics`, `schema/cluster-state.cue`) MUST follow "Compatibility rules" in
 `docs/cluster-state-model.md`: update the schema, validator, compatibility table and
-CHANGELOG in the same PR, and run `make state-compat` (the contributors' section of
+CHANGELOG in the same PR, and run `make dev-state-compat` (the contributors' section of
 `skills/qtop-cluster-status/SKILL.md` walks through it).
 The check MAY be skipped only when the maintainer says so; the contributor then MUST write
 `state-compat: skipped (<reason>)` in the commit message or PR description; the CI `state-compat` step honours that note and otherwise fails the PR.

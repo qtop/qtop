@@ -14,9 +14,9 @@ You prepare releases; a maintainer tags and publishes them. Read `AGENTS.md`,
 3. Keep every later change's CHANGELOG item in that newest section, sorted by prefix, at most
    100 characters, one prefix per commit.
 4. Open the pull request against `develop` with the title format of earlier release sprints,
-   and fill its Summary from `python3 tools/release_notes.py --pr-summary`. Update it whenever
+   and fill its Summary from `python3 cicd/cd/release_notes.py --pr-summary`. Update it whenever
    the CHANGELOG section changes.
 5. Run `make check-commits` and `make fortifications` before each push.
 
-After the merge, offer the maintainer `make release-sign` and a release draft from
-`python3 tools/release_notes.py --version <version> --pr <number>`; do not run them yourself.
+After the merge, offer the maintainer `make cd-release-sign` and a release draft from
+`make -s cd-release-notes RELEASE_NOTES_ARGS="--version <version> --pr <number>"`; do not run them yourself.

@@ -3,7 +3,7 @@
 ##
 ## Reusable: release-draft.yml calls it, with no inputs. It builds the distributions, inventories them,
 ## and signs only files that match those two jobs' digests, in a job with no checkout, pip or project
-## code. Its path is the signer identity that make verify-attestations checks (ATTEST_SIGNER), which no
+## code. Its path is the signer identity that make cd-verify-attestations checks (ATTEST_SIGNER), which no
 ## step of its caller can forge.
 
 name: 'CD: attest'
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12.3'
-      - run: make release-tag-check build PYTHON=python
+      - run: make cd-release-tag-check build PYTHON=python
         env:
           RELEASE_TAG: ${{ github.ref_name }}
       - id: digests
@@ -67,11 +67,11 @@ jobs:
           name: python-package-distributions
           path: dist/
       # First: a second runner must build the same wheel, byte for byte.
-      - run: make rebuild-check PYTHON=python
+      - run: make cd-rebuild-check PYTHON=python
       # Installing the sdist needs setuptools: the hash-pinned build set has it, so no CI tool is installed.
-      - run: make release-check PYTHON=build/build-venv/bin/python
+      - run: make cd-release-check PYTHON=build/build-venv/bin/python
       # build-deps recreates the hash-identical build environment that ci.cdx.json inventories.
-      - run: make build-deps sbom sbom-ci release-cast PYTHON=python
+      - run: make build-deps cd-sbom cd-sbom-build cd-release-cast PYTHON=python
       - id: digests
         run: echo "digests=$(sha256sum -- artifacts/sbom/*.json artifacts/release/evidence.json | base64 -w0)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -119,7 +119,7 @@ jobs:
         with:
           subject-path: 'dist/*'
       - id: sbom-attestation
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: 'dist/*'
           sbom-path: artifacts/sbom/qtop.cdx.json
@@ -152,6 +152,6 @@ jobs:
         with:
           name: python-package-distributions
           path: dist/
-      - run: make verify-attestations ATTEST_REPO="$GITHUB_REPOSITORY" ATTEST_SOURCE_REF="$GITHUB_REF"
+      - run: make cd-verify-attestations CICD_REPO="$GITHUB_REPOSITORY" ATTEST_SOURCE_REF="$GITHUB_REF"
         env:
           GH_TOKEN: ${{ github.token }}

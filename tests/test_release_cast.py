@@ -1,6 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""make release-cast: one asciinema v2 frame of qtop rendering a fixed sample."""
+"""make cd-release-cast: an asciinema v2 recording of qtop rendering a fixed sample."""
 
 import json
 
@@ -8,11 +8,15 @@ from qtop_py import __version__
 from tools import release_cast
 
 
-def test_the_recording_is_one_colour_frame_of_the_sample_named_by_version(tmp_path, capsys):
+def test_the_recording_draws_the_whole_sample_line_by_line_named_by_version(tmp_path, capsys):
     assert release_cast.main(["--output-dir", str(tmp_path)]) == 0
     cast = tmp_path / ("qtop-%s.cast" % __version__)
     assert capsys.readouterr().out.strip() == str(cast)
-    header, event = (json.loads(line) for line in cast.read_text(encoding="utf-8").splitlines())
+    header, *events = (json.loads(line) for line in cast.read_text(encoding="utf-8").splitlines())
+    screen = "".join(text for _, _, text in events)
     assert header["version"] == 2 and header["width"] == release_cast.COLUMNS and __version__ in header["title"]
-    assert event[:2] == [0.0, "o"] and "\x1b[" in event[2] and "Job accounting summary" in event[2]
-    assert "Log file created" not in event[2] and header["height"] >= event[2].count("\r\n")
+    assert "\x1b[" in screen and "Job accounting summary" in screen and "nvl036" in screen and "Account totals" in screen
+    assert "Log file created" not in screen and header["height"] >= screen.count("\r\n")
+    # asciinema on macOS drops what does not fit in the terminal's 1024-byte buffer, so no event may fill it.
+    assert all(text.count("\r\n") == 1 and len(text.encode("utf-8")) < 1024 for _, _, text in events)
+    assert [at for at, _, _ in events] == sorted({at for at, _, _ in events})

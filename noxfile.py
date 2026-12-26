@@ -2,7 +2,7 @@
 ## SPDX-License-Identifier: MIT
 """Run qtop's Make gates in a managed Python 3.12.3 environment with the pinned CI requirements.
 
-`uvx nox@2026.10.20` runs make pre-pr schema-ci; `uvx nox@2026.10.20 -- test-fast` runs any Make targets, in one invocation.
+`uvx nox@2026.10.20` runs make pre-pr ci-schema; `uvx nox@2026.10.20 -- dev-test-fast` runs any Make targets, in one invocation.
 nox is pinned here and in docs/local-testing.md, not in requirements-ci.txt, which it installs.
 """
 
@@ -25,9 +25,9 @@ nox.options.sessions = ["gates"]
 
 @nox.session(python=NOX_PYTHON)
 def gates(session: nox.Session) -> None:
-    """Install requirements-ci.txt, then run the requested Make targets (default: pre-pr schema-ci)."""
+    """Install requirements-ci.txt, then run the requested Make targets (default: pre-pr ci-schema)."""
     session.install("-r", "requirements-ci.txt")
-    targets = session.posargs or ["pre-pr", "schema-ci"]
+    targets = session.posargs or ["pre-pr", "ci-schema"]
     if any(target.startswith("-") or "=" in target for target in targets):
-        session.error("pass Make target names only, e.g. nox -- test-fast")
+        session.error("pass Make target names only, e.g. nox -- dev-test-fast")
     session.run("make", *targets, "PYTHON=" + os.path.join(session.bin, "python"), external=True)

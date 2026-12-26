@@ -8,7 +8,7 @@ appear in all capitals, as shown here.
 
 qtop uses one closed list of prefixes for commit subjects and `CHANGELOG.md` items.
 The release notes are generated from the CHANGELOG, so the three agree. The list
-lives in `tools/changelog.py`; this page explains it. A new prefix MUST be added
+lives in `cicd/cd/changelog.py`; this page explains it. A new prefix MUST be added
 to both.
 
 ## The prefixes
@@ -66,13 +66,13 @@ flag, `Bugfix` over `Tests` for a fix that comes with its test, `Release` over
 
 ## Release notes
 
-`make release-notes` prints the GitHub release notes of the latest version: each
+`make cd-release-notes` prints the GitHub release notes of the latest version: each
 CHANGELOG item with its emoji, the pull requests and the link to compare with the
 previous version. It also prints the `gh release create --draft` command to run.
 Release notes SHOULD be generated this way rather than written by hand.
 
 ```console
-make release-notes RELEASE_NOTES_ARGS='--pr 632 --theme "Query filters & Slurm link domains"'
+make cd-release-notes RELEASE_NOTES_ARGS='--pr 632 --theme "Query filters & Slurm link domains"'
 ```
 
 `--pr` reads the pull request title and author with `gh`, dropping the date and
@@ -88,7 +88,7 @@ tags at the start of the title. `--version` picks an older version.
   `20261203 (ORCID) (human) release sprint: polling policy`; `--pr` drops the date and tags.
 - A pull request's Summary bullets MUST be the CHANGELOG items of the newest version,
   verbatim and in order, and MUST be updated after each push that changes them:
-  `make release-notes RELEASE_NOTES_ARGS=--pr-summary` prints them to paste.
+  `make cd-release-notes RELEASE_NOTES_ARGS=--pr-summary` prints them to paste.
 
 ## Checks
 

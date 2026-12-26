@@ -4,16 +4,19 @@ qtop's GitLab pipeline follows the layout of
 [pvgis](https://code.europa.eu/pvgis/pvgis/): a thin root `.gitlab-ci.yml`
 holding only shared defaults (`image`, `variables`, `stages`) and one
 `include: local:` line per concern, with the actual jobs living in
-per-concern child files under `ci/`. CI-only helper scripts go to
-`ci/scripts/`. GitLab-side templates (merge requests) live under `.gitlab/`,
+per-concern child files under `cicd/ci/`. CI-only helper scripts go to
+`cicd/ci/scripts/`. GitLab-side templates (merge requests) live under `.gitlab/`,
 mirroring `.github/`.
 
 ```
 .gitlab-ci.yml              # root: defaults + stages + includes, no jobs
-ci/
-  test.gitlab-ci.yml        # test concern: modern python + py3.6/rhel8 gate
-  build.gitlab-ci.yml       # build concern: sdist/wheel
-  scripts/                  # CI-only helpers (never on the runtime path)
+cicd/
+  cicd.mk                   # build, SBOM, attestation, release and baseline targets, project-neutral
+  ci/
+    test.gitlab-ci.yml      # test concern: modern python + py3.6/rhel8 gate
+    build.gitlab-ci.yml     # build concern: sdist/wheel
+    scripts/                # CI-only helpers (never on the runtime path)
+  cd/                       # release tools: version metadata, notes, tag audit, signing
 .gitlab/
   merge_request_templates/  # mirrors .github/PULL_REQUEST_TEMPLATE.md
 ```
@@ -21,20 +24,22 @@ ci/
 ## The Makefile contract
 
 Project-owned test, build, coverage, and reporting logic lives in Makefile
-targets, `tools/`, or `ci/scripts/`, called by thin platform wrappers. Provider
+targets, `tools/`, or `cicd/ci/scripts/`, called by thin platform wrappers. Provider
 setup, permissions, artifacts, and publishing stay in platform configuration.
 CodeQL's initialization/analysis actions, Scorecard's restricted publishing
 action and GitLab CLI entry point, the `dependency-audit` step's osv-scanner
 action, and included GitLab security analyzers are explicit provider-native
-exceptions. Scorecard's branch scan uses the shared
-`make scorecard-scan` target. These exceptions do not permit duplicating qtop's
+exceptions. The targets any Python project could reuse live in `cicd/cicd.mk`,
+which the Makefile includes after setting `CICD_PACKAGE`, `CICD_DIST`,
+`CICD_REPO` and the baseline image. Scorecard's branch scan uses the shared
+`make ci-scorecard-scan` target. These exceptions do not permit duplicating qtop's
 own validation logic in YAML.
 The weekly `CI: OSPS baseline` workflow is GitHub-only because its OSPS
 Baseline controls read GitHub repository settings; it calls the shared
-`make osps-audit` target and is report-only (see
+`make ci-osps-audit` target and is report-only (see
 [OpenSSF readiness](openssf-readiness.md#osps-baseline-audit)).
 Codacy analyses `qtop_py/` and the CI configuration; `.codacy.yml` excludes
-`tests/` and `tools/`, harnesses that run subprocesses and use fixture paths by
+`tests/`, `tools/` and `cicd/cd/`, harnesses that run subprocesses and use fixture paths by
 design and are covered by ruff, CodeQL and the gates above. Runtime findings left
 by design carry `# nosec <rule> - reason` (and `nosemgrep` where Semgrep also
 matches) at the line; Bandit reports none in `qtop_py/` (Bandit 1.9.4, since 0.9.20261129,
@@ -49,11 +54,11 @@ wrong: the file is at the repository root.
 `make pre-pr` combines coverage (including the full pytest/Hypothesis suite),
 scheduler samples, deterministic and Atheris fuzzing, lint/format, and type
 checks. It requires Linux x86-64 CPython 3.12 with `make ci-deps` installed and
-runs pytest once. GitLab runs `make pre-pr coverage-xml` in its primary PR job:
+runs pytest once. GitLab runs `make pre-pr ci-coverage-xml` in its primary PR job:
 coverage, samples, lint, types and fuzzing share one environment. GitHub runs
 the same checks split across two workflows, so the `CI: coverage` badge
 reports only the coverage gate: `.github/workflows/coverage.yml` runs
-`make coverage-xml`, and the 3.12 lane of `build.yml` runs the other `pre-pr`
+`make ci-coverage-xml`, and the 3.12 lane of `build.yml` runs the other `pre-pr`
 prerequisites. `tests/test_ci_matrix.py` fails if the split drifts from `pre-pr`.
 GitLab emits its Ruff code-quality report in `after_script`, including on
 validation failures. `make ci` remains the portable shared test gate, run by the
@@ -61,13 +66,13 @@ nightly lanes; on GitHub the coverage run is also the Python 3.15 suite.
 
 | Concern | Makefile target | GitHub Actions | GitLab CI |
 |---|---|---|---|
-| Primary PR validation | `make pre-pr coverage-xml` | `.github/workflows/build.yml` (`modern-python`, all but coverage) | `ci/test.gitlab-ci.yml` (`modern-python`) |
-| Coverage gate and Cobertura | `make coverage-xml` | `.github/workflows/coverage.yml` | `ci/test.gitlab-ci.yml` (`modern-python`) |
-| Python 3.6 / RHEL8 floor | `make compat-py36` | `.github/workflows/build.yml` (`almalinux-python36`) | `ci/test.gitlab-ci.yml` (`almalinux-python36`) |
-| Validated package build | `make github-build` / `make gitlab-build` | `.github/workflows/build.yml` (`build`) | `ci/build.gitlab-ci.yml` (`build`) |
+| Primary PR validation | `make pre-pr ci-coverage-xml` | `.github/workflows/build.yml` (`modern-python`, all but coverage) | `cicd/ci/test.gitlab-ci.yml` (`modern-python`) |
+| Coverage gate and Cobertura | `make ci-coverage-xml` | `.github/workflows/coverage.yml` | `cicd/ci/test.gitlab-ci.yml` (`modern-python`) |
+| Python 3.6 / RHEL8 floor | `make compat-py36` | `.github/workflows/build.yml` (`almalinux-python36`) | `cicd/ci/test.gitlab-ci.yml` (`almalinux-python36`) |
+| Validated package build | `make ci-github-build` / `make ci-gitlab-build` | `.github/workflows/build.yml` (`build`) | `cicd/ci/build.gitlab-ci.yml` (`build`) |
 
-Both build entry points use `make validated-build`: build into `DIST_DIR`
-(default `dist/`), then run `make release-check` on exactly one sdist and one
+Both build entry points use `make cd-validated-build`: build into `DIST_DIR`
+(default `dist/`), then run `make cd-release-check` on exactly one sdist and one
 wheel. Use a fresh directory; extra or stale distributions fail validation.
 The checker installs the supplied wheel and a wheel rebuilt from the
 supplied sdist in separate disposable environments, outside the checkout import
@@ -75,24 +80,24 @@ path. It checks version metadata, entry points, bundled defaults, help, demo and
 committed PBS/OAR/SGE/Slurm samples, and reports unchanged input SHA-256 digests.
 Rebuilding the sdist uses the current pinned backend without dependency downloads.
 The original release files are never replaced by that rebuild.
-`make rebuild-check` builds the wheel again from the commit and compares the bytes:
+`make cd-rebuild-check` builds the wheel again from the commit and compares the bytes:
 `SOURCE_DATE_EPOCH` defaults to the commit time. The release `verify` job runs it on
 a second runner, before any CI tool. To check a PyPI wheel, put it in a fresh `DIST_DIR`
 and run the target in a clean checkout of its tag (v0.9.20261211 or later) with umask 022
 and the release's Python (3.12.3; another zlib may compress differently). The sdist is
 not covered: setuptools stamps its members with the checkout's file times.
-Then `make sbom sbom-ci` writes CycloneDX SBOMs of the installed wheel and of
+Then `make cd-sbom cd-sbom-build` writes CycloneDX SBOMs of the installed wheel and of
 the build environment to `artifacts/sbom/`, kept as build artifacts; see
 [supply-chain-sbom.md](supply-chain-sbom.md).
 
-The GitHub release workflow already calls `make github-build`, so validation must
+The GitHub release workflow already calls `make ci-github-build`, so validation must
 pass before its artifact upload and downstream PyPI publishing job. GitLab's build
 job uses the same gate. This does not verify PyPI account configuration, successful
 publication or every supported interpreter on the exact release files.
 
 ```sh
-make validated-build                    # build and validate dist/
-make release-check DIST_DIR=/path/to/dist # validate an existing pair; leave its files unchanged
+make cd-validated-build                    # build and validate dist/
+make cd-release-check DIST_DIR=/path/to/dist # validate an existing pair; leave its files unchanged
 ```
 
 When the coverage gate passes, it produces a Cobertura report. GitHub stores it as
@@ -102,33 +107,33 @@ Neither path requires an external coverage service.
 ### BASELINE image
 
 BASELINE is `almalinux:8` with `make`, `findutils` and `python36` preinstalled
-(`ci/baseline/Dockerfile`), so the Python 3.6 jobs `almalinux-python36` and
+(`cicd/ci/baseline/Dockerfile`), so the Python 3.6 jobs `almalinux-python36` and
 `almalinux-python36-install` run no `dnf` (about 25 s each) and a slow mirror can
 break only the image rebuild, never a push. Both platforms run the same public
 build, pinned as `ghcr.io/qtop/qtop-baseline:YYYYMMDD-HHMM@sha256:<digest>` in
-`build.yml` and `ci/*.gitlab-ci.yml` (a test keeps the four in step); the digest
+`build.yml` and `.gitlab-ci.yml` (a test keeps the three in step); the digest
 decides what runs, the date tag only names it. GitLab runs it as root, which owns
 its checkout, and GitHub as the image's user 1001, the runner's own UID.
 
 `.github/workflows/baseline-image.yml` builds a candidate weekly, on `develop`
-changes to `ci/baseline/`, or by hand: `almalinux:8` (pinned by digest, bumped by
+changes to `cicd/ci/baseline/`, or by hand: `almalinux:8` (pinned by digest, bumped by
 Dependabot) upgraded to the latest AlmaLinux 8 errata. Each candidate gets a new
 date tag that is never moved and a provenance attestation
 (`gh attestation verify oci://<tag@digest> -R qtop/qtop`). Before that,
-`make baseline-check` writes its RPM manifest (also a run artifact), diffs it
+`make ci-baseline-check` writes its RPM manifest (also a run artifact), diffs it
 against the pinned build and fails on pending AlmaLinux security advisories; the
 pinned build's own pending advisories are a warning. `make compat-py36` then runs
 in the candidate, and the run summary prints the command that adopts it.
 
-Adoption is a reviewed pull request, by hand: `make baseline-pin
+Adoption is a reviewed pull request, by hand: `make ci-baseline-pin
 BASELINE=<tag@digest>` first verifies that `baseline-image.yml` attested that
 digest on a GitHub-hosted runner (needs `gh`; `BASELINE_ATTESTED=no` only for
-builds from before attestations), then rewrites all four references, and that pull request's CI
+builds from before attestations), then rewrites all three references, and that pull request's CI
 runs both Python 3.6 jobs on the candidate (GitLab's run when the branch is
 mirrored there). Rollback is the same command with an earlier date tag and digest
 from the package's versions, or reverting the bump commit; keep the versions
 that recent releases pinned. No job follows a moving tag, so a candidate that is
-never adopted changes nothing, and `make baseline-check` re-derives the manifest
+never adopted changes nothing, and `make ci-baseline-check` re-derives the manifest
 and advisories of any pinned digest at any time.
 
 The nightly `almalinux:8` lanes still install `python36` with `dnf` on a fresh
@@ -162,7 +167,7 @@ publishing. After the matrix, `attest` calls the reusable `attest.yml`, split in
 may do:
 
 - `build` (read-only) builds and records the `dist/` digests.
-- `verify` (read-only) rebuilds the wheel, and runs `release-check` and both SBOMs on the built
+- `verify` (read-only) rebuilds the wheel, and runs `cd-release-check` and both SBOMs on the built
   distributions, without CI tools: the matrix has run the suite and `test-packaging` on the same
   commit, and the pull request the linters and fuzzers.
 - `attest`, the only job that can sign, runs no pip, make or project code. It signs only files that
@@ -197,18 +202,19 @@ To date a change, `render-timeline.yml` runs on the first of each month (or by h
 start date): it renders the same screens with each release since the first of the previous
 month, the release before it and `develop`, and lists the screens that changed at each step,
 so the first step naming a screen is the release that changed it. Locally:
-`make render-timeline SINCE=2026-12-01` (default: the first of this month).
+`make dev-render-timeline SINCE=2026-12-01` (default: the first of this month).
 
 ## Live schedulers
 
 `live-schedulers.yml` runs weekly, and on pull requests that touch `qtop_py/plugins/`, in one
-job that runs all three at once: `make live-scheduler LIVE_SCHEDULER=slurm|torque|flux` starts a
+job that runs all three at once: `make dev-live-scheduler LIVE_SCHEDULER=slurm|torque|flux` starts a
 stock container (Debian 13's Slurm 24.11, EPEL 9's Torque 6.1.3, the `fluxrm/flux-sched` image;
-pinned by digest in `ci/live/<scheduler>.Dockerfile`, which Dependabot updates), and
-`ci/live/<scheduler>.sh` submits jobs, a job array and, where the scheduler has users, two users
+pinned by digest in `cicd-tests/live/<scheduler>.Dockerfile`, which Dependabot updates), and
+`cicd-tests/live/<scheduler>.sh` submits jobs, a job array and, where the scheduler has users, two users
 whose names share their first 15 characters. `tools/live_check.py` then compares qtop's exported
 jobs, nodes and users with the scheduler's own commands and fails on any difference. Locally the
-same target uses podman or docker; each run takes a minute or two.
+same target uses podman or docker; each run takes a minute or two. `LIVE_DIR` points the target at
+another folder of such files.
 
 ## Performance budget
 
@@ -226,30 +232,31 @@ On a branch whose first eight characters are a valid next-release date
 (`YYYYMMDD`), preview changes before writing them:
 
 ```sh
-python -m tools.prepare_release
-python -m tools.prepare_release --write
+make cd-release-prepare
+make cd-release-prepare WRITE=1
 ```
 
-`--version` overrides the derived `0.9.YYYYMMDD`. The version must advance;
+`RELEASE_PREPARE_ARGS="--version <version>"` overrides the derived `0.9.YYYYMMDD`. The version must advance;
 existing tags and dirty release-file overwrites are rejected. The helper
-synchronizes package metadata, the manpage, changelog and EasyBuild recipe.
+synchronizes package metadata, the manpage, changelog and EasyBuild recipe
+(`CICD_VERSION_FILES` in the Makefile).
 `tests/test_prepare_release.py` covers preview/history preservation and invalid
 inputs. Preparation neither commits nor tags nor publishes; exact artifact
 validation and independent release approval remain separate requirements.
 
 Tag the release `v<version>`. The EasyBuild recipe downloads the PyPI sdist, so its
 checksum can be added (`eb --inject-checksums`) only after publication.
-`release-draft.yml` and `release.yml` run `make release-tag-check` first, so a tag that
+`release-draft.yml` and `release.yml` run `make cd-release-tag-check` first, so a tag that
 differs from `qtop_py.__version__` fails before building or reaching PyPI. A second release
 of the same date is `<version>.post1`: PyPI refuses other suffixes, such as `bis`.
 This gate is temporary until the 1.0 namespace change. After publishing, the
 `verify-published` job installs the release from PyPI and runs the README's job array demo
 (`-b demo_arrays`), once with `-c OFF` and once with `-c ON`.
 
-After the release pull request merges, the maintainer runs `make release-sign` in a terminal: it
+After the release pull request merges, the maintainer runs `make cd-release-sign` in a terminal: it
 reads the version from qtop/qtop's `develop`, signs `v<version>` there with the GPG key listed on
 their GitHub account, verifies it and pushes nothing. `CHECK=1` only shows what it would sign;
-`COMMIT=<sha>` picks an earlier commit of `develop`. Check a tag with `git tag -v`. Tags up to v0.9.20261215 are unsigned. `make release-audit` reports CHANGELOG sections without a
+`COMMIT=<sha>` picks an earlier commit of `develop`. Check a tag with `git tag -v`. Tags up to v0.9.20261215 are unsigned. `make cd-release-audit` reports CHANGELOG sections without a
 tag, bare or lightweight tags and tags whose `__version__` differs, from local tags
 (`git fetch --tags` first). It is non-blocking for now: `--strict` (via
 `RELEASE_AUDIT_ARGS`) exits 1 on findings, and it is not part of `pre-pr` or CI.
@@ -269,11 +276,11 @@ python.org CPython 3.12 and 3.15, Debian bookworm and Ubuntu 24.04 system
 Python, Fedora 42, AlmaLinux 9 with Python 3.12, and the runtime floors
 AlmaLinux 8 Python 3.6 and Rocky Linux 9 system Python 3.9 (`compat-py36`).
 Pull requests also run the core `debian:bookworm` lane (job `nightly-lane` in
-`build.yml` and `ci/test.gitlab-ci.yml`): as root, with the distro's Python and
+`build.yml` and `cicd/ci/test.gitlab-ci.yml`): as root, with the distro's Python and
 a checkout owned by another user, it meets the conditions behind most nightly
 failures before merge. It needs a Linux container runtime, so on macOS rely on
 the PR job rather than reproducing it locally.
-The GitHub-only `workflow-audit` step runs `make zizmor-ci`, the zizmor pin of
+The GitHub-only `workflow-audit` step runs `make ci-zizmor-venv`, the zizmor pin of
 the weekly OSPS audit, so a workflow change is audited before it merges.
 The 3.12 `modern-python` lane and the coverage job cache pip's downloads of the
 `requirements-ci.txt` pins; they produce only test and coverage reports. The
@@ -287,9 +294,9 @@ release workflow runs the core tier on the tag and stops if it fails; running
 it on `main` before tagging finds a failure while the tag can still move. The
 wide tier does not block a release: run it on `main` by hand before tagging.
 
-All lanes use `ci/scripts/matrix_lane.sh` and the shared CI pins.
-A failed lane gate (`ci-deps`, `nightly-ci`, `compat-py36`) is retried twice after a
-one-minute wait that prints a dot a second, ten per line (`ci/scripts/retry.sh`;
+All lanes use `cicd/ci/scripts/matrix_lane.sh` and the shared CI pins.
+A failed lane gate (`ci-deps`, `ci-nightly`, `compat-py36`) is retried twice after a
+one-minute wait that prints a dot a second, ten per line (`cicd/ci/scripts/retry.sh`;
 `LANE_RETRIES`, `LANE_RETRY_WAIT`). Each retry is logged, and annotated on GitHub,
 so a flake stays visible on a green run. The PR lanes set `LANE_RETRIES=0`.
 Every lane that installs them runs Python 3.10+, so all get the patched
@@ -343,14 +350,14 @@ entry points, Unicode detection boundaries and measured savings.
 
 The publishing action supports only the repository's default branch. On that
 branch, it updates the public OpenSSF API/badge and GitHub code scanning.
-Pushes to `develop` and manual runs on other branches use `make scorecard-scan`
+Pushes to `develop` and manual runs on other branches use `make ci-scorecard-scan`
 with the exact triggering commit instead. These runs retain JSON and SARIF
 artifacts and upload SARIF to code scanning without publishing to the public API.
 Commit-specific scans run only checks supported by Scorecard at a named commit;
 their results are not a full replacement for the default-branch score.
 
 To reproduce a branch scan locally, export a read-only `GITHUB_AUTH_TOKEN` and
-run `make scorecard-scan` with Docker available. `SCORECARD_REPO` defaults to
+run `make ci-scorecard-scan` with Docker available. `SCORECARD_REPO` defaults to
 `github.com/qtop/qtop`; `SCORECARD_COMMIT` defaults to `git rev-parse HEAD` and
 must exist in that remote repository. Both values can be overridden in the
 environment. The GitLab scheduled report scans the canonical default branch.
@@ -358,7 +365,7 @@ environment. The GitLab scheduled report scans the canonical default branch.
 
 ## Schema compatibility gate
 
-Both providers run `make schema-ci` in a Go 1.26 Bookworm container, separately
+Both providers run `make ci-schema` in a Go 1.26 Bookworm container, separately
 from the Python gates. This runs the Go contract tests, then compares the
 working contract with the contract at the merge base of `FORTIFY_BASE_REF`
 (default `origin/develop`). Narrowing any supported schema version fails.
@@ -366,11 +373,11 @@ When that historical revision has no schema file, the gate reports the first
 introduction explicitly; the committed-schema tests still run. To reproduce:
 
 ```sh
-make schema-ci FORTIFY_BASE_REF=origin/develop
+make ci-schema FORTIFY_BASE_REF=origin/develop
 ```
 
 `make pre-pr` remains the Python gate; schema changes additionally require
-`make schema-ci` and Go 1.26 or newer. CUE checks structural compatibility;
+`make ci-schema` and Go 1.26 or newer. CUE checks structural compatibility;
 Python tests own referential integrity and scheduler-specific constraints.
 
 
@@ -382,30 +389,30 @@ SIGINT, and SIGTERM. No scheduler service is required for these demo tests. They
 native Windows before importing the POSIX harness dependencies. Run the full
 Linux suite through WSL on Windows. The GitHub-only `windows-smoke` job runs
 `tools/smoke_cli.py` on native Windows (no make there); interactive keys are not covered.
-`make soak` runs the same harness for 60 seconds and writes revision, Python,
+`make dev-soak` runs the same harness for 60 seconds and writes revision, Python,
 backend, scheduler version (with `--live`), cluster size, observed frame intervals, peak Linux RSS, output-file high water, and
 capture counts to `artifacts/soak/report.json`, with an ANSI transcript beside it.
 Default budgets are 256 MiB RSS, 1,000 files and 10 seconds between frames.
 Reports and raw captures may contain identities; review before sharing.
-GitHub, GitLab and each release tag also run `make quick-fixture-soak`: 2 minutes on
+GitHub, GitLab and each release tag also run `make ci-quick-fixture-soak`: 2 minutes on
 the Slurm `basic` fixture with a 300-file budget. Watch mode leaves about 2 files per
 frame in `savepath` until `auto_delete_old_output_files_after` (24h) prunes them,
 so a 120-second run peaks near 240 files; the report artifact records it.
 
 ```sh
-make soak SOAK_ARGS='--duration 300 --backend slurm --source tests/plugins/slurm_samples/basic'
+make dev-soak SOAK_ARGS='--duration 300 --backend slurm --source tests/plugins/slurm_samples/basic'
 # On an authorized scheduler host; this explicitly runs live scheduler commands:
-make soak SOAK_ARGS='--duration 3600 --backend slurm --live --report artifacts/soak/slurm.json'
+make dev-soak SOAK_ARGS='--duration 3600 --backend slurm --live --report artifacts/soak/slurm.json'
 ```
 
-`make replay-soak` alternates a fresh watch with a full `-R` replay of what it
+`make dev-replay-soak` alternates a fresh watch with a full `-R` replay of what it
 recorded, for `REPLAY_SOAK_SECONDS` (default 600). At the first failure it stops,
 runs qtop exactly once for an anonymized sample (`qtop -L -A`), leaves the archive
 in `artifacts/soak/` and exits 1. Share that archive, not the log, which may show
 real names. Open it with `qtop --load-sample`:
 
 ```sh
-make replay-soak REPLAY_SOAK_SECONDS=28800 REPLAY_SOAK_ARGS='--cycle 300 --backend slurm --live'
+make dev-replay-soak REPLAY_SOAK_SECONDS=28800 REPLAY_SOAK_ARGS='--cycle 300 --backend slurm --live'
 ```
 
 Repeat on PBS, SGE and OAR hosts. Fixture and demo runs cannot certify live scheduler behavior.
@@ -433,7 +440,7 @@ Atheris exercises direct bounded YAML configuration, SGE XML, PBS JSON, OAR
 rows, Slurm rows and snapshot JSON documents, alongside the existing state/range
 properties. Inputs are capped at 4 KiB per document. Known syntax/shape rejections
 are allowed; unexpected exceptions and assertions fail the run. Reviewed seed
-documents live as hex text under `tests/fuzz_corpus/`; `coverage-fuzz` decodes
+documents live as hex text under `tests/fuzz_corpus/`; `dev-coverage-fuzz` decodes
 them without replacing locally discovered inputs. Preserve `artifacts/fuzz/`
 between local runs. CI publishes that corpus for reproduction; it does not
 silently trust arbitrary corpus artifacts from other revisions or contributors.
@@ -454,11 +461,11 @@ run evidence remains owned by its dedicated CI lane.
 ## Extended property testing
 
 Both nightly workflows have a dedicated CPython 3.12 job calling
-`make nightly-properties`. It selects the existing 1,000-example Hypothesis
+`make ci-nightly-properties`. It selects the existing 1,000-example Hypothesis
 profile once per pipeline, rather than multiplying the cost across every distro
 lane. Regular PR tests keep the deterministic 100-example profile. Failing
 examples remain in the job output and `.hypothesis/` is retained as an artifact.
-Locally run `make nightly-properties`; no scheduler access is required.
+Locally run `make ci-nightly-properties`; no scheduler access is required.
 
 
 ## Branch coverage and container checkout setup
@@ -493,7 +500,7 @@ adopted: that release requires Python 3.10+. Python 3.9 retains its compatible
 The modern source-build floor is updated to 84.2.1 on Python 3.10+ only.
 
 
-`make release-check` emits `artifacts/release/evidence.json` only after both
+`make cd-release-check` emits `artifacts/release/evidence.json` only after both
 installations and unchanged-input hash checks pass. It records version, source
 revision (null outside Git), Python and exact artifact hashes/sizes. A previous
 report is removed before validation; failed runs cannot reuse stale success.
@@ -502,8 +509,8 @@ The revision is null for archive checkouts or when Git is unavailable;
 the installation validator does not require Git.
 
 
-Preview release-file changes with `python -m tools.prepare_release`. It derives
-`0.9.YYYYMMDD` from the branch prefix, or accepts `--version`. `--write` applies
+Preview release-file changes with `make cd-release-prepare`. It derives `0.9.YYYYMMDD` from the
+branch prefix, or takes `RELEASE_PREPARE_ARGS="--version <version>"`. `WRITE=1` applies
 the reviewed plan only when release files are clean and no matching local tag
 exists. It does not commit, tag, fetch checksums or publish. Run the release
 gates and obtain independent review before those separate operations.
@@ -517,9 +524,9 @@ The GitHub build workflow retains the verified record in the separate
 qtop-release-evidence artifact, and the release attaches it as
 `qtop-release-evidence.json`. GitLab retains it with the build artifacts.
 
-The same `verify` job runs `make release-cast`, and the release also attaches
+The same `verify` job runs `make cd-release-cast`, and the release also attaches
 `qtop-<version>.cast`: an asciinema recording of that release rendering the committed Slurm
-`nvl72` sample at a fixed terminal size. Play it with `asciinema play`; as the input never
+`nvl72` sample at a fixed terminal size. Play it with `asciinema play` in a window of at least 166x66; as the input never
 changes, a diff of two releases' recordings shows what changed in qtop's output. It is not
 signed or inventoried, and like the expected-states exports it can be collected in the
 `qtop-artifacts` repository later.

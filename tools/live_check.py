@@ -3,7 +3,7 @@
 ## SPDX-License-Identifier: MIT
 """Run qtop against a live scheduler and compare its jobs, nodes and users with the scheduler's own.
 
-Usage (inside a scheduler container, see ci/live/):
+Usage (inside a scheduler container, see cicd-tests/live/):
     python3 tools/live_check.py --backend slurm --jobs 9 --nodes 1 --users alice,a_very_long_username_01
 
 The expected numbers come from the scheduler's own commands; qtop's come from its -E export.

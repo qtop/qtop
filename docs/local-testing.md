@@ -27,7 +27,7 @@ From the checkout:
 
 ```sh
 uvx nox@2026.10.20
-uvx nox@2026.10.20 -- test-fast
+uvx nox@2026.10.20 -- dev-test-fast
 ```
 
 nox is pinned in these commands and, as a minimum, by `nox.needs_version` in
@@ -37,8 +37,8 @@ nox is pinned in these commands and, as a minimum, by `nox.needs_version` in
 lanes use (uv fetches it if it is missing; `QTOP_NOX_PYTHON=3.13 uvx nox@2026.10.20`
 tries another interpreter), installs `requirements-ci.txt` and runs the
 requested Make targets in one Make invocation; the default is `pre-pr` then
-`schema-ci`. Later runs reuse the environment and re-check the pins; `-R` skips
-that check, and `-N` rebuilds the environment. `test-fast` runs a
+`ci-schema`. Later runs reuse the environment and re-check the pins; `-R` skips
+that check, and `-N` rebuilds the environment. `dev-test-fast` runs a
 parser/model/UI subset for iteration; it does not replace the full gate. Test
 and coverage gates retain separate main/web JUnit reports under
 `artifacts/tests/` and show the 20 slowest tests; override `PYTEST_ARGS`,
@@ -48,7 +48,7 @@ Make runs in the checkout itself, so do not edit sources during a run.
 To run without nox, in any Python 3.12 environment with `requirements-ci.txt`:
 
 ```sh
-make pre-pr schema-ci PYTHON=python
+make pre-pr ci-schema PYTHON=python
 ```
 
 Python 3.6/RHEL8 verification remains a separate CI lane. See [CI
@@ -61,12 +61,12 @@ full-run reports and collection checks reviewed on 2026-11-27:
 
 | Target | Pytest cases per invocation | Coverage enforced |
 |---|---:|---|
-| `test-fast` | 1,400 parser/model/UI cases | No |
+| `dev-test-fast` | 1,400 parser/model/UI cases | No |
 | `test` or `ci` | 2,639: 2,635 parallel, then 4 web cases serially | No |
-| `coverage`, `coverage-xml` or `pre-pr` | Same 2,639 cases, once | 95% statements, 93% branches |
-| `property-test` | 23 cases, already included in the full suite | No |
+| `coverage`, `ci-coverage-xml` or `pre-pr` | Same 2,639 cases, once | 95% statements, 93% branches |
+| `dev-property-test` | 23 cases, already included in the full suite | No |
 | `test-packaging` | 7 build-and-install cases that `test` and `coverage` skip; build jobs and nightly lanes run them | No |
-| `nightly-properties` | Same 23 cases with the extended profile | No |
+| `ci-nightly-properties` | Same 23 cases with the extended profile | No |
 
 Counts describe this revision and installed optional tooling, not fixed quotas.
 The observed pytest 9.2 JUnit summary counter also includes 61 unittest
@@ -80,10 +80,10 @@ Hypothesis uses up to 100 examples for each generated property normally and
 also runs 22 scheduler samples and both 5,000-case fuzzers (seed 488), plus
 lint and type checks. Those checks are separate from the pytest totals.
 
-`nox` defaults to `pre-pr` followed by `schema-ci`: one full pytest run plus
+`nox` defaults to `pre-pr` followed by `ci-schema`: one full pytest run plus
 the separate Go schema gate. Within one Make invocation, shared prerequisites
 run once; for example,
-`make pre-pr coverage-xml` reuses the coverage run. `make ci coverage` runs the
+`make pre-pr ci-coverage-xml` reuses the coverage run. `make ci coverage` runs the
 suite twice because `test` and `coverage` are distinct targets.
 
 On PRs targeting `main`/`develop` and pushes to `main`, `develop` or
@@ -95,7 +95,7 @@ with one skipped module on 3.15 and 1,468 cases with two skipped optional
 modules on 3.10. Those historical counts are not current-revision results.
 
 Publishing a GitHub release runs one full Python 3.12 suite through
-`github-ci`, followed by artifact build/install checks. The manual pytest
+`ci-github`, followed by artifact build/install checks. The manual pytest
 workflow also runs one full Python 3.12 suite when dispatched.
 
 GitLab's modern-Python job runs the plain suite; its coverage job runs it again
