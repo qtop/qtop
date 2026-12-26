@@ -3,9 +3,9 @@
 ##
 ## Builds a BASELINE candidate (cicd/ci/baseline/Dockerfile) and publishes it to the public GHCR package
 ## ghcr.io/<owner>/qtop-baseline as :YYYYMMDD-HHMM (one per build, UTC, never moved), with a provenance
-## attestation and its RPM manifest; make baseline-check and make compat-py36 must pass in it.
+## attestation and its RPM manifest; make ci-baseline-check and make compat-py36 must pass in it.
 ## No job follows a tag: build.yml and .gitlab-ci.yml pin one tag@digest, bumped by hand with
-## make baseline-pin (adoption and rollback: docs/ci-structure.md#baseline-image).
+## make ci-baseline-pin (adoption and rollback: docs/ci-structure.md#baseline-image).
 
 name: 'CI: baseline image'
 
@@ -60,8 +60,8 @@ jobs:
       - name: Smoke test, RPM changes and security advisories
         run: |
           docker run --rm "$IMAGE:$STAMP" sh -c 'python3.6 --version && make --version && find --version' | head -3
-          make -s baseline-check || echo "::warning::the pinned BASELINE has pending security advisories"
-          make -s baseline-check BASELINE="$IMAGE:$STAMP"
+          make -s ci-baseline-check || echo "::warning::the pinned BASELINE has pending security advisories"
+          make -s ci-baseline-check BASELINE="$IMAGE:$STAMP"
       - name: Publish
         id: publish
         env:
@@ -97,4 +97,4 @@ jobs:
       - run: make compat-py36 PYTHON="$(command -v python3.6)"
       - env:
           BUILD: ${{ needs.publish.outputs.image }}
-        run: echo "Candidate passed; adopt it with \`make baseline-pin BASELINE=$BUILD\`" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: echo "Candidate passed; adopt it with \`make ci-baseline-pin BASELINE=$BUILD\`" | tee -a "$GITHUB_STEP_SUMMARY"

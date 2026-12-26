@@ -1,6 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""tools/state_compat.py: which cross-release results fail the check (the git worktree run is make state-compat)."""
+"""tools/state_compat.py: which cross-release results fail the check (the git worktree run is make dev-state-compat)."""
 
 import os
 import shutil
@@ -60,8 +60,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_both_ci_providers_run_the_check():
     github = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8"))["jobs"]["audits"]
     gitlab = yaml.safe_load((ROOT / "cicd/ci/test.gitlab-ci.yml").read_text(encoding="utf-8"))["state-compat"]
-    assert github["steps"][-1]["run"] == "make state-compat-ci PYTHON=python" and github["steps"][0]["with"]["fetch-depth"] == 0
-    assert gitlab["script"] == ["make state-compat-ci PYTHON=python"] and gitlab["variables"]["GIT_DEPTH"] == "0"
+    assert github["steps"][-1]["run"] == "make ci-state-compat PYTHON=python" and github["steps"][0]["with"]["fetch-depth"] == 0
+    assert gitlab["script"] == ["make ci-state-compat PYTHON=python"] and gitlab["variables"]["GIT_DEPTH"] == "0"
 
 
 @pytest.mark.skipif(not shutil.which("make"), reason="needs make")
@@ -69,7 +69,7 @@ def test_a_skip_note_bypasses_the_ci_check():
     ## the PR text is read before git: the nightly lane's checkout is owned by another user
     env = dict(os.environ, GIT_DIR=os.devnull, STATE_COMPAT_NOTE="Summary\n\nstate-compat: skipped (throwaway branch)")  # git unusable
     result = subprocess.run(  # nosec B603 B607
-        ["make", "-s", "state-compat-ci", "FORTIFY_BASE_REF=HEAD", "PYTHON=false"],
+        ["make", "-s", "ci-state-compat", "FORTIFY_BASE_REF=HEAD", "PYTHON=false"],
         cwd=str(ROOT),
         env=env,
         stdout=subprocess.PIPE,

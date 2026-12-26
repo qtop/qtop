@@ -20,7 +20,7 @@ words are as defined there (BCP 14). The full guide is "Adding a scheduler backe
    masking cover them.
 5. Commit sample traces in `tests/plugins/<mnemonic>_samples/<case>/`, each with a
    `sample-gate.json` (extra arguments and expected output markers) and its line in
-   `tests/plugins/expected-states.json`, written by `make expected-states`, and unit tests in
+   `tests/plugins/expected-states.json`, written by `make dev-expected-states`, and unit tests in
    `tests/plugins/test_<mnemonic>.py` built with `tests/support.py`'s `sample_backend`.
 6. Add a `Feature:` CHANGELOG item and the backend to the repo map in `AGENTS.md`;
    `tests/test_agents_md.py` fails until it is there.
@@ -44,7 +44,7 @@ words are as defined there (BCP 14). The full guide is "Adding a scheduler backe
 ## Checks
 
 ```console
-make test-changed            # this backend's tests and those that import it
+make dev-test-changed            # this backend's tests and those that import it
 make sample-gate SAMPLE_GATE_SCHEDULERS=<mnemonic>
 ```
 

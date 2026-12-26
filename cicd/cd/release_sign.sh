@@ -1,7 +1,7 @@
 #!/bin/sh
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-# make release-sign: sign v<version> on the tip of RELEASE_REPO's develop, or on COMMIT there. Pushes nothing.
+# make cd-release-sign: sign v<version> on the tip of RELEASE_REPO's develop, or on COMMIT there. Pushes nothing.
 # cicd/cicd.mk sets RELEASE_REPO, PACKAGE (the importable package) and DIST (its name on PyPI).
 set -eu
 git fetch -q --no-tags "$RELEASE_REPO" develop

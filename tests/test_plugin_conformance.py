@@ -75,7 +75,7 @@ def _export(runtime, case, *extra):
 def test_backend_sample_survives_export_anonymization_and_replay(case, runtime):
     state = _export(runtime, case)
     expected = json.loads(EXPECTED_STATES.read_text(encoding="utf-8")).get(case["name"])
-    assert state_digest(state) == expected, "%s exports another state than %s records; run make expected-states" % (case["name"], EXPECTED_STATES.name)
+    assert state_digest(state) == expected, "%s exports another state than %s records; run make dev-expected-states" % (case["name"], EXPECTED_STATES.name)
     validated = validate_cluster_state(state)
     assert Snapshot.from_cluster_state(validated).to_cluster_state() == validated
 

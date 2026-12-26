@@ -1,6 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""make mutation-sample: a mutant the tests miss is reported, one they catch is not."""
+"""make dev-mutation-sample: a mutant the tests miss is reported, one they catch is not."""
 
 import subprocess
 import sys

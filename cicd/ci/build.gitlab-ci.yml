@@ -7,7 +7,7 @@
 ##
 # Build concern: package the sdist/wheel once the test concern is green.
 #
-# ``make gitlab-build`` builds and validates the exact sdist/wheel pair with the
+# ``make ci-gitlab-build`` builds and validates the exact sdist/wheel pair with the
 # pinned CI dependencies from requirements-ci.txt, so the artefacts produced
 # here match what a contributor builds locally with the same Makefile target.
 
@@ -23,7 +23,7 @@ build:
     # git must read the commit time (SOURCE_DATE_EPOCH) whoever owns the checkout.
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
   script:
-    - make gitlab-build PYTHON=python
+    - make ci-gitlab-build PYTHON=python
   artifacts:
     paths:
       - dist/
@@ -41,4 +41,4 @@ almalinux-python36-install:
   needs:
     - build
   script:
-    - make legacy-install-check PYTHON="$(command -v python3.6)" DIST_DIR=dist
+    - make ci-legacy-install-check PYTHON="$(command -v python3.6)" DIST_DIR=dist

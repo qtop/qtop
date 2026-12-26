@@ -81,6 +81,14 @@ def make_recipe(target):
     return recipe
 
 
+def test_every_make_target_ci_calls_exists():
+    files = [ROOT / ".gitlab-ci.yml", *(ROOT / ".github/workflows").glob("*.yml"), *(ROOT / "cicd").rglob("*.yml"), ROOT / "cicd/ci/scripts/matrix_lane.sh"]
+    calls = [call for path in files for call in re.findall(r"^[ -]*(?:run: |retry )?make ([^|&;'\n]*)|^ *checks: '([^']*)", path.read_text(encoding="utf-8"), re.M)]
+    called = {word for call in calls for word in re.sub(r'\S+="[^"]*"', "", " ".join(call)).split() if re.fullmatch(r"[a-z][a-z0-9-]*", word)}
+    assert {"dev-live-schedulers", "ci-nightly", "dev-coverage-fuzz", "cd-verify-attestations"} <= called  # one of each form
+    assert called - set(re.findall(r"^([a-z][a-z0-9-]*)::", MAKEFILE, re.M)) == set()
+
+
 def test_workflow_names_tell_ci_from_cd():
     names = {path.name: yaml.safe_load(path.read_text())["name"] for path in (ROOT / ".github/workflows").glob("*.yml")}
     assert all(name.startswith(("CI: ", "CD: ")) for name in names.values()), names
@@ -149,8 +157,8 @@ def test_github_split_runs_every_pre_pr_check_once():
     lanes = workflow("build.yml")["jobs"]["modern-python"]["strategy"]["matrix"]["include"]
     build_checks = next(lane["checks"].split() for lane in lanes if lane["python-version"] == "3.12.3")
     coverage_runs = [step["run"] for step in workflow("coverage.yml")["jobs"]["coverage"]["steps"] if "run" in step]
-    assert "make coverage-xml PYTHON=python" in coverage_runs
-    assert "coverage" in make_prerequisites("coverage-xml")
+    assert "make ci-coverage-xml PYTHON=python" in coverage_runs
+    assert "coverage" in make_prerequisites("ci-coverage-xml")
     assert Counter(build_checks + ["coverage"]) == Counter(make_prerequisites("pre-pr"))
 
 
@@ -172,8 +180,8 @@ def test_nightly_matrix_drift_is_detected(change):
 
 def test_attested_sbom_keeps_the_serial_number_attest_sbom_requires():
     """actions/attest rejects CycloneDX without serialNumber, which --output-reproducible omits."""
-    assert "--output-reproducible" not in make_recipe("sbom")
-    assert "--output-format JSON" in " ".join(make_recipe("sbom"))
+    assert "--output-reproducible" not in make_recipe("cd-sbom")
+    assert "--output-format JSON" in " ".join(make_recipe("cd-sbom"))
 
 
 def test_release_attests_the_published_distributions_and_their_sbom():
@@ -186,15 +194,15 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     positions = {step.get("id") or step.get("name") or step.get("run", "")[:40]: index for index, step in enumerate(steps)}
     attest = {step["uses"].split("@")[0]: step for step in steps if step.get("uses", "").startswith("actions/attest")}
     # Only build writes dist/ (with the build set alone); verify, which cannot sign, installs no CI tool either.
-    assert [step["run"] for step in signer["build"]["steps"] if "make" in step.get("run", "")] == ["make release-tag-check build PYTHON=python"]
+    assert [step["run"] for step in signer["build"]["steps"] if "make" in step.get("run", "")] == ["make cd-release-tag-check build PYTHON=python"]
     assert make_recipe("build-deps")[-4:] == ["--require-hashes", "--only-binary=:all:", "-r", "requirements-build.txt"]
     # verify first rebuilds the wheel, dated by the commit, before anything else can touch the tree.
     assert [step["run"] for step in signer["verify"]["steps"] if "make" in step.get("run", "")] == [
-        "make rebuild-check PYTHON=python",
-        "make release-check PYTHON=build/build-venv/bin/python",
-        "make build-deps sbom sbom-ci release-cast PYTHON=python",
+        "make cd-rebuild-check PYTHON=python",
+        "make cd-release-check PYTHON=build/build-venv/bin/python",
+        "make build-deps cd-sbom cd-sbom-build cd-release-cast PYTHON=python",
     ]
-    assert '$(SOURCE_DATE_EPOCH),SOURCE_DATE_EPOCH="$(SOURCE_DATE_EPOCH)")' in make_recipe("build") and "cmp" in make_recipe("rebuild-check")
+    assert '$(SOURCE_DATE_EPOCH),SOURCE_DATE_EPOCH="$(SOURCE_DATE_EPOCH)")' in make_recipe("build") and "cmp" in make_recipe("cd-rebuild-check")
     assert signer["build"]["permissions"] == signer["verify"]["permissions"] == {"contents": "read"}
     # SLSA Build L3: the reusable attest.yml, the verified signer, also builds, and takes nothing from its caller.
     # Its signing job signs only what build and verify hashed, and runs no project code: no checkout, make or pip.
@@ -205,8 +213,8 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert "ATTEST_SIGNER ?= $(CICD_REPO)/.github/workflows/attest.yml" in makefile
     # Consumers and the release reject self-hosted signers; the release also binds its own tag.
     assert "--deny-self-hosted-runners" in makefile.split("ATTEST_CHECKS = ", 1)[1].splitlines()[0]
-    assert all("$(ATTEST_CHECKS)" in make_recipe(target) for target in ("verify-attestations", "verify-attestations-offline"))
-    assert "make verify-attestations" in signer["check"]["steps"][-1]["run"] and 'ATTEST_SOURCE_REF="$GITHUB_REF"' in signer["check"]["steps"][-1]["run"]
+    assert all("$(ATTEST_CHECKS)" in make_recipe(target) for target in ("cd-verify-attestations", "cd-verify-attestations-offline"))
+    assert "make cd-verify-attestations" in signer["check"]["steps"][-1]["run"] and 'ATTEST_SOURCE_REF="$GITHUB_REF"' in signer["check"]["steps"][-1]["run"]
     assert signer["check"]["needs"] == "attest"
     assert all("timeout-minutes" in job for job in every_job if "steps" in job)
     assert positions["Check the digests of the build and verify jobs"] < positions["provenance"] < positions["sbom-attestation"]
@@ -225,12 +233,12 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     # A published release is immutable: its files join the draft, and publishing uploads those very files, once verified.
     assert workflow[True] == {"push": {"tags": ["v*"]}} and "--draft" in jobs["release-assets"]["steps"][-1]["run"]
     signed = next(step["run"] for step in published["signed-files"]["steps"] if "run" in step)
-    assert signed.index("gh release download") < signed.index("make verify-attestations") and 'ATTEST_SOURCE_REF="$GITHUB_REF"' in signed
+    assert signed.index("gh release download") < signed.index("make cd-verify-attestations") and 'ATTEST_SOURCE_REF="$GITHUB_REF"' in signed
     assert published["publish"]["needs"] == "signed-files" and published["publish"]["permissions"] == {"id-token": "write"}
     assert not any("gh release upload" in step.get("run", "") for job in published.values() for step in job["steps"])
     # The offline recipe reads the bundles under the names the release attaches them as.
     assets = next(step["run"] for step in steps if "artifacts/release-assets" in step.get("run", ""))
-    offline = " ".join(make_recipe("verify-attestations-offline")).replace("$(CICD_DIST)", "qtop")
+    offline = " ".join(make_recipe("cd-verify-attestations-offline")).replace("$(CICD_DIST)", "qtop")
     for name in ("qtop-provenance.intoto.jsonl", "qtop-sbom.intoto.jsonl"):
         assert name in assets and name in offline
     assert "qtop-release-evidence.json" in assets and "qtop.cdx.json" in assets and "ci.cdx.json" in assets
@@ -289,7 +297,7 @@ def test_baseline_consumers_pin_one_immutable_build_on_both_forges():
     gitlab = [yaml.safe_load((ROOT / "cicd/ci" / name).read_text()) for name in ("build.gitlab-ci.yml", "test.gitlab-ci.yml")]
     assert [job["image"]["name"] for jobs in gitlab for name, job in jobs.items() if name.startswith("almalinux-python36")] == ["$PY36_IMAGE"] * 2
     assert "imagetools" not in (ROOT / ".github/workflows/baseline-image.yml").read_text()
-    pin = " ".join(make_recipe("baseline-pin"))
+    pin = " ".join(make_recipe("ci-baseline-pin"))
     assert "gh attestation verify 'oci://$(BASELINE)'" in pin and "/.github/workflows/baseline-image.yml'" in pin
 
 

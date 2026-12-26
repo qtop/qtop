@@ -48,7 +48,7 @@ jobs:
           cache: pip  # zizmor: ignore[cache-poisoning] coverage and test reports only, never a release artifact
           cache-dependency-path: requirements-ci.txt
       - run: make ci-deps PYTHON=python
-      - run: make coverage-xml PYTHON=python
+      - run: make ci-coverage-xml PYTHON=python
         env:
           COVERAGE_CORE: sysmon
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -43,4 +43,4 @@ jobs:
         with:
           persist-credentials: false
       # All three at once; -k lets the others finish when one fails, and each prints its output in one piece.
-      - run: make -k -j3 --output-sync=target live-schedulers CONTAINER=docker
+      - run: make -k -j3 --output-sync=target dev-live-schedulers CONTAINER=docker

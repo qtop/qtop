@@ -84,23 +84,28 @@ AGENT_PYTHON ?= uv run -q --no-project --python 3.12 --with-requirements require
 CODEQL ?= codeql
 CODEQL_DIR ?= build/codeql
 
+# Prefixes: ci- is what CI calls or maintains, cd- what a release needs, dev- a local helper; the rest are everyday targets.
 help:: ## Show this help
-	@grep -hE '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
-		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+	@for group in 'Everyday:' 'Local helpers:dev-' 'CI:ci-' 'Release:cd-'; do \
+		printf '\n%s\n' "$${group%%:*}"; \
+		grep -hE '^[a-z0-9-]+::.*## ' $(MAKEFILE_LIST) | sort | awk -v prefix="$${group#*:}" 'BEGIN {FS = "::.*## "} \
+			{own = match($$1, /^(ci|cd|dev)-/) ? substr($$1, 1, RLENGTH) : ""} \
+			own == prefix {printf "  \033[36m%-30s\033[0m %s\n", $$1, $$2}'; \
+	done
 
 all:: ## Run full verification and packaging without repeating tests or samples
-all:: ci-deps pre-pr trace-export-validation test-pbs-samples compat-py36 packaging
+all:: ci-deps pre-pr dev-trace-export-validation dev-test-pbs-samples compat-py36 packaging
 
-validation-suite:: ## Validate scheduler samples, rendered output and trace export
-validation-suite:: backend-validation backend-colour-artifacts render-backends trace-export-validation test-pbs-samples test-slurm-samples
+dev-validation-suite:: ## Validate scheduler samples, rendered output and trace export
+dev-validation-suite:: backend-validation dev-backend-colour-artifacts dev-render-backends dev-trace-export-validation dev-test-pbs-samples dev-test-slurm-samples
 
 ci-entrypoints:: ## Run the shared, GitHub and GitLab CI entry points
-ci-entrypoints:: ci github-ci gitlab-ci
+ci-entrypoints:: ci ci-github ci-gitlab
 
 packaging:: ## Build and validate release artifacts, then print the version
-packaging:: build github-build gitlab-build dist version
+packaging:: build ci-github-build ci-gitlab-build dist version
 
-rerun:: clean all ## Clean generated files, then rerun the complete local validation path
+dev-rerun:: clean all ## Clean generated files, then rerun the complete local validation path
 
 clean:: confirm ## Remove generated validation, build and Python cache output
 	rm -rf artifacts build dist .coverage .pytest_cache .ruff_cache qtop.egg-info
@@ -119,7 +124,7 @@ test-packaging:: ## Build, install and validate the sdist/wheel in pytest (the c
 	@mkdir -p "$(PYTEST_REPORT_DIR)"
 	$(PYTHON) -m pytest $(PYTEST_WORKERS) $(PYTEST_ARGS) -m packaging tests/test_packaging.py --junitxml="$(PYTEST_REPORT_DIR)/packaging.xml"
 
-test-fast:: ## Run parser/model/UI checks; pre-pr remains the full gate
+dev-test-fast:: ## Run parser/model/UI checks; pre-pr remains the full gate
 	@mkdir -p "$(PYTEST_REPORT_DIR)"
 	$(PYTHON) -m pytest $(PYTEST_WORKERS) $(PYTEST_ARGS) \
 		tests/plugins tests/ui tests/test_mvu.py tests/test_cluster_state.py \
@@ -129,26 +134,26 @@ test-fast:: ## Run parser/model/UI checks; pre-pr remains the full gate
 agent-check:: ## Inner loop on any OS with uv: lint, format, mypy/Pyright/ty and tests with the pinned tools
 	$(MAKE) --no-print-directory lint format-check type-check test PYTHON="$(AGENT_PYTHON)"
 
-test-changed:: ## Run only the tests that cover files changed since FORTIFY_BASE_REF (fast for focused changes; not a gate)
+dev-test-changed:: ## Run only the tests that cover files changed since FORTIFY_BASE_REF (fast for focused changes; not a gate)
 	@tests="$$($(PYTHON) tools/changed_tests.py --base-ref "$(FORTIFY_BASE_REF)")"; \
-	if [ -z "$$tests" ]; then echo "test-changed: no tests map to the changed files"; \
+	if [ -z "$$tests" ]; then echo "dev-test-changed: no tests map to the changed files"; \
 	else $(PYTHON) -m pytest -q $(PYTEST_WORKERS) $$tests; fi
 
 check-commits:: ## Check each commit since FORTIFY_BASE_REF on its own: ruff, format and its covering tests
 	$(PYTHON) tools/check_commits.py --base-ref "$(FORTIFY_BASE_REF)" --python "$(CHECK_COMMITS_PYTHON)" --pytest-args "$(PYTEST_WORKERS)"
 
-mutation-sample:: ## List mutants of a random sample of core tokens that no test catches; MUTATION_ARGS="--count 20 --seed N"
+dev-mutation-sample:: ## List mutants of a random sample of core tokens that no test catches; MUTATION_ARGS="--count 20 --seed N"
 	$(PYTHON) tools/mutation_sample.py --python "$(CHECK_COMMITS_PYTHON)" --pytest-args "$(PYTEST_WORKERS)" $(MUTATION_ARGS)
 
-codeql:: ## Run the CI CodeQL suite (security-and-quality) locally with the codeql CLI or gh codeql
+dev-codeql:: ## Run the CI CodeQL suite (security-and-quality) locally with the codeql CLI or gh codeql
 	@codeql="$(CODEQL)"; if ! command -v $(CODEQL) >/dev/null 2>&1; then \
 		if gh codeql version >/dev/null 2>&1; then codeql="gh codeql"; else \
-		echo "codeql: CLI not found, skipped; CI runs it (.github/workflows/codeql.yml). Install: gh extension install github/gh-codeql"; exit 0; fi; fi; \
+		echo "dev-codeql: CLI not found, skipped; CI runs it (.github/workflows/codeql.yml). Install: gh extension install github/gh-codeql"; exit 0; fi; fi; \
 	set -e; mkdir -p $(CODEQL_DIR); \
 	$$codeql database create $(CODEQL_DIR)/db --language=python --source-root=. --overwrite --quiet; \
 	$$codeql database analyze $(CODEQL_DIR)/db codeql/python-queries:codeql-suites/python-security-and-quality.qls \
 		--download --format=csv --output=$(CODEQL_DIR)/results.csv --quiet; \
-	if [ -s $(CODEQL_DIR)/results.csv ]; then cat $(CODEQL_DIR)/results.csv; exit 1; fi; echo "codeql: no alerts"
+	if [ -s $(CODEQL_DIR)/results.csv ]; then cat $(CODEQL_DIR)/results.csv; exit 1; fi; echo "dev-codeql: no alerts"
 
 coverage:: ## Run tests with coverage.py and print a terminal report
 	@mkdir -p "$(PYTEST_REPORT_DIR)"
@@ -162,15 +167,15 @@ coverage:: ## Run tests with coverage.py and print a terminal report
 	$(PYTHON) -m coverage report --include='qtop_py/*'
 	$(PYTHON) tools/check_coverage.py "$(COVERAGE_JSON)" --statements $(COVERAGE_MIN) --branches $(COVERAGE_BRANCH_MIN)
 
-coverage-xml:: coverage ## Write runtime Cobertura XML after the shared coverage gate
+ci-coverage-xml:: coverage ## Write runtime Cobertura XML after the shared coverage gate
 	@mkdir -p $(dir $(COVERAGE_XML))
 	$(PYTHON) -m coverage xml --include='qtop_py/*' -o "$(COVERAGE_XML)"
 	@echo "wrote $(COVERAGE_XML)"
 
-render-timeline:: ## Which sample screens changed at each release since SINCE (YYYY-MM-DD, default: first of this month)
+dev-render-timeline:: ## Which sample screens changed at each release since SINCE (YYYY-MM-DD, default: first of this month)
 	$(PYTHON) tools/render_diff.py --since "$(or $(SINCE),$(shell date +%Y-%m-01))"
 
-expected-states:: ## Record each committed sample's exported counts and digest; full exports go to EXPECTED_STATES_DIR as <sha256>.json
+dev-expected-states:: ## Record each committed sample's exported counts and digest; full exports go to EXPECTED_STATES_DIR as <sha256>.json
 	$(PYTHON) tools/expected_states.py --export-dir "$(EXPECTED_STATES_DIR)"
 
 sample-gate:: ## Run fast committed PBS/SGE/Slurm/OAR/demo qtop sample gates
@@ -178,12 +183,12 @@ sample-gate:: ## Run fast committed PBS/SGE/Slurm/OAR/demo qtop sample gates
 
 backend-validation:: sample-gate ## Validate PBS/SGE/Slurm/OAR/demo through the shared local-first path
 
-backend-colour-artifacts:: ## Render ANSI-colour text and SVG review artifacts for every backend
+dev-backend-colour-artifacts:: ## Render ANSI-colour text and SVG review artifacts for every backend
 	$(PYTHON) tools/validate_scheduler_samples.py --schedulers $(SAMPLE_GATE_SCHEDULERS) --max-failures $(SAMPLE_GATE_MAX_FAILURES) --artifact-dir $(BACKEND_COLOUR_ARTIFACT_DIR)
 
-render-backends:: backend-colour-artifacts ## Alias for backend-colour-artifacts
+dev-render-backends:: dev-backend-colour-artifacts ## Alias for dev-backend-colour-artifacts
 
-trace-export-validation:: ## Validate an exported qtop JSON trace when TRACE_JSON_B64 is provided
+dev-trace-export-validation:: ## Validate an exported qtop JSON trace when TRACE_JSON_B64 is provided
 	@if [ -n "$(TRACE_JSON_B64)" ]; then \
 		args="--artifact-dir $(TRACE_ARTIFACT_DIR)"; \
 		if [ -n "$(TRACE_FULLVIEW)" ]; then args="$$args --fullview $(TRACE_FULLVIEW)"; fi; \
@@ -197,43 +202,43 @@ LIVE_SCHEDULER ?= slurm
 LIVE_DIR ?= cicd-tests/live
 CONTAINER ?= $(shell command -v podman || command -v docker)
 
-live-scheduler:: ## Run qtop against a live LIVE_SCHEDULER (slurm, torque or flux) in a container; compare jobs, nodes, users
+dev-live-scheduler:: ## Run qtop against a live LIVE_SCHEDULER (slurm, torque or flux) in a container; compare jobs, nodes, users
 	CONTAINER="$(CONTAINER)" bash "$(LIVE_DIR)/run.sh" "$(LIVE_SCHEDULER)"
 
-live-schedulers:: live-slurm live-torque live-flux ## Run qtop against all three live schedulers; add -j3 to run them at once
+dev-live-schedulers:: live-slurm live-torque live-flux ## Run qtop against all three live schedulers; add -j3 to run them at once
 
 live-slurm live-torque live-flux:
 	CONTAINER="$(CONTAINER)" bash "$(LIVE_DIR)/run.sh" "$(@:live-%=%)"
 
-test-pbs-samples:: ## Render archived PBS samples and check their job and node counts, when the external corpus is available
+dev-test-pbs-samples:: ## Render archived PBS samples and check their job and node counts, when the external corpus is available
 	@if [ -d "$(PBS_SAMPLES_DIR)" ]; then \
 		$(PYTHON) tools/validate_pbs_samples.py $(PBS_SAMPLES_DIR) --limit $(PBS_SAMPLE_LIMIT) --output $(PBS_OUTPUT_DIR); \
 	else \
 		echo "Skipping archived PBS sample sweep: $(PBS_SAMPLES_DIR) not found"; \
 	fi
 
-test-slurm-samples:: ## Run Slurm parser tests and render committed Slurm samples
+dev-test-slurm-samples:: ## Run Slurm parser tests and render committed Slurm samples
 	$(PYTHON) -m pytest tests/plugins/test_slurm.py
 	$(PYTHON) tools/validate_scheduler_samples.py --schedulers slurm --slurm-samples-dir $(SLURM_SAMPLES_DIR) --max-failures 0 --artifact-dir $(SLURM_OUTPUT_DIR)
 
-deterministic-fuzz:: ## Reproducibly stress parser primitives with a fixed seed
+dev-deterministic-fuzz:: ## Reproducibly stress parser primitives with a fixed seed
 	$(PYTHON) -m tools.deterministic_fuzz --seed $(FUZZ_SEED) --cases $(FUZZ_CASES)
 
-coverage-fuzz:: ## Run bounded Atheris fuzzing (Linux CPython 3.12 CI dependencies)
+dev-coverage-fuzz:: ## Run bounded Atheris fuzzing (Linux CPython 3.12 CI dependencies)
 	$(PYTHON) -m tools.atheris_fuzz --seed-corpus -runs=$(FUZZ_CASES) -seed=$(FUZZ_SEED) -max_total_time=120 -max_len=256 -timeout=10 -artifact_prefix="$(FUZZ_ARTIFACT_DIR)/" $(ATHERIS_ARGS) "$(FUZZ_ARTIFACT_DIR)/corpus"
 
 fortifications:: ## Check added diff text and generated/binary paths
 	$(PYTHON) -m tools.repo_sanity --base-ref "$(FORTIFY_BASE_REF)"
 
-repo-sanity:: ## Audit tracked UTF-8 text for bidi/invisible/confusable characters (qtop/qtop#488)
+ci-repo-sanity:: ## Audit tracked UTF-8 text for bidi/invisible/confusable characters (qtop/qtop#488)
 	$(PYTHON) -m tools.repo_sanity --report-dir $(REPO_SANITY_DIR)
 
-code-quality:: ## Emit GitLab Code Quality JSON from ruff (upstream CodeClimate template is deprecated)
+ci-code-quality:: ## Emit GitLab Code Quality JSON from ruff (upstream CodeClimate template is deprecated)
 	@mkdir -p $(dir $(CODE_QUALITY_JSON))
 	$(PYTHON) -m ruff check --output-format gitlab --exit-zero . > $(CODE_QUALITY_JSON)
 	@echo "wrote $(CODE_QUALITY_JSON)"
 
-license-report:: ## Report licenses of the pinned CI dependency set (pip-licenses, pinned in-job)
+ci-license-report:: ## Report licenses of the pinned CI dependency set (pip-licenses, pinned in-job)
 	$(PIP) install pip-licenses==5.0.0
 	@mkdir -p $(LICENSE_DIR)
 	$(PYTHON) -m piplicenses --format=markdown --with-urls > $(LICENSE_DIR)/ci-dependencies.md
@@ -244,73 +249,73 @@ license-report:: ## Report licenses of the pinned CI dependency set (pip-license
 # settings for the checked-out branch through gh/GITHUB_TOKEN, so run it on the default branch.
 # Needs Python 3.11+ on Linux x86-64/aarch64, macOS arm64 or Windows (darnit's wheels).
 # The raw audit holds command evidence (e.g. the caller's GitHub profile) and stays in build/.
-osps-audit:: ## Report-only OSPS Baseline audit with pinned Darnit (needs gh auth or GITHUB_TOKEN)
+ci-osps-audit:: ## Report-only OSPS Baseline audit with pinned Darnit (needs gh auth or GITHUB_TOKEN)
 	$(PYTHON) -m venv "$(OSPS_VENV)"
 	"$(OSPS_VENV)/bin/python" -m pip install --disable-pip-version-check -q $(OSPS_TOOLS)
 	@mkdir -p build
 	PATH="$(abspath $(OSPS_VENV))/bin:$$PATH" "$(OSPS_VENV)/bin/darnit" audit --no-fail -o json . > build/osps-darnit.json
 	$(PYTHON) tools/osps_report.py build/osps-darnit.json --output-dir "$(OSPS_DIR)"
 
-type-contracts:: ## Check core contracts with mypy and Pyright (Python 3.12+ tooling)
+dev-type-contracts:: ## Check core contracts with mypy and Pyright (Python 3.12+ tooling)
 	$(PYTHON) -m mypy
 	$(PYTHON) -m pyright
 
-property-test:: ## Run bounded Hypothesis properties (HYPOTHESIS_PROFILE=nightly for longer runs)
+dev-property-test:: ## Run bounded Hypothesis properties (HYPOTHESIS_PROFILE=nightly for longer runs)
 	@mkdir -p "$(PYTEST_REPORT_DIR)"
 	$(PYTHON) -m pytest tests/test_properties.py $(PYTEST_ARGS) --junitxml="$(PYTEST_REPORT_DIR)/properties.xml"
 
 # ty reads the environment the pins are in: under uv run that is not the one sys.executable names.
-type-check:: type-contracts ## Check core contracts and production/tooling with ty
+type-check:: dev-type-contracts ## Check core contracts and production/tooling with ty
 	$(PYTHON) -m ty check --python "$$($(PYTHON) -c 'import pathlib, setuptools; print(pathlib.Path(setuptools.__file__).parents[4])')"
 
-ruff-check:: ## Run ruff against the source tree
+dev-ruff-check:: ## Run ruff against the source tree
 	$(PYTHON) -m ruff check .
 	$(PYTHON) -m ruff check --select F403,S307 --ignore-noqa .
 	$(PYTHON) -m ruff check --isolated --select C901 --config 'lint.mccabe.max-complexity=10' --ignore-noqa .  # whatever pyproject.toml or a noqa says
 	$(PYTHON) -m ruff check --preview --select B909 .  # preview-only rule; PySCG pyscg-0031
 
-lint:: ruff-check fortifications repo-sanity ## Run dependency-light source and diff health checks
+lint:: dev-ruff-check fortifications ci-repo-sanity ## Run dependency-light source and diff health checks
 
-lint-fix:: ## Auto-fix ruff lint issues where possible
+dev-lint-fix:: ## Auto-fix ruff lint issues where possible
 	$(PYTHON) -m ruff check --fix .
 
 format-check:: ## Check ruff formatting and branch diff whitespace
 	$(PYTHON) -m ruff format --check --diff .
 	git diff --check "$$(git merge-base "$(FORTIFY_BASE_REF)" HEAD)" --
 
-format-fix:: ## Auto-format Python files with ruff
+dev-format-fix:: ## Auto-format Python files with ruff
 	$(PYTHON) -m ruff format .
 
-normalize-crlf:: ## Convert tracked text files to LF using /tmp, preserving file permissions (requires Bash)
+dev-normalize-crlf:: ## Convert tracked text files to LF using /tmp, preserving file permissions (requires Bash)
 	bash -o pipefail -c 'git grep -Ilz "" | while IFS= read -r -d "" file; do tmp=$$(mktemp /tmp/qtop-crlf.XXXXXX) || exit 1; sed "s/\r$$//" -- "$$file" > "$$tmp" && cat "$$tmp" > "$$file" || { rm -f -- "$$tmp"; exit 1; }; rm -f -- "$$tmp" || exit 1; done'
 
-zizmor:: ## Audit GitHub Actions workflows independently
+ci-zizmor:: ## Audit GitHub Actions workflows with zizmor, run through uv
 	@$(ZIZMOR) $(ZIZMOR_FLAGS) .github/
 
 # CI runners have no uv: the zizmor pin of OSPS_TOOLS, wheels only, in its own venv.
-zizmor-ci:: ## Audit GitHub Actions workflows with the pinned zizmor, without uv
+ci-zizmor-venv:: ## As ci-zizmor without uv, in a venv: what GitHub's CI runs
 	$(PYTHON) -m venv "$(ZIZMOR_VENV)"
 	"$(ZIZMOR_VENV)/bin/python" -m pip install --disable-pip-version-check -q --only-binary=:all: $(filter zizmor==%,$(OSPS_TOOLS))
 	@"$(ZIZMOR_VENV)/bin/zizmor" $(ZIZMOR_FLAGS) .github/
 
-zizmor-fix:: ## Apply zizmor's safe workflow fixes independently
+dev-zizmor-fix:: ## Apply zizmor's safe workflow fixes independently
 	@$(ZIZMOR) $(ZIZMOR_FLAGS) --fix=safe .github/
 
-legacy-install-check:: ## Install the wheel built by a modern Python (make build) on Python 3.6-3.8, with no build tools
-	$(PYTHON) -c "import sys; sys.exit(0 if (3, 6) <= sys.version_info[:2] < (3, 9) else 'legacy-install-check requires Python 3.6-3.8')"
+ci-legacy-install-check:: ## Install the wheel built by a modern Python (make build) on Python 3.6-3.8, with no build tools
+	$(PYTHON) -c "import sys; sys.exit(0 if (3, 6) <= sys.version_info[:2] < (3, 9) else 'ci-legacy-install-check requires Python 3.6-3.8')"
 	$(PYTHON) tools/validate_installation.py --artifacts-dir "$(DIST_DIR)" --wheel-only
 
-install-check:: ## Build from an sdist and test a clean installation on this interpreter
+dev-install-check:: ## Build from an sdist and test a clean installation on this interpreter
 	$(PYTHON) tools/validate_installation.py
 
-release-cast:: ## Record artifacts/release/qtop-<version>.cast: this checkout rendering a fixed Slurm sample, for asciinema play
+cd-release-cast:: ## Record artifacts/release/qtop-<version>.cast: this checkout rendering a fixed Slurm sample, for asciinema play
 	$(PYTHON) tools/release_cast.py --output-dir artifacts/release
 
-release-check:: ## Validate the exact prebuilt sdist/wheel pair without replacing dist files
+cd-release-check:: ## Validate the exact prebuilt sdist/wheel pair without replacing dist files
 	$(PYTHON) tools/validate_installation.py --artifacts-dir "$(DIST_DIR)" --report artifacts/release/evidence.json
 
-validated-build:: build ## Build once, validate those exact release artifacts and inventory them
-	$(MAKE) rebuild-check release-check sbom sbom-ci
+cd-validated-build:: build ## Build once, validate those exact release artifacts and inventory them
+	$(MAKE) cd-rebuild-check cd-release-check cd-sbom cd-sbom-build
 
 
 compat-py36:: ## Run dependency-light Python 3.6 compatibility checks
@@ -319,74 +324,75 @@ compat-py36:: ## Run dependency-light Python 3.6 compatibility checks
 	$(PYTHON) -m unittest discover -s tests -p test_legacy_contracts.py
 	$(PYTHON) tools/validate_scheduler_samples.py --schedulers $(SAMPLE_GATE_SCHEDULERS) --max-failures $(SAMPLE_GATE_MAX_FAILURES) --artifact-dir $(SAMPLE_GATE_ARTIFACT_DIR)-py36
 
-ci:: test backend-validation deterministic-fuzz lint format-check ## Run the shared local/CI validation path
+ci:: test backend-validation dev-deterministic-fuzz lint format-check ## Run the shared local/CI validation path
 
 # Coverage runs the full pytest suite, including the Hypothesis properties.
-pre-pr:: lint format-check type-check coverage backend-validation deterministic-fuzz coverage-fuzz ## Run complete local PR gates (Linux x86-64, CPython 3.12)
+pre-pr:: lint format-check type-check coverage backend-validation dev-deterministic-fuzz dev-coverage-fuzz ## Run complete local PR gates (Linux x86-64, CPython 3.12)
 
-github-ci:: ci ## GitHub Actions entry point for test validation
+ci-github:: ci ## GitHub Actions entry point for test validation
 
-gitlab-ci:: ci ## GitLab CI entry point for test validation
+ci-gitlab:: ci ## GitLab CI entry point for test validation
 
-nightly-ci:: test test-packaging backend-validation ## Git-free validation path for nightly matrix lanes (interpreter compatibility, qtop/qtop#488)
+ci-nightly:: test test-packaging backend-validation ## Git-free validation path for nightly matrix lanes (interpreter compatibility, qtop/qtop#488)
 
-github-build:: ci-deps validated-build test-packaging ## GitHub Actions entry point for validated package builds
+ci-github-build:: ci-deps cd-validated-build test-packaging ## GitHub Actions entry point for validated package builds
 
-gitlab-build:: ci-deps validated-build test-packaging ## GitLab CI entry point for validated package builds
+ci-gitlab-build:: ci-deps cd-validated-build test-packaging ## GitLab CI entry point for validated package builds
 
 dist:: build ## Alias for build, matching common release target names
 
-authors-lines:: ## List authors by attributed Python lines, highest count first
+dev-authors-lines:: ## List authors by attributed Python lines, highest count first
 	@git ls-files -z -- '*.py' | xargs -0 -n1 git blame --line-porcelain -- \
 		| grep '^author ' | sed 's/^author //' | sort | uniq -c | sort -nr
 
-authors:: ## Lines and % per author of non-blank, non-comment Python code (AUTHORS_PATHS="qtop_py tests tools")
+dev-authors:: ## Lines and % per author of non-blank, non-comment Python code (AUTHORS_PATHS="qtop_py tests tools")
 	@$(PYTHON) tools/loc_authors.py $(AUTHORS_PATHS)
 
 version:: ## Print the package version
 	$(PYTHON) -c "import qtop_py; print(qtop_py.__version__)"
 
-confirm:: ## Ask for human confirmation before release-like tasks
+# Ask for human confirmation before release-like tasks.
+confirm::
 	@echo "Are you sure? [y/N]" && read ans && [ $${ans:-N} = y ]
 
-scorecard-scan:: ## Scan an exact GitHub commit with Scorecard (requires Docker and GITHUB_AUTH_TOKEN)
+ci-scorecard-scan:: ## Scan an exact GitHub commit with Scorecard (requires Docker and GITHUB_AUTH_TOKEN)
 	SCORECARD_REPO="$${SCORECARD_REPO:-github.com/$(CICD_REPO)}" sh cicd/ci/scripts/scorecard-scan.sh
 
-state-compat:: ## Check cluster states load across this checkout and the last release, both ways (STATE_COMPAT_BASE=tag)
+dev-state-compat:: ## Check cluster states load across this checkout and the last release, both ways (STATE_COMPAT_BASE=tag)
 	$(PYTHON) tools/state_compat.py $(if $(STATE_COMPAT_BASE),--base "$(STATE_COMPAT_BASE)")
 
-state-compat-ci:: ## CI: run state-compat unless the PR text or a commit says "state-compat: skipped (<reason>)"
+ci-state-compat:: ## CI: run state-compat unless the PR text or a commit says "state-compat: skipped (<reason>)"
 	@set -eu; note='state-compat: skipped ('; \
 	if printf '%s\n' "$${STATE_COMPAT_NOTE:-}" | grep -qF "$$note" || \
 		git log --format=%B "$$(git merge-base "$(FORTIFY_BASE_REF)" HEAD)..HEAD" | grep -qF "$$note"; then \
 		echo "state-compat: skipped, as the PR or one of its commits says"; \
 	else \
-		$(MAKE) state-compat; \
+		$(MAKE) dev-state-compat; \
 	fi
 
-schema-compat:: ## Check proposed CUE schema accepts all baseline values (optional Go tooling)
+dev-schema-compat:: ## Check proposed CUE schema accepts all baseline values (optional Go tooling)
 	$(if $(strip $(PROPOSED_SCHEMA)),,$(error Set PROPOSED_SCHEMA to the candidate CUE file))
 	$(GO) -C tools/schema-compat run -mod=readonly . -base "$(abspath $(BASE_SCHEMA))" -proposed "$(abspath $(PROPOSED_SCHEMA))" -definition '$(SCHEMA_DEFINITION)'
 
-schema-compat-test:: ## Test CUE schema compatibility tooling
+dev-schema-compat-test:: ## Test CUE schema compatibility tooling
 	$(GO) -C tools/schema-compat test -mod=readonly ./...
 
 
-schema-ci:: schema-compat-test ## Test schema tooling and compare with the target branch contract
+ci-schema:: dev-schema-compat-test ## Test schema tooling and compare with the target branch contract
 	@set -eu; base=$$(git merge-base "$(FORTIFY_BASE_REF)" HEAD); \
 	if git cat-file -e "$$base:schema/cluster-state.cue" 2>/dev/null; then \
 		baseline=$$(mktemp); trap 'rm -f -- "$$baseline"' EXIT HUP INT TERM; \
 		git show "$$base:schema/cluster-state.cue" > "$$baseline"; \
-		$(MAKE) schema-compat BASE_SCHEMA="$$baseline" PROPOSED_SCHEMA=schema/cluster-state.cue; \
+		$(MAKE) dev-schema-compat BASE_SCHEMA="$$baseline" PROPOSED_SCHEMA=schema/cluster-state.cue; \
 	else \
-		echo "schema-compat: baseline $$base has no contract; validating first introduction through schema-compat-test"; \
+		echo "ci-schema: baseline $$base has no contract; validating first introduction through dev-schema-compat-test"; \
 	fi
 
 
-soak:: ## Exercise real watch terminal, capture and refresh budgets (SOAK_ARGS for live clusters)
+dev-soak:: ## Exercise real watch terminal, capture and refresh budgets (SOAK_ARGS for live clusters)
 	$(PYTHON) -m tools.terminal_probe $(SOAK_ARGS)
 
-quick-fixture-soak:: ## Run soak for 2 minutes on the Slurm basic fixture (savepath keeps ~2 files per frame)
+ci-quick-fixture-soak:: ## Run soak for 2 minutes on the Slurm basic fixture (savepath keeps ~2 files per frame)
 	$(PYTHON) -m tools.terminal_probe $(QUICK_SOAK_ARGS)
 
 
@@ -402,18 +408,18 @@ replay-last:: ## Replay the last REPLAY_SECONDS=600 that your own watch-mode qto
 replay-masked:: ## As replay-last, with users, nodes and jobs masked on screen, to show others
 	@$(MAKE) --no-print-directory replay-last REPLAY_ARGS="-A $(REPLAY_ARGS)"
 
-replay-soak:: ## Watch and replay over and over for REPLAY_SOAK_SECONDS=600; a failure captures one anonymized sample
+dev-replay-soak:: ## Watch and replay over and over for REPLAY_SOAK_SECONDS=600; a failure captures one anonymized sample
 	$(PYTHON) -m tools.replay_soak --duration $(REPLAY_SOAK_SECONDS) $(REPLAY_SOAK_ARGS)
 
 # One real watch session, started by the one command it shows; taller than a frame, so that nothing scrolls.
-demo-gif:: ## Re-record the README's demo GIF: the job array demo in watch mode (needs asciinema 3 and agg)
+dev-demo-gif:: ## Re-record the README's demo GIF: the job array demo in watch mode (needs asciinema 3 and agg)
 	@mkdir -p artifacts/demo && \
 	printf '%s\n' 'printf "$$ ./qtop -b demo_arrays -Gw\n"; sleep 1.5; (sleep 20; printf q) | ./qtop -b demo_arrays -Gw' > artifacts/demo/session.sh && \
 	TERM=xterm-256color XDG_STATE_HOME=/tmp asciinema rec --headless --overwrite --quiet --window-size 166x56 --command "bash artifacts/demo/session.sh" artifacts/demo/qtop_demo.cast && \
 	agg --theme asciinema --bold-is-bright --font-size 12 --last-frame-duration 1 artifacts/demo/qtop_demo.cast qtop_py/contrib/qtop_demo.gif
 
-nightly-properties:: ## Run the extended 1,000-example Hypothesis profile
-	HYPOTHESIS_PROFILE=nightly $(MAKE) property-test
+ci-nightly-properties:: ## Run the extended 1,000-example Hypothesis profile
+	HYPOTHESIS_PROFILE=nightly $(MAKE) dev-property-test
 
 ci-matrix-check:: ## Verify equivalent expanded nightly lanes on both providers
 	$(PYTHON) -m pytest tests/test_ci_matrix.py $(PYTEST_ARGS)

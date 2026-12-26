@@ -102,11 +102,11 @@ after upgrading.
    Schema mirror `schema/cluster-state.schema.json`,
    `tests/schema_cases.json`, the Python validator, this file's compatibility
    table, and a CHANGELOG line that says what older qtop does with the new states.
-6. **Check both directions:** `make state-compat` collects every committed sample
+6. **Check both directions:** `make dev-state-compat` collects every committed sample
    here and in the last release (a temporary git worktree) and validates each side's
    states with the other's code. Newer must always read older; older may fail to
    read newer only when the table above has a row for this release, or with
-   `--allow-forward-break`. CI runs it on every PR (`make state-compat-ci`); a
+   `--allow-forward-break`. CI runs it on every PR (`make ci-state-compat`); a
    `state-compat: skipped (<reason>)` note in the PR or a commit skips it.
 7. **Before 1.0**, breaking changes are allowed under rules 5 and 6. **From 1.0**,
    version 1 field names and values are frozen; breaking changes take a new
@@ -332,8 +332,8 @@ With Go 1.26+ installed (CUE library pinned in `tools/schema-compat/go.mod`), co
 `#ClusterState` (override with `SCHEMA_DEFINITION` for another definition):
 
 ```console
-make schema-compat BASE_SCHEMA=schema/cluster-state.cue PROPOSED_SCHEMA=/path/to/proposed.cue
-make schema-compat-test
+make dev-schema-compat BASE_SCHEMA=schema/cluster-state.cue PROPOSED_SCHEMA=/path/to/proposed.cue
+make dev-schema-compat-test
 ```
 
 Preserve the baseline from a reviewed commit before editing; comparing an

@@ -89,7 +89,7 @@ def main() -> int:
     findings = audit(headings, tags, current, args.since)
     for finding in findings:
         print(finding)
-    print("release-audit: %d finding(s) across %d headings and %d tags%s" % (len(findings), len(headings), len(tags), "" if args.strict else " (non-blocking)"))
+    print("cd-release-audit: %d finding(s) across %d headings and %d tags%s" % (len(findings), len(headings), len(tags), "" if args.strict else " (non-blocking)"))
     return 1 if findings and args.strict else 0
 
 

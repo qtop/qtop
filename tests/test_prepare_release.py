@@ -61,7 +61,7 @@ def test_release_cli_writes_only_when_requested(tmp_path, monkeypatch, capsys, w
     monkeypatch.setattr("sys.argv", ["prepare-release", "--version", "0.9.20990101", "version.txt"] + (["--write"] if write else []))
     prepare_release.main()
     assert (tmp_path / "version.txt").exists() is write
-    assert ("make release-sign" in capsys.readouterr().err) is write
+    assert ("make cd-release-sign" in capsys.readouterr().err) is write
 
 
 def test_release_sign_takes_the_version_from_develop_and_refuses_a_second_tag(tmp_path):
@@ -74,7 +74,7 @@ def test_release_sign_takes_the_version_from_develop_and_refuses_a_second_tag(tm
 
     def check():
         env = dict(os.environ, RELEASE_REPO=repo, GIT_DIR=str(tmp_path / ".git"))
-        command = ["make", "-s", "--no-print-directory", "release-sign", "CHECK=1"]
+        command = ["make", "-s", "--no-print-directory", "cd-release-sign", "CHECK=1"]
         done = subprocess.run(command, cwd=str(ROOT), env=env, stdout=subprocess.PIPE, universal_newlines=True)
         return done.returncode, done.stdout
 
@@ -102,7 +102,7 @@ def test_release_tag_check_requires_v_package_version(tag, passes):
         pytest.skip("make is not installed")
     env = dict(os.environ, RELEASE_TAG=tag)
     result = subprocess.run(
-        [make, "--no-print-directory", "release-tag-check", "PYTHON=" + sys.executable],
+        [make, "--no-print-directory", "cd-release-tag-check", "PYTHON=" + sys.executable],
         cwd=str(ROOT),
         env=env,
         stdout=subprocess.PIPE,

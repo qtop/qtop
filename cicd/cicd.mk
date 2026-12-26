@@ -28,22 +28,22 @@ build-deps::
 build:: build-deps ## Build source and wheel distributions with only the hash-pinned build set (Python 3.12+)
 	$(if $(SOURCE_DATE_EPOCH),SOURCE_DATE_EPOCH="$(SOURCE_DATE_EPOCH)") "$(BUILD_VENV)/bin/python" -m build --no-isolation --outdir "$(DIST_DIR)"
 
-rebuild-check:: ## Rebuild the DIST_DIR wheel from this commit and fail unless it is byte-identical
+cd-rebuild-check:: ## Rebuild the DIST_DIR wheel from this commit and fail unless it is byte-identical
 	$(MAKE) build DIST_DIR=build/rebuild
 	for wheel in "$(DIST_DIR)"/*.whl; do cmp "$$wheel" "build/rebuild/$${wheel##*/}" || exit 1; done
-	@echo "rebuild-check: the wheel is reproducible"
+	@echo "cd-rebuild-check: the wheel is reproducible"
 
 # The generator lives in its own venv, so neither scanned environment lists it.
 # Wheels only: a dependency's sdist is never compiled here. lxml 6.2.1 once reached PyPI as an sdist minutes
 # before its wheels, mid-release; pip then tried to build it and failed. Dependencies are pinned too, so an upload cannot change the set.
-sbom-tool::
+cd-sbom-tool::
 	$(PYTHON) -m venv "$(SBOM_TOOL_VENV)"
 	"$(SBOM_TOOL_VENV)/bin/python" -m pip install --disable-pip-version-check -q --only-binary=:all: --no-deps -r $(CICD_DIR)/ci/requirements-sbom.txt
 
 # The release SBOM inventories the built wheel installed alone, as users get it.
 # --no-index with --find-links keeps local paths out and yields the pkg:pypi purl.
 # Not --output-reproducible: actions/attest accepts CycloneDX only with a serialNumber.
-sbom:: sbom-tool ## Write a CycloneDX SBOM of the wheel in DIST_DIR (run build first)
+cd-sbom:: cd-sbom-tool ## Write a CycloneDX SBOM of the wheel in DIST_DIR (run build first)
 	$(PYTHON) -m venv --clear "$(SBOM_VENV)"
 	VERSION="$$($(PYTHON) -c 'from $(CICD_PACKAGE) import __version__; print(__version__)')"; \
 	"$(SBOM_VENV)/bin/python" -m pip install --disable-pip-version-check --no-index --find-links "$(DIST_DIR)" "$(CICD_DIST)==$$VERSION"
@@ -53,14 +53,14 @@ sbom:: sbom-tool ## Write a CycloneDX SBOM of the wheel in DIST_DIR (run build f
 		--output-format JSON --output-file "$(SBOM_DIR)/$(CICD_DIST).cdx.json" "$(SBOM_VENV)/bin/python"
 	@echo "wrote $(SBOM_DIR)/$(CICD_DIST).cdx.json"
 
-sbom-ci:: sbom-tool ## Write a CycloneDX SBOM of the build environment (run build or build-deps first)
+cd-sbom-build:: cd-sbom-tool ## Write a CycloneDX SBOM of the build environment (run build or build-deps first)
 	@mkdir -p $(SBOM_DIR)
 	"$(SBOM_TOOL_VENV)/bin/python" -m cyclonedx_py environment --output-reproducible --output-format JSON \
 		--output-file "$(SBOM_DIR)/ci.cdx.json" "$(BUILD_VENV)/bin/python"
 	@echo "wrote $(SBOM_DIR)/ci.cdx.json"
 
 # Consumers run this on downloaded release files; the release workflow runs it right after attesting.
-verify-attestations:: ## Verify GitHub provenance and SBOM attestations of each DIST_DIR wheel/sdist (needs gh)
+cd-verify-attestations:: ## Verify GitHub provenance and SBOM attestations of each DIST_DIR wheel/sdist (needs gh)
 	for artifact in "$(DIST_DIR)"/*.whl "$(DIST_DIR)"/*.tar.gz; do \
 		gh attestation verify "$$artifact" $(ATTEST_CHECKS) || exit 1; \
 		gh attestation verify "$$artifact" $(ATTEST_CHECKS) \
@@ -68,7 +68,7 @@ verify-attestations:: ## Verify GitHub provenance and SBOM attestations of each 
 	done
 
 # Air-gapped sites: DIST_DIR holds the release files, both .intoto.jsonl bundles and trusted_root.jsonl.
-verify-attestations-offline:: ## Verify DIST_DIR wheel/sdist against release bundles and a saved trusted root, offline
+cd-verify-attestations-offline:: ## Verify DIST_DIR wheel/sdist against release bundles and a saved trusted root, offline
 	for artifact in "$(DIST_DIR)"/*.whl "$(DIST_DIR)"/*.tar.gz; do \
 		gh attestation verify "$$artifact" $(ATTEST_CHECKS) \
 			--bundle "$(DIST_DIR)/$(CICD_DIST)-provenance.intoto.jsonl" --custom-trusted-root "$(DIST_DIR)/trusted_root.jsonl" || exit 1; \
@@ -79,7 +79,7 @@ verify-attestations-offline:: ## Verify DIST_DIR wheel/sdist against release bun
 
 # A release tag must be v<__version__>.
 # RELEASE_TAG comes from the environment.
-release-tag-check:: ## Fail unless RELEASE_TAG is v<package version>
+cd-release-tag-check:: ## Fail unless RELEASE_TAG is v<package version>
 	@test -n "$$RELEASE_TAG" || { echo "RELEASE_TAG is not set"; exit 1; }
 	@VERSION="$$($(PYTHON) -c 'from $(CICD_PACKAGE) import __version__; print(__version__)')"; \
 	test "$$RELEASE_TAG" = "v$$VERSION" || { \
@@ -87,29 +87,29 @@ release-tag-check:: ## Fail unless RELEASE_TAG is v<package version>
 	echo "Release tag $$RELEASE_TAG matches $(CICD_DIST) $$VERSION"
 
 # Non-blocking for now: reports CHANGELOG/tag drift from local tags (git fetch --tags first); not in pre-pr or CI.
-release-prepare:: ## Preview the version files and CHANGELOG of the branch's YYYYMMDD; WRITE=1 edits them, never commits
+cd-release-prepare:: ## Preview the version files and CHANGELOG of the branch's YYYYMMDD; WRITE=1 edits them, never commits
 	$(PYTHON) $(CICD_DIR)/cd/prepare_release.py $(if $(WRITE),--write) $(RELEASE_PREPARE_ARGS) $(CICD_VERSION_FILES)
 
-release-audit:: ## Report CHANGELOG headings, tags and tagged versions that disagree
+cd-release-audit:: ## Report CHANGELOG headings, tags and tagged versions that disagree
 	$(PYTHON) $(CICD_DIR)/cd/release_audit.py --package "$(CICD_PACKAGE)" --since "$(CICD_FIRST_RELEASE)" $(RELEASE_AUDIT_ARGS)
 
 # Run it in a terminal, after the release PR merges: GPG asks for the passphrase there.
 RELEASE_REPO ?= https://github.com/$(CICD_REPO).git
-release-sign:: ## Sign v<version> on CICD_REPO's develop, as a new local tag (CHECK=1 only shows it, COMMIT=<sha> picks another)
+cd-release-sign:: ## Sign v<version> on CICD_REPO's develop, as a new local tag (CHECK=1 only shows it, COMMIT=<sha> picks another)
 	@CHECK="$(CHECK)" COMMIT="$(COMMIT)" RELEASE_REPO="$(RELEASE_REPO)" PACKAGE="$(CICD_PACKAGE)" DIST="$(CICD_DIST)" \
 		sh $(CICD_DIR)/cd/release_sign.sh
 
 # Read-only; RELEASE_NOTES_ARGS e.g. --pr 632 --theme "Query filters" (gh reads the PR titles).
-release-notes:: ## Print the GitHub release notes of the latest CHANGELOG version
+cd-release-notes:: ## Print the GitHub release notes of the latest CHANGELOG version
 	$(PYTHON) $(CICD_DIR)/cd/release_notes.py --repo "$(CICD_REPO)" $(RELEASE_NOTES_ARGS)
 
 BASELINE_RE = $(subst .,\.,$(BASELINE_IMAGE))
 BASELINE_PINNED = $(shell grep -ho '$(BASELINE_RE)[^ ]*' $(BASELINE_CONSUMERS) | sort -u)
 DOCKER ?= docker
-# baseline-pin adopts only a build that baseline-image.yml attested; BASELINE_ATTESTED=no for older, unattested builds.
+# ci-baseline-pin adopts only a build that baseline-image.yml attested; BASELINE_ATTESTED=no for older, unattested builds.
 BASELINE_ATTESTED ?= yes
 
-baseline-pin:: ## Pin all BASELINE consumers to BASELINE=<BASELINE_IMAGE>:YYYYMMDD-HHMM@sha256:<digest>
+ci-baseline-pin:: ## Pin all BASELINE consumers to BASELINE=<BASELINE_IMAGE>:YYYYMMDD-HHMM@sha256:<digest>
 	@echo '$(BASELINE)' | grep -Eqx '$(BASELINE_RE):[0-9]{8}-[0-9]{4}@sha256:[0-9a-f]{64}' || { echo 'BASELINE= needs a tag@digest from a baseline-image run' >&2; exit 2; }
 	test '$(BASELINE_ATTESTED)' = no || gh attestation verify 'oci://$(BASELINE)' --repo '$(CICD_REPO)' --deny-self-hosted-runners \
 		--signer-workflow '$(CICD_REPO)/.github/workflows/baseline-image.yml' > /dev/null
@@ -117,7 +117,7 @@ baseline-pin:: ## Pin all BASELINE consumers to BASELINE=<BASELINE_IMAGE>:YYYYMM
 
 # Writes the image's RPM manifest (NEVRA) to build/baseline-rpms.txt, diffs it against the pinned image,
 # and fails on AlmaLinux security advisories still pending in it. The digest is immutable, so this re-derives any record.
-baseline-check:: ## RPM manifest, changes and pending security advisories of BASELINE= (default: the pinned image)
+ci-baseline-check:: ## RPM manifest, changes and pending security advisories of BASELINE= (default: the pinned image)
 	@mkdir -p build
 	$(DOCKER) run --rm $(or $(BASELINE),$(BASELINE_PINNED)) rpm -qa --qf '%{NEVRA}\n' | sort > build/baseline-rpms.txt
 	@test -s build/baseline-rpms.txt && echo "$$(wc -l < build/baseline-rpms.txt) RPMs: build/baseline-rpms.txt"
@@ -126,7 +126,7 @@ baseline-check:: ## RPM manifest, changes and pending security advisories of BAS
 	@cat build/baseline-advisories.txt; test ! -s build/baseline-advisories.txt
 
 # Never fails and prints only allowlisted variables, so no token reaches a CI log.
-debug-info:: ## Print the job's host, OS, tools and CI identity, to diagnose runner problems
+ci-debug-info:: ## Print the job's host, OS, tools and CI identity, to diagnose runner problems
 	-@date -u +'%Y-%m-%dT%H:%M:%SZ'; uname -a; echo "uid $$(id -u) gid $$(id -g)"
 	-@sed -n 's/^PRETTY_NAME=//p' /etc/os-release 2>/dev/null || true
 	-@for tool in "$(PYTHON)" make git docker podman; do printf '%s: ' "$$tool"; \

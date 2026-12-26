@@ -3,7 +3,7 @@
 ##
 ## SPDX-License-Identifier: MIT
 ##
-# Report-only OSPS Baseline audit (make osps-audit, pinned Darnit) of the
+# Report-only OSPS Baseline audit (make ci-osps-audit, pinned Darnit) of the
 # default branch: input to the self-assessment in docs/openssf-readiness.md,
 # not a gate. It never remediates and only reads, with the workflow token.
 # GitHub-only: the controls inspect this repository's GitHub settings.
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12.3'
-      - run: make osps-audit PYTHON=python
+      - run: make ci-osps-audit PYTHON=python
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}

@@ -48,7 +48,7 @@ def test_main_writes_json_and_markdown(tmp_path):
 def test_audit_is_report_only_read_only_and_pinned():
     workflow = yaml.safe_load((ROOT / ".github/workflows/osps-baseline.yml").read_text())
     assert workflow["permissions"] == {"contents": "read"} and "permissions" not in workflow["jobs"]["audit"]
-    assert [step["run"] for step in workflow["jobs"]["audit"]["steps"] if "run" in step][0] == "make osps-audit PYTHON=python"
+    assert [step["run"] for step in workflow["jobs"]["audit"]["steps"] if "run" in step][0] == "make ci-osps-audit PYTHON=python"
     makefile = (ROOT / "Makefile").read_text()
     assert re.search(r"^OSPS_TOOLS \?= darnit-mcp==\S+ zizmor==\S+$", makefile, re.M)
     recipe = makefile.split("osps-audit::", 1)[1].split("\n\n", 1)[0]

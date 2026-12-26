@@ -142,10 +142,10 @@ Rule 5, change the contract in one PR:
 
 Rule 6, check both directions:
 
-4. Run `make state-compat` (or `python tools/state_compat.py --base <tag>`). It
+4. Run `make dev-state-compat` (or `python tools/state_compat.py --base <tag>`). It
    collects every committed sample here and in the last release, from a
    temporary git worktree, and validates each side's states with the other's
-   code. CI runs the same check on every PR (`make state-compat-ci`); run it
+   code. CI runs the same check on every PR (`make ci-state-compat`); run it
    before pushing anyway, since the job only reports.
 5. Read the result:
    - "v<version> (this checkout) reads <release>" must be all samples: newer

@@ -14,6 +14,7 @@ Notable changes by version, newest first. See the
 - Refactor: code in cicd/ names no project; the Makefile and .gitlab-ci.yml pass in names and files
 - Refactor: the live scheduler tests move to cicd-tests/live, which LIVE_DIR in the Makefile names
 - Tools: state-compat refuses a base that starts with a dash, which git took for an option
+- Tools: make help groups the targets; CI, release and helper ones now start with ci-, cd- or dev-
 - Release: update version metadata to 0.9.20261219
 
 ## 0.9.20261218

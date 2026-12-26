@@ -90,7 +90,7 @@ def main():
                     path.unlink()
             # Bare (October) and lightweight tags crept in by hand; name the one way to make them, signed.
             print("next: after the release PR merges, sign its merge commit and push the tag:", file=sys.stderr)
-            print("  make release-sign", file=sys.stderr)
+            print("  make cd-release-sign", file=sys.stderr)
     except (ValueError, OSError) as error:
         parser.error(str(error))
 

@@ -12,11 +12,11 @@
 # Concerns included below:
 #
 # - ``cicd/ci/test.gitlab-ci.yml`` -- merge-request/branch validation through the
-#                                 shared Makefile contract (``make gitlab-ci``)
+#                                 shared Makefile contract (``make ci-gitlab``)
 #                                 with Cobertura and the Python 3.6 gate.
 # - ``cicd/ci/build.gitlab-ci.yml`` -- sdist/wheel build on top of green tests.
 # - ``cicd/ci/security.gitlab-ci.yml`` -- SAST/Secret-Detection/Dependency-Scanning
-#                                 templates plus code-quality, license and
+#                                 templates plus ci-code-quality, license and
 #                                 repo-sanity jobs (#488).
 # - ``cicd/ci/nightly-matrix.gitlab-ci.yml`` -- scheduled distro x python matrix:
 #                                 8 core lanes plus 26 allow_failure wide lanes (#488).
@@ -42,7 +42,7 @@ variables:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   # What cicd/ci/*.gitlab-ci.yml need to know about this project.
   SCORECARD_REPO: github.com/qtop/qtop
-  # BASELINE (cicd/ci/baseline), the tag@digest that GitHub's build.yml runs too (make baseline-pin).
+  # BASELINE (cicd/ci/baseline), the tag@digest that GitHub's build.yml runs too (make ci-baseline-pin).
   PY36_IMAGE: ghcr.io/qtop/qtop-baseline:20261224-2350@sha256:dd5ab2fcd741014068e7d40e1a4ee4e15264fb5f2d008e7ab48ab0ee463b768f
   NIGHTLY_MATRIX:
     value: "0"

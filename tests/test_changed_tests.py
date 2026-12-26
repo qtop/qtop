@@ -1,6 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""make test-changed: changed files map to the tests that cover them."""
+"""make dev-test-changed: changed files map to the tests that cover them."""
 
 from tools.changed_tests import covering_tests
 

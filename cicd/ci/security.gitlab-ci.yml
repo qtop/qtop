@@ -31,7 +31,7 @@
 #                           ``license-report`` job below keeps an honest
 #                           equivalent via pip-licenses.
 # - Code Quality .......... The CodeClimate-based template is deprecated
-#                           upstream; ``make code-quality`` emits
+#                           upstream; ``make ci-code-quality`` emits
 #                           the same report format natively from ruff in the
 #                           primary test job.
 # - GitLab Advanced SAST .. Ultimate only. Enable by uncommenting
@@ -65,7 +65,7 @@ license-report:
     - apt-get install -y --no-install-recommends make
     - make ci-deps PYTHON=python
   script:
-    - make license-report PYTHON=python
+    - make ci-license-report PYTHON=python
   artifacts:
     when: always
     paths:

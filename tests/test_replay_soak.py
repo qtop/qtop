@@ -1,6 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""make replay-soak: watch-and-replay cycles, and the one anonymized sample a failure leaves."""
+"""make dev-replay-soak: watch-and-replay cycles, and the one anonymized sample a failure leaves."""
 
 import subprocess
 import sys

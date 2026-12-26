@@ -8,7 +8,7 @@ make ci
 ```
 
 That target runs unit tests, the fast committed scheduler sample gate, and the
-fortification checks. The GitLab PR lane uses `make pre-pr coverage-xml`,
+fortification checks. The GitLab PR lane uses `make pre-pr ci-coverage-xml`,
 sharing this contract and running the full suite once under coverage. GitHub
 runs the same checks, with the coverage run in `CI: coverage` and the rest of
 `pre-pr` in `CI: build`; the coverage run is GitHub's Python 3.15 suite.
@@ -18,8 +18,8 @@ For the complete local pre-PR gate, install the pinned dependencies with
 `make pre-pr`. This adds coverage, type checking, and bounded Atheris fuzzing
 to the shared checks while running pytest only once, under coverage.
 
-Provider-specific aliases such as `make github-ci`, `make gitlab-ci`,
-`make github-build`, and `make gitlab-build` deliberately resolve back to the
+Provider-specific aliases such as `make ci-github`, `make ci-gitlab`,
+`make ci-github-build`, and `make ci-gitlab-build` deliberately resolve back to the
 same Makefile targets. The YAML files stay thin and provider-facing while the
 actual validation contract remains local and reviewable.
 
@@ -132,7 +132,7 @@ Policy:
   rejected controls are escaped in review artifacts. The SVG renderer carries
   allowlisted foreground, background, and bold state, XML-escapes text, and
   contains no terminal escapes. Run
-  `make backend-colour-artifacts` when the desired result is explicitly the
+  `make dev-backend-colour-artifacts` when the desired result is explicitly the
   five-backend coloured-output artifact set.
 - Artifact copies replace the runner's repository, isolated qtop home, and
   Python executable paths with `<repo>`, `<qtop-home>`, and `<python>`.
@@ -151,7 +151,7 @@ The named local entry points are:
 
 ```bash
 make backend-validation
-make backend-colour-artifacts
+make dev-backend-colour-artifacts
 ```
 
 Both use the same implementation and fail on any backend regression. This
@@ -167,7 +167,7 @@ when the external corpus is not present. To remove generated artifacts, caches,
 and build output before repeating that path, use:
 
 ```bash
-printf 'y\n' | make rerun
+printf 'y\n' | make dev-rerun
 ```
 
 The destructive `clean` target requires `confirm`, so an accidental
@@ -182,7 +182,7 @@ it has been explicitly approved and anonymized.
 For an anonymized exported qtop JSON trace, use:
 
 ```bash
-make trace-export-validation TRACE_JSON_B64=/path/to/qtop_json.json.b64 TRACE_FULLVIEW=/path/to/qtop_fullview.out
+make dev-trace-export-validation TRACE_JSON_B64=/path/to/qtop_json.json.b64 TRACE_FULLVIEW=/path/to/qtop_fullview.out
 ```
 
 This target decodes `base64 -> gzip -> JSON`, rehydrates the exported qtop
@@ -224,10 +224,10 @@ That target compiles `qtop_py` and `tools`, exercises the archived PBS helper's
 subprocess call with standard-library unittest, then runs the same fast sample
 gate with artifacts under `artifacts/sample-gate-py36/`.
 
-Both forges also run `make legacy-install-check` on AlmaLinux 8, after the
+Both forges also run `make ci-legacy-install-check` on AlmaLinux 8, after the
 build job: it installs the wheel built on CPython 3.12 into a fresh Python 3.6
 venv with the interpreter's bundled pip, so no legacy build tools are pinned or
-fetched (`tools/validate_installation.py --wheel-only`). `make install-check` builds an
+fetched (`tools/validate_installation.py --wheel-only`). `make dev-install-check` builds an
 sdist and its wheel,
 checks version metadata, packaged defaults and absence of runtime dependencies,
 then installs into a fresh venv and exercises the CLI's version, help and demo.
@@ -270,12 +270,12 @@ That target runs `coverage.py` through the same `PYTHON` override used by the
 other targets. It independently enforces runtime statement coverage through
 `COVERAGE_MIN` (95%) and branch coverage through `COVERAGE_BRANCH_MIN` (93%).
 Developer-tool coverage is printed separately without diluting those floors.
-`make coverage-xml` enforces both floors before emitting runtime Cobertura.
+`make ci-coverage-xml` enforces both floors before emitting runtime Cobertura.
 Coverage.py's combined TOTAL is not the gate; no runtime files or lines are
 excluded to meet the floors. Direct runtime tests exercise scheduler collection,
 terminal rendering, watch controls, and anonymized archive replay in the measured process.
 
-Both coverage workflows run `make coverage-xml` and publish its Cobertura
+Both coverage workflows run `make ci-coverage-xml` and publish its Cobertura
 report. The AlmaLinux 8 / Python 3.6 lane stays dependency-light and continues
 to run `make compat-py36`.
 
@@ -309,10 +309,10 @@ strict mode for the state, snapshot, serializer and viewport contract modules.
 Configuration remains extensible, and static contracts do not replace validation
 of scheduler/JSON input. Broader runtime typing can be added module by module.
 
-`make property-test` runs bounded Hypothesis checks for linked cluster state,
+`make dev-property-test` runs bounded Hypothesis checks for linked cluster state,
 anonymization, snapshot round trips, Slurm hosts, PBS ranges, viewport navigation
 and YAML normalization. The default `ci` profile uses 100 deterministic examples
-per property. `HYPOTHESIS_PROFILE=nightly make property-test` uses 1,000 examples;
+per property. `HYPOTHESIS_PROFILE=nightly make dev-property-test` uses 1,000 examples;
 The nightly profile retains examples in the ignored `.hypothesis` database;
 the deterministic CI profile disables database reuse. Both profiles shrink
 failures to small reproducible examples.
@@ -324,7 +324,7 @@ Quoted annotations and `TYPE_CHECKING` imports preserve that runtime floor.
 ## Coverage-guided parser fuzzing
 
 The pinned analysis environment is CPython 3.12. On Linux x86-64 with that
-interpreter, `make ci-deps coverage-fuzz` installs the pinned
+interpreter, `make ci-deps dev-coverage-fuzz` installs the pinned
 Atheris tool and reuses the deterministic runner's Slurm state/host-list and PBS
 core-range checks with coverage-guided byte inputs. Both forges run this target
 in their modern analysis lane; older runtimes and PyPy keep the deterministic

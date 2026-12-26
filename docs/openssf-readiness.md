@@ -18,7 +18,7 @@ reusable across assessment tools; keep integrations outside qtop's runtime.
 - [ ] Complete the Best Practices assessment and review every answer against
   evidence; registration alone does not establish a passing status.
 - [ ] Complete an OSPS Baseline assessment and resolve or document gaps.
-  - [x] Run a pinned, report-only Darnit audit (`make osps-audit`, weekly
+  - [x] Run a pinned, report-only Darnit audit (`make ci-osps-audit`, weekly
     `CI: OSPS baseline` workflow); see [OSPS Baseline audit](#osps-baseline-audit).
   - [x] Review its findings and record the outcome (2026-12-21, below).
   - [ ] Verify and record the seven controls Darnit leaves to manual checks.
@@ -84,7 +84,7 @@ The service badge reports actual progress; do not hard-code a passing status.
 
 ## OSPS Baseline audit
 
-`make osps-audit` installs pinned Darnit (`OSPS_TOOLS`, with zizmor for its
+`make ci-osps-audit` installs pinned Darnit (`OSPS_TOOLS`, with zizmor for its
 workflow checks) into a venv outside the checkout (`OSPS_VENV`) and runs `darnit audit --no-fail -o
 json` on the checkout. Remediation is never invoked. The raw audit stays in
 `build/` because its evidence includes command output such as the caller's

@@ -82,7 +82,7 @@ def main(argv=None, read_pr=gh_pull_request):
             return 0
         body = notes(changelog, version, args.repo, [read_pr(args.repo, number) for number in args.pr])
     except (ValueError, subprocess.CalledProcessError, OSError) as exc:
-        print("release-notes: %s" % exc, file=sys.stderr)
+        print("cd-release-notes: %s" % exc, file=sys.stderr)
         return 2
     sys.stdout.write(body)
     title = "v%s: %s" % (version, args.theme) if args.theme else "v" + version

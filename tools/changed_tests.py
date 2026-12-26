@@ -52,7 +52,7 @@ def covering_tests(paths, tests):
 
 
 def main(argv=None):
-    """Print the covering test files, space-separated, for make test-changed."""
+    """Print the covering test files, space-separated, for make dev-test-changed."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base-ref", default="origin/develop")
     args = parser.parse_args(argv)

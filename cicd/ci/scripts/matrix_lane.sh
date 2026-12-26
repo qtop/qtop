@@ -13,7 +13,7 @@
 # compatibility -- diff-health checks stay in the merge-request pipelines,
 # which is why lanes call git-free Makefile targets only:
 #
-#   ci          -> make nightly-ci   (pinned CI deps, pytest, sample gates)
+#   ci          -> make ci-nightly   (pinned CI deps, pytest, sample gates)
 #   compat-py36 -> make compat-py36  (dependency-light stdlib-only gate)
 #
 # Usage: matrix_lane.sh FAMILY PKGS PYBIN TARGET
@@ -127,8 +127,8 @@ case "${TARGET}" in
         export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:+${PYTEST_ADDOPTS} }--basetemp=${PYTEST_PRIVATE_ROOT}/basetemp"
         log "make ci-deps"
         retry make ci-deps PYTHON="${LANE_PY}"
-        log "make nightly-ci"
-        retry make nightly-ci PYTHON="${LANE_PY}"
+        log "make ci-nightly"
+        retry make ci-nightly PYTHON="${LANE_PY}"
         ;;
     compat-py36)
         log "make compat-py36"

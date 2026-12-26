@@ -1,6 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""make expected-states: the recorded digest names a file whose bytes it is the SHA-256 of."""
+"""make dev-expected-states: the recorded digest names a file whose bytes it is the SHA-256 of."""
 
 import hashlib
 import json

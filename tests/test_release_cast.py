@@ -1,6 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""make release-cast: an asciinema v2 recording of qtop rendering a fixed sample."""
+"""make cd-release-cast: an asciinema v2 recording of qtop rendering a fixed sample."""
 
 import json
 
