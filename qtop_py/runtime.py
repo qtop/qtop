@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Generator, Iterable, List
 from qtop_py import core_sample as sample
 from qtop_py import fileutils
 from qtop_py.constants import QTOPCONF_YAML
+from qtop_py.core_errors import OperationalError
 from qtop_py.core_warnings import first_time
 from qtop_py.input_parsing import get_date_obj_from_str
 from qtop_py.replay import STATE_NAME, TIME_FORMAT
@@ -225,8 +226,11 @@ def pick_frames_to_replay(_savepath: str, args: Any, config: Dict[str, Any]) -> 
     if len(args.REPLAY) == 1:  # add default arg, if no replay duration is set in the cmdline
         args.REPLAY.append("2m")
 
-    time_delta = fileutils.get_timedelta(fileutils.parse_time_input(args.REPLAY[1]))
-    watch_start_datetime_obj = get_date_obj_from_str(args.REPLAY[0], datetime.datetime.now())
+    try:
+        time_delta = fileutils.get_timedelta(fileutils.parse_time_input(args.REPLAY[1]))
+        watch_start_datetime_obj = get_date_obj_from_str(args.REPLAY[0], datetime.datetime.now())
+    except (ValueError, OverflowError) as error:
+        raise OperationalError("Invalid -R %s: expected a time like 1823, 1118T1823 or 20161118T182300, then a duration like 90s, 2m or 1h" % " ".join(args.REPLAY)) from error
     frames: List[Tuple[datetime.datetime, str, str]] = []
     for rec_file in glob.iglob(os.path.join(_savepath, "qtop_state_*")):
         match = STATE_NAME.match(os.path.basename(rec_file))

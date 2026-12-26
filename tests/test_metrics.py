@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from qtop_py import metrics
 from qtop_py.plugins.slurm import SlurmBatchSystem
 
@@ -135,3 +137,13 @@ def test_help_names_what_each_value_measures():
     assert "estimated" in help_text["qtop_node_cpus_allocated"] and "?" in help_text["qtop_node_cpus_allocated"]
     assert "allocated" in help_text["qtop_node_accelerators_allocated"] and "in use" not in help_text["qtop_node_accelerators_allocated"]
     assert "known index" in help_text["qtop_accelerator_allocated"]
+
+
+@pytest.mark.parametrize("text", (None, "junk", "{}"))
+def test_an_unreadable_export_is_named_without_a_traceback(text, tmp_path, capsys):
+    export = tmp_path / "export.json"
+    if text is not None:
+        export.write_text(text, encoding="utf-8")
+    with pytest.raises(SystemExit) as stopped:
+        metrics.main([str(export)])
+    assert stopped.value.code == 2 and "cannot read %s: " % export in capsys.readouterr().err

@@ -103,3 +103,9 @@ def test_a_shown_page_is_not_kept(tmp_path, monkeypatch):
     display = SimpleNamespace(show_part_view=lambda *args, **kwargs: str(page))
     qtop._show_page(display, None, "t", "frame", SimpleNamespace(v_start=0, v_term_size=9), None)
     assert not page.exists()
+
+
+@pytest.mark.parametrize("when", (["0044", "5x"], ["1823", "99999999999h"], ["9999"], ["xyz"]))
+def test_a_wrong_replay_time_is_explained_without_a_traceback(when, runtime, capsys):
+    assert runtime("-R", *when)[0] == 1
+    assert "qtop: Invalid -R %s" % " ".join(when) in capsys.readouterr().err

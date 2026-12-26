@@ -178,8 +178,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args.scheduler = args.scheduler and backend_name(args.scheduler, backends)
     if args.scheduler is not None and args.scheduler not in backends:
         parser.error("unknown scheduler %r; choose from %s" % (args.scheduler, ", ".join(sorted(backends))))
-    with open(args.export, encoding="utf-8") as stream:
-        state = validate_cluster_state(json.load(stream))
+    try:
+        with open(args.export, encoding="utf-8") as stream:
+            state = validate_cluster_state(json.load(stream))
+    except (OSError, ValueError) as error:  # not there, not JSON, or not an export
+        parser.error("cannot read %s: %s" % (args.export, getattr(error, "strerror", None) or error))
     text = render(state, backends.get(args.scheduler) if args.scheduler else None, users=args.users)
     if args.output:
         write_textfile(text, args.output)

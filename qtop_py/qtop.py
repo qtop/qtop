@@ -115,7 +115,7 @@ def process_args(args: Any) -> Tuple[Any, int]:
 def require_experimental_opt_in(args: Any) -> None:
     """Exit with status 1 if an experimental feature is requested without --experimental."""
     if args.WEB and not args.EXPERIMENTAL:  # anonymization (-A) graduated in 0.9.20261111 (#548)
-        print("The web interface requires --experimental (-e). Exiting...")
+        print("The web interface requires --experimental (-e). Exiting...", file=sys.stderr)
         raise SystemExit(1)
 
 
