@@ -228,6 +228,10 @@ functions are named because their lines move.
 | S2612 (2) | `metrics.py:157`; `cicd-tests/live/torque.sh:16` | Mode 0644 lets node_exporter read the textfile; mode 1777 is Torque's own for its spool, inside a test container. |
 | S2259 (1) | `cicd/cd/release_audit.py:84` | Not reachable: `parser.error` on the line before ends the program when the value is `None`. |
 
+The scan of the merge, 5494be6, no longer shows the three changed ones and adds one
+S8707 to accept: `cicd/cd/release_notes.py` `main`, which writes the draft's title to
+the file that the release workflow names.
+
 ### How to accept them
 
 After the scan of the merge commit, someone with the "Administer Issues"

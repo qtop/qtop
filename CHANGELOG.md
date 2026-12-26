@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261221
 
 - Bugfix: the release recording ends with a pause, so that players no longer lose its last line
+- Docs: the SonarQube review adds the one new finding of the 5494be6 scan, to be accepted
 - Release: update version metadata to 0.9.20261221
 
 ## 0.9.20261220
