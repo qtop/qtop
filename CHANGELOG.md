@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](docs/ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261221
+
+- Release: update version metadata to 0.9.20261221
+
 ## 0.9.20261220
 
 - Bugfix: an odd Flux resource list no longer slows qtop down; also in the PBS sample check
