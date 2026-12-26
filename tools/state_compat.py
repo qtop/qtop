@@ -79,7 +79,7 @@ def documented_break(version):
 def compare(base, scratch):
     """Return (older reads newer, newer reads older) results: {sample: "" or the rejection}."""
     release = scratch / "release"
-    subprocess.check_call(["git", "worktree", "add", "--quiet", "--detach", str(release), base], cwd=str(ROOT))
+    subprocess.check_call(["git", "worktree", "add", "--quiet", "--detach", "--", str(release), base], cwd=str(ROOT))
     try:
         run(ROOT, "export", str(scratch / "head.json"))
         run(release, "export", str(scratch / "release.json"))

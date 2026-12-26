@@ -42,6 +42,17 @@ def test_the_compatibility_table_documents_a_known_break():
     assert state_compat.documented_break("0.9.20261127") and not state_compat.documented_break("0.0.0")
 
 
+@pytest.mark.skipif(not shutil.which("git"), reason="needs git")
+def test_a_base_that_looks_like_an_option_is_refused(monkeypatch, tmp_path):
+    ## --lock is an option of git worktree add: without "--" git would obey it and check out HEAD
+    monkeypatch.setattr(state_compat, "ROOT", tmp_path)
+    monkeypatch.setattr(state_compat, "run", lambda *arguments: pytest.fail("git accepted the option"))
+    for command in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-q", "--allow-empty", "-m", "x"]):
+        subprocess.check_call(["git"] + command, cwd=str(tmp_path))  # nosec B603 B607
+    with pytest.raises(subprocess.CalledProcessError):
+        state_compat.compare("--lock", tmp_path / "scratch")
+
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
