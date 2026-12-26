@@ -7,6 +7,7 @@ Notable changes by version, newest first. See the
 
 - Bugfix: a wrong `-R` time, or a file `qtop_py.metrics` cannot read, no longer ends in a traceback
 - Bugfix: the release recording ends with a pause, so that players no longer lose its last line
+- Docs: the user guide matches qtop again, and a test runs its commands on the committed traces
 - Docs: the SonarQube review adds the one new finding of the 5494be6 scan, to be accepted
 - Refactor: `tools/render_diff.py` no longer returns a status that was always 0
 - Release: update version metadata to 0.9.20261221

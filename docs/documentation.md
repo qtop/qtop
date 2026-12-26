@@ -1264,7 +1264,7 @@ no schema-version or capture-timestamp field; the filename supplies a local
 capture time. Empty collections are arrays. Keep backend-specific fields when
 processing exports rather than assuming all backends have identical records.
 
-Excerpt from the basic synthetic Slurm export (first record of each array):
+The first record of each array in that export (`slurm_` fields are the backend's own):
 
 ```json
 {
@@ -1273,7 +1273,11 @@ Excerpt from the basic synthetic Slurm export (first record of each array):
       "id": "101",
       "user": "alice",
       "state": "R",
-      "queue": "compute"
+      "queue": "compute",
+      "slurm_partitions": [
+        "compute"
+      ],
+      "accounting_state": "running"
     }
   ],
   "nodes": [
@@ -1287,7 +1291,12 @@ Excerpt from the basic synthetic Slurm export (first record of each array):
       "core_job_map": {
         "0": "101",
         "1": "101"
-      }
+      },
+      "slurm_node_state": "idle",
+      "slurm_job_ids": [
+        "101"
+      ],
+      "cpu_allocation_source": "estimated"
     }
   ],
   "queues": [
@@ -1296,7 +1305,7 @@ Excerpt from the basic synthetic Slurm export (first record of each array):
       "limit": "--",
       "queued": 0,
       "running": 2,
-      "state": "E"
+      "state": "?"
     }
   ]
 }
@@ -1525,7 +1534,7 @@ qtop_masked_dir=$(mktemp -d)
 tar -tf "$qtop_masked_dir"/qtop_sample_*.tar
 ```
 
-With ``-L -A -e``, the archive includes ``qtop-snapshot.json`` containing
+With ``-L -A``, the archive includes ``qtop-snapshot.json`` containing
 anonymized parsed state, sanitized effective configuration, display options,
 qtop/Python versions and a UTC capture timestamp. Users, nodes, queues and job
 IDs receive consistent replacements (such as `u_anon_user_0`, `n_anon_wn_0`,
@@ -1593,8 +1602,7 @@ Extract supported files into a private directory to parse them with ``-b`` and
 ``-s``; ``--load-sample`` continues to use only the normalized snapshot.
 Both options require ``-L -A -e`` and add no trace-processing work without opt-in.
 
-Standalone ``-A -e`` retains backend-specific masking. Original traces and logs
-remain on disk. Sources added by ``-LL`` can still
+Original traces and logs remain on disk. Sources added by ``-LL`` can still
 contain information outside the identifier mapping, so review these before
 sharing. Masking does not make the entire working directory safe to publish.
 
@@ -1659,7 +1667,7 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
    seconds, or every 2 seconds when omitted.
 -  ``--min-poll-interval SECS`` queries the scheduler at most once per ``SECS``
    seconds; see [Polling policy](#polling-policy).
--  ``-R WHEN`` replays saved qtop output from a point in time.
+-  ``-R DATETIME [DURATION]`` replays recorded cluster states; see [Instant Replay](#instant-replay).
 -  ``-E`` writes gathered cluster data to a JSON file in ``savepath``; see
    [JSON export](#json-export). It does not write JSON to stdout.
 -  ``--record`` saves the cluster state with its UTC time, as watch mode always
