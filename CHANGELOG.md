@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261219
 
 - CI: the release recording plays in full; asciinema on macOS showed only its first lines
+- CI: the release recording takes 3 seconds, not 1, so that slow terminals show every line too
 - CI: the release SBOM is attested with actions/attest, as actions/attest-sbom is deprecated
 - Docs: the SonarQube review covers the 28 vulnerability findings of the 2026-12-26 scan
 - Refactor: ATTEST_REPO, the make variable for the project's GitHub repository, is now CICD_REPO

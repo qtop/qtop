@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "tests" / "plugins" / "slurm_samples" / "nvl72"
 ROWS, COLUMNS = 56, 166  # the README demo's window
-LINE_SECONDS = 0.02
+LINE_SECONDS = 0.05  # a slow terminal must read 1024 bytes before more than that waits
 
 
 def render(version):
