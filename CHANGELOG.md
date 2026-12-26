@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261221
 
+- Bugfix: the release recording ends with a pause, so that players no longer lose its last line
 - Release: update version metadata to 0.9.20261221
 
 ## 0.9.20261220
