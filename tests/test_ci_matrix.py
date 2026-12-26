@@ -202,7 +202,7 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert not {"with", "secrets"} & set(jobs["attest"]) and signer["attest"]["needs"] == ["build", "verify"]
     assert {name for name, job in signer.items() if "id-token" in job["permissions"]} == {"attest"}
     makefile = MAKEFILE
-    assert "ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml" in makefile
+    assert "ATTEST_SIGNER ?= $(CICD_REPO)/.github/workflows/attest.yml" in makefile
     # Consumers and the release reject self-hosted signers; the release also binds its own tag.
     assert "--deny-self-hosted-runners" in makefile.split("ATTEST_CHECKS = ", 1)[1].splitlines()[0]
     assert all("$(ATTEST_CHECKS)" in make_recipe(target) for target in ("verify-attestations", "verify-attestations-offline"))

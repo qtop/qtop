@@ -7,6 +7,7 @@ Notable changes by version, newest first. See the
 
 - CI: the release recording plays in full; asciinema on macOS showed only its first lines
 - CI: the release SBOM is attested with actions/attest, as actions/attest-sbom is deprecated
+- Refactor: ATTEST_REPO, the make variable for the project's GitHub repository, is now CICD_REPO
 - Refactor: CI files move from ci/ to cicd/ci/ and the release tools from tools/ to cicd/cd/
 - Refactor: build, SBOM, attestation, release and baseline targets move to a reusable cicd/cicd.mk
 - Refactor: code in cicd/ names no project; the Makefile and .gitlab-ci.yml pass in names and files

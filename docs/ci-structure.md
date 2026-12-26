@@ -31,7 +31,7 @@ action and GitLab CLI entry point, the `dependency-audit` step's osv-scanner
 action, and included GitLab security analyzers are explicit provider-native
 exceptions. The targets any Python project could reuse live in `cicd/cicd.mk`,
 which the Makefile includes after setting `CICD_PACKAGE`, `CICD_DIST`,
-`ATTEST_REPO` and the baseline image. Scorecard's branch scan uses the shared
+`CICD_REPO` and the baseline image. Scorecard's branch scan uses the shared
 `make scorecard-scan` target. These exceptions do not permit duplicating qtop's
 own validation logic in YAML.
 The weekly `CI: OSPS baseline` workflow is GitHub-only because its OSPS

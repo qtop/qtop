@@ -5,7 +5,7 @@
 ## so that it can move to a repository of its own. Include this from the project's Makefile after setting
 ## CICD_PACKAGE (the importable package with __version__), CICD_DIST (its name on PyPI), CICD_VERSION_FILES
 ## (the files that hold the version, the package's first; {version} stands for it in a name),
-## CICD_FIRST_RELEASE (older versions have no tag), ATTEST_REPO (<owner>/<repo>), BASELINE_IMAGE and
+## CICD_FIRST_RELEASE (older versions have no tag), CICD_REPO (<owner>/<repo>), BASELINE_IMAGE and
 ## BASELINE_CONSUMERS (the files that pin it).
 
 CICD_DIR := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
@@ -15,10 +15,10 @@ SBOM_TOOL_VENV ?= build/sbom-tool
 BUILD_VENV ?= build/build-venv
 # The wheel's timestamps are the commit's, so a rebuild is byte-identical; empty (build time) outside git.
 SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null)
-ATTEST_SIGNER ?= $(ATTEST_REPO)/.github/workflows/attest.yml
+ATTEST_SIGNER ?= $(CICD_REPO)/.github/workflows/attest.yml
 # ATTEST_SOURCE_REF=refs/tags/v<version> also binds each attestation to its release tag.
 ATTEST_SOURCE_REF ?=
-ATTEST_CHECKS = --repo "$(ATTEST_REPO)" --signer-workflow "$(ATTEST_SIGNER)" --deny-self-hosted-runners $(if $(ATTEST_SOURCE_REF),--source-ref "$(ATTEST_SOURCE_REF)")
+ATTEST_CHECKS = --repo "$(CICD_REPO)" --signer-workflow "$(ATTEST_SIGNER)" --deny-self-hosted-runners $(if $(ATTEST_SOURCE_REF),--source-ref "$(ATTEST_SOURCE_REF)")
 
 # Only the hash-checked build set, in a fresh venv: no CI tool shares the interpreter that writes dist/.
 build-deps::
@@ -94,14 +94,14 @@ release-audit:: ## Report CHANGELOG headings, tags and tagged versions that disa
 	$(PYTHON) $(CICD_DIR)/cd/release_audit.py --package "$(CICD_PACKAGE)" --since "$(CICD_FIRST_RELEASE)" $(RELEASE_AUDIT_ARGS)
 
 # Run it in a terminal, after the release PR merges: GPG asks for the passphrase there.
-RELEASE_REPO ?= https://github.com/$(ATTEST_REPO).git
-release-sign:: ## Sign v<version> on ATTEST_REPO's develop, as a new local tag (CHECK=1 only shows it, COMMIT=<sha> picks another)
+RELEASE_REPO ?= https://github.com/$(CICD_REPO).git
+release-sign:: ## Sign v<version> on CICD_REPO's develop, as a new local tag (CHECK=1 only shows it, COMMIT=<sha> picks another)
 	@CHECK="$(CHECK)" COMMIT="$(COMMIT)" RELEASE_REPO="$(RELEASE_REPO)" PACKAGE="$(CICD_PACKAGE)" DIST="$(CICD_DIST)" \
 		sh $(CICD_DIR)/cd/release_sign.sh
 
 # Read-only; RELEASE_NOTES_ARGS e.g. --pr 632 --theme "Query filters" (gh reads the PR titles).
 release-notes:: ## Print the GitHub release notes of the latest CHANGELOG version
-	$(PYTHON) $(CICD_DIR)/cd/release_notes.py --repo "$(ATTEST_REPO)" $(RELEASE_NOTES_ARGS)
+	$(PYTHON) $(CICD_DIR)/cd/release_notes.py --repo "$(CICD_REPO)" $(RELEASE_NOTES_ARGS)
 
 BASELINE_RE = $(subst .,\.,$(BASELINE_IMAGE))
 BASELINE_PINNED = $(shell grep -ho '$(BASELINE_RE)[^ ]*' $(BASELINE_CONSUMERS) | sort -u)
@@ -111,8 +111,8 @@ BASELINE_ATTESTED ?= yes
 
 baseline-pin:: ## Pin all BASELINE consumers to BASELINE=<BASELINE_IMAGE>:YYYYMMDD-HHMM@sha256:<digest>
 	@echo '$(BASELINE)' | grep -Eqx '$(BASELINE_RE):[0-9]{8}-[0-9]{4}@sha256:[0-9a-f]{64}' || { echo 'BASELINE= needs a tag@digest from a baseline-image run' >&2; exit 2; }
-	test '$(BASELINE_ATTESTED)' = no || gh attestation verify 'oci://$(BASELINE)' --repo '$(ATTEST_REPO)' --deny-self-hosted-runners \
-		--signer-workflow '$(ATTEST_REPO)/.github/workflows/baseline-image.yml' > /dev/null
+	test '$(BASELINE_ATTESTED)' = no || gh attestation verify 'oci://$(BASELINE)' --repo '$(CICD_REPO)' --deny-self-hosted-runners \
+		--signer-workflow '$(CICD_REPO)/.github/workflows/baseline-image.yml' > /dev/null
 	for f in $(BASELINE_CONSUMERS); do sed 's|$(BASELINE_RE)[^ ]*|$(BASELINE)|' "$$f" > "$$f.tmp" && mv "$$f.tmp" "$$f" || exit 1; done
 
 # Writes the image's RPM manifest (NEVRA) to build/baseline-rpms.txt, diffs it against the pinned image,

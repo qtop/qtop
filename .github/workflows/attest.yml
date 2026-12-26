@@ -152,6 +152,6 @@ jobs:
         with:
           name: python-package-distributions
           path: dist/
-      - run: make verify-attestations ATTEST_REPO="$GITHUB_REPOSITORY" ATTEST_SOURCE_REF="$GITHUB_REF"
+      - run: make verify-attestations CICD_REPO="$GITHUB_REPOSITORY" ATTEST_SOURCE_REF="$GITHUB_REF"
         env:
           GH_TOKEN: ${{ github.token }}
