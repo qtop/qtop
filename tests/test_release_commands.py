@@ -28,7 +28,7 @@ cat > /dev/null  # all of it, as gpg does: git takes a pipe closed early for a f
 case "$*" in
 *--verify*) printf '\\n[GNUPG:] GOODSIG 0 t\\n'; exit 0 ;;
 esac
-echo "[GNUPG:] SIG_CREATED " >&2
+printf '\n[GNUPG:] SIG_CREATED D 1 10 0\n' >&2
 printf -- '-----BEGIN PGP SIGNATURE-----\\nx\\n-----END PGP SIGNATURE-----\\n'
 """
 
