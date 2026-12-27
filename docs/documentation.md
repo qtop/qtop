@@ -623,6 +623,7 @@ qtop applies settings in this order; later values replace earlier ones:
    ``$HOME/.local/qtop`` first, then the directory where qtop was launched;
    an absolute path selects that file directly. A selected file must exist.
 5. Repeated ``-o KEY=VALUE`` overrides, processed from left to right. A key
+   In files 2 to 4, a line qtop cannot read is an error that names it.
    qtop does not read is an error that names the closest known key.
    Dedicated CLI switches also apply their documented display behavior.
 

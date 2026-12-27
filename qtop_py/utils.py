@@ -101,6 +101,13 @@ def _seconds_type(text: str) -> float:
 _seconds_type.__name__ = "seconds"
 
 
+def _refresh_type(text: str) -> int:
+    """An argparse type for watch mode's refresh interval."""
+    if not (text.isdigit() and int(text) > 0):
+        raise ArgumentTypeError("%r is not a whole number of seconds, 1 or more" % text)
+    return int(text)
+
+
 def _query_type(name: str) -> Callable[[str], Any]:
     """An argparse type that reads a query with qtop_py.ui.query.<name>, reporting a bad one as a usage error."""
 
@@ -354,7 +361,7 @@ def parse_qtop_cmdline_args() -> Namespace:
         "-w",
         "--watch",
         dest="WATCH",
-        type=int,
+        type=_refresh_type,
         nargs="?",
         const=2,
         default=None,

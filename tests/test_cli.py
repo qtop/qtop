@@ -54,6 +54,16 @@ def test_watch_arguments_use_argparse(monkeypatch, flags, expected):
     assert utils.parse_qtop_cmdline_args().WATCH == expected
 
 
+@pytest.mark.parametrize("value", ("0", "1.5", "x"))
+def test_a_refresh_interval_is_a_positive_whole_number(monkeypatch, capsys, value):
+    from qtop_py import utils
+
+    monkeypatch.setattr(sys, "argv", ["qtop", "-w", value])
+    with pytest.raises(SystemExit):
+        utils.parse_qtop_cmdline_args()
+    assert "%r is not a whole number of seconds, 1 or more" % value in capsys.readouterr().err
+
+
 def test_option_value_can_contain_equals():
     from qtop_py.configuration import get_key_val_from_option_string
 

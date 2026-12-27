@@ -12,11 +12,14 @@
 
 import logging
 import os
-from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterable, Iterator, List, Mapping, Optional, Tuple
 
 from qtop_py import core_inputs as inputs
 from qtop_py import core_safety as safety
 from qtop_py.core_safety import ResourceLimitError, literal_eval
+
+if TYPE_CHECKING:  # typing.Final is Python 3.8+; the quoted annotations keep 3.6 working
+    from typing import Final
 
 logger = logging.getLogger(__name__)
 
@@ -63,11 +66,35 @@ def fix_config_list(config_list: Any) -> List[str]:
     return [nr.strip() for nr in list_items]
 
 
-def get_line(fin: Iterable[str], verbatim: bool = False, SEPARATOR: Optional[str] = None, DEF_INDENT: int = 2) -> Iterator[List[Any]]:
+CLOSING: "Final" = {"[": "]", "{": "}", '"': '"', "'": "'"}
+
+
+def check_line(line: str, after_blank: bool) -> None:
+    """Raise ValueError for a configuration line, without its comment, that get_line's readers would take for something else."""
+    text = line.strip()
+    if "\t" in line[: len(line) - len(line.lstrip())]:
+        raise ValueError("indent with spaces, not tabs")
+    dashed = text.split(None, 1)[0] == "-"
+    if dashed and after_blank:
+        raise ValueError("a list item must follow its key without a blank line")
+    text = text[1:].strip() if dashed else text
+    key, _, value = text.partition(" ")
+    if not dashed and (key == ":" or not key.endswith(":")):
+        raise ValueError("expected 'key:' or 'key: value', not %r" % text[:60])
+    if text[:1] == "{" or not key.endswith(":"):  # an item without a key, or with one of several words
+        value = text if text[:1] == "{" else text.partition(": ")[2] or text
+    value = value.strip()
+    closing = CLOSING.get(value[:1])
+    if closing and (len(value) < 2 or value[-1] != closing):
+        raise ValueError("%s is never closed" % value[0])
+
+
+def get_line(fin: Iterable[str], verbatim: bool = False, SEPARATOR: Optional[str] = None, DEF_INDENT: int = 2, strict: bool = False) -> Iterator[List[Any]]:
     """Yield [indentation change, text up to SEPARATOR, rest] per line, without comments.
 
     The indentation change against the previous line is 1 (deeper), 0 (same) or -1 (shallower);
     empty lines yield only the change. DEF_INDENT is the indent width: 2 in qtopconf, 4 in oarnodes -Y.
+    strict passes each line to check_line, as configuration files want.
     """
     indent = 0
     indenter = {
@@ -82,6 +109,7 @@ def get_line(fin: Iterable[str], verbatim: bool = False, SEPARATOR: Optional[str
         -2 * DEF_INDENT: -2,
     }
     total = 0
+    blank = True  # whether the line before was empty, or there was none
     for line in fin:
         total += len(line.encode("utf-8"))
         if total > safety.MAX_INPUT_BYTES or len(line) > safety.MAX_LITERAL_BYTES:
@@ -92,6 +120,9 @@ def get_line(fin: Iterable[str], verbatim: bool = False, SEPARATOR: Optional[str
             continue
         elif " #" in line and not line.endswith("#\n"):
             line = line.split(" #", 1)[0]
+        if strict and line.strip() not in ("", "..."):
+            check_line(line, blank)
+        blank = not line.strip()
 
         prev_indent = indent
         indent = len(line) - len(line.lstrip(" "))
@@ -135,26 +166,43 @@ def convert_dash_key_in_dict(d: Any) -> Any:
     return {key: convert(value, key) for key, value in d.items()}
 
 
-def parse(fn: str, DEF_INDENT: int = 2, options: Any = None) -> Dict[str, Any]:
-    """Parse a YAML file within MAX_INPUT_BYTES into a dict; an empty file yields an empty one."""
-    raw_key_values = {}
+def _counted(fin: Iterable[str], position: List[int]) -> Iterator[str]:
+    """Yield fin's lines, keeping the number of the last one in position[0]."""
+    for position[0], line in enumerate(fin, 1):
+        yield line
+
+
+def _read_blocks(fin: Iterable[str], lines: Iterator[List[Any]]) -> Dict[str, Any]:
+    raw_key_values: Dict[str, Any] = {}
+    line = next(lines, [])  # [] when the file holds only comments
+    while line:
+        block, line = read_yaml_config_block(line, fin, lines)
+        block = convert_dash_key_in_dict(block)
+        for k in block:
+            block[k] = convert_dash_key_in_dict(block[k])
+        raw_key_values.update(block)
+    return raw_key_values
+
+
+def parse(fn: str, DEF_INDENT: int = 2, options: Any = None, strict: bool = False) -> Dict[str, Any]:
+    """Parse a YAML file within MAX_INPUT_BYTES into a dict; a ValueError names the line it was reading.
+
+    strict refuses lines outside the subset, which are otherwise read as something else.
+    """
+    position = [0]
     with inputs.open_input(fn, mode="r", encoding="utf-8", options=options) as fin:
         if os.fstat(fin.fileno()).st_size > safety.MAX_INPUT_BYTES:
             raise ResourceLimitError("YAML input exceeds size limit")
         if os.fstat(fin.fileno()).st_size == 0:
             raise ValueError("Configuration file is empty: %s" % fn)
         logger.debug("File state before parse: %s", fin)
-        lines = get_line(fin, DEF_INDENT=DEF_INDENT)
-        line = next(lines)
-        while line:
-            block, line = read_yaml_config_block(line, fin, lines)
-            block = convert_dash_key_in_dict(block)
-            for k in block:
-                block[k] = convert_dash_key_in_dict(block[k])
-            raw_key_values.update(block)
-
-    logger.debug("File state after parse: %s", fin)
-    return dict([(key, value) for key, value in raw_key_values.items()])
+        counted = _counted(fin, position)
+        try:
+            return _read_blocks(counted, get_line(counted, DEF_INDENT=DEF_INDENT, strict=strict))
+        except ResourceLimitError:
+            raise
+        except ValueError as error:
+            raise ValueError("line %d of %s: %s" % (position[0], fn, error)) from error
 
 
 def _list_container(parent: Dict[str, Any], key: str) -> List[Any]:

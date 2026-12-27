@@ -16,6 +16,9 @@ The shipped qtopconf.yaml and scheduler fixtures are executable examples.
 - Anchors, aliases, tags and general YAML escaping have no defined semantics.
   Do not use them in configuration. Unsupported indentation transitions and
   incompatible list/mapping continuations raise ValueError.
+- Configuration files are also refused, with the line's number, for a line
+  without a key, a tab in the indentation, a bracket or quote left open, and a
+  list item that a blank line separates from its key.
 
 Input bytes, line length and nesting depth are limited by qtop_py.core_safety.
 Container transition checks live in _list_container and _extend_list; changes

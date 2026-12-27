@@ -271,7 +271,8 @@ def _load_config(args: Any, paths: RunPaths) -> Tuple[Dict[str, Any], Dict[str, 
     try:
         return configuration.load_yaml_config(args, paths.qtoppath, paths.curpath, SYSTEMCONFDIR, xdg_path("XDG_CONFIG_HOME", USERPATH))
     except CONFIG_ERRORS as error:
-        raise OperationalError("Invalid configuration in %s: %s" % (args.CONFFILE or QTOPCONF_YAML, error or type(error).__name__)) from error
+        where = "" if str(error).startswith("line ") else " in %s" % (args.CONFFILE or QTOPCONF_YAML)  # the parser names line and file
+        raise OperationalError("Invalid configuration%s: %s" % (where, error or type(error).__name__)) from error
 
 
 def _prepare_replay(args: Any, paths: RunPaths) -> Optional[Replay]:

@@ -332,7 +332,7 @@ def test_unreadable_optional_config_is_not_ignored(tmp_path, monkeypatch):
     parse = yaml_parser.parse
     optional_path = str(tmp_path / "etc" / "qtop.conf")
 
-    def deny_optional(path):
+    def deny_optional(path, **kwargs):
         if path == optional_path:
             raise PermissionError(13, "Permission denied", path)
         return parse(path)
