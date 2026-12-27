@@ -8,6 +8,7 @@ Notable changes by version, newest first. See the
 - Bugfix: a name the MCP server masks with `-A` keeps its meaning when other jobs end
 - Bugfix: Slurm JSON cut inside a string is read once, not again from each quote in it
 - Bugfix: a malformed `filtering` or `highlight` rule is an error that names it
+- Docs: the README GIF is the newer recording, which starts `demo_slurm_arrays`
 - Feature: `qtop mcp` runs the command an installed package registers in `qtop.commands`
 - Feature: Slurm jobs carry `submit_time` and `reason`, nodes `reason` and `reason_time`
 - Feature: `qtop mcp --mcp-path PROGRAM` runs that program instead of the installed package
