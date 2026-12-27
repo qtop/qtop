@@ -199,6 +199,13 @@ def parse_qtop_cmdline_args() -> Namespace:
         dest="CHECK",
         help="print what share of the installed CPUs and accelerators is allocated, free, out of reach or unavailable, instead of the screen",
     )
+    checks.add_argument(
+        "--opex-check",
+        action="store_const",
+        const="opex",
+        dest="CHECK",
+        help="print what share of the CPUs and accelerators in service each queue holds, and what is idle, instead of the screen",
+    )
     parser.add_argument(
         "--record",
         action="store_true",

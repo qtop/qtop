@@ -1240,9 +1240,9 @@ multiple JSON files.
 ./qtop -b slurm -s tests/plugins/slurm_samples/basic --json | python3 -m json.tool
 ```
 
-### Capacity and capex checks
+### Capacity, capex and opex checks
 
-Two options print a short answer instead of the terminal view, once, for scripts and monitoring:
+Three options print a short answer instead of the terminal view, once, for scripts and monitoring:
 
 ```console
 $ qtop -b kubernetes -s tests/plugins/kubernetes_samples/basic --capacity-check
@@ -1250,13 +1250,26 @@ free: 104 of 324 CPUs free, 1 of 20 accelerators free; 3 jobs waiting
 $ qtop -b kubernetes -s tests/plugins/kubernetes_samples/basic --capex-check
 CPUs: 324 installed, 36.1% allocated, 32.1% free, 0.0% out of reach, 31.8% unavailable
 accelerators: 20 installed, 55.0% allocated, 5.0% free, 0.0% out of reach, 40.0% unavailable
+$ qtop -b kubernetes -s tests/plugins/kubernetes_samples/basic --opex-check
+CPUs: 221 in service, 32.6% team-a, 18.6% default, 1.8% research, 47.1% idle
+accelerators: 12 in service, 50.0% team-a, 41.7% default, 8.3% idle
 ```
 
 ``--capacity-check`` exits with 0 if CPUs, and accelerators where there are any, are free, 3 if not
-or if no CPU counts are reported, and 1 or 2 if qtop itself failed. Both count the whole cluster,
+or if no CPU counts are reported, and 1 or 2 if qtop itself failed. All count the whole cluster,
 whatever the filters. ``free`` is on nodes that can take a job now, ``out of reach`` on nodes that
 are reserved or have no CPU left, ``unavailable`` on nodes that are down or drained. ``allocated``
 means given to a job, not used by it, and there are no prices: multiply by your own.
+
+The last two complement each other:
+
+| | ``--capex-check`` | ``--opex-check`` |
+| --- | --- | --- |
+| Question | does what we bought do its work? | who holds what we run, and how much of it idles? |
+| 100% is | everything installed | what is in service: installed, minus what idles on down or drained nodes |
+| Split by | condition | queue, the five largest by name; ``?`` is held by no listed job |
+
+Both describe one moment. For hours over a period, use the [audit report](audit.md).
 
 ### Export the bundled fixture
 
@@ -1714,8 +1727,8 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
    seconds; see [Polling policy](#polling-policy).
 -  ``-R DATETIME [DURATION]`` replays recorded cluster states; see [Instant Replay](#instant-replay).
 -  ``--json`` prints the cluster data as JSON instead of the terminal view.
--  ``--capacity-check`` and ``--capex-check`` print a short answer instead; see
-   [Capacity and capex checks](#capacity-and-capex-checks).
+-  ``--capacity-check``, ``--capex-check`` and ``--opex-check`` print a short answer
+   instead; see [Capacity, capex and opex checks](#capacity-capex-and-opex-checks).
 -  ``-E`` writes gathered cluster data to a JSON file in ``savepath``; see
    [JSON export](#json-export). It does not write JSON to stdout.
 -  ``--record`` saves the cluster state with its UTC time, as watch mode always

@@ -1,13 +1,13 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""--capacity-check, --capex-check and --gpu-only."""
+"""--capacity-check, --capex-check, --opex-check and --gpu-only."""
 
 import re
 
 import pytest
 from support import ROOT, run_cli
 
-from qtop_py.checks import NOTHING_FREE, capacity, capex, resource_use
+from qtop_py.checks import NOTHING_FREE, capacity, capex, opex, resource_use
 
 KUBERNETES = ["-b", "kubernetes", "-s", str(ROOT / "tests/plugins/kubernetes_samples/basic")]
 FULL = ["-b", "slurm", "-s", str(ROOT / "tests/plugins/slurm_samples/rack_draining")]
@@ -38,16 +38,30 @@ def test_capacity_tells_what_is_missing_and_sets_the_exit_status():
     assert capex(cluster(), None) == ("no CPU counts reported", 0)
 
 
-@pytest.mark.parametrize("args, status", (([*KUBERNETES, "--capacity-check"], 0), ([*KUBERNETES, "--capex-check"], 0), ([*FULL, "--capacity-check"], NOTHING_FREE)))
+def test_opex_names_the_largest_queues_and_leaves_out_what_idles_on_down_nodes():
+    down, up = node("d", 8, 1), node("-", 16, 9, 4, 3)
+    up["core_job_map"] = {str(core): str(core) for core in range(9)}  # jobs 0 to 6 have queues q0 to q6, 7 and 8 are not listed
+    up["gpu_bindings"] = [{"job_id": "0", "type": "a100", "count": 2}, {"job_id": "0", "type": "a100", "mig_profile": "1g", "count": 5}]
+    state = dict(cluster(down, up), jobs=[{"id": str(number), "user": "a", "state": "R", "queue": "q%d" % number} for number in range(7)])
+    assert opex(state, None) == (
+        "CPUs: 17 in service, 11.8% ?, 11.8% q1, 5.9% q0, 5.9% q2, 5.9% q3, 17.6% other queues, 41.2% idle\naccelerators: 4 in service, 50.0% q0, 25.0% ?, 25.0% idle",
+        0,
+    )
+    assert opex(cluster(), None) == ("no CPU counts reported", 0)
+
+
+@pytest.mark.parametrize(
+    "args, status", (([*KUBERNETES, "--capacity-check"], 0), ([*KUBERNETES, "--capex-check"], 0), ([*KUBERNETES, "--opex-check"], 0), ([*FULL, "--capacity-check"], NOTHING_FREE))
+)
 def test_checks_print_only_their_answer_as_the_user_guide_shows(tmp_path, args, status):
     done = run_cli(tmp_path, "qtop_py.qtop", *args, "-o", "savepath=%s" % (tmp_path / "out"))
     assert done.returncode == status, done.stderr
-    assert done.stdout.count("\n") == (2 if "--capex-check" in args else 1)
+    assert done.stdout.count("\n") == (1 if "--capacity-check" in args else 2)
     guide = (ROOT / "docs/documentation.md").read_text(encoding="utf-8")
     assert status or args[-1] + "\n" + done.stdout in guide
 
 
-@pytest.mark.parametrize("flags", (["--capacity-check", "-w"], ["--capex-check", "-R", "1200"], ["--json", "--capex-check"]))
+@pytest.mark.parametrize("flags", (["--capacity-check", "-w"], ["--capex-check", "-R", "1200"], ["--json", "--capex-check"], ["--opex-check", "--capex-check"]))
 def test_a_check_is_one_answer(tmp_path, flags):
     assert run_cli(tmp_path, "qtop_py.qtop", *KUBERNETES, *flags).returncode == 2
 
