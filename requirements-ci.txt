@@ -3,6 +3,7 @@
 build==1.6.1
 # pytest and build need it on Windows.
 colorama==0.4.6; sys_platform == "win32"
+codespell==2.4.3
 coverage==7.16.2
 exceptiongroup==1.3.2
 execnet==2.1.2

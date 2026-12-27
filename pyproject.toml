@@ -172,10 +172,15 @@ show_error_context = true
 module = ["ujson"]
 ignore_missing_imports = true
 
+[tool.codespell]
+# in-toto, a company (FPT), variable names, words cut by a pattern or bracket (F|alse, O(ther)), and the rack simulator's spelling.
+ignore-words-list = "intoto,ans,alis,alse,fpt,ther,preemptable"
+
 [tool.pytest.ini_options]
 addopts = ["--strict-config", "--strict-markers"]
 filterwarnings = ["error"]  # a new warning, such as a deprecation in the next Python, fails its test
 xfail_strict = true
+faulthandler_timeout = 120  # a test that hangs prints where, in every thread
 markers = [
     "checkout: checks files only a full checkout has (CI, agent guides, release recipe); skipped when run from the sdist",
     "packaging: builds and pip-installs the sdist/wheel; make test-packaging runs them, make test and coverage skip them",

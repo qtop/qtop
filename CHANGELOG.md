@@ -13,11 +13,12 @@ Notable changes by version, newest first. See the
 - Docs: the user guide matches qtop again, and a test runs its commands on the committed traces
 - Docs: the SonarQube review adds the one new finding of the 5494be6 scan, to be accepted
 - Feature: `--support-info` prints what a bug report needs: versions, system, schedulers and files
-- Feature: `-R 10m` replays the last ten minutes
 - Feature: `--json` prints the export to stdout, e.g. for `jq`; `-b slrum` suggests `slurm`
+- Feature: `-R 10m` replays the last ten minutes
 - Refactor: `tools/render_diff.py` no longer returns a status that was always 0
 - Refactor: `tools/run_tests.py` `changed`, `commits` and `mutants` replaces three scripts
 - Refactor: `tools/soak.py` `watch` and `replay` replaces two scripts; `watch` takes any backend
+- Tests: `make lint` checks the spelling, and a test that hangs for two minutes prints where
 - Release: update version metadata to 0.9.20261221
 
 ## 0.9.20261220

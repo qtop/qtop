@@ -275,7 +275,10 @@ dev-ruff-check:: ## Run ruff against the source tree
 	$(PYTHON) -m ruff check --isolated --select C901 --config 'lint.mccabe.max-complexity=10' --ignore-noqa .  # whatever pyproject.toml or a noqa says
 	$(PYTHON) -m ruff check --preview --select B909 .  # preview-only rule; PySCG pyscg-0031
 
-lint:: dev-ruff-check fortifications ci-repo-sanity ## Run dependency-light source and diff health checks
+dev-spelling:: ## Check the spelling of tracked text; tests and sample traces quote real output, so they are left out
+	git ls-files | grep -vE '^(tests|qtop_py/contrib)/|\.(svg|gif|cast)$$' | xargs $(PYTHON) -m codespell_lib
+
+lint:: dev-ruff-check dev-spelling fortifications ci-repo-sanity ## Run dependency-light source and diff health checks
 
 dev-lint-fix:: ## Auto-fix ruff lint issues where possible
 	$(PYTHON) -m ruff check --fix .
