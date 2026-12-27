@@ -96,6 +96,12 @@ def test_workflow_names_tell_ci_from_cd():
     assert {path for path, name in names.items() if name.startswith("CD: ")} == {"attest.yml", "release-draft.yml", "release.yml"}
 
 
+def test_every_job_has_a_time_limit():
+    """A hung job would otherwise hold a runner for GitHub's six hours."""
+    jobs = {(path.name, name): job for path in (ROOT / ".github/workflows").glob("*.yml") for name, job in yaml.safe_load(path.read_text())["jobs"].items()}
+    assert not [key for key, job in jobs.items() if "uses" not in job and "timeout-minutes" not in job]  # a called workflow limits its own jobs
+
+
 def test_scheduled_nightly_runs_test_develop():
     """GitHub schedules main, which only moves at releases; scheduled runs check out develop instead."""
     github, _ = read_matrices()

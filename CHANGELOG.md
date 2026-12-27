@@ -10,6 +10,7 @@ Notable changes by version, newest first. See the
 - Bugfix: a wrong `-R` time, or a file `qtop_py.metrics` cannot read, no longer ends in a traceback
 - Bugfix: the MCP server no longer passes off the time it read a `--state` file as `collected_at`
 - Bugfix: the release recording ends with a pause, so that players no longer lose its last line
+- CI: `make ci-deps` installs only listed, prebuilt packages, and each GitHub job has a time limit
 - CI: digests pin the images of two PR jobs, and a date pins what Darnit pulls in
 - CI: the smoke test also runs on ARM Linux, and every night on macOS
 - Docs: an issue form for wrong numbers; PyPI links the source and lists Python 3.7 and 3.8

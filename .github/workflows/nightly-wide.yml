@@ -48,6 +48,7 @@ jobs:
   lane:
     name: ${{ matrix.image }} ${{ matrix.pybin || 'python3' }} ${{ matrix.target || 'ci' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     container: ${{ matrix.image }}
     strategy:
       fail-fast: false

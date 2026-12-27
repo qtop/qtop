@@ -116,7 +116,8 @@ clean:: confirm ## Remove generated validation, build and Python cache output
 	find . -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
 
 ci-deps:: ## Install pinned CI Python dependencies
-	$(PIP) install -r requirements-ci.txt
+	$(PIP) install --only-binary=:all: --no-deps -r requirements-ci.txt  # no package runs its own setup code, and none comes unlisted
+	$(PIP) check
 
 test:: ## Run the Python test suite
 	@mkdir -p "$(PYTEST_REPORT_DIR)"
