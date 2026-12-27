@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261222
 
+- Tests: the release tests also pass with git 2.34, the version in Ubuntu 22.04
 - Release: update version metadata to 0.9.20261222
 
 ## 0.9.20261221
