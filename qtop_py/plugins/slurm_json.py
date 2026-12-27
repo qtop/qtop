@@ -14,6 +14,7 @@ from qtop_py import core_safety as safety
 from qtop_py.core_api import SchedulerInputError, open_input
 from qtop_py.core_warnings import first_time
 from qtop_py.plugins.slurm import SlurmBatchSystem, SlurmStatExtractor, slurm_accounting_state, slurm_json_node_state
+from qtop_py.schedulers.details import details
 from qtop_py.schedulers.gpu import parse_accelerator_gres
 
 if TYPE_CHECKING:
@@ -333,6 +334,7 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
                         "partition_state": self._partitions.get(partition, "?"),
                     }
                 )
+                nodes[-1].update(details(row.get("reason"), reason_time=integer(row.get("reason_changed_at"), 0)))
         return nodes
 
     @staticmethod
@@ -390,6 +392,7 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
                 "CPUs": integer(row.get("cpus"), 0),
                 "Nodes": node_list,
             }
+            job.update(details(row.get("state_reason"), submit_time=integer(row.get("submit_time"), 0)))
             for source, target in (("tres_alloc_str", "slurm_tres_alloc"), ("tres_per_node", "slurm_tres_per_node"), ("tres_per_task", "slurm_tres_per_task")):
                 job[target] = field(row, source, str, "invalid Slurm job TRES", "")
             if len(task_ids) > 1 and primary in self.ACTIVE_STATES:
@@ -467,9 +470,9 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
         if not cores_per_socket or not threads or not integer(node["sockets"]) or cores_per_socket * threads * integer(node["sockets"]) > safety.MAX_CORES_PER_NODE:
             raise SchedulerInputError("invalid Slurm socket/core/SMT topology")
         socket_rows = sockets.items() if isinstance(sockets, dict) else ((row["index"], row) for row in sockets)
-        for socket, details in socket_rows:
+        for socket, socket_row in socket_rows:
             socket_id = integer(int(socket) if isinstance(socket, str) and socket.isdecimal() else socket)
-            cores = details["cores"]
+            cores = socket_row["cores"]
             core_rows = cores.items() if isinstance(cores, dict) else ((row["index"], row["status"]) for row in cores)
             for core, status in core_rows:
                 state = flags(status).upper()

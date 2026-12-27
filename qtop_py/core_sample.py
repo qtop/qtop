@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 from qtop_py import core_safety as safety
 from qtop_py.core_cluster_state import salvage_cluster_state, validate_cluster_state
-from qtop_py.schedulers import resources
+from qtop_py.schedulers import details, resources
 from qtop_py.schedulers.metadata import job_identity, mask_job_extensions, mask_node_extensions
 
 SNAPSHOT_NAME: "Final" = "qtop-snapshot.json"
@@ -96,6 +96,7 @@ def anonymize_state(state: object, mappings: "Optional[IdentifierMaps]" = None) 
     for original_job, job in zip(original_jobs, state["jobs"]):
         if "accounting_state" in original_job:
             job["accounting_state"] = original_job["accounting_state"]
+        cast("Dict[str, object]", job).update(details.mask(original_job))
         mask_job_extensions(original_job, job, mask)
     original_queues = state["queues"]  # rebuilt from known fields, like jobs and nodes: extra fields may hold names
     state["queues"] = [
@@ -115,6 +116,7 @@ def anonymize_state(state: object, mappings: "Optional[IdentifierMaps]" = None) 
     ]
     for original, node in zip(original_nodes, state["nodes"]):
         resources.mask_node(original, cast("Dict[str, object]", node), job_id)
+        cast("Dict[str, object]", node).update(details.mask(original))
         mask_node_extensions(original, node, job_id, mask)
     if "source" in state:  # schema 2: qids are rebuilt from the masked cluster ID and masked native IDs
         _mask_qids(state, state["source"], (original_jobs, original_nodes, original_queues), mask, job_id)

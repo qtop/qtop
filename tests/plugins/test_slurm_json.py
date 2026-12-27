@@ -388,7 +388,10 @@ def test_serializer_xjson_default_output_reads_like_serializer_json(json_files, 
     xjson(json_files, "nodes", "temperature", "null")
     xjson(json_files, "nodes", "reason", '"bad \\ufffd byte"')
     xjson(json_files, "jobs", "billable_tres", '{"set": true, "infinite": false, "number": 4.0e+00}')
-    assert backend(json_files).get_cluster_state(BackendOptions()) == expected
+    state = backend(json_files).get_cluster_state(BackendOptions())
+    reasons = {node.pop("reason") for node in state["nodes"]}
+    assert reasons == {"bad \ufffd byte"}
+    assert state == expected
     assert "not strict" not in caplog.text
 
 

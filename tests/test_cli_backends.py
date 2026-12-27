@@ -206,10 +206,10 @@ def test_oar_unlisted_allocation_is_visible_in_matrix_export_and_replay(tmp_path
                 "--states=all",
                 "-h",
                 "-O",
-                "JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0",
+                "JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0|,SubmitTime:0|,Reason:0",
             ],
         ),
-        ("sinfo_file", ["-N", "-h", "-O", "NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0"]),
+        ("sinfo_file", ["-N", "-h", "-O", "NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0|,Timestamp:0|,Reason:0"]),
         ("scontrol_file", ["--details", "show", "jobs"]),
     ),
 )

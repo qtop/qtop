@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Iterator, List,
 from qtop_py.core_api import FileEmptyError, GenericBatchSystem, SchedulerInputError, StatExtractor, check_empty_file, open_input
 from qtop_py.core_hostlist import HostlistParser
 from qtop_py.plugins.slurm_extension import SLURM_EXTENSION
+from qtop_py.schedulers.details import details, pick
 from qtop_py.schedulers.gpu import ACCELERATOR_KINDS, parse_accelerator_gres
 
 if TYPE_CHECKING:
@@ -220,7 +221,7 @@ class SlurmStatExtractor(StatExtractor):
         as rejected rather than failing the whole snapshot (qtop/qtop#606); conflicts still raise.
         """
         try:
-            if len(fields) == 11 and not (fields[10] in ("", "N/A") and "_" not in job_id):
+            if len(fields) >= 11 and not (fields[10] in ("", "N/A") and "_" not in job_id):
                 return self.task_ids(job_id, fields[9], fields[10])
             return self.expand_job_id(job_id) if "_[" in job_id else [job_id]
         except SlurmArrayIdError as error:
@@ -231,7 +232,7 @@ class SlurmStatExtractor(StatExtractor):
     @staticmethod
     def _row_partitions(fields: List[str], cache: Dict[str, Optional[Tuple[str, ...]]]) -> Optional[Tuple[str, ...]]:
         """Return a squeue row's partitions in order, or None when the row is malformed (cached per partition text)."""
-        if len(fields) not in (6, 9, 11) or not (fields[0] and fields[1] and fields[2]):
+        if len(fields) not in (6, 9, 11, 13) or not (fields[0] and fields[1] and fields[2]):
             return None
         partition = fields[3]
         if partition not in cache:
@@ -242,7 +243,7 @@ class SlurmStatExtractor(StatExtractor):
     @staticmethod
     def _merge_pending_partitions(previous: Dict[str, Any], job: Dict[str, Any], partitions: Tuple[str, ...]) -> None:
         """Add partitions to a pending job listed once per partition; raise SchedulerInputError on any other conflict."""
-        ignored = {"Queue", "slurm_partitions"}
+        ignored = {"Queue", "slurm_partitions", "reason"}  # each partition may give its own reason
         comparable = {key: value for key, value in job.items() if key not in ignored}
         if job["S"] in SLURM_QUEUED_STATES and {key: value for key, value in previous.items() if key not in ignored} == comparable:
             previous["slurm_partitions"] = list(OrderedDict.fromkeys(previous["slurm_partitions"] + list(partitions)))
@@ -257,7 +258,7 @@ class SlurmStatExtractor(StatExtractor):
             line = line.strip()
             if not line:
                 continue
-            fields = [field.strip() for field in line.split("|")]
+            fields = [field.strip() for field in line.split("|", 12)]
             partitions_seen = self._row_partitions(fields, partition_lists)
             if partitions_seen is None:
                 self.rejected_squeue_rows += 1
@@ -277,7 +278,8 @@ class SlurmStatExtractor(StatExtractor):
     def extract_squeue(self, orig_file: str) -> List[Dict[str, Any]]:
         """Parse squeue output; live collection also passes --states=all.
 
-        squeue -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'
+        squeue -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,
+        ArrayJobID:0|,ArrayTaskID:0|,SubmitTime:0|,Reason:0'; the reason is last, as it is free text and may hold a |.
         """
         self.rejected_squeue_rows = 0
         try:
@@ -311,6 +313,8 @@ class SlurmStatExtractor(StatExtractor):
                         "CPUs": cpu_counts[cpus],
                         "Nodes": nodes,
                     }
+                    if len(fields) == 13:
+                        job.update(details(fields[12], submit_time=fields[11]))
                     if "_" in task_id or "+" in task_id:
                         job.update(self.identity_fields(task_id))
                     if len(fields) >= 9:
@@ -324,7 +328,7 @@ class SlurmStatExtractor(StatExtractor):
     def extract_sinfo(self, orig_file: str) -> List[Dict[str, Any]]:
         """Parse sinfo output.
 
-        sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0'
+        sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0|,Timestamp:0|,Reason:0'
         """
         self.rejected_sinfo_rows = 0
         try:
@@ -340,7 +344,9 @@ class SlurmStatExtractor(StatExtractor):
                 if not line:
                     continue
                 try:
-                    fields = [field.strip() for field in line.split("|")]
+                    fields = [field.strip() for field in line.split("|", 8)]
+                    drained = details(fields[8], reason_time=fields[7]) if len(fields) == 9 else {}
+                    fields = fields[:7] if len(fields) == 9 else fields
                     if len(fields) not in (4, 5, 6, 7):
                         raise SchedulerInputError("expected 4/6 node fields with optional partition availability")
                     node_name, partition, state, cpus = fields[:4]
@@ -362,6 +368,7 @@ class SlurmStatExtractor(StatExtractor):
                         "np": str(max(0, self._safe_int(cpus, default=0))),
                     }
                 )
+                nodes[-1].update(drained)
                 if len(fields) >= 6:
                     nodes[-1].update(zip(("slurm_gres", "slurm_gres_used"), fields[4:6]))
         return nodes
@@ -439,9 +446,9 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         # No -r: up to Slurm 26.11.0 it leaves out the last waiting task of a stepped array (SchedMD/slurm#253).
         "squeue_file": (
             "%(savepath)s/squeue%(pid)s.txt, squeue --states=all -h -O "
-            "'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'"
+            "'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0|,SubmitTime:0|,Reason:0'"
         ),
-        "sinfo_file": "%(savepath)s/sinfo%(pid)s.txt, sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0'",
+        "sinfo_file": "%(savepath)s/sinfo%(pid)s.txt, sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0|,Timestamp:0|,Reason:0'",
         # Collect Slurm CPU IDs by default; missing/failed details use estimates.
         "scontrol_file": "%(savepath)s/scontrol%(pid)s.txt, scontrol --details show jobs",
         # Slurm topology/block (e.g. NVL72 NVLink domains); other topologies list no blocks.
@@ -476,7 +483,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
 
     # squeue cuts array task ranges (453906_[2,6-14,...]) at SLURM_BITSTR_LEN characters unless it is 0
     # (qtop/qtop#606); this overrides a user's own setting, which suits interactive squeue but breaks parsing.
-    command_env = {"SLURM_BITSTR_LEN": "0"}
+    command_env = {"SLURM_BITSTR_LEN": "0", "SLURM_TIME_FORMAT": "%s"}
 
     @staticmethod
     def add_cli_options(parser: Any) -> None:
@@ -743,23 +750,26 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         return "\n".join(rows) + "\n"
 
     def _mask_squeue_row(self, fields: List[str], mask: "TraceMasker") -> List[str]:
-        """Mask one squeue row's fields in place and return them."""
-        if len(fields) not in (6, 9, 11):
+        """Mask one squeue row's fields in place and return them, without a reason, which may hold names."""
+        fields[12:] = [""] if len(fields) >= 13 else []
+        if len(fields) not in (6, 9, 11, 13):
             raise SchedulerInputError("unsupported job row")
         fields[0], fields[1] = mask(fields[0], "job"), mask(fields[1], "user")
         fields[2] = mask.public(fields[2], "(?:" + "|".join(SLURM_COMPACT_JOB_STATES) + ")")
         fields[3] = ",".join(mask(part.rstrip("*"), "queue") + ("*" if part.endswith("*") else "") for part in fields[3].split(","))
         fields[4] = mask.public(fields[4], r"[0-9]+")
+        fields[11:12] = [mask.public(field, r"[0-9T:-]*|N/A") for field in fields[11:12]]
         fields[5] = ",".join(mask(host, "node") for host in self.expand_nodelist(fields[5])) if fields[5] not in ("", "(null)", "None", "N/A") else fields[5]
         fields[6:9] = [mask(field) for field in fields[6:9]]
-        if len(fields) == 11:
+        if len(fields) >= 11:
             fields[9] = mask(fields[9], "job") if fields[9] not in ("", "N/A", "0") else fields[9]
             fields[10] = mask.public(fields[10], r"(?:[0-9][0-9,:-]*(?:%[0-9]+)?|N/A)?")
         return fields
 
     @staticmethod
     def _mask_sinfo_row(fields: List[str], mask: "TraceMasker") -> List[str]:
-        """Mask one sinfo row's fields in place and return them."""
+        """Mask one sinfo row's fields in place and return them, without the time and reason, which may hold names."""
+        fields[7:] = []
         if len(fields) not in (4, 5, 6, 7):
             raise SchedulerInputError("unsupported node row")
         fields[0] = mask(fields[0], "node")
@@ -837,6 +847,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         for job, raw in zip(slurm_jobs(state["jobs"]), self._get_jobs()):
             job["slurm_partitions"] = list(raw["slurm_partitions"])
             job["accounting_state"] = raw["accounting_state"]
+            cast("Dict[str, object]", job).update(pick(raw))
             if "slurm_array_job_id" in raw:
                 job["slurm_array_job_id"] = raw["slurm_array_job_id"]
                 job["slurm_array_task_id"] = raw["slurm_array_task_id"]
@@ -933,7 +944,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
             worker_node["slurm_node_state"] = raw_state
         worker_node["state"] = merged_state
         worker_node["np"] = str(max(int(worker_node["np"]), int(node["np"])))
-        for key in ("slurm_gres", "slurm_gres_used"):
+        for key in ("slurm_gres", "slurm_gres_used", "reason", "reason_time"):
             if key in node:
                 worker_node[key] = node[key]
 
