@@ -353,9 +353,11 @@ qtop:
 claude mcp add qtop -- python3 -m qtop_py.mcp -- -b slurm -A
 ```
 
-Masked names are stable within one collection, so the assistant can still say "the user
-with the most running jobs". It cannot name the user. Without `-A`, consider who can read
-your assistant's transcripts and what your site's policy allows.
+A masked name means the same user, job or node until the server stops, so the assistant can
+still say "the user with the most running jobs" or ask again about one job. It cannot name
+the user. After a restart the names are assigned anew. Write `-A` on its own, not joined to
+other letters as in `-GA`: each collection would then number the names afresh. Without `-A`,
+consider who can read your assistant's transcripts and what your site's policy allows.
 
 ### Can a prompt, or a malicious job name, make it run a command?
 

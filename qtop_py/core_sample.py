@@ -46,8 +46,10 @@ DISPLAY_OPTIONS: "Final" = (
 class _IdentifierMasker:
     """Replace identifiers with stable placeholders, per kind."""
 
-    def __init__(self, jobs: "Sequence[Job]") -> None:
-        self.mappings: "IdentifierMaps" = {kind: {} for kind in ("user", "node", "queue", "job", "cluster", "block")}
+    def __init__(self, jobs: "Sequence[Job]", mappings: "Optional[IdentifierMaps]" = None) -> None:
+        self.mappings: "IdentifierMaps" = {} if mappings is None else mappings
+        for kind in ("user", "node", "queue", "job", "cluster", "block"):
+            self.mappings.setdefault(kind, {})
         self._structured_jobs = {job["id"]: job for job in jobs if job_identity(job) is not None}
 
     @overload
@@ -84,10 +86,10 @@ class _IdentifierMasker:
         return self(match.group(1), "job") + (match.group(2) or "")
 
 
-def anonymize_state(state: object) -> "Tuple[ClusterState, IdentifierMaps]":
-    """Mask public identifiers consistently, including job/core references."""
+def anonymize_state(state: object, mappings: "Optional[IdentifierMaps]" = None) -> "Tuple[ClusterState, IdentifierMaps]":
+    """Mask public identifiers consistently, including job/core references; the mappings of an earlier call keep its placeholders."""
     state = copy.deepcopy(validate_cluster_state(state))
-    mask = _IdentifierMasker(state["jobs"])
+    mask = _IdentifierMasker(state["jobs"], mappings)
     job_id = mask.job_id
     original_jobs = state["jobs"]
     state["jobs"] = [{"id": job_id(job["id"]), "user": mask(job["user"], "user"), "state": job["state"], "queue": mask(job["queue"], "queue")} for job in original_jobs]
