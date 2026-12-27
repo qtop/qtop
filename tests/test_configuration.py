@@ -14,6 +14,7 @@ from qtop_py import configuration
 from qtop_py import core_yaml_parser as yaml_parser
 from qtop_py.configuration import validate_config
 from qtop_py.core_process import DEFAULT_SCHEDULER_COMMAND_TIMEOUT
+from qtop_py.ui import query
 
 
 @pytest.fixture
@@ -350,3 +351,18 @@ def test_color_map_overlays_one_entry_rules_in_order():
     rules = [{"alice": "Red"}, {"bob": "Blue"}, {"alice": "Green"}]
     assert configuration.color_map({"alice": "Gray", "carol": "Gray"}, rules) == {"alice": "Green", "bob": "Blue", "carol": "Gray"}
     assert configuration.color_map({"alice": "Gray"}, []) == {"alice": "Gray"}
+
+
+@pytest.mark.parametrize("rules", ([{}], ["alice"], "alice", [{"unknown": ["alice"]}], [{"or_include_user_pat": 5}]), ids=("empty", "text rule", "text", "kind", "number"))
+@pytest.mark.parametrize("key", ("filtering", "highlight"))
+def test_a_malformed_filter_or_highlight_rule_is_a_configuration_error(key, rules):
+    with pytest.raises(ValueError, match="%s: expected a list of rules" % key):
+        configuration._validate_rules({key: rules})
+
+
+def test_every_rule_that_a_query_makes_is_valid():
+    filters = [query.parse_filter(text) for text in ("state:d", "!node:login", "gpu", "num:1", "queue:short")]
+    highlights = [query.parse_highlight(text) for text in ("alice", "id:3", "user:alice queue:gpu", "alice id:3")]
+    for key, rule_lists in (("filtering", filters), ("highlight", highlights)):
+        for rules in rule_lists:
+            configuration._validate_rules({key: rules})

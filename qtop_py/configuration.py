@@ -37,6 +37,9 @@ from qtop_py.schedulers.gpu import ACCELERATOR_KINDS
 
 logger = logging.getLogger(__name__)
 
+FILTER_KINDS: "Final" = tuple(prefix + kind for prefix in ("include_", "or_include_", "exclude_") for kind in ("node_states", "name_patterns", "numbers")) + ("include_queues",)
+HIGHLIGHT_KINDS: "Final" = tuple(prefix + kind for prefix in ("include_", "or_include_") for kind in ("user_pat", "queue", "user_id"))
+
 # Parsed YAML layers by path, each with the stat signature it was parsed under.
 # Watch mode reloads the configuration every frame; an unchanged file is
 # deep-copied from here instead of being re-parsed, and any edit (new mtime,
@@ -120,6 +123,7 @@ def validate_config(config: Any) -> None:
     _validate_colors(config)
     _validate_palettes(config)
     _validate_state_columns(config)
+    _validate_rules(config)
     _validate_display(config)
     _validate_user_id_ranking(config)
     _validate_user_accounts_header(config)
@@ -360,6 +364,17 @@ def _validate_state_columns(config: Any) -> None:
                 _require(len(entry) == 1 and all(isinstance(label, str) and bool(label.strip()) for label in entry.values()), key, "state keys or {state key: label} mappings")
                 entry = next(iter(entry))
             _require(entry in known_states, key, "state keys from state_abbreviations, other_of_user or unknown_of_user")
+
+
+def _validate_rules(config: Any) -> None:
+    """Filtering and highlight rules: each maps a known kind to its values."""
+    for key, kinds in (("filtering", FILTER_KINDS), ("highlight", HIGHLIGHT_KINDS)):
+        rules = config.get(key) or []
+        expected = "a list of rules such as {%s: [value, ...]}" % kinds[0]
+        _require(isinstance(rules, (list, tuple)), key, expected)
+        for rule in rules:
+            _require(isinstance(rule, dict) and bool(rule) and set(rule) <= set(kinds), key, expected + ", not %r" % (rule,))
+            _require(all(isinstance(values, (list, tuple, str)) for values in rule.values()), key, expected + ", not %r" % (rule,))
 
 
 def _validate_matrix(config: Any) -> None:

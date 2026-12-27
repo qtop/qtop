@@ -440,6 +440,12 @@ def test_lenient_json_rewrites_only_tokens_outside_or_escapes_inside_strings(tex
     assert lenient_json(text) == expected
 
 
+def test_an_unclosed_string_is_read_once():  # and not again from each quote in it: 32 kB took 2 s
+    from qtop_py.plugins.slurm_json import _NON_STRICT_TOKENS
+
+    assert len(_NON_STRICT_TOKENS.findall('{"a": "' + '\\"' * 50 + "\\")) == 2
+
+
 def test_undecodable_json_is_not_repaired_into_something_else(tmp_path):
     from qtop_py.plugins.slurm_json import read_response
 

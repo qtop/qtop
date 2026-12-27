@@ -40,9 +40,10 @@ JOB_FLAG_PRIORITY: "Final" = (
 SUPPORTED_PARSERS: "Final" = ("v0.0.40", "v0.0.41", "v0.0.42", "v0.0.43", "v0.0.44", "v0.0.45", "v0.0.46")
 # Slurm 26.11 serializer/xjson with SerializerParameters=complex or json6 writes JSON5-style tokens:
 # bare NaN/-NaN/Infinity/-Infinity numbers and \xNN string escapes. _NON_STRICT_TOKENS matches a
-# whole string literal (to rewrite its escapes) or a -NaN outside one.
+# whole string literal (to rewrite its escapes) or a -NaN outside one. The closing quote is optional:
+# an unclosed string is then read once, not again from each quote in it.
 NOT_STRICT: "Final" = "Slurm JSON is not strict RFC 8259 JSON (serializer/xjson SerializerParameters=complex or json6?)"
-_NON_STRICT_TOKENS: "Final" = re.compile(r'"(?:[^"\\]|\\.)*"|-NaN')
+_NON_STRICT_TOKENS: "Final" = re.compile(r'"(?:[^"\\]|\\.)*"?|-NaN')
 _ESCAPES: "Final" = re.compile(r"\\(x[0-9A-Fa-f]{2}|.)")
 # (response, tokens) already warned about: the backend is rebuilt on every collection, so a watch
 # session would otherwise repeat the same warning every cycle.

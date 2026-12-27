@@ -6,6 +6,8 @@ Notable changes by version, newest first. See the
 ## 0.9.20261222
 
 - Bugfix: a name the MCP server masks with `-A` keeps its meaning when other jobs end
+- Bugfix: Slurm JSON cut inside a string is read once, not again from each quote in it
+- Bugfix: a malformed `filtering` or `highlight` rule is an error that names it
 - Tests: the release tests also pass with git 2.34, the version in Ubuntu 22.04
 - Release: update version metadata to 0.9.20261222
 
