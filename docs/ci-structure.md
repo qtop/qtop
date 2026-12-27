@@ -397,8 +397,8 @@ Python tests own referential integrity and scheduler-specific constraints.
 window resize, capture/export, and restoring terminal attributes after `q`,
 SIGINT, and SIGTERM. No scheduler service is required for these demo tests. They are skipped on
 native Windows before importing the POSIX harness dependencies. Run the full
-Linux suite through WSL on Windows. The GitHub-only `windows-smoke` job runs
-`tools/smoke_cli.py` on native Windows (no make there); interactive keys are not covered.
+Linux suite through WSL on Windows. The GitHub-only `native-smoke` job runs
+`tools/smoke_cli.py` on native Windows (no make there), ARM Linux and macOS; interactive keys are not covered.
 `make dev-soak` runs the same harness for 60 seconds and writes revision, Python,
 backend, scheduler version (with `--live`), cluster size, observed frame intervals, peak Linux RSS, output-file high water, and
 capture counts to `artifacts/soak/report.json`, with an ANSI transcript beside it.

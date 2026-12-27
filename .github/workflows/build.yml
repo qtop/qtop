@@ -67,9 +67,13 @@ jobs:
             artifacts/fuzz/
             artifacts/repo-sanity/
 
-  # Native Windows: the launcher, samples, archives and a watch frame; the full suite stays on Linux (docs/local-testing.md).
-  windows-smoke:
-    runs-on: windows-2025
+  # Windows, ARM Linux and macOS: the launcher, samples, archives and a watch frame; the full suite stays on Linux (docs/local-testing.md).
+  native-smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
