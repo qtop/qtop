@@ -4,7 +4,7 @@ The full suite targets Linux x86-64 CPython 3.12. Native Windows is not a
 supported full-suite environment: POSIX permissions, process groups and PTYs
 need Linux semantics. Windows developers run the same checks through WSL.
 POSIX-specific tests skip on native Windows. The GitHub `native-smoke` job runs only
-`python tools/smoke_cli.py` there, and on ARM Linux and macOS: the launcher, samples, archives and one watch frame.
+`python tools/smoke_cli.py` there, and on ARM Linux: the launcher, samples, archives and one watch frame. `nightly-wide.yml` runs it on macOS.
 `tests/test_windows.py` runs the same cases on POSIX without the calls Windows lacks.
 
 ## First setup

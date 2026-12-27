@@ -8,7 +8,8 @@
 # Nightly wide (#488): the 26 lanes beyond nightly-core.yml -- more distro
 # releases, EOL-archived images, PyPy and rolling distros. They watch
 # interpreter and distro drift and may be flaky: a red wide run is a prompt
-# to look, not a release blocker. Same lane runner and steps as the core run.
+# to look, not a release blocker. Same lane runner and steps as the core run,
+# plus the smoke test on macOS.
 
 name: 'CI: nightly wide'
 
@@ -30,6 +31,20 @@ permissions:
   contents: read
 
 jobs:
+  # build.yml's native-smoke on macOS: GitHub's macOS runners can be out of capacity, which must not hold up a merge or a release.
+  macos-smoke:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+      - run: python tools/smoke_cli.py
+
   lane:
     name: ${{ matrix.image }} ${{ matrix.pybin || 'python3' }} ${{ matrix.target || 'ci' }}
     runs-on: ubuntu-24.04
