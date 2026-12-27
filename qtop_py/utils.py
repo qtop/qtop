@@ -183,6 +183,7 @@ def parse_qtop_cmdline_args() -> Namespace:
     parser.add_argument("-C", "--classic", action="store_true", dest="CLASSIC", default=False, help="tries to mimic legacy qtop display as much as possible")
     parser.add_argument("-d", "--debug", action="store_true", dest="DEBUG", default=False, help="print debug messages and operational-error tracebacks to stderr and the log file.")
     parser.add_argument("-E", "--export", action="store_true", dest="EXPORT", default=False, help="export cluster data to json")
+    parser.add_argument("--json", action="store_true", dest="JSON", default=False, help="print the cluster data as json instead of the screen, e.g. for jq; not with -w or -R")
     parser.add_argument(
         "--record",
         action="store_true",
@@ -407,6 +408,10 @@ def parse_qtop_cmdline_args() -> Namespace:
         parser.error("--queue-nodes requires -e/--experimental")
     if args.REPLAY and len(args.REPLAY) > 2:
         parser.error("-R/--replay takes a start time and an optional duration, e.g. -R 1823 1h")
+    if args.JSON:
+        if args.WATCH or args.REPLAY:
+            parser.error("--json prints one state; it cannot be combined with -w or -R")
+        args.ONLYSAVETOFILE = True
     return args
 
 

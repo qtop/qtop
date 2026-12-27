@@ -107,8 +107,12 @@ class Snapshot(namedtuple("Snapshot", ["worker_nodes", "jobs_dict", "queues_dict
         cast("Dict[str, object]", state).update(copy.deepcopy(getattr(self, "_diagnostics", {})))
         return state
 
+    def to_json(self) -> str:
+        """Return the cluster state as JSON."""
+        # One dumps() call: json.dump() streams through the pure-Python encoder, ~6x slower on 1 MB exports.
+        return json.dumps(self._state if hasattr(self, "_state") else self.to_cluster_state())
+
     def save(self, filename: str) -> None:
         """Write the cluster state to filename as JSON."""
         with open(filename, "w", encoding="utf-8") as outfile:
-            # One dumps() call: json.dump() streams through the pure-Python encoder, ~6x slower on 1 MB exports.
-            outfile.write(json.dumps(self._state if hasattr(self, "_state") else self.to_cluster_state()))
+            outfile.write(self.to_json())

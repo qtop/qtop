@@ -1229,8 +1229,14 @@ Capture and JSON export
 
 ``-E`` writes one ``qtop_json_<YYYYmmddTHHMMSS>_<random>.json`` file per
 snapshot in ``savepath`` (default ``/tmp/qtop_results_$USER``). The terminal
-view remains on stdout; ``-O`` suppresses that view. Redirecting stdout does
-not capture the JSON. Watch mode can produce multiple JSON files.
+view remains on stdout; ``-O`` suppresses that view. Watch mode can produce
+multiple JSON files.
+
+``--json`` prints the same JSON to stdout instead of the terminal view, once:
+
+```sh
+./qtop -b slurm -s tests/plugins/slurm_samples/basic --json | python3 -m json.tool
+```
 
 From a source checkout, export the bundled synthetic Slurm fixture to a fresh
 directory and inspect it:
@@ -1670,6 +1676,7 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
 -  ``--min-poll-interval SECS`` queries the scheduler at most once per ``SECS``
    seconds; see [Polling policy](#polling-policy).
 -  ``-R DATETIME [DURATION]`` replays recorded cluster states; see [Instant Replay](#instant-replay).
+-  ``--json`` prints the cluster data as JSON instead of the terminal view.
 -  ``-E`` writes gathered cluster data to a JSON file in ``savepath``; see
    [JSON export](#json-export). It does not write JSON to stdout.
 -  ``--record`` saves the cluster state with its UTC time, as watch mode always

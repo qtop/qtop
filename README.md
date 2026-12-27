@@ -133,7 +133,7 @@ directory:
 ./qtop -E
 ```
 
-``-E`` keeps the terminal view on stdout. See the
+``-E`` keeps the terminal view on stdout; ``--json`` prints the JSON there instead. See the
 [capture and export guide](docs/documentation.md#capture-and-json-export) for
 filenames, a real JSON example, archive contents and anonymization limits.
 

@@ -13,6 +13,7 @@ Notable changes by version, newest first. See the
 - Docs: the SonarQube review adds the one new finding of the 5494be6 scan, to be accepted
 - Feature: `--support-info` prints what a bug report needs: versions, system, schedulers and files
 - Feature: `-R 10m` replays the last ten minutes
+- Feature: `--json` prints the export to stdout, e.g. for `jq`; `-b slrum` suggests `slurm`
 - Refactor: `tools/render_diff.py` no longer returns a status that was always 0
 - Refactor: `tools/run_tests.py` `changed`, `commits` and `mutants` replaces three scripts
 - Refactor: `tools/soak.py` `watch` and `replay` replaces two scripts; `watch` takes any backend
