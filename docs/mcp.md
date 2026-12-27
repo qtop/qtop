@@ -184,6 +184,9 @@ python3 -m qtop_py.mcp --state /tmp/snap/qtop_json_20261201T090000_ab12cd34.json
 This suits a post-mortem ("what did the cluster look like during the outage?") or a support
 case. To ask about someone else's cluster, have them send an anonymized support archive
 (`qtop -L -A`). Load it with `qtop --load-sample ARCHIVE -E -O`, then serve the export.
+An export does not say when it was collected, so `collected_at` is `null` and
+`file_modified_at` gives the file's own time. To keep the real time, serve a state saved with
+`--record` instead (`qtop_state_*.json.gz`).
 With `--state`, the server reads the file again after `--max-age` seconds, so you can replace
 the file while the session runs.
 
@@ -204,8 +207,8 @@ the display's filters, sorting or ID colouring. A node's `tier` uses the same ru
 | `list_jobs` | `user`, `queue`, `state`, `limit` | per job: user, state, queue, nodes |
 | `job_status` | `job_id` (required) | the job's record, then its placement or its place in the queue |
 
-Every result starts with `collected_at` (UTC) and `max_age_seconds`, so the assistant can
-say how fresh its answer is. `limit` defaults to 100, at most 1000. `matched` and `truncated`
+Every result starts with `collected_at` (UTC, or `null` if unknown) and `max_age_seconds`, so
+the assistant can say how fresh its answer is. `limit` defaults to 100, at most 1000. `matched` and `truncated`
 tell when there was more.
 
 ### What does `cluster_summary` look like?
@@ -447,7 +450,8 @@ a minimal `PATH`), the wrong `-b`, or no permission to query.
 ### The answers are out of date.
 
 Look at `collected_at`. Results are reused for `--max-age` seconds; lower it if you need
-fresher data. With `--state`, the file itself may be old.
+fresher data. With `--state`, the file itself may be old: `collected_at` is then the time it
+was recorded, or `null` for an `-E` export.
 
 ### Where are the logs?
 

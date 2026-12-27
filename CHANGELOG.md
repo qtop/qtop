@@ -8,6 +8,7 @@ Notable changes by version, newest first. See the
 - Bugfix: `-w 0` is refused, and a broken line in a configuration file is an error that names it
 - Bugfix: watch mode takes single keys and finds the window size on Solaris too
 - Bugfix: a wrong `-R` time, or a file `qtop_py.metrics` cannot read, no longer ends in a traceback
+- Bugfix: the MCP server no longer passes off the time it read a `--state` file as `collected_at`
 - Bugfix: the release recording ends with a pause, so that players no longer lose its last line
 - CI: the smoke test also runs on ARM Linux, and every night on macOS
 - Docs: an issue form for wrong numbers; PyPI links the source and lists Python 3.7 and 3.8

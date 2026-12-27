@@ -1476,7 +1476,8 @@ Other clients take the same command in their server configuration, e.g.
 | ``list_jobs`` | ``user``, ``queue``, ``state``, ``limit`` | user, state, queue and nodes per job |
 | ``job_status`` | ``job_id`` | the job, its nodes, cores and device indices, or, while it waits, its position in its queue's listing |
 
-Every result carries ``collected_at`` and ``max_age_seconds``. A waiting job's
+Every result carries ``collected_at`` (``null`` for an ``-E`` export, which
+records no time) and ``max_age_seconds``. A waiting job's
 position is the order in which the scheduler lists the queue's unplaced jobs,
 not its priority. The server uses only the standard library, so it runs on
 every Python that qtop supports. Arguments are checked against each tool's
