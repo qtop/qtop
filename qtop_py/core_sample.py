@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 from qtop_py import core_safety as safety
 from qtop_py.core_cluster_state import salvage_cluster_state, validate_cluster_state
-from qtop_py.schedulers import resources
+from qtop_py.schedulers import details, resources
 from qtop_py.schedulers.metadata import job_identity, mask_job_extensions, mask_node_extensions
 
 SNAPSHOT_NAME: "Final" = "qtop-snapshot.json"
@@ -46,8 +46,10 @@ DISPLAY_OPTIONS: "Final" = (
 class _IdentifierMasker:
     """Replace identifiers with stable placeholders, per kind."""
 
-    def __init__(self, jobs: "Sequence[Job]") -> None:
-        self.mappings: "IdentifierMaps" = {kind: {} for kind in ("user", "node", "queue", "job", "cluster", "block")}
+    def __init__(self, jobs: "Sequence[Job]", mappings: "Optional[IdentifierMaps]" = None) -> None:
+        self.mappings: "IdentifierMaps" = {} if mappings is None else mappings
+        for kind in ("user", "node", "queue", "job", "cluster", "block"):
+            self.mappings.setdefault(kind, {})
         self._structured_jobs = {job["id"]: job for job in jobs if job_identity(job) is not None}
 
     @overload
@@ -84,16 +86,17 @@ class _IdentifierMasker:
         return self(match.group(1), "job") + (match.group(2) or "")
 
 
-def anonymize_state(state: object) -> "Tuple[ClusterState, IdentifierMaps]":
-    """Mask public identifiers consistently, including job/core references."""
+def anonymize_state(state: object, mappings: "Optional[IdentifierMaps]" = None) -> "Tuple[ClusterState, IdentifierMaps]":
+    """Mask public identifiers consistently, including job/core references; the mappings of an earlier call keep its placeholders."""
     state = copy.deepcopy(validate_cluster_state(state))
-    mask = _IdentifierMasker(state["jobs"])
+    mask = _IdentifierMasker(state["jobs"], mappings)
     job_id = mask.job_id
     original_jobs = state["jobs"]
     state["jobs"] = [{"id": job_id(job["id"]), "user": mask(job["user"], "user"), "state": job["state"], "queue": mask(job["queue"], "queue")} for job in original_jobs]
     for original_job, job in zip(original_jobs, state["jobs"]):
         if "accounting_state" in original_job:
             job["accounting_state"] = original_job["accounting_state"]
+        cast("Dict[str, object]", job).update(details.mask(original_job))
         mask_job_extensions(original_job, job, mask)
     original_queues = state["queues"]  # rebuilt from known fields, like jobs and nodes: extra fields may hold names
     state["queues"] = [
@@ -113,6 +116,7 @@ def anonymize_state(state: object) -> "Tuple[ClusterState, IdentifierMaps]":
     ]
     for original, node in zip(original_nodes, state["nodes"]):
         resources.mask_node(original, cast("Dict[str, object]", node), job_id)
+        cast("Dict[str, object]", node).update(details.mask(original))
         mask_node_extensions(original, node, job_id, mask)
     if "source" in state:  # schema 2: qids are rebuilt from the masked cluster ID and masked native IDs
         _mask_qids(state, state["source"], (original_jobs, original_nodes, original_queues), mask, job_id)

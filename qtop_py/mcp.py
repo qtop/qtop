@@ -10,7 +10,8 @@ An AI assistant (Claude Code, Claude Desktop, any MCP client) starts it as a chi
 and exchanges newline-delimited JSON-RPC 2.0 over stdin and stdout. It lives as long as the
 assistant's session. Collection runs qtop itself in a subprocess, with the arguments fixed when the
 server starts: what a tool call sends selects and filters records, and never reaches a command line.
-Pass -A after -- to mask user, job and node names before they reach a model.
+Pass -A after -- to mask user, job and node names before they reach a model; a masked name keeps
+its meaning until the server stops.
 
 Standard library only, so it runs wherever qtop does (the MCP Python SDK needs Python 3.10).
 """
@@ -32,14 +33,13 @@ from zlib import error as ZlibError
 
 from qtop_py import __version__
 from qtop_py import core_safety as safety
-from qtop_py.metrics import TIERS, node_tier
+from qtop_py.core_sample import anonymize_state
+from qtop_py.metrics import TIERS, find_backend, node_tier
 from qtop_py.replay import STATE_LIMIT, UTC_FORMAT, utc_text
 from qtop_py.schedulers.gpu import resource_kind
 
 if TYPE_CHECKING:
     from typing import Final
-
-logger = logging.getLogger("qtop.mcp")
 
 PROTOCOL_VERSIONS: "Final" = ("2025-06-18", "2025-03-26", "2024-11-05")  # newest first; the client's is kept if listed
 MAX_MESSAGE_BYTES: "Final" = 1 << 20
@@ -64,7 +64,9 @@ class StateSource(object):
     """The latest cluster state: from a fixed export, or by running qtop -E, cached for max_age seconds."""
 
     def __init__(self, qtop_args: Sequence[str] = (), state_file: Optional[str] = None, max_age: float = 30.0, timeout: float = 120.0) -> None:
-        self.qtop_args = list(qtop_args)
+        # -A is applied here, not by each qtop run, whose placeholders start over: a job would change its masked ID when another one ends.
+        self.qtop_args = [arg for arg in qtop_args if arg not in ("-A", "--anonymize")]
+        self.masks: Optional[Dict[str, Dict[str, str]]] = {} if len(self.qtop_args) < len(qtop_args) else None
         self.state_file = state_file
         self.max_age = max_age
         self.timeout = timeout
@@ -103,7 +105,11 @@ class StateSource(object):
             exports = sorted(glob.glob(os.path.join(savepath, "qtop_json_*.json")))
             if not exports:
                 raise ToolError("qtop wrote no export")
-            return self._read_file(exports[-1])
+            state = self._read_file(exports[-1])
+        try:
+            return state if self.masks is None else dict(anonymize_state(state, self.masks)[0])
+        except (ValueError, TypeError, KeyError) as error:
+            raise ToolError("cannot mask the cluster state") from error  # the cause may hold a name
 
     def _read_saved(self, path: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         """Read --state FILE with the time it records; an -E export records none, so only the file's own time is known."""
@@ -134,15 +140,6 @@ class StateSource(object):
 
 
 # --- views of one state -------------------------------------------------------------------------
-
-
-def _backend(name: Optional[str]) -> Any:
-    if not name:
-        return None
-    from qtop_py.schedulers.registry import backend_name, discover_qtop_batch_systems
-
-    backends = discover_qtop_batch_systems()
-    return backends.get(backend_name(name, backends))
 
 
 def _accelerators(resources: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:
@@ -371,7 +368,7 @@ class Server(object):
         try:
             arguments = check_arguments(str(name), params.get("arguments", {}))
             when, state = self.source.get()
-            result = TOOLS[str(name)][2](state, _backend(self.source.scheduler(state)), arguments)
+            result = TOOLS[str(name)][2](state, find_backend(self.source.scheduler(state)), arguments)
             result = OrderedDict(list(when.items()) + [("max_age_seconds", self.source.max_age)] + list(result.items()))
         except ToolError as error:
             return {"content": [{"type": "text", "text": str(error)}], "isError": True}

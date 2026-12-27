@@ -143,8 +143,31 @@ def test_collection_runs_qtop_with_server_start_arguments_only(monkeypatch, expo
     tool(server, "job_status", job_id="$(id); -b pbs")
     tool(server, "list_jobs", user="--option=savepath=/etc")
     assert len(commands) == 2 and commands[0][:-1] == commands[1][:-1]  # only the temporary savepath differs
-    assert commands[0][3:6] == ["-b", "slurm", "-A"] and commands[0][6:10] == ["-E", "-O", "-c", "OFF"]
+    assert commands[0][3:5] == ["-b", "slurm"] and commands[0][5:9] == ["-E", "-O", "-c", "OFF"]  # the server itself applies -A
     assert not any("$(id)" in arg or "/etc" in arg for arg in commands[0] + commands[1])
+
+
+def test_a_masked_name_keeps_its_meaning_when_other_jobs_end(monkeypatch, export):
+    state = json.loads(Path(export).read_text())
+    ended = state["jobs"][0]
+
+    def fake_run(command, **kwargs):
+        savepath = command[command.index("-o") + 1].split("=", 1)[1]
+        Path(savepath, "qtop_json_20261201T000000_x.json").write_text(json.dumps(state))
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(mcp.subprocess, "run", fake_run)
+    server = mcp.Server(mcp.StateSource(["-b", "slurm", "-A"], max_age=0))
+    before = tool(server, "list_jobs")["jobs"]
+    state["jobs"].remove(ended)
+    for node in state["nodes"]:
+        node["core_job_map"] = {core: job for core, job in node["core_job_map"].items() if job != ended["id"]}
+        node.pop("gpu_bindings", None)
+    after = tool(server, "list_jobs")["jobs"]
+    assert [(job["id"], job["user"]) for job in after] == [(job["id"], job["user"]) for job in before[1:]]
+    assert not any(name in json.dumps([before, after]) for name in (ended["id"], "alice", "gpu005"))
+    monkeypatch.setattr(mcp, "anonymize_state", lambda *args: {}["alice"])
+    assert tool(server, "list_jobs")["content"][0]["text"] == "cannot mask the cluster state"
 
 
 @pytest.mark.parametrize(

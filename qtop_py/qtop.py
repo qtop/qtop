@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Mapping, Optional, Set, Tuple, Type
 from qtop_py import __version__, configuration, fileutils, utils
 from qtop_py import core_sample as sample
 from qtop_py.colormap import queue_to_color as colormap_queue_to_color
+from qtop_py.commands import COMMANDS, run_command
 from qtop_py.configuration import CONFIG_ERRORS as CONFIG_ERRORS
 from qtop_py.constants import (
     FALLBACK_TERMSIZE,
@@ -165,6 +166,8 @@ def report_operational_error(error: BaseException, debug: bool = False) -> None:
 
 def cli_main() -> int:
     """Run qtop and return its exit status."""
+    if sys.argv[1:] and sys.argv[1] in COMMANDS:
+        return run_command(sys.argv[1], sys.argv[2:])
     resources = None
     if os.name == "nt":
         from qtop_py import windows
@@ -173,7 +176,7 @@ def cli_main() -> int:
     try:
         with RunResources() as resources:
             main(resources)
-            return 0
+            return resources.exit_status
     except (InvalidScheduler, NoSchedulerFound, SchedulerNotSpecified) as error:
         for line in scheduler_error_lines(error):
             logger.critical("%s", line)
@@ -353,6 +356,15 @@ def _print_json(args: Any, snapshot: Any, stdout: Any) -> None:
         stdout.flush()
 
 
+def _print_check(args: Any, snapshot: Any, backend: Any, resources: RunResources) -> None:
+    if args.CHECK:
+        from qtop_py.checks import CHECKS
+
+        text, resources.exit_status = CHECKS[args.CHECK](snapshot.to_cluster_state(), backend)
+        resources.stdout.write(text + "\n")
+        resources.stdout.flush()
+
+
 def _start_web(args: Any, web: Web, config: Dict[str, Any]) -> None:
     if not args.WEB or web.started:
         return
@@ -402,6 +414,7 @@ def main(resources: RunResources) -> None:
                         args._input_progress.finish()
                     MVU_export_snapshot(snapshot, args, savepath, timestr, web)
                     _print_json(args, snapshot, stdout)
+                    _print_check(args, snapshot, backend, resources)
                     _write_metrics(args, snapshot, backend)
                     if model is None:
                         model = MVU_Model(config, args, viewport, display_overrides=dynamic_config, package_path=paths.qtoppath, help_file=paths.help_fp)

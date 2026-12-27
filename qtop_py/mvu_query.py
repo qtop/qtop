@@ -30,6 +30,7 @@ from qtop_py.mvu import MVU_colorize_nodestate, MVU_keep_queue_initials_only_and
 from qtop_py.mvu import MVU_gauge_core_vectors as gauge_core_vectors
 from qtop_py.mvu import MVU_node_job_ids as node_job_ids
 from qtop_py.mvu import MVU_reserved_pattern_mappings as _reserved_pattern_mappings
+from qtop_py.schedulers.gpu import resource_kind
 
 if TYPE_CHECKING:  # typing.Final is Python 3.8+; the quoted annotations keep 3.6 working
     from typing import Final
@@ -199,7 +200,6 @@ class WNOccupancy(object):
 
     def _calculate_user_job_counts(self, user_names: List[str], job_states: List[str]) -> Dict[str, Dict[str, int]]:
         """Count each user's jobs per state; unknown states are logged and counted as unknown_of_user."""
-        self.config = self._expand_useraccounts_symbols(self.config, user_names)
         known = self.config["state_abbreviations"][self.MVU_model.scheduler]
         unknown = list(dict.fromkeys(job_state for job_state in job_states if job_state not in known))
         for job_state in unknown:
@@ -215,10 +215,6 @@ class WNOccupancy(object):
                 counts = Counter(job["user"] for job in jobs if job["accounting_state"] == bucket)
                 user_job_per_state_counts[key] = {user: counts[user] for user in user_names}
         return user_job_per_state_counts
-
-    def _expand_useraccounts_symbols(self, config: Dict[str, Any], user_list: Sequence[Any]) -> Dict[str, Any]:
-        """Keep the configured symbol alphabet stable. Overflow users share the long-tail symbol."""
-        return config
 
     def _create_id_for_users(self, users_by_job_count: Sequence[Tuple[str, int]]) -> Dict[str, Any]:
         user_to_id = {}
@@ -877,7 +873,7 @@ class Cluster(object):
 
 
 class WNFilter(object):
-    """Apply the worker-node filters (by queue, number, state or name pattern) by marking and keeping nodes."""
+    """Apply the worker-node filters (by queue, number, state, accelerator or name pattern) by marking and keeping nodes."""
 
     def __init__(self, worker_nodes: List[Any]) -> None:
         self.worker_nodes = worker_nodes
@@ -903,6 +899,15 @@ class WNFilter(object):
         arg_list = arg_list or []
         for node in nodes:
             if {"".join(state.str for state in node["state"])} & set(arg_list):
+                node["mark"] = "*"
+        return nodes
+
+    def mark_list_by_accelerator(self, nodes: List[Any], arg_list: Optional[Sequence[str]] = None) -> List[Any]:
+        """Mark the nodes with an accelerator of any of the given kinds (gpu, tpu, npu), or whose type contains one; any means all of them."""
+        wanted = {str(value).lower() for value in arg_list or []}
+        for node in nodes:
+            items = [(resource_kind(item), str(item.get("type")).lower()) for item in node.get("gpu_configured") or []]
+            if any(value in ("any", kind) or value in name for kind, name in items for value in wanted):
                 node["mark"] = "*"
         return nodes
 
@@ -939,6 +944,9 @@ class WNFilter(object):
             "exclude_numbers": (self.mark_list_by_number, self.keep_unmarked),
             "exclude_node_states": (self.mark_list_by_node_state, self.keep_unmarked),
             "exclude_name_patterns": (self.mark_list_by_name_pattern, self.keep_unmarked),
+            "exclude_accelerators": (self.mark_list_by_accelerator, self.keep_unmarked),
+            "or_include_accelerators": (self.mark_list_by_accelerator, self.keep_marked),
+            "include_accelerators": (self.mark_list_by_accelerator, self.keep_marked),
             "or_include_numbers": (self.mark_list_by_number, self.keep_marked),
             "or_include_node_states": (self.mark_list_by_node_state, self.keep_marked),
             "or_include_name_patterns": (self.mark_list_by_name_pattern, self.keep_marked),

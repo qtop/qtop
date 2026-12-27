@@ -16,7 +16,7 @@ if TYPE_CHECKING:  # typing.Final is Python 3.8+; the quoted annotations keep 3.
 
 Rule = Dict[str, List[str]]
 
-FILTER_FIELDS: "Final" = {"state": "node_states", "node": "name_patterns", "num": "numbers", "queue": "queues"}
+FILTER_FIELDS: "Final" = {"state": "node_states", "node": "name_patterns", "num": "numbers", "queue": "queues", "accel": "accelerators"}
 HIGHLIGHT_FIELDS: "Final" = {"user": "user_pat", "id": "user_id", "queue": "queue"}
 PATTERN_FIELDS: "Final" = ("node", "user", "queue")
 # Sort keys in the order < and > cycle through them, with the labels sorting.user_sort takes.

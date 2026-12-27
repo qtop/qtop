@@ -183,7 +183,29 @@ def parse_qtop_cmdline_args() -> Namespace:
     parser.add_argument("-C", "--classic", action="store_true", dest="CLASSIC", default=False, help="tries to mimic legacy qtop display as much as possible")
     parser.add_argument("-d", "--debug", action="store_true", dest="DEBUG", default=False, help="print debug messages and operational-error tracebacks to stderr and the log file.")
     parser.add_argument("-E", "--export", action="store_true", dest="EXPORT", default=False, help="export cluster data to json")
-    parser.add_argument("--json", action="store_true", dest="JSON", default=False, help="print the cluster data as json instead of the screen, e.g. for jq; not with -w or -R")
+    checks = parser.add_mutually_exclusive_group()
+    checks.add_argument("--json", action="store_true", dest="JSON", default=False, help="print the cluster data as json instead of the screen, e.g. for jq; not with -w or -R")
+    checks.add_argument(
+        "--capacity-check",
+        action="store_const",
+        const="capacity",
+        dest="CHECK",
+        help="print one line, the CPUs and accelerators free now and the jobs waiting, instead of the screen; exit 3 if nothing is free",
+    )
+    checks.add_argument(
+        "--capex-check",
+        action="store_const",
+        const="capex",
+        dest="CHECK",
+        help="print what share of the installed CPUs and accelerators is allocated, free, out of reach or unavailable, instead of the screen",
+    )
+    checks.add_argument(
+        "--opex-check",
+        action="store_const",
+        const="opex",
+        dest="CHECK",
+        help="print what share of the CPUs and accelerators in service each queue holds, and what is idle, instead of the screen",
+    )
     parser.add_argument(
         "--record",
         action="store_true",
@@ -263,6 +285,7 @@ def parse_qtop_cmdline_args() -> Namespace:
         type=_query_type("parse_filter"),
         help="start with this worker-node filter, as the f key takes it, e.g. 'state:d,o !node:login'",
     )
+    parser.add_argument("--gpu-only", action="store_true", dest="GPU_ONLY", default=False, help="show only the nodes with accelerators; short for --filter accel:any")
     parser.add_argument(
         "--highlight",
         dest="HIGHLIGHT",
@@ -408,9 +431,11 @@ def parse_qtop_cmdline_args() -> Namespace:
         parser.error("--queue-nodes requires -e/--experimental")
     if args.REPLAY and len(args.REPLAY) > 2:
         parser.error("-R/--replay takes a start time and an optional duration, e.g. -R 1823 1h")
-    if args.JSON:
+    if args.GPU_ONLY:
+        args.FILTER = (args.FILTER or []) + [{"include_accelerators": ["any"]}]
+    if args.JSON or args.CHECK:
         if args.WATCH or args.REPLAY:
-            parser.error("--json prints one state; it cannot be combined with -w or -R")
+            parser.error("--%s prints one state; it cannot be combined with -w or -R" % ("json" if args.JSON else args.CHECK + "-check"))
         args.ONLYSAVETOFILE = True
     return args
 

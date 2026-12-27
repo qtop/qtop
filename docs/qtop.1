@@ -1,6 +1,6 @@
 .\" Copyright (c) 2026 qtop contributors
 .\" SPDX-License-Identifier: MIT
-.TH QTOP 1 "2026-12-21" "qtop 0.9.20261221" "User Commands"
+.TH QTOP 1 "2026-12-22" "qtop 0.9.20261222" "User Commands"
 .nh
 .SH NAME
 qtop \- text-mode monitor of batch-cluster utilization and job status
@@ -277,6 +277,20 @@ Save results without printing them.
 .BR \-E ", " \-\-export
 Export cluster data as JSON to a file in the save directory.
 .TP
+.B \-\-capacity\-check
+Print one line, the CPUs and accelerators free now and the jobs waiting, instead
+of the screen. Exits with 3 if nothing is free.
+.TP
+.B \-\-capex\-check
+Print what share of the installed CPUs and accelerators is allocated, free, out
+of reach (on reserved nodes or nodes without a free CPU) or unavailable, instead
+of the screen.
+.TP
+.B \-\-opex\-check
+Print what share of the CPUs and accelerators in service (not idle on nodes that
+are down or drained) the jobs of each queue hold, and what is idle, instead of
+the screen.
+.TP
 .B \-\-json
 Print the cluster data as JSON instead of the screen, e.g. for
 .BR jq .
@@ -343,6 +357,10 @@ Start with this worker-node filter, as the
 key takes it, e.g.
 .IR "state:d,o !node:login" .
 A bad query is a usage error.
+.TP
+.B \-\-gpu\-only
+Show only the nodes with accelerators; short for
+.BR "\-\-filter accel:any" .
 .TP
 .BI \-\-highlight " query"
 Start with this highlight, as the

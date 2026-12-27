@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 from qtop_py.core_errors import SchedulerInputError
 from qtop_py.core_safety import MAX_CORES_PER_NODE
-from qtop_py.schedulers import resources
+from qtop_py.schedulers import details, resources
 from qtop_py.schedulers.metadata import extensions, validate_diagnostics, validate_record_extensions
 
 logger = logging.getLogger(__name__)
@@ -234,6 +234,7 @@ def _validate_entry(key: str, fields: Sequence[str], entry: object, version: int
     if key == "nodes":
         _validate_node(record)
     validate_record_extensions(key, record)
+    details.validate(record, key)
     if "qid" in record or "kind" in record:
         _validate_identity(key, record, qid_prefix, qids)
     if key == "jobs" and "accounting_state" in record and record["accounting_state"] not in ("running", "queued", "other"):

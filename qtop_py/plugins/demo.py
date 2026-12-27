@@ -74,8 +74,6 @@ class LittleClusterSimulator(object):
         # Create random cores per worker node
         self.nps = [SIMULATION_RNG.choice([8, 16, 24, 32]) for _ in range(WORKER_NODES)]
 
-        self.total_nps = sum(self.nps)
-
         # Create random node names...
         iter_names = itertools.cycle(["dn", "pc", "wn"])
         iter_domains = itertools.cycle(["foo.com", "bar.com", "baz.com"])

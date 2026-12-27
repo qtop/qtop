@@ -388,7 +388,10 @@ def test_serializer_xjson_default_output_reads_like_serializer_json(json_files, 
     xjson(json_files, "nodes", "temperature", "null")
     xjson(json_files, "nodes", "reason", '"bad \\ufffd byte"')
     xjson(json_files, "jobs", "billable_tres", '{"set": true, "infinite": false, "number": 4.0e+00}')
-    assert backend(json_files).get_cluster_state(BackendOptions()) == expected
+    state = backend(json_files).get_cluster_state(BackendOptions())
+    reasons = {node.pop("reason") for node in state["nodes"]}
+    assert reasons == {"bad \ufffd byte"}
+    assert state == expected
     assert "not strict" not in caplog.text
 
 
@@ -438,6 +441,12 @@ def test_lenient_json_rewrites_only_tokens_outside_or_escapes_inside_strings(tex
     from qtop_py.plugins.slurm_json import lenient_json
 
     assert lenient_json(text) == expected
+
+
+def test_an_unclosed_string_is_read_once():  # and not again from each quote in it: 32 kB took 2 s
+    from qtop_py.plugins.slurm_json import _NON_STRICT_TOKENS
+
+    assert len(_NON_STRICT_TOKENS.findall('{"a": "' + '\\"' * 50 + "\\")) == 2
 
 
 def test_undecodable_json_is_not_repaired_into_something_else(tmp_path):

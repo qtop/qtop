@@ -362,7 +362,7 @@ def save_raw_companion(savepath: str, filenames: Mapping[str, str]) -> str:
     return path
 
 
-def add_to_sample(filepaths_to_add: List[str], sample_out: tarfile.TarFile, sample_method: Any = tarfile, subdir: Optional[str] = None) -> tarfile.TarFile:
+def add_to_sample(filepaths_to_add: List[str], sample_out: tarfile.TarFile, subdir: Optional[str] = None) -> tarfile.TarFile:
     """Opens sample_file in path savepath and adds files filepaths_to_add."""
     if not isinstance(filepaths_to_add, list):
         raise TypeError("filepaths_to_add must be a list")

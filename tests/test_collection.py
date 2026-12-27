@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 from support import wait_until
 
-from qtop_py import configuration, fileutils, mcp, metrics, utils
+from qtop_py import configuration, fileutils, metrics, utils
 from qtop_py import core_inputs as inputs
 from qtop_py import core_process as process_io
 from qtop_py import core_yaml_parser as yaml_parser
@@ -296,7 +296,7 @@ def test_a_hyphen_stands_for_the_underscore_of_a_scheduler_name_wherever_one_is_
     for given in (("Slurm-JSON", None, "auto"), (None, "slurm-json", "auto"), (None, None, "slurm-json")):
         assert registry.decide_batch_system(*given, config["schedulers"], systems, config) == "slurm_json"
     assert registry.backend_name("my-sched", {"my-sched"}) == "my-sched"  # an installed plugin's own name wins
-    assert mcp._backend("slurm-json") is systems["slurm_json"]
+    assert metrics.find_backend("slurm-json") is systems["slurm_json"]
     with pytest.raises(SystemExit):
         metrics.main([str(tmp_path / "none.json"), "-b", "slurm-json"])
     assert "cannot read" in capsys.readouterr().err  # past the check of the name

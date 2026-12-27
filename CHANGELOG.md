@@ -3,6 +3,21 @@
 Notable changes by version, newest first. See the
 [roadmap](docs/ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261222
+
+- Bugfix: a name the MCP server masks with `-A` keeps its meaning when other jobs end
+- Bugfix: Slurm JSON cut inside a string is read once, not again from each quote in it
+- Bugfix: a malformed `filtering` or `highlight` rule is an error that names it
+- Docs: the README GIF is the newer recording, which starts `demo_slurm_arrays`
+- Feature: `qtop mcp` runs the command an installed package registers in `qtop.commands`
+- Feature: Slurm jobs carry `submit_time` and `reason`, nodes `reason` and `reason_time`
+- Feature: `qtop mcp --mcp-path PROGRAM` runs that program instead of the installed package
+- Feature: `--gpu-only`, `--capacity-check` and `--capex-check` answer questions about GPUs and CPUs
+- Feature: `--opex-check` prints which queues hold the CPUs and GPUs in service, and what idles
+- Refactor: four unused arguments, attributes and helpers are gone
+- Tests: the release tests also pass with git 2.34, the version in Ubuntu 22.04
+- Release: update version metadata to 0.9.20261222
+
 ## 0.9.20261221
 
 - Bugfix: `-w 0` is refused, and a broken line in a configuration file is an error that names it

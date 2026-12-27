@@ -17,6 +17,8 @@ if TYPE_CHECKING:
         """Optional neutral job fields; a backend types its own next to its ExtensionSpec."""
 
         accounting_state: str
+        submit_time: int  # seconds since 1970, UTC
+        reason: str  # why the job waits, in the scheduler's words
         qid: str  # schema 2 qualified ID "<backend>:<cluster_id>:<id>", unique in the observation
         kind: str  # schema 2: job, pod, vm or task
         parent_qid: str  # schema 3 beta1: same-source workload containment, not controller ownership
@@ -52,6 +54,8 @@ if TYPE_CHECKING:
         gpu_configured: List[GPUResource]
         gpu_used: List[GPUResource]
         gpu_bindings: List[GPUBinding]
+        reason: str  # why the node is out of service, as an administrator wrote it
+        reason_time: int  # when that was set, seconds since 1970, UTC
         cpu_allocation_source: str  # scheduler, estimated or none
         qid: str  # schema 2 qualified ID "<backend>:<cluster_id>:<id>", unique in the observation
 

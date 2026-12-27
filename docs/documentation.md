@@ -517,6 +517,7 @@ active filter, sort and highlight.
 | --- | --- |
 | ``state:d,o`` | keep nodes in state ``d`` or ``o`` (the state letters of the matrix) |
 | ``node:^gpu`` or ``gpu`` | keep nodes whose short name matches the regex |
+| ``accel:any``, ``accel:tpu`` or ``accel:a100`` | keep nodes with accelerators, of that kind (``gpu``, ``tpu``, ``npu``) or with that text in the type |
 | ``num:1-8`` | keep the nodes at those positions |
 | ``queue:short`` | keep nodes that serve the queue |
 | ``!state:d !login`` | drop down nodes and nodes whose name matches ``login`` |
@@ -536,7 +537,8 @@ nodes are numbered that way anyway.
 
 ``--filter``, ``--highlight`` and ``--sort`` start qtop with the same queries,
 for example ``qtop -w --filter 'state:d,o' --sort 'state,cores'``; a bad
-query is a usage error. Esc clears them like interactive ones.
+query is a usage error. Esc clears them like interactive ones. ``--gpu-only`` is
+short for ``--filter accel:any``, and adds to a ``--filter`` given with it.
 | ? | toggle interactive help |
 | q | quit qtop |
 
@@ -835,8 +837,8 @@ schedulers:
     sge_file: %(savepath)s/qstat%(pid)s.F.xml.stdout, qstat -F -xml -u '*'
   slurm:
     ## Copy the command after ', ' directly into a shell for debugging.
-    squeue_file: %(savepath)s/squeue%(pid)s.txt, squeue -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'
-    sinfo_file: %(savepath)s/sinfo%(pid)s.txt, sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0'
+    squeue_file: %(savepath)s/squeue%(pid)s.txt, squeue -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0|,SubmitTime:0|,Reason:0'
+    sinfo_file: %(savepath)s/sinfo%(pid)s.txt, sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0|,Timestamp:0|,Reason:0'
     scontrol_file: %(savepath)s/scontrol%(pid)s.txt, scontrol --details show jobs
     topology_file: %(savepath)s/topology%(pid)s.txt, scontrol show topology
   demo:
@@ -847,8 +849,8 @@ The Slurm commands after the filename separator can be copied directly into
 a shell:
 
 ```sh
-squeue --states=all -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0'
-sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0'
+squeue --states=all -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0|,SubmitTime:0|,Reason:0'
+sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0|,Timestamp:0|,Reason:0'
 ```
 
 Quotes keep the pipe characters inside the format argument. qtop honors
@@ -1117,8 +1119,8 @@ For manual Slurm collection on a scheduler host:
 
 ```sh
 qtop_trace_dir=$(mktemp -d)
-SLURM_BITSTR_LEN=0 squeue -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0' > "$qtop_trace_dir/squeue.txt"
-sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0' > "$qtop_trace_dir/sinfo.txt"
+SLURM_TIME_FORMAT=%s SLURM_BITSTR_LEN=0 squeue -h -O 'JobID:0|,UserName:0|,StateCompact:0|,Partition:0|,NumCPUs:0|,NodeList:0|,tres-alloc:0|,tres-per-node:0|,tres-per-task:0|,ArrayJobID:0|,ArrayTaskID:0|,SubmitTime:0|,Reason:0' > "$qtop_trace_dir/squeue.txt"
+SLURM_TIME_FORMAT=%s sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0|,Gres:0|,GresUsed:0|,Available:0|,Timestamp:0|,Reason:0' > "$qtop_trace_dir/sinfo.txt"
 ./qtop -b slurm -s "$qtop_trace_dir"
 ```
 
@@ -1238,6 +1240,39 @@ multiple JSON files.
 ./qtop -b slurm -s tests/plugins/slurm_samples/basic --json | python3 -m json.tool
 ```
 
+### Capacity, capex and opex checks
+
+Three options print a short answer instead of the terminal view, once, for scripts and monitoring:
+
+```console
+$ qtop -b kubernetes -s tests/plugins/kubernetes_samples/basic --capacity-check
+free: 104 of 324 CPUs free, 1 of 20 accelerators free; 3 jobs waiting
+$ qtop -b kubernetes -s tests/plugins/kubernetes_samples/basic --capex-check
+CPUs: 324 installed, 36.1% allocated, 32.1% free, 0.0% out of reach, 31.8% unavailable
+accelerators: 20 installed, 55.0% allocated, 5.0% free, 0.0% out of reach, 40.0% unavailable
+$ qtop -b kubernetes -s tests/plugins/kubernetes_samples/basic --opex-check
+CPUs: 221 in service, 32.6% team-a, 18.6% default, 1.8% research, 47.1% idle
+accelerators: 12 in service, 50.0% team-a, 41.7% default, 8.3% idle
+```
+
+``--capacity-check`` exits with 0 if CPUs, and accelerators where there are any, are free, 3 if not
+or if no CPU counts are reported, and 1 or 2 if qtop itself failed. All count the whole cluster,
+whatever the filters. ``free`` is on nodes that can take a job now, ``out of reach`` on nodes that
+are reserved or have no CPU left, ``unavailable`` on nodes that are down or drained. ``allocated``
+means given to a job, not used by it, and there are no prices: multiply by your own.
+
+The last two complement each other:
+
+| | ``--capex-check`` | ``--opex-check`` |
+| --- | --- | --- |
+| Question | does what we bought do its work? | who holds what we run, and how much of it idles? |
+| 100% is | everything installed | what is in service: installed, minus what idles on down or drained nodes |
+| Split by | condition | queue, the five largest by name; ``?`` is held by no listed job |
+
+Both describe one moment. For hours over a period, use the [audit report](audit.md).
+
+### Export the bundled fixture
+
 From a source checkout, export the bundled synthetic Slurm fixture to a fresh
 directory and inspect it:
 
@@ -1271,6 +1306,12 @@ it does not represent the current filtered viewport. The current payload has
 no schema-version or capture-timestamp field; the filename supplies a local
 capture time. Empty collections are arrays. Keep backend-specific fields when
 processing exports rather than assuming all backends have identical records.
+
+With `slurm` and `slurm_json`, a job may also carry `submit_time` and `reason` (why it waits), a node
+`reason` (why it is out of use) and `reason_time`. Times are seconds since 1970 in UTC; `slurm` asks for
+them with `SLURM_TIME_FORMAT=%s`, and leaves out the dates of a trace saved without it, as they do not
+say their time zone. `-A` keeps the times, and a reason only if it is one word, such as `Priority`, as
+free text may hold names.
 
 The first record of each array in that export (`slurm_` fields are the backend's own):
 
@@ -1484,6 +1525,14 @@ every Python that qtop supports. Arguments are checked against each tool's
 schema (names, types, 1-256 printable characters, ``limit`` 1-1000); protocol
 messages over 1 MiB are refused.
 
+``qtop mcp ARGS`` is reserved for a separately installed package: qtop calls the
+function registered as ``mcp`` in the ``qtop.commands`` entry-point group with
+``ARGS`` and exits with the status it returns (Python 3.8+). No such package is
+published yet; until then the command says so and exits with 2.
+``qtop mcp --mcp-path PROGRAM ARGS`` runs that program instead, or that Python
+file with qtop's own Python, for example to try another implementation. The path is
+read from the command line only, never from a configuration file or the environment.
+
 ### Support archives
 
 ``-L`` writes ``qtop_sample_${USER}.tar`` in ``savepath`` by default. A normal
@@ -1678,6 +1727,8 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
    seconds; see [Polling policy](#polling-policy).
 -  ``-R DATETIME [DURATION]`` replays recorded cluster states; see [Instant Replay](#instant-replay).
 -  ``--json`` prints the cluster data as JSON instead of the terminal view.
+-  ``--capacity-check``, ``--capex-check`` and ``--opex-check`` print a short answer
+   instead; see [Capacity, capex and opex checks](#capacity-capex-and-opex-checks).
 -  ``-E`` writes gathered cluster data to a JSON file in ``savepath``; see
    [JSON export](#json-export). It does not write JSON to stdout.
 -  ``--record`` saves the cluster state with its UTC time, as watch mode always
@@ -2475,7 +2526,8 @@ checked against a production cluster.
 
 `qtop_py.core_api` is the public interface of qtop's scheduler core. It collects a
 validated, scheduler-neutral cluster state with no command line, configuration file or
-terminal, and it is the only module callers should import from (types aside, see below).
+terminal, and it is the module callers should import from (types and two functions of
+`qtop_py.metrics` aside, see below).
 `tests/test_core_api.py` pins its names; changing them is an API change for the
 CHANGELOG.
 
@@ -2508,6 +2560,10 @@ with tempfile.TemporaryDirectory() as workdir:
   `SLURM_JSON_SQUEUE`); a switch left out takes its default.
 - `command_lines`, `command_env`, `run_commands` and `trace_files` are the steps
   `collect()` composes, for callers that store or ship traces apart from parsing them.
+- `anonymize_state(state, mappings=None)` returns `(masked state, mappings)`, as `-A` masks it;
+  pass the mappings back in to keep the placeholders of an earlier state.
+- `qtop_py.metrics` offers `node_tier(node, backend)`, one of `TIERS`, the availability that
+  `--node-state-bg` and the metrics show, and `find_backend(name)`, the backend class to give it.
 - Errors: `OperationalError` for failed commands and missing traces,
   `SchedulerInputError` (a `ValueError`) for unparsable input, and `ValueError` for a
   missing `env=`. qtop reports any other `ValueError` from a backend as unexpected, a
