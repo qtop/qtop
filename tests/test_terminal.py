@@ -10,7 +10,7 @@ import pytest
 @pytest.mark.skipif(os.name != "posix", reason="PTY watch tests require POSIX; use WSL on Windows")
 @pytest.mark.parametrize("shutdown", ("q", "SIGINT", "SIGTERM"))
 def test_real_watch_keys_resize_capture_and_restore_terminal(tmp_path, shutdown):
-    from tools.terminal_probe import probe
+    from tools.soak import probe
 
     report = probe(tmp_path, 2.2, shutdown=shutdown)
     assert report["frames"] >= 2
@@ -19,22 +19,22 @@ def test_real_watch_keys_resize_capture_and_restore_terminal(tmp_path, shutdown)
 
 
 def test_terminal_harness_rejects_native_windows_before_opening_pty(tmp_path, monkeypatch):
-    from tools import terminal_probe
+    from tools import soak
 
-    monkeypatch.setattr(terminal_probe.os, "name", "nt")
+    monkeypatch.setattr(soak.os, "name", "nt")
     with pytest.raises(RuntimeError, match="Windows use WSL"):
-        terminal_probe.probe(tmp_path, 2)
+        soak.probe(tmp_path, 2)
 
 
 @pytest.mark.skipif(os.name != "posix", reason="PTY watch tests require POSIX; use WSL on Windows")
 def test_probe_waits_for_keyboard_acknowledgement_before_sending_resize(tmp_path, monkeypatch):
     import signal
 
-    from tools import terminal_probe
+    from tools import soak
 
     observed = bytearray()
-    read = terminal_probe.os.read
-    kill = terminal_probe.os.kill
+    read = soak.os.read
+    kill = soak.os.kill
     resized = []
 
     def record_read(*args):
@@ -48,15 +48,15 @@ def test_probe_waits_for_keyboard_acknowledgement_before_sending_resize(tmp_path
             resized.append(pid)
         kill(pid, signum)
 
-    write = terminal_probe.os.write
+    write = soak.os.write
 
     def burst(fd, data):
         return write(fd, b"FF" if data == b"F" else data)
 
-    monkeypatch.setattr(terminal_probe.os, "write", burst)
-    monkeypatch.setattr(terminal_probe.os, "read", record_read)
-    monkeypatch.setattr(terminal_probe.os, "kill", check_resize)
-    terminal_probe.probe(tmp_path, 2)
+    monkeypatch.setattr(soak.os, "write", burst)
+    monkeypatch.setattr(soak.os, "read", record_read)
+    monkeypatch.setattr(soak.os, "kill", check_resize)
+    soak.probe(tmp_path, 2)
     assert len(resized) == 1
     assert observed.count(b"Toggling full-name") >= 2
 
@@ -64,13 +64,13 @@ def test_probe_waits_for_keyboard_acknowledgement_before_sending_resize(tmp_path
 @pytest.mark.skipif(os.name != "posix", reason="PTY watch tests require POSIX; use WSL on Windows")
 @pytest.mark.parametrize("failure", [FileNotFoundError("git"), subprocess.CalledProcessError(128, ["git", "rev-parse", "HEAD"])], ids=["missing-git", "unreadable-checkout"])
 def test_probe_survives_unavailable_git_revision(tmp_path, monkeypatch, failure):
-    from tools import terminal_probe
+    from tools import soak
 
     def unavailable(*args, **kwargs):
         raise failure
 
-    monkeypatch.setattr(terminal_probe.subprocess, "check_output", unavailable)
-    report = terminal_probe.probe(tmp_path, 2)
+    monkeypatch.setattr(soak.subprocess, "check_output", unavailable)
+    report = soak.probe(tmp_path, 2)
     assert report["revision"] is None
     assert report["terminal_restored"]
 
@@ -80,7 +80,7 @@ def test_probe_survives_unavailable_git_revision(tmp_path, monkeypatch, failure)
 def test_probe_closes_pty_when_setup_fails(tmp_path, monkeypatch, stage):
     import pty
 
-    from tools import terminal_probe
+    from tools import soak
 
     descriptors = []
     openpty = pty.openpty
@@ -97,10 +97,10 @@ def test_probe_closes_pty_when_setup_fails(tmp_path, monkeypatch, stage):
     if stage == "home":
         (tmp_path / "home").mkdir()
     else:
-        monkeypatch.setattr(terminal_probe.subprocess, "Popen", fail_spawn)
+        monkeypatch.setattr(soak.subprocess, "Popen", fail_spawn)
     try:
         with pytest.raises(FileExistsError if stage == "home" else OSError):
-            terminal_probe.probe(tmp_path, 2)
+            soak.probe(tmp_path, 2)
         assert len(descriptors) == 2
         for descriptor in descriptors:
             with pytest.raises(OSError):

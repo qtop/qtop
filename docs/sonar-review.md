@@ -204,7 +204,8 @@ with a link to this section.
 
 All 35 open findings on security and reliability rated medium or higher: three
 changed, 32 to accept. For accepting, this list replaces the one above;
-functions are named because their lines move.
+functions are named because their lines move. `tools/replay_soak.py` has since
+moved into `tools/soak.py`: the same findings may be reported again there.
 
 ### Changed (3)
 

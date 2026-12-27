@@ -1,23 +1,36 @@
+#!/usr/bin/env python3
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""Exercise a real watch-mode terminal and report bounded soak-test evidence."""
+"""Soak-test qtop in a real terminal, on a demo, saved traces or a live scheduler.
+
+watch   exercises watch mode: a key, a resize, captures, refresh and resource budgets, and a clean exit; writes a report.
+replay  repeats for as long as asked: a fresh watch, then a step through every state it recorded with -R.
+  At the first failure it captures one anonymized sample.
+"""
 
 import argparse
 import contextlib
+import datetime
 import json
 import os
+import re
 import select
+import shutil
 import signal
 import struct
 import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION_COMMANDS = {"slurm": ["sinfo", "--version"], "pbs": ["qstat", "--version"], "sge": ["qstat", "-help"], "oar": ["oarstat", "--version"]}
+QTOP = [sys.executable, "-m", "qtop_py.qtop"]
+STEP_TIMEOUT = 20  # seconds for one replayed state to appear
+SAMPLE_TIMEOUT = 300  # seconds; a live query may first wait for the polling policy
 
 
 def _resident_kib(pid: int) -> int:
@@ -117,7 +130,7 @@ def _probe(master: int, slave: int, directory: Path, duration: float, backend: s
     env = os.environ.copy()
     env.update(HOME=str(home), TERM="xterm", QTOP_COLOR="ON")
     env.pop("QTOP_SCHEDULER", None)
-    command = [sys.executable, "-m", "qtop_py.qtop", "-b", backend, "-w", "1", "-c", "ON", "-L", "-E", "-o", "savepath=" + str(output)]
+    command = QTOP + ["-b", backend, "-w", "1", "-c", "ON", "-L", "-E", "-o", "savepath=" + str(output)]
     if source:
         command.extend(["-s", source])
     process = subprocess.Popen(command, cwd=str(ROOT), env=env, stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
@@ -183,29 +196,80 @@ def _probe(master: int, slave: int, directory: Path, duration: float, backend: s
         (directory / "terminal.ans").write_bytes(transcript)
 
 
-def main() -> None:
-    """Run a fixture or explicitly requested live soak and retain a JSON report."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--duration", type=float, default=60)
-    parser.add_argument("--backend", choices=("demo", "slurm", "pbs", "sge", "oar"), default="demo")
-    parser.add_argument("--source", type=str)
-    parser.add_argument("--live", action="store_true", help="Allow contacting a live scheduler")
-    parser.add_argument("--max-rss-mib", type=int, default=256)
-    parser.add_argument("--max-files", type=int, default=1000)
-    parser.add_argument("--max-frame-gap", type=float, default=10)
-    parser.add_argument("--report", type=Path, default=Path("artifacts/soak/report.json"))
-    args = parser.parse_args()
-    if os.name != "posix":
-        parser.error("PTY checks require POSIX; on Windows use WSL")
-    if args.duration < 2 or args.duration > 86400:
-        parser.error("duration must be between 2 and 86400 seconds")
-    if args.backend != "demo" and not (args.source or args.live):
-        parser.error("non-demo backends require --source or explicit --live")
-    from tools.private_output import private_output_path, write_private_file
+def _env(home: Path) -> Dict[str, str]:
+    env = dict(os.environ, HOME=str(home), TERM="xterm")
+    env.pop("QTOP_SCHEDULER", None)
+    return env
+
+
+def step_through(directory: Path, start: datetime.datetime) -> int:
+    """Replay what was recorded in directory since start, stepping to the last state; return how many there were."""
+    import pty
+
+    window = "%ds" % (int((datetime.datetime.now() - start).total_seconds()) + 2)
+    command = QTOP + ["-R", start.strftime("%Y%m%dT%H%M%S"), window, "-c", "OFF", "-o", "savepath=%s" % (directory / "output")]
+    with contextlib.ExitStack() as cleanups:
+        master, slave = pty.openpty()
+        cleanups.callback(os.close, slave)
+        cleanups.callback(os.close, master)
+        process = subprocess.Popen(command, cwd=str(ROOT), env=_env(directory / "home"), stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+        cleanups.callback(process.wait)
+        cleanups.callback(lambda: process.poll() is None and os.killpg(process.pid, signal.SIGKILL))
+        shown = total = 0
+        screen = b""
+        deadline = time.monotonic() + STEP_TIMEOUT
+        while not total or shown < total:
+            assert time.monotonic() < deadline and process.poll() is None, "replay stopped at state %d of %d: %s" % (shown, total, screen[-4000:].decode("utf-8", "replace"))
+            if not select.select([master], [], [], 0.05)[0]:
+                continue
+            screen = (screen + os.read(master, 65536))[-65536:]
+            for match in re.finditer(rb"Replay (\d+)/(\d+)", screen):
+                shown, total = int(match.group(1)), int(match.group(2))
+            if b": step" in screen:  # the notice is complete: ask for the next state
+                screen, deadline = b"", time.monotonic() + STEP_TIMEOUT
+                os.write(master, b".")
+        return total
+
+
+def soak(duration: float, cycle: float, scheduler: List[str]) -> int:
+    """Run watch-then-replay cycles for duration seconds, one at least; return how many ran."""
+    deadline = time.monotonic() + duration
+    cycles = 0
+    while not cycles or time.monotonic() < deadline:
+        with tempfile.TemporaryDirectory(prefix="qtop-replay-soak-") as name:
+            start = datetime.datetime.now() - datetime.timedelta(seconds=1)
+            seconds = max(2.0, min(cycle, deadline - time.monotonic()))
+            frames = probe(Path(name), seconds, *scheduler)["frames"]
+            states = step_through(Path(name), start)
+        cycles += 1
+        print("cycle %d: %d frames watched, %d states replayed" % (cycles, frames, states), flush=True)
+    return cycles
+
+
+def capture_sample(scheduler: List[str], destination: Path) -> List[Path]:
+    """Run qtop once for an anonymized support sample; return the archives, the only files kept."""
+    with tempfile.TemporaryDirectory(prefix="qtop-soak-sample-") as name:
+        # The savepath also receives unmasked scheduler output, so only the archive leaves it.
+        command = QTOP + ["-b", scheduler[0], "-L", "-A", "-O", "-o", "savepath=%s/output" % name]
+        if len(scheduler) > 1:
+            command += ["-s", scheduler[1]]
+        subprocess.run(command, cwd=str(ROOT), env=_env(Path(name)), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=SAMPLE_TIMEOUT, check=True)
+        destination.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y%m%dT%H%M%S")  # a later failure keeps this one's sample
+        archives = Path(name).glob("output/qtop_sample_anonymous*.tar")
+        return [Path(shutil.copy(str(path), str(destination / ("%s_%s.tar" % (path.stem, stamp))))) for path in archives]
+
+
+def watch(args: argparse.Namespace, scheduler: List[str]) -> int:
+    """Run one soak and retain a JSON report; fail when it exceeded a budget."""
+    try:
+        from tools.private_output import private_output_path, write_private_file
+    except ImportError:
+        from private_output import private_output_path, write_private_file
 
     args.report = private_output_path(args.report)
     with tempfile.TemporaryDirectory(prefix="qtop-soak-") as directory:
-        result = probe(Path(directory), args.duration, args.backend, str(Path(args.source).resolve()) if args.source else None)
+        result = probe(Path(directory), args.duration, *scheduler)
         result["scheduler_version"] = _scheduler_version(args.backend) if args.live else None
         result["limits"] = {"rss_mib": args.max_rss_mib, "files": args.max_files, "frame_gap_seconds": args.max_frame_gap}
         write_private_file(args.report, json.dumps(result, indent=2) + "\n")
@@ -214,7 +278,57 @@ def main() -> None:
         assert result["peak_output_files"] <= args.max_files, "file budget exceeded"
         assert result["max_frame_gap_seconds"] <= args.max_frame_gap, "refresh budget exceeded"
         print(json.dumps(result, indent=2))
+    return 0
+
+
+def replay(args: argparse.Namespace, scheduler: List[str]) -> int:
+    """Soak; on failure print it, capture one sample and return 1."""
+    try:
+        soak(args.duration, args.cycle, scheduler)
+    except Exception:  # noqa: BLE001 - whatever failed, the sample helps debug it
+        traceback.print_exc()
+        print("Soak failed; capturing one anonymized sample.", file=sys.stderr, flush=True)
+        try:
+            archives = capture_sample(scheduler, args.samples)
+        except (OSError, subprocess.SubprocessError) as error:
+            print("The sample capture failed too: %s" % error, file=sys.stderr)
+        else:
+            print("Sample: %s" % (", ".join(map(str, archives)) or "none was written"), file=sys.stderr)
+        return 1
+    return 0
+
+
+def main() -> int:
+    """Run the verb that the arguments name."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", metavar="VERB")
+    verbs.required = True
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--source", help="saved scheduler traces to read")
+    common.add_argument("--live", action="store_true", help="allow contacting a live scheduler")
+    verb = verbs.add_parser("watch", parents=[common], help="one watch, its budgets and a report")
+    verb.add_argument("--duration", type=float, default=60, help="seconds, 2 to 86400 (default %(default)s)")
+    verb.add_argument("--backend", default="demo")
+    verb.add_argument("--max-rss-mib", type=int, default=256)
+    verb.add_argument("--max-files", type=int, default=1000)
+    verb.add_argument("--max-frame-gap", type=float, default=10)
+    verb.add_argument("--report", type=Path, default=Path("artifacts/soak/report.json"))
+    verb.set_defaults(run=watch)
+    verb = verbs.add_parser("replay", parents=[common], help="watch and replay over and over")
+    verb.add_argument("--duration", type=float, default=600, help="seconds to soak in all (default %(default)s)")
+    verb.add_argument("--cycle", type=float, default=60, help="seconds of watching before each replay (default %(default)s)")
+    verb.add_argument("--backend", default="demo72")
+    verb.add_argument("--samples", type=Path, default=Path("artifacts/soak"), help="where a failure's sample goes (default %(default)s)")
+    verb.set_defaults(run=replay)
+    args = parser.parse_args()
+    if os.name != "posix":
+        parser.error("PTY checks require POSIX; on Windows use WSL")
+    if args.run is watch and not 2 <= args.duration <= 86400:
+        parser.error("duration must be between 2 and 86400 seconds")
+    if not args.backend.startswith("demo") and not (args.source or args.live):
+        parser.error("non-demo backends require --source or explicit --live")
+    return args.run(args, [args.backend] + ([str(Path(args.source).resolve())] if args.source else []))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

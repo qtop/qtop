@@ -391,10 +391,10 @@ ci-schema:: dev-schema-compat-test ## Test schema tooling and compare with the t
 
 
 dev-soak:: ## Exercise real watch terminal, capture and refresh budgets (SOAK_ARGS for live clusters)
-	$(PYTHON) -m tools.terminal_probe $(SOAK_ARGS)
+	$(PYTHON) tools/soak.py watch $(SOAK_ARGS)
 
 ci-quick-fixture-soak:: ## Run soak for 2 minutes on the Slurm basic fixture (savepath keeps ~2 files per frame)
-	$(PYTHON) -m tools.terminal_probe $(QUICK_SOAK_ARGS)
+	$(PYTHON) tools/soak.py watch $(QUICK_SOAK_ARGS)
 
 
 replay-demo:: ## Watch a simulated cluster until q, then replay what was recorded (REPLAY_BACKEND=demo72)
@@ -410,7 +410,7 @@ replay-masked:: ## As replay-last, with users, nodes and jobs masked on screen, 
 	@$(MAKE) --no-print-directory replay-last REPLAY_ARGS="-A $(REPLAY_ARGS)"
 
 dev-replay-soak:: ## Watch and replay over and over for REPLAY_SOAK_SECONDS=600; a failure captures one anonymized sample
-	$(PYTHON) -m tools.replay_soak --duration $(REPLAY_SOAK_SECONDS) $(REPLAY_SOAK_ARGS)
+	$(PYTHON) tools/soak.py replay --duration $(REPLAY_SOAK_SECONDS) $(REPLAY_SOAK_ARGS)
 
 # One real watch session, started by the one command it shows; taller than a frame, so that nothing scrolls.
 dev-demo-gif:: ## Re-record the README's demo GIF: the job array demo in watch mode (needs asciinema 3 and agg)
