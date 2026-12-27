@@ -39,6 +39,18 @@ def test_an_installed_command_gets_the_arguments_and_sets_the_exit_status(tmp_pa
     assert qtop(tmp_path, "mcp", "serve", "--", "-b", "demo") == (3, "plugin ['serve', '--', '-b', 'demo']\n", "")
 
 
+def test_mcp_path_runs_the_given_program_instead_of_the_installed_one(tmp_path):
+    install(tmp_path, "mcp")
+    (tmp_path / "other one.py").write_text("import sys\n\nprint('other', sys.argv[1:])\nsys.exit(4)\n")
+    assert qtop(tmp_path, "mcp", "--mcp-path", "other one.py", "serve", "--", "-A") == (4, "other ['serve', '--', '-A']\n", "")
+    for wrong in ([], ["absent.py"], ["."]):
+        code, output, errors = qtop(tmp_path, "mcp", "--mcp-path", *wrong)
+        assert (code, output) == (2, "") and "--mcp-path needs the path" in errors
+    if os.name == "posix":
+        (tmp_path / "data").write_text("not a program")
+        assert qtop(tmp_path, "mcp", "--mcp-path", "data") == (2, "", "qtop mcp: cannot run data: Permission denied\n")
+
+
 def test_only_known_names_are_commands(tmp_path):
     install(tmp_path, "other")
     code, output, errors = qtop(tmp_path, "mcp")

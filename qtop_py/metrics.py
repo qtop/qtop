@@ -79,8 +79,16 @@ def _resource_counts(resources: Iterable[Mapping[str, Any]]) -> "Counter[Tuple[T
     return counts
 
 
+def find_backend(name: Optional[str]) -> Any:
+    """Return the backend class called name (slurm-json means slurm_json), or None."""
+    from qtop_py.schedulers.registry import backend_name, discover_qtop_batch_systems
+
+    backends = discover_qtop_batch_systems() if name else {}
+    return backends.get(backend_name(str(name), backends))
+
+
 def node_tier(node: Mapping[str, Any], backend: Any = None) -> str:
-    """Return the node's availability tier, with the backend's flag mark (Slurm's drain, maintenance etc.) if known."""
+    """Return the node's availability tier, one of TIERS, with the backend's flag mark (Slurm's drain, maintenance etc.) if known."""
     marker = backend.node_state_marker(node) if backend is not None else ""
     return MVU_node_availability(node, marker)
 

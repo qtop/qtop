@@ -1494,6 +1494,9 @@ messages over 1 MiB are refused.
 function registered as ``mcp`` in the ``qtop.commands`` entry-point group with
 ``ARGS`` and exits with the status it returns (Python 3.8+). No such package is
 published yet; until then the command says so and exits with 2.
+``qtop mcp --mcp-path PROGRAM ARGS`` runs that program instead, or that Python
+file with qtop's own Python, for example to try another implementation. The path is
+read from the command line only, never from a configuration file or the environment.
 
 ### Support archives
 
@@ -2486,7 +2489,8 @@ checked against a production cluster.
 
 `qtop_py.core_api` is the public interface of qtop's scheduler core. It collects a
 validated, scheduler-neutral cluster state with no command line, configuration file or
-terminal, and it is the only module callers should import from (types aside, see below).
+terminal, and it is the module callers should import from (types and two functions of
+`qtop_py.metrics` aside, see below).
 `tests/test_core_api.py` pins its names; changing them is an API change for the
 CHANGELOG.
 
@@ -2519,6 +2523,10 @@ with tempfile.TemporaryDirectory() as workdir:
   `SLURM_JSON_SQUEUE`); a switch left out takes its default.
 - `command_lines`, `command_env`, `run_commands` and `trace_files` are the steps
   `collect()` composes, for callers that store or ship traces apart from parsing them.
+- `anonymize_state(state, mappings=None)` returns `(masked state, mappings)`, as `-A` masks it;
+  pass the mappings back in to keep the placeholders of an earlier state.
+- `qtop_py.metrics` offers `node_tier(node, backend)`, one of `TIERS`, the availability that
+  `--node-state-bg` and the metrics show, and `find_backend(name)`, the backend class to give it.
 - Errors: `OperationalError` for failed commands and missing traces,
   `SchedulerInputError` (a `ValueError`) for unparsable input, and `ValueError` for a
   missing `env=`. qtop reports any other `ValueError` from a backend as unexpected, a

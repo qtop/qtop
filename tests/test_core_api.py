@@ -22,6 +22,7 @@ PUBLIC = [
     "SchedulerInputError",
     "StatExtractor",
     "TraceMasker",
+    "anonymize_state",
     "build_cluster_state",
     "check_empty_file",
     "collect",

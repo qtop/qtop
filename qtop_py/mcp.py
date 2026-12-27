@@ -34,7 +34,7 @@ from zlib import error as ZlibError
 from qtop_py import __version__
 from qtop_py import core_safety as safety
 from qtop_py.core_sample import anonymize_state
-from qtop_py.metrics import TIERS, node_tier
+from qtop_py.metrics import TIERS, find_backend, node_tier
 from qtop_py.replay import STATE_LIMIT, UTC_FORMAT, utc_text
 from qtop_py.schedulers.gpu import resource_kind
 
@@ -140,15 +140,6 @@ class StateSource(object):
 
 
 # --- views of one state -------------------------------------------------------------------------
-
-
-def _backend(name: Optional[str]) -> Any:
-    if not name:
-        return None
-    from qtop_py.schedulers.registry import backend_name, discover_qtop_batch_systems
-
-    backends = discover_qtop_batch_systems()
-    return backends.get(backend_name(name, backends))
 
 
 def _accelerators(resources: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:
@@ -377,7 +368,7 @@ class Server(object):
         try:
             arguments = check_arguments(str(name), params.get("arguments", {}))
             when, state = self.source.get()
-            result = TOOLS[str(name)][2](state, _backend(self.source.scheduler(state)), arguments)
+            result = TOOLS[str(name)][2](state, find_backend(self.source.scheduler(state)), arguments)
             result = OrderedDict(list(when.items()) + [("max_age_seconds", self.source.max_age)] + list(result.items()))
         except ToolError as error:
             return {"content": [{"type": "text", "text": str(error)}], "isError": True}
