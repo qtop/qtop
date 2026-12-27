@@ -108,10 +108,13 @@ def test_pull_requests_run_the_core_debian_lane_on_both_forges():
     github, _ = read_matrices()
     lane = next(lane for lane in github["core"]["jobs"]["lane"]["strategy"]["matrix"]["include"] if lane["image"] == "debian:bookworm")
     command = "bash cicd/ci/scripts/matrix_lane.sh %s %s %s %s" % tuple(dict(DEFAULTS, **lane)[field] for field in ("family", "pkgs", "pybin", "target"))
-    build = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text())["jobs"]["nightly-lane"]
-    assert build["container"] == "debian:bookworm" and command in [step.get("run") for step in build["steps"]]
-    gitlab = yaml.safe_load((ROOT / "cicd/ci/test.gitlab-ci.yml").read_text())["nightly-lane"]
-    assert gitlab["image"] == "debian:bookworm" and gitlab["script"] == [command]
+    jobs = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text())["jobs"]
+    build = jobs["nightly-lane"]
+    assert build["container"].startswith("debian:bookworm@sha256:") and command in [step.get("run") for step in build["steps"]]
+    merge_request = yaml.safe_load((ROOT / "cicd/ci/test.gitlab-ci.yml").read_text())
+    assert merge_request["schema-compat"]["image"] == jobs["schema-compat"]["container"]
+    gitlab = merge_request["nightly-lane"]
+    assert gitlab["image"] == build["container"] and gitlab["script"] == [command]
 
 
 def test_pull_request_lanes_do_not_retry_but_nightlies_do():

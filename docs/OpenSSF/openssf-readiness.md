@@ -88,7 +88,8 @@ The service badge reports actual progress; do not hard-code a passing status.
 ## OSPS Baseline audit
 
 `make ci-osps-audit` installs pinned Darnit (`OSPS_TOOLS`, with zizmor for its
-workflow checks) into a venv outside the checkout (`OSPS_VENV`) and runs `darnit audit --no-fail -o
+workflow checks) into a venv outside the checkout (`OSPS_VENV`), with their dependencies
+as PyPI had them on `OSPS_AS_OF`, and runs `darnit audit --no-fail -o
 json` on the checkout. Remediation is never invoked. The raw audit stays in
 `build/` because its evidence includes command output such as the caller's
 GitHub profile; `tools/osps_report.py` writes only each control's ID, level,

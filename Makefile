@@ -77,6 +77,8 @@ OSPS_VENV ?= $(or $(RUNNER_TEMP),$(TMPDIR),/tmp)/qtop-osps-venv
 ZIZMOR_VENV ?= build/zizmor-venv
 # Darnit's own parts too: 0.2.0 leaves 26 controls to an LLM instead of judging them.
 OSPS_TOOLS ?= darnit-mcp==0.1.1 darnit-core==0.1.1 darnit-baseline==0.1.1 darnit-gittuf==0.1.1 darnit-reproducibility==0.1.1 zizmor==1.32.0
+# Darnit pulls in some 60 more packages: only files PyPI had by this day count, so its tree stays put. Move it with OSPS_TOOLS.
+OSPS_AS_OF ?= 2026-12-06T00:00:00Z
 # agent-check: the pinned requirements-ci.txt tools on any OS with uv, cached, no venv and no uv.lock;
 # pyright[nodejs] bundles node (same pinned pyright), where nodeenv cannot download one.
 # check-commits runs the pinned ruff and pytest, whatever python3 has installed
@@ -252,7 +254,8 @@ ci-license-report:: ## Report licenses of the pinned CI dependency set (pip-lice
 # The raw audit holds command evidence (e.g. the caller's GitHub profile) and stays in build/.
 ci-osps-audit:: ## Report-only OSPS Baseline audit with pinned Darnit (needs gh auth or GITHUB_TOKEN)
 	$(PYTHON) -m venv "$(OSPS_VENV)"
-	"$(OSPS_VENV)/bin/python" -m pip install --disable-pip-version-check -q $(OSPS_TOOLS)
+	"$(OSPS_VENV)/bin/python" -m pip install --disable-pip-version-check -q "$$(grep -o '^pip==[0-9.]*' requirements-ci.txt)"
+	"$(OSPS_VENV)/bin/python" -m pip install --disable-pip-version-check -q --uploaded-prior-to "$(OSPS_AS_OF)" $(OSPS_TOOLS)
 	@mkdir -p build
 	PATH="$(abspath $(OSPS_VENV))/bin:$$PATH" "$(OSPS_VENV)/bin/darnit" audit --no-fail -o json . > build/osps-darnit.json
 	$(PYTHON) tools/osps_report.py build/osps-darnit.json --output-dir "$(OSPS_DIR)"

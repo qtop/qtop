@@ -289,7 +289,9 @@ Pull requests also run the core `debian:bookworm` lane (job `nightly-lane` in
 `build.yml` and `cicd/ci/test.gitlab-ci.yml`): as root, with the distro's Python and
 a checkout owned by another user, it meets the conditions behind most nightly
 failures before merge. It needs a Linux container runtime, so on macOS rely on
-the PR job rather than reproducing it locally.
+the PR job rather than reproducing it locally. Its image and the `golang` image of
+`schema-compat` are pinned by digest, the same on both platforms; Dependabot does not
+update them, so refresh them by hand. The nightly lanes follow the tags on purpose.
 The GitHub-only `workflow-audit` step runs `make ci-zizmor-venv`, the zizmor pin of
 the weekly OSPS audit, so a workflow change is audited before it merges.
 The 3.12 `modern-python` lane and the coverage job cache pip's downloads of the

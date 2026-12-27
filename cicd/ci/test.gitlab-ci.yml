@@ -58,7 +58,7 @@ state-compat:
 
 # The nightly-core debian:bookworm lane on every MR: root, the distro's Python and its toolchain.
 nightly-lane:
-  image: debian:bookworm
+  image: debian:bookworm@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
   stage: test
   variables:
     LANE_RETRIES: "0"  # MR lane: a flaky change fails its review; nightlies retry
@@ -90,7 +90,7 @@ almalinux-python36:
 
 
 schema-compat:
-  image: golang:1.27-bookworm
+  image: golang:1.27-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e
   stage: test
   variables:
     GIT_DEPTH: "0"
