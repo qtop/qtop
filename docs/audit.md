@@ -38,6 +38,10 @@ next one starts; samples more than `--max-gap` seconds apart (default 600) leave
 listed and counts nothing. Devices in use whose job the scheduler did not name appear as user `?`.
 Users appear as `user1`, `user2`, ... unless you add `--users`; file paths and job IDs are not masked.
 
+From Python, `qtop_py.audit.report(["/var/lib/qtop-audit"])` returns the same report as a dictionary.
+Its fields are described in [schema/audit-report.schema.json](../schema/audit-report.schema.json);
+`report_version` rises when a field changes meaning or goes away.
+
 ## 3. Check sacct against the samples
 
 Print the `sacct` command for the sampled time, run it, and compare its output:
@@ -73,6 +77,24 @@ same command again to get the same report.
 
 A hash shows that a file changed, not who wrote it. Whoever can edit both the samples and the
 report can recompute it, so store the hashes where the audited party cannot write, or sign the report.
+
+## What the report speaks for
+
+Six things are easy to confuse. The report's `evidence` names the source of each one it covers and
+lists the others under `not_observed`: unknown, not zero.
+
+| State | Meaning | In the report |
+|---|---|---|
+| requested | what the job asked for | no |
+| allocated | what the scheduler assigned; `device_hours` counts this | yes, from the scheduler |
+| observed | what was measured on the node | no |
+| consumed | what the job really used | no |
+| accounted | what `sacct` recorded | with `--sacct` |
+| billed | what was charged | no |
+
+`independently_verified` is always `false` today. The samples and `sacct` share one origin, so their
+agreement does not show that the hardware was delivered. A sample whose backend could not read or
+place some records carries its counts as `diagnostics`.
 
 ## What the numbers do not prove
 

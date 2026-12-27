@@ -4,6 +4,7 @@
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -18,6 +19,7 @@ from qtop_py.schedulers.registry import discover_qtop_batch_systems
 from qtop_py.snapshot import Snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
+SCHEMA = json.loads((ROOT / "schema/audit-report.schema.json").read_text(encoding="utf-8"))
 NOON = 1797940800  # 2026-12-22T12:00:00Z
 HEADER = "|".join(audit.SACCT_FIELDS)
 # What sacct says of the nvl72 sample's three running jobs when it agrees with the sample.
@@ -173,3 +175,41 @@ def test_input_that_cannot_support_a_verdict_is_refused(tmp_path, capsys, nvl72,
     (tmp_path / "sacct.txt").write_text(sacct)
     assert audit.main([str(tmp_path), "--sacct", str(tmp_path / "sacct.txt")]) == 2
     assert message in capsys.readouterr().err
+
+
+def test_agreement_with_sacct_is_never_called_verified(tmp_path, capsys, nvl72):
+    _record(tmp_path, nvl72)
+    assert _report(capsys, tmp_path)[1]["evidence"]["sources"] == {"allocated": "scheduler"}
+    (tmp_path / "sacct.txt").write_text("\n".join((HEADER,) + AGREES))
+    status, report = _report(capsys, tmp_path, "--sacct", tmp_path / "sacct.txt")
+    assert status == 0 and report["evidence"] == {
+        "sources": {"allocated": "scheduler", "accounted": "accounting"},
+        "not_observed": ["requested", "observed", "consumed", "billed"],
+        "independently_verified": False,
+    }
+
+
+def test_a_sample_with_unreadable_records_says_so(tmp_path, capsys, nvl72):
+    counts = {"rejected_squeue_rows": 2}
+    _record(tmp_path, dict(nvl72, slurm_diagnostics=counts))
+    (entry,) = _report(capsys, tmp_path)[1]["samples"]
+    assert entry["diagnostics"] == {"slurm_diagnostics": counts}
+
+
+def test_the_same_inputs_give_the_same_bytes_from_the_command_and_from_python(tmp_path, nvl72):
+    for offset in (0, 60):
+        _record(tmp_path, nvl72, start=NOON + offset)
+    sacct = tmp_path / "sacct.txt"
+    sacct.write_text("\n".join((HEADER, AGREES[0].replace("015-022", "001-008")) + AGREES[1:]))
+    command = [sys.executable, "-m", "qtop_py.audit", str(tmp_path), "--sacct", str(sacct)]
+    printed = [subprocess.run(command, cwd=str(ROOT), env=dict(os.environ, PYTHONHASHSEED=seed), stdout=subprocess.PIPE).stdout for seed in ("1", "2")]
+    assert printed[0] == printed[1] == (json.dumps(audit.report([str(tmp_path)], SACCT=str(sacct)), indent=1) + os.linesep).encode()
+
+
+def test_the_report_matches_its_published_schema(tmp_path, nvl72):
+    _record(tmp_path, dict(nvl72, slurm_diagnostics={"rejected_squeue_rows": 2}))
+    (tmp_path / "sacct.txt").write_text("\n".join((HEADER, AGREES[0].replace("=32", "=8")) + AGREES[1:]))
+    report = json.loads(json.dumps(audit.report([str(tmp_path)], SACCT=str(tmp_path / "sacct.txt"))))
+    assert list(report) == list(SCHEMA["properties"]) == SCHEMA["required"] and report["report_version"] == SCHEMA["properties"]["report_version"]["const"]
+    jsonschema = pytest.importorskip("jsonschema")  # optional: pip install jsonschema
+    jsonschema.validate(report, SCHEMA, cls=jsonschema.Draft202012Validator)

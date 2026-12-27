@@ -37,6 +37,8 @@ if TYPE_CHECKING:
 
 SACCT_FIELDS: "Final" = ("JobID", "User", "Partition", "State", "Start", "End", "AllocTRES", "NodeList")
 USAGE_FIELDS: "Final" = ("user", "queue", "kind", "type", "mig_profile", "max_held", "device_hours")
+REPORT_VERSION: "Final" = 1  # raised when a field changes meaning or goes away; new fields may appear without it
+RESOURCE_STATES: "Final" = ("requested", "allocated", "observed", "consumed", "accounted", "billed")
 UNKNOWN: "Final" = "?"  # devices in use whose job the scheduler did not name
 
 SampledJob = NamedTuple("SampledJob", [("user", str), ("queue", str), ("state", str), ("nodes", FrozenSet[str]), ("gpus", Optional[int])])
@@ -52,6 +54,7 @@ Sample = NamedTuple(
         ("jobs", Dict[str, SampledJob]),
         ("nodes", FrozenSet[str]),
         ("held", Any),
+        ("diagnostics", Dict[str, Any]),
     ],
 )
 Record = NamedTuple("Record", [("user", str), ("queue", str), ("state", str), ("start", int), ("end", Optional[int]), ("gpus", Optional[int]), ("nodes", FrozenSet[str])])
@@ -124,7 +127,8 @@ def load_sample(path: str) -> Sample:
         raise ValueError("%s: %s" % (path, error)) from error
     jobs = _sampled_jobs(state)
     names = frozenset(node["domainname"] for node in state["nodes"])
-    return Sample(path, hashlib.sha256(content).hexdigest(), scheduler, anonymized, start, end, jobs, names, _held(state, jobs))
+    diagnostics = {key: value for key, value in state.items() if key.endswith("_diagnostics")}
+    return Sample(path, hashlib.sha256(content).hexdigest(), scheduler, anonymized, start, end, jobs, names, _held(state, jobs), diagnostics)
 
 
 def usage(samples: Sequence[Sample], MAX_GAP: int) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
@@ -250,7 +254,13 @@ def _load_samples(paths: Iterable[str]) -> Tuple[List[Sample], List[str]]:
     return sorted(samples, key=lambda sample: (sample.start, sample.end)), skipped
 
 
+def _require_slurm(samples: Sequence[Sample]) -> None:
+    if not samples[0].scheduler.startswith("slurm"):
+        raise ValueError("sacct is Slurm's; these samples are from %s" % samples[0].scheduler)
+
+
 def _sacct_section(path: str, samples: Sequence[Sample], TOLERANCE: int) -> Dict[str, Any]:
+    _require_slurm(samples)
     if any(sample.anonymized for sample in samples):
         raise ValueError("samples recorded with -A cannot be compared with sacct: their job, user and node names are masked")
     with open(path, "rb") as stream:
@@ -265,6 +275,41 @@ def _sacct_section(path: str, samples: Sequence[Sample], TOLERANCE: int) -> Dict
         "running_jobs_checked": len({job_id for sample in samples for job_id, job in sample.jobs.items() if job.state == "R"}),
         "findings": cross_check(samples, records, TOLERANCE),
     }
+
+
+def _evidence(accounting: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+    """Name the source of each resource state in the report, and the states nothing in it speaks for."""
+    sources = OrderedDict([("allocated", "scheduler")] + ([("accounted", "accounting")] if accounting else []))
+    return OrderedDict(
+        [
+            ("sources", sources),
+            ("not_observed", [state for state in RESOURCE_STATES if state not in sources]),
+            ("independently_verified", False),  # sacct repeats what Slurm's controller said, so agreement proves nothing about the hardware
+        ]
+    )
+
+
+def _sample_entry(sample: Sample) -> Dict[str, Any]:
+    entry: Dict[str, Any] = {"file": sample.path, "sha256": sample.sha256, "from": utc_text(sample.start), "to": utc_text(sample.end)}
+    return dict(entry, diagnostics=sample.diagnostics) if sample.diagnostics else entry
+
+
+def _report(samples: Sequence[Sample], skipped: List[str], SACCT: Optional[str], MAX_GAP: int, TOLERANCE: int, NAME_USERS: bool) -> Dict[str, Any]:
+    rows, gaps = usage(samples, MAX_GAP)
+    accounting = _sacct_section(SACCT, samples, TOLERANCE) if SACCT else None
+    if not NAME_USERS:
+        _mask_users(rows, accounting["findings"] if accounting else [])
+    made: "OrderedDict[str, Any]" = OrderedDict(report_version=REPORT_VERSION, qtop_version=__version__, scheduler=samples[0].scheduler)
+    made["from"], made["to"] = utc_text(samples[0].start), utc_text(samples[-1].end)
+    made["evidence"] = _evidence(accounting)
+    made["usage"], made["gaps"], made["sacct"], made["skipped"] = rows, gaps, accounting, skipped
+    made["samples"] = [_sample_entry(sample) for sample in samples]
+    return made
+
+
+def report(PATHS: Iterable[str], SACCT: Optional[str] = None, MAX_GAP: int = 600, TOLERANCE: int = 5, NAME_USERS: bool = False) -> Dict[str, Any]:
+    """Return the audit report the command prints, for these samples or directories; raise ValueError if they cannot support one."""
+    return _report(*_load_samples(PATHS), SACCT=SACCT, MAX_GAP=MAX_GAP, TOLERANCE=TOLERANCE, NAME_USERS=NAME_USERS)
 
 
 def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
@@ -290,27 +335,18 @@ def _run(args: argparse.Namespace) -> int:
     samples, skipped = _load_samples(args.samples)
     for reason in skipped:
         sys.stderr.write("qtop audit: skipped %s\n" % safety.visible_text(reason))
-    if (args.sacct or args.sacct_command) and not samples[0].scheduler.startswith("slurm"):
-        raise ValueError("sacct is Slurm's; these samples are from %s" % samples[0].scheduler)
     if args.sacct_command:
+        _require_slurm(samples)
         sys.stdout.write(sacct_command(samples, args.tolerance) + "\n")
         return 0
-    rows, gaps = usage(samples, args.max_gap)
-    accounting = _sacct_section(args.sacct, samples, args.tolerance) if args.sacct else None
-    findings = accounting["findings"] if accounting else []
-    if not args.users:
-        _mask_users(rows, findings)
+    made = _report(samples, skipped, args.sacct, args.max_gap, args.tolerance, args.users)
     if args.csv:
         table = csv.DictWriter(sys.stdout, USAGE_FIELDS, lineterminator="\n")
         table.writeheader()
-        table.writerows(rows)
+        table.writerows(made["usage"])
         return 0
-    report: "OrderedDict[str, Any]" = OrderedDict(qtop_version=__version__, scheduler=samples[0].scheduler)
-    report["from"], report["to"] = utc_text(samples[0].start), utc_text(samples[-1].end)
-    report["usage"], report["gaps"], report["sacct"], report["skipped"] = rows, gaps, accounting, skipped
-    report["samples"] = [{"file": sample.path, "sha256": sample.sha256, "from": utc_text(sample.start), "to": utc_text(sample.end)} for sample in samples]
-    sys.stdout.write(json.dumps(report, indent=1) + "\n")
-    return 1 if findings else 0
+    sys.stdout.write(json.dumps(made, indent=1) + "\n")
+    return 1 if made["sacct"] and made["sacct"]["findings"] else 0
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
