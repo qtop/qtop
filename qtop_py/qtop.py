@@ -234,6 +234,11 @@ def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
     if args.version:
         print("qtop current version: " + __version__)
         sys.exit(0)
+    if args.support_info:
+        from qtop_py.support_info import support_info
+
+        print("\n".join(support_info(discover_qtop_batch_systems())))
+        sys.exit(0)
     if args.list_backends:
         print("\n".join(describe_backends(discover_qtop_batch_systems())))
         sys.exit(0)

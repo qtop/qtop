@@ -247,16 +247,21 @@ given as
 .I yyyymmddTHHMMSS
 (e.g. 20161118T182300),
 .I HHMM
-(today) or
+(today),
 .I mmddTHHMM
-(this year).
+(this year) or
+.IR N h,
+.IR N m
+or
+.IR N s
+ago.
 .I duration
 is
 .IR N h,
 .IR N m
 or
 .IR N s
-(default 2m).
+(default 2m, or up to now for a time ago).
 All viewing keys work, plus
 .B c
 (pause or continue) and
@@ -416,6 +421,11 @@ Increase verbosity; may be repeated.
 .TP
 .BR \-V ", " \-\-version
 Print the version and exit.
+.TP
+.B \-\-support\-info
+Print what a bug report needs, and exit: the versions of qtop, Python, the
+system and the schedulers found, the configuration files in use and the log.
+Your home directory shows as ~.
 .TP
 .B \-\-list\-backends
 Print every backend's signature command and default scheduler commands, as

@@ -568,6 +568,7 @@ where ``DATETIME`` can be one of:
 -  ``HHMM``, e.g. ``1823`` (current day is implied, or the previous day,
    depending)
 -  ``mmddTHHMM``, e.g. ``1118T1823`` (current year is implied)
+-  ``X<unit>``, e.g. ``10m``: that long ago; without a ``DURATION`` it plays up to now
 
 Colons, slashes and dashes are also supported, so the User can type,
 e.g. 18:23, or 11/18T18:23, instead.
@@ -580,7 +581,7 @@ can either be ``h``, ``m``, ``s``. Example:
 ./qtop -R 1823 1h
 ```
 
-A default duration of ``2m`` is used, if no value is given.
+Without a duration, a time of day plays ``2m`` and ``-R 10m`` the last ten minutes.
 
 Replay draws each state anew, with the header showing when it was recorded, so
 scrolling, searching, filters, highlights and sorting work as in watch mode,
@@ -622,8 +623,8 @@ qtop applies settings in this order; later values replace earlier ones:
 4. The file selected by ``-f FILE``. Relative names are searched in
    ``$HOME/.local/qtop`` first, then the directory where qtop was launched;
    an absolute path selects that file directly. A selected file must exist.
-5. Repeated ``-o KEY=VALUE`` overrides, processed from left to right. A key
    In files 2 to 4, a line qtop cannot read is an error that names it.
+5. Repeated ``-o KEY=VALUE`` overrides, processed from left to right. A key
    qtop does not read is an error that names the closest known key.
    Dedicated CLI switches also apply their documented display behavior.
 
@@ -1754,7 +1755,8 @@ discard them; any network exposure must be selected locally, for example with
    are excluded from its support archive; see [anonymization scope](#anonymization-scope).
 -  ``-e`` opts into experimental features (currently the web interface,
    ``--queue-nodes``, ``--masked-traces`` and ``--raw-companion``).
--  ``-V`` prints the qtop version.
+-  ``-V`` prints the qtop version; ``--support-info`` prints what a bug report
+   needs: versions, system, schedulers found, configuration files and log.
 -  ``-h`` shows command help.
 
 ### Known limitations

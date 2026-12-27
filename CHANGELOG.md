@@ -11,6 +11,8 @@ Notable changes by version, newest first. See the
 - CI: the smoke test also runs on ARM Linux and macOS
 - Docs: the user guide matches qtop again, and a test runs its commands on the committed traces
 - Docs: the SonarQube review adds the one new finding of the 5494be6 scan, to be accepted
+- Feature: `--support-info` prints what a bug report needs: versions, system, schedulers and files
+- Feature: `-R 10m` replays the last ten minutes
 - Refactor: `tools/render_diff.py` no longer returns a status that was always 0
 - Refactor: `tools/run_tests.py` `changed`, `commits` and `mutants` replaces three scripts
 - Refactor: `tools/soak.py` `watch` and `replay` replaces two scripts; `watch` takes any backend

@@ -296,11 +296,11 @@ def parse_qtop_cmdline_args() -> Namespace:
                            provided should be in either of the following formats:
                            yyyymmddTHHMMSS, e.g. 20161118T182300, (explicit form)
                            HHMM, e.g. 1823 (current day is implied),\t\t
-                           mmddTHHMM, e.g. 1118T1823 (current year is implied).
+                           mmddTHHMM, e.g. 1118T1823 (current year is implied),
+                           or 10m, 1h, 90s: that long ago, up to now.
                            A second value is optional and denotes the desired
                            length of the playback, e.g. -R 1823 1m,
-                           or -R 1800 1h. A default duration of 2m is used, if
-                           no value is given.""",
+                           or -R 1800 1h. Without it, a time plays 2m.""",
     )
     parser.add_argument(
         "-s",
@@ -356,6 +356,7 @@ def parse_qtop_cmdline_args() -> Namespace:
     )
     parser.add_argument("-v", "--verbose", dest="verbose", action="count", help="Increase verbosity (specify multiple times for more)")
     parser.add_argument("-V", "--version", dest="version", action="store_true", help="Print qtop version")
+    parser.add_argument("--support-info", dest="support_info", action="store_true", help="Print what a bug report needs: versions, system, schedulers and files, then exit")
     parser.add_argument("--list-backends", dest="list_backends", action="store_true", help="Print each backend's default commands and signature command, then exit")
     parser.add_argument(
         "-w",
