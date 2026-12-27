@@ -48,6 +48,7 @@ class RunResources(object):
         self.trace_paths: Dict[str, str] = {}
         self.capture_paths: Dict[str, str] = OrderedDict()
         self.closed = False
+        self.exit_status = 0
         self.poller: Any = None
         self.poller_key: Any = None
         self.observation: Any = None  # the poll behind the current frame; None if each frame collects anew

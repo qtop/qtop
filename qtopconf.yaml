@@ -193,6 +193,7 @@ filtering:
  # - include_numbers: [3,4]
  # - or_include_numbers: [3,4]
  # - or_include_node_states: ['hqw','au']
+ # - include_accelerators: ['any',]  # or kinds (gpu, tpu, npu) and types (a100), as --gpu-only and accel: do
  # - or_include_name_patterns: ['^da-p6','^da-p7','^da-p8']
  # - or_include_name_patterns: 
    # - ^da-p[67]

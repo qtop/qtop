@@ -37,7 +37,9 @@ from qtop_py.schedulers.gpu import ACCELERATOR_KINDS
 
 logger = logging.getLogger(__name__)
 
-FILTER_KINDS: "Final" = tuple(prefix + kind for prefix in ("include_", "or_include_", "exclude_") for kind in ("node_states", "name_patterns", "numbers")) + ("include_queues",)
+FILTER_KINDS: "Final" = tuple(prefix + kind for prefix in ("include_", "or_include_", "exclude_") for kind in ("node_states", "name_patterns", "numbers", "accelerators")) + (
+    "include_queues",
+)
 HIGHLIGHT_KINDS: "Final" = tuple(prefix + kind for prefix in ("include_", "or_include_") for kind in ("user_pat", "queue", "user_id"))
 
 # Parsed YAML layers by path, each with the stat signature it was parsed under.

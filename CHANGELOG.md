@@ -11,6 +11,7 @@ Notable changes by version, newest first. See the
 - Feature: `qtop mcp` runs the command an installed package registers in `qtop.commands`
 - Feature: Slurm jobs carry `submit_time` and `reason`, nodes `reason` and `reason_time`
 - Feature: `qtop mcp --mcp-path PROGRAM` runs that program instead of the installed package
+- Feature: `--gpu-only`, `--capacity-check` and `--capex-check` answer questions about GPUs and CPUs
 - Refactor: four unused arguments, attributes and helpers are gone
 - Tests: the release tests also pass with git 2.34, the version in Ubuntu 22.04
 - Release: update version metadata to 0.9.20261222

@@ -517,6 +517,7 @@ active filter, sort and highlight.
 | --- | --- |
 | ``state:d,o`` | keep nodes in state ``d`` or ``o`` (the state letters of the matrix) |
 | ``node:^gpu`` or ``gpu`` | keep nodes whose short name matches the regex |
+| ``accel:any``, ``accel:tpu`` or ``accel:a100`` | keep nodes with accelerators, of that kind (``gpu``, ``tpu``, ``npu``) or with that text in the type |
 | ``num:1-8`` | keep the nodes at those positions |
 | ``queue:short`` | keep nodes that serve the queue |
 | ``!state:d !login`` | drop down nodes and nodes whose name matches ``login`` |
@@ -536,7 +537,8 @@ nodes are numbered that way anyway.
 
 ``--filter``, ``--highlight`` and ``--sort`` start qtop with the same queries,
 for example ``qtop -w --filter 'state:d,o' --sort 'state,cores'``; a bad
-query is a usage error. Esc clears them like interactive ones.
+query is a usage error. Esc clears them like interactive ones. ``--gpu-only`` is
+short for ``--filter accel:any``, and adds to a ``--filter`` given with it.
 | ? | toggle interactive help |
 | q | quit qtop |
 
@@ -1238,6 +1240,26 @@ multiple JSON files.
 ./qtop -b slurm -s tests/plugins/slurm_samples/basic --json | python3 -m json.tool
 ```
 
+### Capacity and capex checks
+
+Two options print a short answer instead of the terminal view, once, for scripts and monitoring:
+
+```console
+$ qtop -b kubernetes -s tests/plugins/kubernetes_samples/basic --capacity-check
+free: 104 of 324 CPUs free, 1 of 20 accelerators free; 3 jobs waiting
+$ qtop -b kubernetes -s tests/plugins/kubernetes_samples/basic --capex-check
+CPUs: 324 installed, 36.1% allocated, 32.1% free, 0.0% out of reach, 31.8% unavailable
+accelerators: 20 installed, 55.0% allocated, 5.0% free, 0.0% out of reach, 40.0% unavailable
+```
+
+``--capacity-check`` exits with 0 if CPUs, and accelerators where there are any, are free, 3 if not
+or if no CPU counts are reported, and 1 or 2 if qtop itself failed. Both count the whole cluster,
+whatever the filters. ``free`` is on nodes that can take a job now, ``out of reach`` on nodes that
+are reserved or have no CPU left, ``unavailable`` on nodes that are down or drained. ``allocated``
+means given to a job, not used by it, and there are no prices: multiply by your own.
+
+### Export the bundled fixture
+
 From a source checkout, export the bundled synthetic Slurm fixture to a fresh
 directory and inspect it:
 
@@ -1692,6 +1714,8 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
    seconds; see [Polling policy](#polling-policy).
 -  ``-R DATETIME [DURATION]`` replays recorded cluster states; see [Instant Replay](#instant-replay).
 -  ``--json`` prints the cluster data as JSON instead of the terminal view.
+-  ``--capacity-check`` and ``--capex-check`` print a short answer instead; see
+   [Capacity and capex checks](#capacity-and-capex-checks).
 -  ``-E`` writes gathered cluster data to a JSON file in ``savepath``; see
    [JSON export](#json-export). It does not write JSON to stdout.
 -  ``--record`` saves the cluster state with its UTC time, as watch mode always
