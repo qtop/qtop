@@ -90,3 +90,11 @@ def test_fallback_when_stty_output_is_invalid(monkeypatch):
 def test_fallback_when_viewport_is_unavailable(monkeypatch):
     monkeypatch.setattr(terminal_io.shutil, "which", lambda command: None)
     assert terminal_io.calculate_term_size({}, [53, 176], None) == (53, 176)
+
+
+def test_solaris_reads_the_size_from_stdin_as_its_stty_has_no_size(monkeypatch):
+    monkeypatch.setattr(terminal_io.sys, "platform", "sunos5")
+    monkeypatch.setattr(terminal_io.sys, "__stdin__", type("Terminal", (), {"fileno": lambda self: 0})())
+    monkeypatch.setattr(terminal_io.os, "get_terminal_size", lambda descriptor: terminal_io.os.terminal_size((100, 40)))
+    monkeypatch.setattr(qtop.subprocess, "Popen", _FakeStty(stderr=b"unknown mode: size"))
+    assert terminal_io.calculate_term_size({}, [53, 176], _FakeViewport((11, 22))) == (40, 100)

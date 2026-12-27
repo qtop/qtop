@@ -140,7 +140,8 @@ or a release is prepared.
 
 - [ ] Validate the 1.0 user documentation.
   - [x] [CI] Run the quickstart's trace, capture and export commands and parse the README's (`tests/test_quickstart.py`).
-  - [ ] Check the user guide's installation, replay and troubleshooting examples against the release revision.
+  - [x] [CI] Check the user guide's examples: `tests/test_quickstart.py` parses its commands, runs those on committed
+    traces and compares its export; replay times, limits and failures were tried by hand for 0.9.20261221.
   - [x] Document [what each scheduler needs](documentation.md#what-each-scheduler-needs) and the supported environments.
   - [x] Identify experimental features individually: [experimental features](documentation.md#experimental-features).
   - [x] Preserve historical release information ([CHANGELOG.md](../CHANGELOG.md)).

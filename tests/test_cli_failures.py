@@ -21,7 +21,8 @@ from qtop_py import core_sample as sample
     (
         (("-d",), "No scheduler could be auto-detected"),
         (("-bb",), "Selected scheduler system not supported"),
-        (("-b", "not-a-scheduler"), "Selected scheduler system not supported"),
+        (("-b", "not-a-scheduler"), "Selected scheduler system not supported: not-a-scheduler. Available"),
+        (("-b", "SLRUM"), "not supported: SLRUM. Did you mean slurm? Available choices are"),
     ),
 )
 def test_expected_cli_scheduler_errors_are_concise(tmp_path, args, expected):
@@ -332,7 +333,7 @@ def test_unreadable_optional_config_is_not_ignored(tmp_path, monkeypatch):
     parse = yaml_parser.parse
     optional_path = str(tmp_path / "etc" / "qtop.conf")
 
-    def deny_optional(path):
+    def deny_optional(path, **kwargs):
         if path == optional_path:
             raise PermissionError(13, "Permission denied", path)
         return parse(path)

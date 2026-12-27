@@ -53,5 +53,6 @@ def test_audit_is_report_only_read_only_and_pinned():
     tools = re.search(r"^OSPS_TOOLS \?= (.*)$", makefile, re.M).group(1).split()
     assert all("==" in tool for tool in tools) and {"darnit-mcp", "darnit-core", "darnit-baseline", "zizmor"} <= {tool.split("==")[0] for tool in tools}
     recipe = makefile.split("osps-audit::", 1)[1].split("\n\n", 1)[0]
+    assert '--uploaded-prior-to "$(OSPS_AS_OF)" $(OSPS_TOOLS)' in recipe
     assert "audit --no-fail" in recipe and "remediat" not in recipe.lower()
     assert "build/osps-darnit.json" in recipe and "$(OSPS_DIR)" in recipe.split("osps_report.py", 1)[1]

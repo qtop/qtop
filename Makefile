@@ -77,6 +77,8 @@ OSPS_VENV ?= $(or $(RUNNER_TEMP),$(TMPDIR),/tmp)/qtop-osps-venv
 ZIZMOR_VENV ?= build/zizmor-venv
 # Darnit's own parts too: 0.2.0 leaves 26 controls to an LLM instead of judging them.
 OSPS_TOOLS ?= darnit-mcp==0.1.1 darnit-core==0.1.1 darnit-baseline==0.1.1 darnit-gittuf==0.1.1 darnit-reproducibility==0.1.1 zizmor==1.32.0
+# Darnit pulls in some 60 more packages: only files PyPI had by this day count, so its tree stays put. Move it with OSPS_TOOLS.
+OSPS_AS_OF ?= 2026-12-06T00:00:00Z
 # agent-check: the pinned requirements-ci.txt tools on any OS with uv, cached, no venv and no uv.lock;
 # pyright[nodejs] bundles node (same pinned pyright), where nodeenv cannot download one.
 # check-commits runs the pinned ruff and pytest, whatever python3 has installed
@@ -114,7 +116,8 @@ clean:: confirm ## Remove generated validation, build and Python cache output
 	find . -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
 
 ci-deps:: ## Install pinned CI Python dependencies
-	$(PIP) install -r requirements-ci.txt
+	$(PIP) install --only-binary=:all: --no-deps -r requirements-ci.txt  # no package runs its own setup code, and none comes unlisted
+	$(PIP) check
 
 test:: ## Run the Python test suite
 	@mkdir -p "$(PYTEST_REPORT_DIR)"
@@ -136,15 +139,15 @@ agent-check:: ## Inner loop on any OS with uv: lint, format, mypy/Pyright/ty and
 	$(MAKE) --no-print-directory lint format-check type-check test PYTHON="$(AGENT_PYTHON)"
 
 dev-test-changed:: ## Run only the tests that cover files changed since FORTIFY_BASE_REF (fast for focused changes; not a gate)
-	@tests="$$($(PYTHON) tools/changed_tests.py --base-ref "$(FORTIFY_BASE_REF)")"; \
+	@tests="$$($(PYTHON) tools/run_tests.py changed --base-ref "$(FORTIFY_BASE_REF)")"; \
 	if [ -z "$$tests" ]; then echo "dev-test-changed: no tests map to the changed files"; \
 	else $(PYTHON) -m pytest -q $(PYTEST_WORKERS) $$tests; fi
 
 check-commits:: ## Check each commit since FORTIFY_BASE_REF on its own: ruff, format and its covering tests
-	$(PYTHON) tools/check_commits.py --base-ref "$(FORTIFY_BASE_REF)" --python "$(CHECK_COMMITS_PYTHON)" --pytest-args "$(PYTEST_WORKERS)"
+	$(PYTHON) tools/run_tests.py commits --base-ref "$(FORTIFY_BASE_REF)" --python "$(CHECK_COMMITS_PYTHON)" --pytest-args "$(PYTEST_WORKERS)"
 
 dev-mutation-sample:: ## List mutants of a random sample of core tokens that no test catches; MUTATION_ARGS="--count 20 --seed N"
-	$(PYTHON) tools/mutation_sample.py --python "$(CHECK_COMMITS_PYTHON)" --pytest-args "$(PYTEST_WORKERS)" $(MUTATION_ARGS)
+	$(PYTHON) tools/run_tests.py mutants --python "$(CHECK_COMMITS_PYTHON)" --pytest-args "$(PYTEST_WORKERS)" $(MUTATION_ARGS)
 
 dev-codeql:: ## Run the CI CodeQL suite (security-and-quality) locally with the codeql CLI or gh codeql
 	@codeql="$(CODEQL)"; if ! command -v $(CODEQL) >/dev/null 2>&1; then \
@@ -252,7 +255,8 @@ ci-license-report:: ## Report licenses of the pinned CI dependency set (pip-lice
 # The raw audit holds command evidence (e.g. the caller's GitHub profile) and stays in build/.
 ci-osps-audit:: ## Report-only OSPS Baseline audit with pinned Darnit (needs gh auth or GITHUB_TOKEN)
 	$(PYTHON) -m venv "$(OSPS_VENV)"
-	"$(OSPS_VENV)/bin/python" -m pip install --disable-pip-version-check -q $(OSPS_TOOLS)
+	"$(OSPS_VENV)/bin/python" -m pip install --disable-pip-version-check -q "$$(grep -o '^pip==[0-9.]*' requirements-ci.txt)"
+	"$(OSPS_VENV)/bin/python" -m pip install --disable-pip-version-check -q --uploaded-prior-to "$(OSPS_AS_OF)" $(OSPS_TOOLS)
 	@mkdir -p build
 	PATH="$(abspath $(OSPS_VENV))/bin:$$PATH" "$(OSPS_VENV)/bin/darnit" audit --no-fail -o json . > build/osps-darnit.json
 	$(PYTHON) tools/osps_report.py build/osps-darnit.json --output-dir "$(OSPS_DIR)"
@@ -275,7 +279,10 @@ dev-ruff-check:: ## Run ruff against the source tree
 	$(PYTHON) -m ruff check --isolated --select C901 --config 'lint.mccabe.max-complexity=10' --ignore-noqa .  # whatever pyproject.toml or a noqa says
 	$(PYTHON) -m ruff check --preview --select B909 .  # preview-only rule; PySCG pyscg-0031
 
-lint:: dev-ruff-check fortifications ci-repo-sanity ## Run dependency-light source and diff health checks
+dev-spelling:: ## Check the spelling of tracked text; tests and sample traces quote real output, so they are left out
+	git ls-files | grep -vE '^(tests|qtop_py/contrib)/|\.(svg|gif|cast)$$' | xargs $(PYTHON) -m codespell_lib
+
+lint:: dev-ruff-check dev-spelling fortifications ci-repo-sanity ## Run dependency-light source and diff health checks
 
 dev-lint-fix:: ## Auto-fix ruff lint issues where possible
 	$(PYTHON) -m ruff check --fix .
@@ -391,10 +398,10 @@ ci-schema:: dev-schema-compat-test ## Test schema tooling and compare with the t
 
 
 dev-soak:: ## Exercise real watch terminal, capture and refresh budgets (SOAK_ARGS for live clusters)
-	$(PYTHON) -m tools.terminal_probe $(SOAK_ARGS)
+	$(PYTHON) tools/soak.py watch $(SOAK_ARGS)
 
 ci-quick-fixture-soak:: ## Run soak for 2 minutes on the Slurm basic fixture (savepath keeps ~2 files per frame)
-	$(PYTHON) -m tools.terminal_probe $(QUICK_SOAK_ARGS)
+	$(PYTHON) tools/soak.py watch $(QUICK_SOAK_ARGS)
 
 
 replay-demo:: ## Watch a simulated cluster until q, then replay what was recorded (REPLAY_BACKEND=demo72)
@@ -410,7 +417,7 @@ replay-masked:: ## As replay-last, with users, nodes and jobs masked on screen, 
 	@$(MAKE) --no-print-directory replay-last REPLAY_ARGS="-A $(REPLAY_ARGS)"
 
 dev-replay-soak:: ## Watch and replay over and over for REPLAY_SOAK_SECONDS=600; a failure captures one anonymized sample
-	$(PYTHON) -m tools.replay_soak --duration $(REPLAY_SOAK_SECONDS) $(REPLAY_SOAK_ARGS)
+	$(PYTHON) tools/soak.py replay --duration $(REPLAY_SOAK_SECONDS) $(REPLAY_SOAK_ARGS)
 
 # One real watch session, started by the one command it shows; taller than a frame, so that nothing scrolls.
 dev-demo-gif:: ## Re-record the README's demo GIF: the job array demo in watch mode (needs asciinema 3 and agg)

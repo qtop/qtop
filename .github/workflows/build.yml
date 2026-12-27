@@ -33,6 +33,7 @@ concurrency:
 jobs:
   modern-python:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -67,9 +68,13 @@ jobs:
             artifacts/fuzz/
             artifacts/repo-sanity/
 
-  # Native Windows: the launcher, samples, archives and a watch frame; the full suite stays on Linux (docs/local-testing.md).
-  windows-smoke:
-    runs-on: windows-2025
+  # Windows and ARM Linux: the launcher, samples, archives and a watch frame; the full suite stays on Linux (docs/local-testing.md).
+  native-smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -102,7 +107,8 @@ jobs:
 
   schema-compat:
     runs-on: ubuntu-24.04
-    container: golang:1.27-bookworm
+    timeout-minutes: 15
+    container: golang:1.27-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e
     env:
       FORTIFY_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/develop' }}
     steps:
@@ -155,7 +161,7 @@ jobs:
   nightly-lane:
     name: debian:bookworm python3 ci (nightly-core lane)
     runs-on: ubuntu-24.04
-    container: debian:bookworm
+    container: debian:bookworm@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
     timeout-minutes: 20
     steps:
       - name: bootstrap git for checkout
@@ -178,6 +184,7 @@ jobs:
   # Starts at once, beside the test jobs: release-draft.yml builds releases, so waiting here only delayed the install check.
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

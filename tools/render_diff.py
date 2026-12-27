@@ -120,7 +120,7 @@ def write_report(text: str) -> None:
         sys.stdout.write(text)
 
 
-def main() -> int:
+def main() -> None:
     """Render with --base (or every release --since a date) and this checkout, and report what changed."""
     parser = argparse.ArgumentParser(description="Render the committed sample screens with a base checkout and this one, and report which changed.")
     choice = parser.add_mutually_exclusive_group(required=True)
@@ -133,7 +133,7 @@ def main() -> int:
         if not re.fullmatch(r"\d{4}-\d\d-\d\d", args.since):
             parser.error("--since takes YYYY-MM-DD")
         write_report(timeline(args.since, head_checkout))
-        return 0
+        return
     with tempfile.TemporaryDirectory() as scratch:
         runs = {name: Path(scratch).resolve() / name for name in ("base", "head", "head-again")}
         with ThreadPoolExecutor(3) as pool:  # three independent subprocess runs
@@ -146,8 +146,7 @@ def main() -> int:
     write_report(report(groups, base, head))
     if groups["changed"] or groups["removed"]:
         print("::notice::%d sample screens changed, %d removed; see the job summary" % (len(groups["changed"]), len(groups["removed"])))
-    return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

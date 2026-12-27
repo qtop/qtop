@@ -310,3 +310,35 @@ def test_list_continuation_preserves_text_as_one_item():
     yaml_parser._extend_list(parent, "x", "text")
     yaml_parser._extend_list(parent, "x", ["next"])
     assert parent == {"x": ["text", "next"]}
+
+
+@pytest.mark.parametrize(
+    "text, line, problem",
+    (
+        ("a: [1,\n", 1, "[ is never closed"),
+        ("a: 1\n\nb: 'x\n", 3, "' is never closed"),
+        ("a:\n  - {x: 1\n", 2, "{ is never closed"),
+        ("# note\nhello\n", 2, "expected 'key:' or 'key: value', not 'hello'"),
+        ("a:1\n", 1, "expected 'key:'"),
+        ("a:\n\tb: 1\n", 2, "indent with spaces, not tabs"),
+        ("a:\n  - x\n\n  - y\n", 4, "a list item must follow its key"),
+        ("a:\n    b:\n        c: 1\nd: 2\n", 4, "indentation"),
+    ),
+)
+def test_a_broken_configuration_file_is_refused_with_its_line(tmp_path, text, line, problem):
+    from qtop_py.configuration import parse_layer
+
+    path = tmp_path / "qtopconf.yaml"
+    path.write_text(text)
+    with pytest.raises(ValueError) as refused:
+        parse_layer(str(path))
+    assert str(refused.value).startswith("line %d of %s: " % (line, path))
+    assert problem in str(refused.value)
+
+
+def test_a_configuration_file_of_comments_changes_nothing(tmp_path):
+    from qtop_py.configuration import parse_layer
+
+    path = tmp_path / "qtopconf.yaml"
+    path.write_text("# a: 1\n")
+    assert parse_layer(str(path)) == {}

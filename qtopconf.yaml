@@ -291,7 +291,7 @@ user_id_ranking:
 ## Use single quotes; '' prints no note. --classic shows the scheduler's own note instead.
 ## Anonymized samples (-L -A) reset it to this default, since free text may identify the site.
 user_accounts_header: '(ranked by {ranking})'
-## If set to true, lines represent worker nodes, wherease if set to false, columns do.
+## If set to true, lines represent worker nodes, whereas if set to false, columns do.
 ## Default is True
 transpose_wn_matrices: True
 occupancy_column_order:

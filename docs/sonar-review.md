@@ -204,7 +204,8 @@ with a link to this section.
 
 All 35 open findings on security and reliability rated medium or higher: three
 changed, 32 to accept. For accepting, this list replaces the one above;
-functions are named because their lines move.
+functions are named because their lines move. `tools/replay_soak.py` has since
+moved into `tools/soak.py`: the same findings may be reported again there.
 
 ### Changed (3)
 
@@ -227,6 +228,10 @@ functions are named because their lines move.
 | S5443 (2) | `fileutils.py:203`; `windows.py:53` | The `/dev/shm` fallback parent, reviewed on 2026-11-25; `/tmp/` is only recognized there, never opened. |
 | S2612 (2) | `metrics.py:157`; `cicd-tests/live/torque.sh:16` | Mode 0644 lets node_exporter read the textfile; mode 1777 is Torque's own for its spool, inside a test container. |
 | S2259 (1) | `cicd/cd/release_audit.py:84` | Not reachable: `parser.error` on the line before ends the program when the value is `None`. |
+
+The scan of the merge, 5494be6, no longer shows the three changed ones and adds one
+S8707 to accept: `cicd/cd/release_notes.py` `main`, which writes the draft's title to
+the file that the release workflow names.
 
 ### How to accept them
 

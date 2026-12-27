@@ -19,8 +19,7 @@ time, so there is no paid support or guaranteed response time.
 Open an issue with the [bug report form](https://github.com/qtop/qtop/issues/new/choose).
 Include:
 
-- `qtop --version` (or the commit), the scheduler and its version, the
-  operating system and the Python version;
+- the output of `qtop --support-info`: versions, system, schedulers, files;
 - the exact command line and what you expected instead;
 - if you can, an anonymized support archive, `qtop -L -A`, which another
   person can replay with `qtop --load-sample archive.tar` without your

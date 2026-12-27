@@ -17,6 +17,7 @@
 ##
 """qtop's command line and watch loop, plus compatibility re-exports of moved helpers."""
 
+import difflib
 import logging
 import os
 import subprocess  # nosec B404 - fixed /bin/cat and /usr/bin/clear argv lists, never a shell
@@ -115,7 +116,7 @@ def process_args(args: Any) -> Tuple[Any, int]:
 def require_experimental_opt_in(args: Any) -> None:
     """Exit with status 1 if an experimental feature is requested without --experimental."""
     if args.WEB and not args.EXPERIMENTAL:  # anonymization (-A) graduated in 0.9.20261111 (#548)
-        print("The web interface requires --experimental (-e). Exiting...")
+        print("The web interface requires --experimental (-e). Exiting...", file=sys.stderr)
         raise SystemExit(1)
 
 
@@ -132,7 +133,9 @@ def scheduler_error_lines(error: BaseException) -> List[str]:
     """Return the critical log lines that explain a scheduler the CLI could not select."""
     log = fileutils.active_log_path() or xdg_path("XDG_STATE_HOME", QTOP_LOGFILE, "logs", "qtop.log")
     if isinstance(error, InvalidScheduler):
-        reason = "Selected scheduler system not supported. Available choices are %s." % ", ".join(error.choices)
+        close = difflib.get_close_matches(error.requested.lower(), error.choices, n=1)
+        hint = " Did you mean %s?" % close[0] if close else ""
+        reason = "Selected scheduler system not supported: %s.%s Available choices are %s." % (visible_text(error.requested), hint, ", ".join(error.choices))
     elif isinstance(error, NoSchedulerFound):
         reason = "No suitable scheduler was found. Please define one in a switch or env variable or in %s." % QTOPCONF_YAML
     else:
@@ -234,6 +237,11 @@ def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
     if args.version:
         print("qtop current version: " + __version__)
         sys.exit(0)
+    if args.support_info:
+        from qtop_py.support_info import support_info
+
+        print("\n".join(support_info(discover_qtop_batch_systems())))
+        sys.exit(0)
     if args.list_backends:
         print("\n".join(describe_backends(discover_qtop_batch_systems())))
         sys.exit(0)
@@ -271,7 +279,8 @@ def _load_config(args: Any, paths: RunPaths) -> Tuple[Dict[str, Any], Dict[str, 
     try:
         return configuration.load_yaml_config(args, paths.qtoppath, paths.curpath, SYSTEMCONFDIR, xdg_path("XDG_CONFIG_HOME", USERPATH))
     except CONFIG_ERRORS as error:
-        raise OperationalError("Invalid configuration in %s: %s" % (args.CONFFILE or QTOPCONF_YAML, error or type(error).__name__)) from error
+        where = "" if str(error).startswith("line ") else " in %s" % (args.CONFFILE or QTOPCONF_YAML)  # the parser names line and file
+        raise OperationalError("Invalid configuration%s: %s" % (where, error or type(error).__name__)) from error
 
 
 def _prepare_replay(args: Any, paths: RunPaths) -> Optional[Replay]:
@@ -338,6 +347,12 @@ def _write_metrics(args: Any, snapshot: Any, backend: Any) -> None:
         metrics.write_textfile(metrics.render(snapshot.to_cluster_state(), backend, users=args.METRICS_USERS), args.METRICS_OUT)
 
 
+def _print_json(args: Any, snapshot: Any, stdout: Any) -> None:
+    if args.JSON:
+        stdout.write(snapshot.to_json() + "\n")
+        stdout.flush()
+
+
 def _start_web(args: Any, web: Web, config: Dict[str, Any]) -> None:
     if not args.WEB or web.started:
         return
@@ -386,6 +401,7 @@ def main(resources: RunResources) -> None:
                     finally:
                         args._input_progress.finish()
                     MVU_export_snapshot(snapshot, args, savepath, timestr, web)
+                    _print_json(args, snapshot, stdout)
                     _write_metrics(args, snapshot, backend)
                     if model is None:
                         model = MVU_Model(config, args, viewport, display_overrides=dynamic_config, package_path=paths.qtoppath, help_file=paths.help_fp)

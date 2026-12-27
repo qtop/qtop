@@ -24,7 +24,7 @@ old entry point and updates its callers; it does not remove its guarantees.
 | cicd/cd/prepare_release.py | Keep | Release documentation and tests; synchronized metadata and release guards | 0 |
 | tools/private_output.py | Keep | Report tools and security tests; ownership, links, atomic replacement | 0 |
 | tools/repo_sanity.py | Keep and simplify | Make ci-repo-sanity/lint and tests; tracked-text trust and diff policy | 100 |
-| tools/terminal_probe.py | Keep | Make dev-soak and tests; real PTY, captures, refresh/resource budgets | 0 |
+| tools/soak.py | Keep | Make dev-soak and tests; real PTY, captures, refresh/resource budgets | 0 |
 | tools/test-local.ps1 | Removed in 0.9.20261122; run `uvx nox` inside WSL | Windows contributors; argument-safe WSL entry | 0 |
 | tools/validate_installation.py | Keep | Make install/release checks and tests; exact distributions, clean installs | 0 |
 | tools/validate_pbs_samples.py | Keep | Make dev-test-pbs-samples, docs, legacy/security tests; curated external corpus | 0 |

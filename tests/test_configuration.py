@@ -242,7 +242,13 @@ def counted_parse(monkeypatch):
     configuration.clear_layer_cache()
     parsed = []
     parse = yaml_parser.parse
-    monkeypatch.setattr(configuration.yaml_parser, "parse", lambda path: (os.path.exists(path) and parsed.append(Path(path).name)) or parse(path))  # count real parses only
+
+    def counted(path, **kwargs):
+        if os.path.exists(path):  # count real parses only
+            parsed.append(Path(path).name)
+        return parse(path, **kwargs)
+
+    monkeypatch.setattr(configuration.yaml_parser, "parse", counted)
     monkeypatch.setattr(configuration.fileutils, "private_save_directory", lambda path, strict=False: path)
     yield parsed
     configuration.clear_layer_cache()

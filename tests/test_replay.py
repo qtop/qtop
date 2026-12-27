@@ -2,6 +2,7 @@
 ## SPDX-License-Identifier: MIT
 """Recording whole cluster states in watch mode, and stepping through them with -R."""
 
+import datetime
 import gzip
 import json
 import os
@@ -103,3 +104,19 @@ def test_a_shown_page_is_not_kept(tmp_path, monkeypatch):
     display = SimpleNamespace(show_part_view=lambda *args, **kwargs: str(page))
     qtop._show_page(display, None, "t", "frame", SimpleNamespace(v_start=0, v_term_size=9), None)
     assert not page.exists()
+
+
+@pytest.mark.parametrize("when", (["0044", "5x"], ["1823", "99999999999h"], ["9999"], ["xyz"], ["9m9m"]))
+def test_a_wrong_replay_time_is_explained_without_a_traceback(when, runtime, capsys):
+    assert runtime("-R", *when)[0] == 1
+    assert "qtop: Invalid -R %s" % " ".join(when) in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("when, minutes", ((["10m"], {1, 9}), (["10m", "5m"], {9})))
+def test_a_time_ago_replays_up_to_now_or_for_the_given_duration(tmp_path, when, minutes):
+    now = datetime.datetime.now()
+    stamps = {ago: (now - datetime.timedelta(minutes=ago)).strftime(runtime.TIME_FORMAT) for ago in (1, 9, 11)}
+    for stamp in stamps.values():
+        _record(tmp_path, _state(), stamp)
+    paths = runtime.pick_frames_to_replay(str(tmp_path), SimpleNamespace(REPLAY=list(when)), {})[0]
+    assert {ago for ago, stamp in stamps.items() if any(stamp in path for path in paths)} == minutes

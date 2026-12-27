@@ -11,14 +11,14 @@ body:
     id: revision
     attributes:
       label: qtop version or commit
-      description: Paste qtop --version output or the affected commit hash.
+      description: The qtop version, or the affected commit hash.
     validations:
       required: true
   - type: textarea
     id: environment
     attributes:
       label: Environment
-      description: Include OS/version, Python version, scheduler/version (or demo), and installation method.
+      description: Paste the output of qtop --support-info (before 0.9.20261221, OS, Python and scheduler versions), and say how you installed it.
     validations:
       required: true
   - type: textarea

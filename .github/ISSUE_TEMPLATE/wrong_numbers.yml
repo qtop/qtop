@@ -1,0 +1,38 @@
+name: qtop shows wrong numbers
+description: Job, core, GPU or node counts, states or names differ from what your scheduler says.
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thank you: these reports are how qtop learns another site's scheduler output.
+        Remove cluster and account names, credentials and other sensitive data from public evidence.
+  - type: textarea
+    id: shown
+    attributes:
+      label: What qtop shows
+      description: The line or part of the screen that is wrong, as text or a screenshot.
+      placeholder: "Summary: Total:80 Up:58 Free:32 Nodes | 930/1704 cpus"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What the scheduler says
+      description: The expected numbers, and the command that gives them.
+      placeholder: "sinfo reports 60 nodes up; squeue -h -t R | wc -l prints 751"
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Paste the output of qtop --support-info (before 0.9.20261221, the qtop, Python and scheduler versions), and add the qtop command you ran.
+    validations:
+      required: true
+  - type: textarea
+    id: archive
+    attributes:
+      label: Anonymized archive
+      description: >-
+        Attach the file that qtop -L -A writes, zipped, so that we can replay your case without your scheduler.
+        Review it first: https://github.com/qtop/qtop/blob/main/docs/documentation.md#anonymization-scope

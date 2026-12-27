@@ -5,7 +5,7 @@
 An AI assistant (Claude Code, Claude Desktop, any MCP client) starts it as a child process:
 
     python -m qtop_py.mcp -- -b slurm            # live: runs qtop -b slurm -E per refresh
-    python -m qtop_py.mcp --state export.json    # offline: an -E export or a converted snapshot
+    python -m qtop_py.mcp --state export.json    # offline: an -E export, or a qtop_state_*.json.gz of --record
 
 and exchanges newline-delimited JSON-RPC 2.0 over stdin and stdout. It lives as long as the
 assistant's session. Collection runs qtop itself in a subprocess, with the arguments fixed when the
@@ -17,6 +17,7 @@ Standard library only, so it runs wherever qtop does (the MCP Python SDK needs P
 
 import argparse
 import glob
+import gzip
 import json
 import logging
 import os
@@ -27,9 +28,12 @@ import tempfile
 import time
 from collections import OrderedDict
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from zlib import error as ZlibError
 
 from qtop_py import __version__
+from qtop_py import core_safety as safety
 from qtop_py.metrics import TIERS, node_tier
+from qtop_py.replay import STATE_LIMIT, UTC_FORMAT, utc_text
 from qtop_py.schedulers.gpu import resource_kind
 
 if TYPE_CHECKING:
@@ -44,7 +48,8 @@ TEXT_PATTERN: "Final" = re.compile(r"[^\x00-\x1f\x7f]{1,256}")
 INSTRUCTIONS: "Final" = (
     "Read-only view of an HPC or Kubernetes cluster, as qtop collects it from the scheduler. "
     "Start with cluster_summary; list_nodes and list_jobs filter; job_status explains one job. "
-    "Data is at most max_age_seconds old (see collected_at). Queue positions are the scheduler's listing order, not priorities."
+    "collected_at says when the scheduler answered; null means unknown, so do not call that data current. "
+    "Everything here is the scheduler's own account, not an independent measurement. Queue positions are the scheduler's listing order, not priorities."
 )
 
 
@@ -63,7 +68,7 @@ class StateSource(object):
         self.state_file = state_file
         self.max_age = max_age
         self.timeout = timeout
-        self._cached: Optional[Tuple[float, Dict[str, Any]]] = None
+        self._cached: Optional[Tuple[float, Dict[str, Any], Dict[str, Any]]] = None
 
     def scheduler(self, state: Mapping[str, Any]) -> Optional[str]:
         """The backend named by -b/--batchSystem, or by a schema 2 state's source."""
@@ -75,12 +80,13 @@ class StateSource(object):
         source = state.get("source")
         return str(source["backend"]) if isinstance(source, dict) and source.get("backend") else None
 
-    def get(self) -> Tuple[float, Dict[str, Any]]:
-        """Return (collection time, validated state)."""
+    def get(self) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+        """Return (when the state was collected, validated state)."""
         now = time.time()
         if self._cached is None or now - self._cached[0] >= self.max_age:
-            self._cached = (now, self._read_file(self.state_file) if self.state_file else self._collect())
-        return self._cached
+            when, state = self._read_saved(self.state_file) if self.state_file else ({"collected_at": utc_text(now)}, self._collect())
+            self._cached = (now, when, state)
+        return self._cached[1:]
 
     def _collect(self) -> Dict[str, Any]:
         with tempfile.TemporaryDirectory(prefix="qtop-mcp-") as savepath:
@@ -99,13 +105,30 @@ class StateSource(object):
                 raise ToolError("qtop wrote no export")
             return self._read_file(exports[-1])
 
+    def _read_saved(self, path: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+        """Read --state FILE with the time it records; an -E export records none, so only the file's own time is known."""
+        try:
+            if not path.endswith(".gz"):
+                return OrderedDict([("collected_at", None), ("file_modified_at", utc_text(os.path.getmtime(path)))]), self._read_file(path)
+            with gzip.open(path, "rb") as stream:
+                saved = safety.load_json(stream, limit=STATE_LIMIT)
+            began = saved.get("observed_utc", [None])[0]  # absent if the state came from saved traces
+            if began is not None:
+                time.strptime(began, UTC_FORMAT)
+            return {"collected_at": began}, self._valid(saved["state"])
+        except (OSError, EOFError, ZlibError, ValueError, TypeError, KeyError, IndexError, AttributeError) as error:
+            raise ToolError("cannot read the cluster state: %s" % error) from error
+
     @staticmethod
-    def _read_file(path: str) -> Dict[str, Any]:
+    def _valid(state: Any) -> Dict[str, Any]:
         from qtop_py.core_cluster_state import validate_cluster_state
 
+        return dict(validate_cluster_state(state, tolerant=True))
+
+    def _read_file(self, path: str) -> Dict[str, Any]:
         try:
             with open(path, encoding="utf-8") as stream:
-                return dict(validate_cluster_state(json.load(stream), tolerant=True))
+                return self._valid(json.load(stream))
         except (OSError, ValueError, TypeError, KeyError) as error:
             raise ToolError("cannot read the cluster state: %s" % error) from error
 
@@ -347,9 +370,9 @@ class Server(object):
             raise LookupError("unknown tool: %s" % str(name)[:100])
         try:
             arguments = check_arguments(str(name), params.get("arguments", {}))
-            collected, state = self.source.get()
+            when, state = self.source.get()
             result = TOOLS[str(name)][2](state, _backend(self.source.scheduler(state)), arguments)
-            result = OrderedDict([("collected_at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(collected))), ("max_age_seconds", self.source.max_age)] + list(result.items()))
+            result = OrderedDict(list(when.items()) + [("max_age_seconds", self.source.max_age)] + list(result.items()))
         except ToolError as error:
             return {"content": [{"type": "text", "text": str(error)}], "isError": True}
         return {"content": [{"type": "text", "text": json.dumps(result, indent=1)}], "structuredContent": result, "isError": False}
@@ -407,7 +430,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         split = argv.index("--")
         argv, qtop_args = argv[:split], argv[split + 1 :]
     parser = argparse.ArgumentParser(prog="python -m qtop_py.mcp", description="Read-only MCP server for qtop over stdio (arguments after -- go to qtop)")
-    parser.add_argument("--state", help="serve this -E export instead of running qtop")
+    parser.add_argument("--state", help="serve this -E export or --record state instead of running qtop")
     parser.add_argument("--max-age", type=float, default=30.0, help="seconds a collected state is reused (default 30)")
     parser.add_argument("--timeout", type=float, default=120.0, help="seconds one qtop run may take (default 120)")
     args = parser.parse_args(argv)

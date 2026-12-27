@@ -187,7 +187,7 @@ class LittleClusterSimulator(object):
                 job_id = "j%d" % jobcnt
                 username = SIMULATION_RNG.choice(["alice023", "cms347", "cms125", "lhcbplt01", "cms360", "Atlassm"])
                 self.queue_jobs[queue_name].append(job_id)
-                self.job_state[job_id] = "Q"  # Initialy everything queued
+                self.job_state[job_id] = "Q"  # Initially everything queued
                 self.job_meta[job_id] = (queue_name, username)
                 jobcnt += 1
             self.queue_state[queue_name] = SIMULATION_RNG.choice(["Q", "R", "C", "E", "W"])

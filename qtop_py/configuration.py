@@ -65,11 +65,11 @@ def parse_layer(path: str) -> Dict[str, Any]:
         signature = _stat_signature(path)
     except OSError:
         _LAYER_CACHE.pop(key, None)
-        return yaml_parser.parse(path)  # uncached: the parser raises the same errors as before caching
+        return yaml_parser.parse(path, strict=True)  # uncached: the parser raises the same errors as before caching
     cached = _LAYER_CACHE.get(key)
     if cached is not None and cached[0] == signature:
         return copy.deepcopy(cached[1])
-    layer = yaml_parser.parse(path)  # stat first: an edit during the parse changes the signature
+    layer = yaml_parser.parse(path, strict=True)  # stat first: an edit during the parse changes the signature
     if time.time() - signature[3] / 1e9 > RACY_WINDOW_S:
         _LAYER_CACHE[key] = (signature, copy.deepcopy(layer))
     else:

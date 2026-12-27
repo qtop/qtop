@@ -54,6 +54,28 @@ def test_watch_arguments_use_argparse(monkeypatch, flags, expected):
     assert utils.parse_qtop_cmdline_args().WATCH == expected
 
 
+@pytest.mark.parametrize("value", ("0", "1.5", "x"))
+def test_a_refresh_interval_is_a_positive_whole_number(monkeypatch, capsys, value):
+    from qtop_py import utils
+
+    monkeypatch.setattr(sys, "argv", ["qtop", "-w", value])
+    with pytest.raises(SystemExit):
+        utils.parse_qtop_cmdline_args()
+    assert "%r is not a whole number of seconds, 1 or more" % value in capsys.readouterr().err
+
+
+def test_json_prints_the_export_alone_and_only_once(tmp_path):
+    fixture = ("-b", "slurm", "-s", str(ROOT / "tests/plugins/slurm_samples/basic"), "-o", "savepath=%s" % (tmp_path / "out"))
+    printed = run_cli(tmp_path, "qtop_py.qtop", *fixture, "--json")
+    assert printed.returncode == 0, printed.stderr
+    saved = run_cli(tmp_path, "qtop_py.qtop", *fixture, "-E", "-O")
+    assert saved.returncode == 0 and saved.stdout == ""
+    assert json.loads(printed.stdout) == json.loads(next((tmp_path / "out").glob("qtop_json_*.json")).read_text())
+    for mode in (["-w"], ["-R", "10m"]):
+        refused = run_cli(tmp_path, "qtop_py.qtop", *fixture, "--json", *mode)
+        assert refused.returncode == 2 and "--json prints one state" in refused.stderr
+
+
 def test_option_value_can_contain_equals():
     from qtop_py.configuration import get_key_val_from_option_string
 

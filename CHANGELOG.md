@@ -3,6 +3,29 @@
 Notable changes by version, newest first. See the
 [roadmap](docs/ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261221
+
+- Bugfix: `-w 0` is refused, and a broken line in a configuration file is an error that names it
+- Bugfix: watch mode takes single keys and finds the window size on Solaris too
+- Bugfix: a wrong `-R` time, or a file `qtop_py.metrics` cannot read, no longer ends in a traceback
+- Bugfix: the MCP server no longer passes off the time it read a `--state` file as `collected_at`
+- Bugfix: the release recording ends with a pause, so that players no longer lose its last line
+- CI: `make ci-deps` installs only listed, prebuilt packages, and each GitHub job has a time limit
+- CI: digests pin the images of two PR jobs, and a date pins what Darnit pulls in
+- CI: the smoke test also runs on ARM Linux, and every night on macOS
+- Docs: an issue form for wrong numbers; PyPI links the source and lists Python 3.7 and 3.8
+- Docs: the user guide matches qtop again, and a test runs its commands on the committed traces
+- Docs: the SonarQube review adds the one new finding of the 5494be6 scan, to be accepted
+- Feature: `--support-info` prints what a bug report needs: versions, system, schedulers and files
+- Feature: `--json` prints the export to stdout, e.g. for `jq`; `-b slrum` suggests `slurm`
+- Feature: the audit report has a version, a schema and the source of each fact; `audit.report()`
+- Feature: `-R 10m` replays the last ten minutes
+- Refactor: `tools/render_diff.py` no longer returns a status that was always 0
+- Refactor: `tools/run_tests.py` `changed`, `commits` and `mutants` replaces three scripts
+- Refactor: `tools/soak.py` `watch` and `replay` replaces two scripts; `watch` takes any backend
+- Tests: `make lint` checks the spelling, and a test that hangs for two minutes prints where
+- Release: update version metadata to 0.9.20261221
+
 ## 0.9.20261220
 
 - Bugfix: an odd Flux resource list no longer slows qtop down; also in the PBS sample check

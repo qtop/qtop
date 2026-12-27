@@ -129,7 +129,7 @@ class WNOccupancy(object):
         self.node_column_start, self.node_column_stop, self.extra_matrices_nr = self.find_matrices_width()
         self.wn_vert_labels = self.calc_all_wnid_label_lines(self.MVU_model.display_overrides["force_names"])
 
-        # For-loop below only for user-inserted/customizeable values.
+        # For-loop below only for user-inserted/customizable values.
         for yaml_key, part_name, systems in yaml_parser.get_yaml_key_part(self.config, self.MVU_model.scheduler, outermost_key="workernodes_matrix"):
             if self.MVU_model.scheduler in systems:
                 self.__setattr__(part_name, self.calc_general_mult_attr_line(part_name, yaml_key, self.config, self.MVU_model.backend))

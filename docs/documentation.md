@@ -568,6 +568,7 @@ where ``DATETIME`` can be one of:
 -  ``HHMM``, e.g. ``1823`` (current day is implied, or the previous day,
    depending)
 -  ``mmddTHHMM``, e.g. ``1118T1823`` (current year is implied)
+-  ``X<unit>``, e.g. ``10m``: that long ago; without a ``DURATION`` it plays up to now
 
 Colons, slashes and dashes are also supported, so the User can type,
 e.g. 18:23, or 11/18T18:23, instead.
@@ -580,7 +581,7 @@ can either be ``h``, ``m``, ``s``. Example:
 ./qtop -R 1823 1h
 ```
 
-A default duration of ``2m`` is used, if no value is given.
+Without a duration, a time of day plays ``2m`` and ``-R 10m`` the last ten minutes.
 
 Replay draws each state anew, with the header showing when it was recorded, so
 scrolling, searching, filters, highlights and sorting work as in watch mode,
@@ -622,6 +623,7 @@ qtop applies settings in this order; later values replace earlier ones:
 4. The file selected by ``-f FILE``. Relative names are searched in
    ``$HOME/.local/qtop`` first, then the directory where qtop was launched;
    an absolute path selects that file directly. A selected file must exist.
+   In files 2 to 4, a line qtop cannot read is an error that names it.
 5. Repeated ``-o KEY=VALUE`` overrides, processed from left to right. A key
    qtop does not read is an error that names the closest known key.
    Dedicated CLI switches also apply their documented display behavior.
@@ -1227,8 +1229,14 @@ Capture and JSON export
 
 ``-E`` writes one ``qtop_json_<YYYYmmddTHHMMSS>_<random>.json`` file per
 snapshot in ``savepath`` (default ``/tmp/qtop_results_$USER``). The terminal
-view remains on stdout; ``-O`` suppresses that view. Redirecting stdout does
-not capture the JSON. Watch mode can produce multiple JSON files.
+view remains on stdout; ``-O`` suppresses that view. Watch mode can produce
+multiple JSON files.
+
+``--json`` prints the same JSON to stdout instead of the terminal view, once:
+
+```sh
+./qtop -b slurm -s tests/plugins/slurm_samples/basic --json | python3 -m json.tool
+```
 
 From a source checkout, export the bundled synthetic Slurm fixture to a fresh
 directory and inspect it:
@@ -1264,7 +1272,7 @@ no schema-version or capture-timestamp field; the filename supplies a local
 capture time. Empty collections are arrays. Keep backend-specific fields when
 processing exports rather than assuming all backends have identical records.
 
-Excerpt from the basic synthetic Slurm export (first record of each array):
+The first record of each array in that export (`slurm_` fields are the backend's own):
 
 ```json
 {
@@ -1273,7 +1281,11 @@ Excerpt from the basic synthetic Slurm export (first record of each array):
       "id": "101",
       "user": "alice",
       "state": "R",
-      "queue": "compute"
+      "queue": "compute",
+      "slurm_partitions": [
+        "compute"
+      ],
+      "accounting_state": "running"
     }
   ],
   "nodes": [
@@ -1287,7 +1299,12 @@ Excerpt from the basic synthetic Slurm export (first record of each array):
       "core_job_map": {
         "0": "101",
         "1": "101"
-      }
+      },
+      "slurm_node_state": "idle",
+      "slurm_job_ids": [
+        "101"
+      ],
+      "cpu_allocation_source": "estimated"
     }
   ],
   "queues": [
@@ -1296,7 +1313,7 @@ Excerpt from the basic synthetic Slurm export (first record of each array):
       "limit": "--",
       "queued": 0,
       "running": 2,
-      "state": "E"
+      "state": "?"
     }
   ]
 }
@@ -1459,7 +1476,8 @@ Other clients take the same command in their server configuration, e.g.
 | ``list_jobs`` | ``user``, ``queue``, ``state``, ``limit`` | user, state, queue and nodes per job |
 | ``job_status`` | ``job_id`` | the job, its nodes, cores and device indices, or, while it waits, its position in its queue's listing |
 
-Every result carries ``collected_at`` and ``max_age_seconds``. A waiting job's
+Every result carries ``collected_at`` (``null`` for an ``-E`` export, which
+records no time) and ``max_age_seconds``. A waiting job's
 position is the order in which the scheduler lists the queue's unplaced jobs,
 not its priority. The server uses only the standard library, so it runs on
 every Python that qtop supports. Arguments are checked against each tool's
@@ -1525,7 +1543,7 @@ qtop_masked_dir=$(mktemp -d)
 tar -tf "$qtop_masked_dir"/qtop_sample_*.tar
 ```
 
-With ``-L -A -e``, the archive includes ``qtop-snapshot.json`` containing
+With ``-L -A``, the archive includes ``qtop-snapshot.json`` containing
 anonymized parsed state, sanitized effective configuration, display options,
 qtop/Python versions and a UTC capture timestamp. Users, nodes, queues and job
 IDs receive consistent replacements (such as `u_anon_user_0`, `n_anon_wn_0`,
@@ -1593,8 +1611,7 @@ Extract supported files into a private directory to parse them with ``-b`` and
 ``-s``; ``--load-sample`` continues to use only the normalized snapshot.
 Both options require ``-L -A -e`` and add no trace-processing work without opt-in.
 
-Standalone ``-A -e`` retains backend-specific masking. Original traces and logs
-remain on disk. Sources added by ``-LL`` can still
+Original traces and logs remain on disk. Sources added by ``-LL`` can still
 contain information outside the identifier mapping, so review these before
 sharing. Masking does not make the entire working directory safe to publish.
 
@@ -1659,7 +1676,8 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
    seconds, or every 2 seconds when omitted.
 -  ``--min-poll-interval SECS`` queries the scheduler at most once per ``SECS``
    seconds; see [Polling policy](#polling-policy).
--  ``-R WHEN`` replays saved qtop output from a point in time.
+-  ``-R DATETIME [DURATION]`` replays recorded cluster states; see [Instant Replay](#instant-replay).
+-  ``--json`` prints the cluster data as JSON instead of the terminal view.
 -  ``-E`` writes gathered cluster data to a JSON file in ``savepath``; see
    [JSON export](#json-export). It does not write JSON to stdout.
 -  ``--record`` saves the cluster state with its UTC time, as watch mode always
@@ -1745,7 +1763,8 @@ discard them; any network exposure must be selected locally, for example with
    are excluded from its support archive; see [anonymization scope](#anonymization-scope).
 -  ``-e`` opts into experimental features (currently the web interface,
    ``--queue-nodes``, ``--masked-traces`` and ``--raw-companion``).
--  ``-V`` prints the qtop version.
+-  ``-V`` prints the qtop version; ``--support-info`` prints what a bug report
+   needs: versions, system, schedulers found, configuration files and log.
 -  ``-h`` shows command help.
 
 ### Known limitations

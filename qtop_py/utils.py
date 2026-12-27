@@ -101,6 +101,13 @@ def _seconds_type(text: str) -> float:
 _seconds_type.__name__ = "seconds"
 
 
+def _refresh_type(text: str) -> int:
+    """An argparse type for watch mode's refresh interval."""
+    if not (text.isdigit() and int(text) > 0):
+        raise ArgumentTypeError("%r is not a whole number of seconds, 1 or more" % text)
+    return int(text)
+
+
 def _query_type(name: str) -> Callable[[str], Any]:
     """An argparse type that reads a query with qtop_py.ui.query.<name>, reporting a bad one as a usage error."""
 
@@ -176,6 +183,7 @@ def parse_qtop_cmdline_args() -> Namespace:
     parser.add_argument("-C", "--classic", action="store_true", dest="CLASSIC", default=False, help="tries to mimic legacy qtop display as much as possible")
     parser.add_argument("-d", "--debug", action="store_true", dest="DEBUG", default=False, help="print debug messages and operational-error tracebacks to stderr and the log file.")
     parser.add_argument("-E", "--export", action="store_true", dest="EXPORT", default=False, help="export cluster data to json")
+    parser.add_argument("--json", action="store_true", dest="JSON", default=False, help="print the cluster data as json instead of the screen, e.g. for jq; not with -w or -R")
     parser.add_argument(
         "--record",
         action="store_true",
@@ -289,11 +297,11 @@ def parse_qtop_cmdline_args() -> Namespace:
                            provided should be in either of the following formats:
                            yyyymmddTHHMMSS, e.g. 20161118T182300, (explicit form)
                            HHMM, e.g. 1823 (current day is implied),\t\t
-                           mmddTHHMM, e.g. 1118T1823 (current year is implied).
+                           mmddTHHMM, e.g. 1118T1823 (current year is implied),
+                           or 10m, 1h, 90s: that long ago, up to now.
                            A second value is optional and denotes the desired
                            length of the playback, e.g. -R 1823 1m,
-                           or -R 1800 1h. A default duration of 2m is used, if
-                           no value is given.""",
+                           or -R 1800 1h. Without it, a time plays 2m.""",
     )
     parser.add_argument(
         "-s",
@@ -349,12 +357,13 @@ def parse_qtop_cmdline_args() -> Namespace:
     )
     parser.add_argument("-v", "--verbose", dest="verbose", action="count", help="Increase verbosity (specify multiple times for more)")
     parser.add_argument("-V", "--version", dest="version", action="store_true", help="Print qtop version")
+    parser.add_argument("--support-info", dest="support_info", action="store_true", help="Print what a bug report needs: versions, system, schedulers and files, then exit")
     parser.add_argument("--list-backends", dest="list_backends", action="store_true", help="Print each backend's default commands and signature command, then exit")
     parser.add_argument(
         "-w",
         "--watch",
         dest="WATCH",
-        type=int,
+        type=_refresh_type,
         nargs="?",
         const=2,
         default=None,
@@ -399,6 +408,10 @@ def parse_qtop_cmdline_args() -> Namespace:
         parser.error("--queue-nodes requires -e/--experimental")
     if args.REPLAY and len(args.REPLAY) > 2:
         parser.error("-R/--replay takes a start time and an optional duration, e.g. -R 1823 1h")
+    if args.JSON:
+        if args.WATCH or args.REPLAY:
+            parser.error("--json prints one state; it cannot be combined with -w or -R")
+        args.ONLYSAVETOFILE = True
     return args
 
 

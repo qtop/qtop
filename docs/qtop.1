@@ -1,6 +1,6 @@
 .\" Copyright (c) 2026 qtop contributors
 .\" SPDX-License-Identifier: MIT
-.TH QTOP 1 "2026-12-20" "qtop 0.9.20261220" "User Commands"
+.TH QTOP 1 "2026-12-21" "qtop 0.9.20261221" "User Commands"
 .nh
 .SH NAME
 qtop \- text-mode monitor of batch-cluster utilization and job status
@@ -247,16 +247,21 @@ given as
 .I yyyymmddTHHMMSS
 (e.g. 20161118T182300),
 .I HHMM
-(today) or
+(today),
 .I mmddTHHMM
-(this year).
+(this year) or
+.IR N h,
+.IR N m
+or
+.IR N s
+ago.
 .I duration
 is
 .IR N h,
 .IR N m
 or
 .IR N s
-(default 2m).
+(default 2m, or up to now for a time ago).
 All viewing keys work, plus
 .B c
 (pause or continue) and
@@ -270,7 +275,15 @@ and
 Save results without printing them.
 .TP
 .BR \-E ", " \-\-export
-Export cluster data as JSON.
+Export cluster data as JSON to a file in the save directory.
+.TP
+.B \-\-json
+Print the cluster data as JSON instead of the screen, e.g. for
+.BR jq .
+Cannot be combined with
+.B \-w
+or
+.BR \-R .
 .TP
 .B \-\-record
 Save the cluster state with its UTC time in the save directory, as watch mode
@@ -416,6 +429,11 @@ Increase verbosity; may be repeated.
 .TP
 .BR \-V ", " \-\-version
 Print the version and exit.
+.TP
+.B \-\-support\-info
+Print what a bug report needs, and exit: the versions of qtop, Python, the
+system and the schedulers found, the configuration files in use and the log.
+Your home directory shows as ~.
 .TP
 .B \-\-list\-backends
 Print every backend's signature command and default scheduler commands, as

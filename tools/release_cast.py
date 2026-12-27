@@ -57,7 +57,8 @@ def render(version):
                 text = "%s\x1b[%d;1H\x1b[2K%s\x1b[%d;1H" % (clear, row, line, len(lines) + 1)  # the cursor waits below the screen
                 events.append([round(START_SECONDS + scene * PERIOD + index * LINE_SECONDS, 2), "o", text])
             drawn = lines
-    events.append([START_SECONDS + len(SCENES) * PERIOD, "o", "\r\n".join(left) + "\r\n"])
+    end = START_SECONDS + len(SCENES) * PERIOD
+    events += [[end, "o", "\r\n".join(left) + "\r\n"], [end + 1, "o", ""]]  # a player that stops at once can lose its last output
     header = {"version": 2, "width": COLUMNS, "height": ROWS, "title": "qtop %s: %s" % (version, COMMAND), "env": {"TERM": "xterm-256color"}}
     return "".join(json.dumps(entry) + "\n" for entry in [header] + events)
 

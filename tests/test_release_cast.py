@@ -15,11 +15,12 @@ def test_the_recording_plays_the_readme_session_scene_by_scene(tmp_path, capsys)
     cast = tmp_path / ("qtop-%s.cast" % __version__)
     assert capsys.readouterr().out.strip() == str(cast)
     recorded = cast.read_text(encoding="utf-8")
-    header, prompt, *events, goodbye = (json.loads(line) for line in recorded.splitlines())
+    header, prompt, *events, goodbye, pause = (json.loads(line) for line in recorded.splitlines())
     assert header["version"] == 2 and (header["width"], header["height"]) == (166, 56) and __version__ in header["title"]
     makefile = (release_cast.ROOT / "Makefile").read_text(encoding="utf-8")
     assert "%s\\n" % release_cast.COMMAND in makefile and "--window-size 166x56" in makefile  # what dev-demo-gif records
     assert prompt == [0, "o", "$ %s\r\n" % release_cast.COMMAND] and "Exiting" in goodbye[2]
+    assert pause == [goodbye[0] + 1, "o", ""]  # a player that stops at once can lose the goodbye
 
     scenes = [[text for at, _, text in events if 0 <= at - release_cast.START_SECONDS - scene * PERIOD < PERIOD] for scene in range(len(SCENES))]
     assert all(note in "".join(scene) for scene, (_, _, note) in zip(scenes, SCENES))

@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/qtop/qtop/main/schema/audit-report.schema.json",
+  "title": "qtop audit report",
+  "description": "What python -m qtop_py.audit prints. report_version rises when a field changes meaning or goes away; new fields may appear without it, so ignore the ones you do not know.",
+  "type": "object",
+  "required": [
+    "report_version",
+    "qtop_version",
+    "scheduler",
+    "from",
+    "to",
+    "evidence",
+    "usage",
+    "gaps",
+    "sacct",
+    "skipped",
+    "samples"
+  ],
+  "properties": {
+    "report_version": {
+      "const": 1
+    },
+    "qtop_version": {
+      "type": "string"
+    },
+    "scheduler": {
+      "type": "string"
+    },
+    "from": {
+      "$ref": "#/$defs/utc"
+    },
+    "to": {
+      "$ref": "#/$defs/utc"
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "sources",
+        "not_observed",
+        "independently_verified"
+      ],
+      "properties": {
+        "sources": {
+          "description": "The source of each resource state this report speaks for.",
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "requested",
+              "allocated",
+              "observed",
+              "consumed",
+              "accounted",
+              "billed"
+            ]
+          },
+          "additionalProperties": {
+            "enum": [
+              "scheduler",
+              "accounting"
+            ]
+          }
+        },
+        "not_observed": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "requested",
+              "allocated",
+              "observed",
+              "consumed",
+              "accounted",
+              "billed"
+            ]
+          },
+          "description": "Resource states nothing in this report speaks for: unknown, not zero."
+        },
+        "independently_verified": {
+          "description": "False: the scheduler and its accounting share one origin.",
+          "const": false
+        }
+      }
+    },
+    "usage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "user",
+          "queue",
+          "kind",
+          "type",
+          "mig_profile",
+          "max_held",
+          "device_hours"
+        ],
+        "properties": {
+          "user": {
+            "type": "string"
+          },
+          "queue": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "mig_profile": {
+            "type": "string"
+          },
+          "max_held": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "device_hours": {
+            "description": "Hours devices were allocated, not used.",
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "seconds"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "#/$defs/utc"
+          },
+          "to": {
+            "$ref": "#/$defs/utc"
+          },
+          "seconds": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "sacct": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "file",
+            "sha256",
+            "command",
+            "tolerance_seconds",
+            "started_jobs",
+            "running_jobs_checked",
+            "findings"
+          ],
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "command": {
+              "type": "string"
+            },
+            "tolerance_seconds": {
+              "type": "integer"
+            },
+            "started_jobs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "running_jobs_checked": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "findings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "job",
+                  "problem",
+                  "sampled",
+                  "sacct",
+                  "samples",
+                  "first",
+                  "last"
+                ],
+                "properties": {
+                  "job": {
+                    "type": "string"
+                  },
+                  "problem": {
+                    "enum": [
+                      "not in sacct",
+                      "sacct says not running",
+                      "not in sample",
+                      "user",
+                      "partition",
+                      "nodes",
+                      "gpus"
+                    ]
+                  },
+                  "sampled": {
+                    "type": [
+                      "string",
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "sacct": {
+                    "type": [
+                      "string",
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "samples": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "first": {
+                    "$ref": "#/$defs/utc"
+                  },
+                  "last": {
+                    "$ref": "#/$defs/utc"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "samples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "sha256",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "from": {
+            "$ref": "#/$defs/utc"
+          },
+          "to": {
+            "$ref": "#/$defs/utc"
+          },
+          "diagnostics": {
+            "description": "The backend's counts of records it could not read or place.",
+            "type": "object"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "utc": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}
