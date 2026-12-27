@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](docs/ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261222
+
+- Release: update version metadata to 0.9.20261222
+
 ## 0.9.20261221
 
 - Bugfix: `-w 0` is refused, and a broken line in a configuration file is an error that names it
