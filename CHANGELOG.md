@@ -10,6 +10,7 @@ Notable changes by version, newest first. See the
 - Docs: the user guide matches qtop again, and a test runs its commands on the committed traces
 - Docs: the SonarQube review adds the one new finding of the 5494be6 scan, to be accepted
 - Refactor: `tools/render_diff.py` no longer returns a status that was always 0
+- Refactor: `tools/run_tests.py` `changed`, `commits` and `mutants` replaces three scripts
 - Release: update version metadata to 0.9.20261221
 
 ## 0.9.20261220

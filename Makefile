@@ -136,15 +136,15 @@ agent-check:: ## Inner loop on any OS with uv: lint, format, mypy/Pyright/ty and
 	$(MAKE) --no-print-directory lint format-check type-check test PYTHON="$(AGENT_PYTHON)"
 
 dev-test-changed:: ## Run only the tests that cover files changed since FORTIFY_BASE_REF (fast for focused changes; not a gate)
-	@tests="$$($(PYTHON) tools/changed_tests.py --base-ref "$(FORTIFY_BASE_REF)")"; \
+	@tests="$$($(PYTHON) tools/run_tests.py changed --base-ref "$(FORTIFY_BASE_REF)")"; \
 	if [ -z "$$tests" ]; then echo "dev-test-changed: no tests map to the changed files"; \
 	else $(PYTHON) -m pytest -q $(PYTEST_WORKERS) $$tests; fi
 
 check-commits:: ## Check each commit since FORTIFY_BASE_REF on its own: ruff, format and its covering tests
-	$(PYTHON) tools/check_commits.py --base-ref "$(FORTIFY_BASE_REF)" --python "$(CHECK_COMMITS_PYTHON)" --pytest-args "$(PYTEST_WORKERS)"
+	$(PYTHON) tools/run_tests.py commits --base-ref "$(FORTIFY_BASE_REF)" --python "$(CHECK_COMMITS_PYTHON)" --pytest-args "$(PYTEST_WORKERS)"
 
 dev-mutation-sample:: ## List mutants of a random sample of core tokens that no test catches; MUTATION_ARGS="--count 20 --seed N"
-	$(PYTHON) tools/mutation_sample.py --python "$(CHECK_COMMITS_PYTHON)" --pytest-args "$(PYTEST_WORKERS)" $(MUTATION_ARGS)
+	$(PYTHON) tools/run_tests.py mutants --python "$(CHECK_COMMITS_PYTHON)" --pytest-args "$(PYTEST_WORKERS)" $(MUTATION_ARGS)
 
 dev-codeql:: ## Run the CI CodeQL suite (security-and-quality) locally with the codeql CLI or gh codeql
 	@codeql="$(CODEQL)"; if ! command -v $(CODEQL) >/dev/null 2>&1; then \
