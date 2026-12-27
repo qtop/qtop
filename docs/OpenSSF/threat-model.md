@@ -33,7 +33,7 @@ runtime dependencies beyond the Python standard library.
 | Writing through links or into shared directories | Save path, logs | Private directories (`0700`) and logs (`0600`), opened without following links and owned by the user | Not every later path operation is proven race-free |
 | Leaking identities when sharing | `-A` captures, exports, MCP | `-A` masks users, jobs, nodes and queues and drops unapproved fields | Masking is not unlinkable: topology and counts can identify a site; plain logs keep real names |
 | An AI assistant made to run something | `python -m qtop_py.mcp` | Fixed command line; tool arguments only filter collected data and never reach a command; stdio only | Job names reach the model as text, so prompt injection through them is the assistant's to resist |
-| Untrusted code loaded as a backend | `qtop.backends` entry points, the import path | Only installed packages register backends; the `qtop` launcher runs Python with `-I` | Installing a backend package trusts it fully; `python -m qtop_py.qtop` keeps normal imports |
+| Untrusted code loaded as a backend or command | `qtop.backends` and `qtop.commands` entry points, the import path | Only installed packages register them; `mcp` is the only command name looked up, and only when typed; the `qtop` launcher runs Python with `-I` | Installing such a package trusts it fully; `python -m qtop_py.qtop` keeps normal imports |
 | A tampered release | Build, PyPI | Pinned CI tools and actions; provenance and SBOM attestations; Trusted Publishing; the release check installs only the wheel its run built | Users must run `gh attestation verify` themselves; GitLab provenance is unsigned |
 
 ## Out of scope

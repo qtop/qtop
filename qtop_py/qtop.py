@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Mapping, Optional, Set, Tuple, Type
 from qtop_py import __version__, configuration, fileutils, utils
 from qtop_py import core_sample as sample
 from qtop_py.colormap import queue_to_color as colormap_queue_to_color
+from qtop_py.commands import COMMANDS, run_command
 from qtop_py.configuration import CONFIG_ERRORS as CONFIG_ERRORS
 from qtop_py.constants import (
     FALLBACK_TERMSIZE,
@@ -165,6 +166,8 @@ def report_operational_error(error: BaseException, debug: bool = False) -> None:
 
 def cli_main() -> int:
     """Run qtop and return its exit status."""
+    if sys.argv[1:] and sys.argv[1] in COMMANDS:
+        return run_command(sys.argv[1], sys.argv[2:])
     resources = None
     if os.name == "nt":
         from qtop_py import windows

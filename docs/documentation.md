@@ -1484,6 +1484,11 @@ every Python that qtop supports. Arguments are checked against each tool's
 schema (names, types, 1-256 printable characters, ``limit`` 1-1000); protocol
 messages over 1 MiB are refused.
 
+``qtop mcp ARGS`` is reserved for a separately installed package: qtop calls the
+function registered as ``mcp`` in the ``qtop.commands`` entry-point group with
+``ARGS`` and exits with the status it returns (Python 3.8+). No such package is
+published yet; until then the command says so and exits with 2.
+
 ### Support archives
 
 ``-L`` writes ``qtop_sample_${USER}.tar`` in ``savepath`` by default. A normal
