@@ -813,7 +813,6 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
         return ("squeue.txt" if key == "squeue_file" else "sinfo.txt"), "\n".join(rows) + "\n"
 
     ACTIVE_STATES = set(["R", "CG", "CF", "S", "ST", "RS", "SI", "SO"])
-    QUEUED_STATES = SLURM_QUEUED_STATES
     STATE_PRIORITY = {"d": 6, "?": 5, "b": 4, "c": 2, "r": 1, "-": 0}  # ? (cannot vouch) outranks healthy states
     PARTITION_STATE_PRIORITY = {"?": -1, "up": 0, "drain": 1, "down": 2, "inact": 3, "inactive": 3}
 

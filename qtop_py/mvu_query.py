@@ -199,7 +199,6 @@ class WNOccupancy(object):
 
     def _calculate_user_job_counts(self, user_names: List[str], job_states: List[str]) -> Dict[str, Dict[str, int]]:
         """Count each user's jobs per state; unknown states are logged and counted as unknown_of_user."""
-        self.config = self._expand_useraccounts_symbols(self.config, user_names)
         known = self.config["state_abbreviations"][self.MVU_model.scheduler]
         unknown = list(dict.fromkeys(job_state for job_state in job_states if job_state not in known))
         for job_state in unknown:
@@ -215,10 +214,6 @@ class WNOccupancy(object):
                 counts = Counter(job["user"] for job in jobs if job["accounting_state"] == bucket)
                 user_job_per_state_counts[key] = {user: counts[user] for user in user_names}
         return user_job_per_state_counts
-
-    def _expand_useraccounts_symbols(self, config: Dict[str, Any], user_list: Sequence[Any]) -> Dict[str, Any]:
-        """Keep the configured symbol alphabet stable. Overflow users share the long-tail symbol."""
-        return config
 
     def _create_id_for_users(self, users_by_job_count: Sequence[Tuple[str, int]]) -> Dict[str, Any]:
         user_to_id = {}
