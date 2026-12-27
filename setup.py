@@ -37,6 +37,7 @@ if sys.version_info < (3, 9):
             "Documentation": "https://github.com/qtop/qtop/blob/main/docs/documentation.md",
             "Issues": "https://github.com/qtop/qtop/issues",
             "Security": "https://github.com/qtop/qtop/security/policy",
+            "Source": "https://github.com/qtop/qtop",
         },
         classifiers=[
             "Environment :: Console",
@@ -46,6 +47,8 @@ if sys.version_info < (3, 9):
             "Programming Language :: Python :: 3",
             "Programming Language :: Python :: 3 :: Only",
             "Programming Language :: Python :: 3.6",
+            "Programming Language :: Python :: 3.7",
+            "Programming Language :: Python :: 3.8",
             "Programming Language :: Python :: 3.9",
             "Programming Language :: Python :: 3.10",
             "Programming Language :: Python :: 3.11",

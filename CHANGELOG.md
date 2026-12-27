@@ -9,6 +9,7 @@ Notable changes by version, newest first. See the
 - Bugfix: a wrong `-R` time, or a file `qtop_py.metrics` cannot read, no longer ends in a traceback
 - Bugfix: the release recording ends with a pause, so that players no longer lose its last line
 - CI: the smoke test also runs on ARM Linux, and every night on macOS
+- Docs: an issue form for wrong numbers; PyPI links the source and lists Python 3.7 and 3.8
 - Docs: the user guide matches qtop again, and a test runs its commands on the committed traces
 - Docs: the SonarQube review adds the one new finding of the 5494be6 scan, to be accepted
 - Feature: `--support-info` prints what a bug report needs: versions, system, schedulers and files
