@@ -43,6 +43,7 @@ def test_raw_mode_allows_watch_mode_without_terminal_attrs(monkeypatch):
 
 class FakeTermios:
     ECHO, ICANON, TCSADRAIN, TCSAFLUSH = 8, 2, 1, 2
+    VMIN, VTIME = 4, 5  # as on Solaris, where they share the slots of Ctrl-D and the second end-of-line character
 
     class error(Exception):
         pass
@@ -51,7 +52,7 @@ class FakeTermios:
         self.calls, self.fail_set = [], fail_set
 
     def tcgetattr(self, fd):
-        return [0, 0, 0, 8 | 2 | 1, 0, 0]
+        return [0, 0, 0, 8 | 2 | 1, 0, 0, [b"\x00"] * 4 + [b"\x04", b"\x00"]]
 
     def tcsetattr(self, fd, when, attrs):
         if self.fail_set:
@@ -71,6 +72,7 @@ def test_raw_mode_yields_cbreak_attrs_and_restores_flushing(monkeypatch, failure
     try:
         with terminal_io.raw_mode(TerminalFile(), WATCH_ARGS) as (old_attrs, new_attrs):
             assert (old_attrs[3], new_attrs[3]) == (11, 1)  # echo and line buffering off; other flags kept
+            assert (old_attrs[6][4:], new_attrs[6][4:]) == ([b"\x04", b"\x00"], [1, 0])  # one key per read
             if failure:
                 raise failure()
     except RuntimeError:

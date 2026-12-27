@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261221
 
 - Bugfix: `-w 0` is refused, and a broken line in a configuration file is an error that names it
+- Bugfix: watch mode takes single keys and finds the window size on Solaris too
 - Bugfix: a wrong `-R` time, or a file `qtop_py.metrics` cannot read, no longer ends in a traceback
 - Bugfix: the release recording ends with a pause, so that players no longer lose its last line
 - CI: the smoke test also runs on ARM Linux, and every night on macOS

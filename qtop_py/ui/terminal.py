@@ -61,6 +61,8 @@ def raw_mode(file: Any, args: Any) -> Generator[Tuple[Any, Any], None, None]:
             old_attrs = termios.tcgetattr(file.fileno())
             new_attrs = old_attrs[:]
             new_attrs[3] &= ~(termios.ECHO | termios.ICANON)
+            new_attrs[6] = list(old_attrs[6])
+            new_attrs[6][termios.VMIN], new_attrs[6][termios.VTIME] = 1, 0  # the default, except on Solaris: Ctrl-D's code, 4, is in VMIN's place
             termios.tcsetattr(file.fileno(), termios.TCSADRAIN, new_attrs)
         except (AttributeError, OSError, termios.error):
             old_attrs = new_attrs = ""  # not a terminal: nothing to restore
@@ -106,9 +108,10 @@ def calculate_term_size(config: Dict[str, Any], FALLBACK_TERM_SIZE: Sequence[int
     except (TypeError, ValueError) as error:
         raise OperationalError("Invalid configuration: term_size must contain two positive integers.") from error
 
-    if os.name == "nt":
+    if os.name == "nt" or sys.platform.startswith("sunos"):  # no stty, or one without "size"
+        stream = sys.__stdout__ if os.name == "nt" else sys.__stdin__  # stdin, as stty: still the terminal in "qtop | less"
         with contextlib.suppress(AttributeError, OSError, ValueError):  # no console: redirected output
-            size = os.get_terminal_size(sys.__stdout__.fileno())  # type: ignore[union-attr]  # None raises AttributeError
+            size = os.get_terminal_size(stream.fileno())  # type: ignore[union-attr]  # None raises AttributeError
             return _dimensions((size.lines, size.columns))
 
     stty = shutil.which("stty") if os.name != "nt" else None
