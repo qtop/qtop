@@ -28,15 +28,18 @@
 default:
   image: python:3.12.3-bookworm
 
-# Run the shared jobs in native merge-request pipelines, and switch away from
-# duplicate push pipelines once a same-project merge request is open.
+# For now only main and develop start pipelines, besides schedules and Run pipeline in the web UI: the mirror
+# brings every branch and tag, and one update used up the month's free minutes. To run the shared jobs in
+# merge requests and on all branches again, swap the commented rules with the active ones.
 workflow:
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_PIPELINE_SOURCE == "external_pull_request_event"'
-    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_PIPELINE_SOURCE == "push"'
-      when: never
-    - when: always
+    # - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    # - if: '$CI_PIPELINE_SOURCE == "external_pull_request_event"'
+    # - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_PIPELINE_SOURCE == "push"'
+    #   when: never
+    # - when: always
+    - if: '$CI_PIPELINE_SOURCE =~ /^(schedule|web)$/'
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop"'
 
 variables:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"

@@ -348,3 +348,9 @@ def test_dependabot_moves_all_pins_in_one_monthly_pull_request():
 def test_readme_states_the_enforced_coverage_floors():
     floors = re.findall(r"^COVERAGE(?:_BRANCH)?_MIN \?= (\d+)$", MAKEFILE, re.M)
     assert "less than %s%% of statements or %s%% of branches" % tuple(floors) in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_gitlab_starts_pipelines_only_for_main_and_develop():
+    """The mirror brings every branch and tag; one pipeline each would use up the month's free minutes at once."""
+    rules = yaml.safe_load((ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8"))["workflow"]["rules"]
+    assert [rule["if"] for rule in rules] == ["$CI_PIPELINE_SOURCE =~ /^(schedule|web)$/", '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop"']

@@ -266,7 +266,8 @@ What GitLab does add is a one-way copy: nothing on GitHub or PyPI reads from it,
 harm done there stays there. That holds only while GitLab stores no GitHub or
 PyPI token. In return, its result is no check on the pull request, contributors'
 pull requests do not start it, and the free plan has 400 minutes a month, about
-25 runs of the present pipeline.
+25 runs of the present pipeline. So for now only pushes to `main` and `develop` start
+one (`workflow:` in `.gitlab-ci.yml`); any other branch needs Run pipeline in the web UI.
 
 So: keep the gates and the release on GitHub, and use GitLab as a second opinion
 that holds no secrets.
@@ -279,7 +280,7 @@ itself, wheel, sdist, SBOMs and `evidence.json`, under Deploy > Package registry
 | Branch | When | Version |
 |---|---|---|
 | `main` | by itself, once every other job passed | the release's, such as `0.9.20261224` |
-| any other | when someone presses the job's play button | the same with the commit, such as `0.9.20261224-e37e260c` |
+| `develop` | when someone presses the job's play button | the same with the commit, such as `0.9.20261224-e37e260c` |
 
 It uses the token GitLab gives each job, so nothing is stored. The registry is a second
 copy for comparing and testing: PyPI and the GitHub release stay the places to install
