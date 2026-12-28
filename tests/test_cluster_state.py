@@ -30,6 +30,17 @@ def test_invalid_slurm_diagnostics_are_rejected(diagnostics):
         validate_cluster_state(state)
 
 
+def test_a_node_may_have_no_cores_but_no_count_is_negative():
+    state = sample_state()
+    state["nodes"][0]["np"] = "0"
+    assert validate_cluster_state(state) is state
+    for owner, key in ((state["queues"][0], "queued"), (state["nodes"][0], "np")):
+        kept, owner[key] = owner[key], -1
+        with pytest.raises(ValueError, match=key):
+            validate_cluster_state(state)
+        owner[key] = kept
+
+
 def test_cluster_state_rejects_nontext_slurm_node_state():
     state = sample_state()
     state["nodes"][0]["slurm_node_state"] = ["idle*"]
@@ -142,6 +153,17 @@ def test_best_effort_drops_rules_across_records_last():
     readable, dropped = salvage_cluster_state(state)
     assert len(readable["jobs"]) == 2 and not any("accounting_state" in job for job in readable["jobs"])
     assert dropped[-1].startswith("cross-record checks")
+
+
+def test_best_effort_reads_a_newer_schema_and_drops_only_the_repeated_qid():
+    state = sample_state()
+    state.update(schema_version=3, schema_revision="beta1", source={"backend": "slurm", "cluster_id": "c"}, slurm_diagnostics={"rejected_squeue_rows": 2})
+    state["jobs"] = [dict(state["jobs"][0], qid="slurm:c:42"), dict(state["jobs"][0], qid="slurm:c:42", state="Q"), dict(state["jobs"][0], state="C")]
+    state["jobs"][0]["parent_qid"] = "slurm:c:41"
+    readable, dropped = salvage_cluster_state(state)
+    assert [job["state"] for job in readable["jobs"]] == ["R", "C"] and "parent_qid" not in readable["jobs"][0] and len(dropped) == 1
+    assert readable["schema_version"] == 3 and readable["slurm_diagnostics"] == {"rejected_squeue_rows": 2}
+    assert salvage_cluster_state(dict(sample_state(), queues={}))[1] == ["queues (not a list)"]
 
 
 def test_best_effort_cannot_read_an_unsupported_envelope():

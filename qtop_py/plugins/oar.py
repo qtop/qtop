@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Tuple
 
 from qtop_py import core_yaml_parser as yaml_parser
 from qtop_py.core_api import FileEmptyError, GenericBatchSystem, SchedulerInputError, check_empty_file, open_input
+from qtop_py.schedulers.details import pick
 from qtop_py.schedulers.extensions import ExtensionSpec
 from qtop_py.schedulers.tabular import TabularStatExtractor
 
@@ -41,8 +42,7 @@ class OarStatExtractor(TabularStatExtractor):
             r"^(?P<job_id>[0-9]+)\s+"
             r"(?:(?P<name>.*?)\s+)?"
             r"(?P<user>[0-9A-Za-z_.-]+)\s+"
-            r"(?:\d{4}-\d{2}-\d{2})\s+"
-            r"(?:\d{2}:\d{2}:\d{2})\s+"
+            r"(?P<submitted>\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})\s+"
             r"(?P<job_state>[A-Za-z])\s+"
             r"(?P<queue>\S+)"
         )
@@ -127,7 +127,7 @@ class OARBatchSystem(GenericBatchSystem):
             if not line.strip():
                 return line
             raise SchedulerInputError("unsupported job row")
-        return "%s %s %s 2000-01-01 00:00:00 %s %s" % (
+        return "%s %s %s 0000-00-00 00:00:00 %s %s" % (
             mask(match["job_id"], "job"),
             mask(match["name"] or "job"),
             mask(match["user"], "user"),
@@ -244,6 +244,7 @@ class OARBatchSystem(GenericBatchSystem):
     def get_jobs_info(self) -> "JobsInfo":
         """Return job IDs, users, states and queues from oarstat."""
         qstats = self._get_jobs()
+        self.job_details = {str(qstat["JobId"]): pick(qstat) for qstat in qstats}
         records = [(str(qstat["JobId"]), qstat["UnixAccount"], qstat["S"], qstat["Queue"]) for qstat in qstats]
         job_ids, usernames, job_states, queue_names = map(list, zip(*records)) if records else ([], [], [], [])
 

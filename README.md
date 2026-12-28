@@ -13,7 +13,7 @@ qtop is a scheduler-independent observability layer for HPC & AI clusters, with 
 
 See your whole cluster in one terminal. Capture it. Replay it. Compare it.
 
-![qtop watching two LHC pool accounts run equal GPU job arrays on a simulated NVL72 rack](https://raw.githubusercontent.com/qtop/qtop/3304f8c0dcde77ee99295d817a24ed502fad9233/qtop_py/contrib/qtop_demo.gif)
+![qtop watching two LHC pool accounts run equal GPU job arrays on a simulated NVL72 rack](https://raw.githubusercontent.com/qtop/qtop/fe5ee75f9c4c6571645047930704cbe71a979eda/qtop_py/contrib/qtop_demo.gif)
 
 Two equal job arrays, yet `atlasprd` is one task short until they span six trays: a Slurm bug that qtop found
 ([SchedMD/slurm#253](https://github.com/SchedMD/slurm/pull/253)). See it live with `./qtop -b demo_slurm_arrays -Gw`.

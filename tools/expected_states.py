@@ -42,9 +42,9 @@ def replay_cases():
 
 
 def export_state(case, scratch):
-    """Run qtop -E on the case's traces, with scratch as HOME and save path; return the exported state."""
+    """Run qtop -E on the case's traces, with scratch as HOME and save path; return the exported state, its dates read as UTC."""
     command = [sys.executable, "-m", "qtop_py.qtop", "-b", case["scheduler"], "-s", str(case["source"]), "-c", "OFF", "-E", "-O", "-o", "savepath=" + scratch]
-    run = subprocess.run(command, cwd=str(ROOT), env=dict(os.environ, HOME=scratch), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, universal_newlines=True)
+    run = subprocess.run(command, cwd=str(ROOT), env=dict(os.environ, HOME=scratch, TZ="UTC0"), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, universal_newlines=True)
     if run.returncode:
         raise SystemExit("%s failed:\n%s" % (case["name"], run.stderr))
     (export,) = Path(scratch).glob("qtop_json_*.json")

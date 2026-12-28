@@ -18,6 +18,7 @@ from xml.etree import ElementTree as etree  # nosec B405 # nosemgrep - NoDTDTree
 
 from qtop_py import core_safety as safety
 from qtop_py.core_api import GenericBatchSystem, OperationalError, SchedulerInputError, StatExtractor, check_empty_file, open_input
+from qtop_py.schedulers.details import details, pick, utc_seconds
 from qtop_py.schedulers.resources import mark_estimated_placement
 
 if TYPE_CHECKING:
@@ -194,6 +195,7 @@ class SGEStatExtractor(StatExtractor):
             qstat_values["UnixAccount"] = owner
             qstat_values["S"] = _required_text(subelem, "./state")
             qstat_values["Queue"] = queue_name
+            qstat_values.update(details(submit_time=utc_seconds((subelem.findtext("./JB_submission_time") or "")[:19], "%Y-%m-%dT%H:%M:%S", "%m/%d/%Y %H:%M:%S")))
             all_values.append(qstat_values)
         if not all_values:
             raise SchedulerInputError("No jobs found in XML file!")
@@ -378,6 +380,7 @@ class SGEBatchSystem(GenericBatchSystem):
     def get_jobs_info(self) -> "JobsInfo":
         """Return job IDs, users, states and queues from qstat -xml."""
         all_values = self.sge_stat_maker.extract_qstat(self.sge_file)
+        self.job_details = {str(qstat["JobId"]): pick(qstat) for qstat in all_values}
         records = [(str(qstat["JobId"]), qstat["UnixAccount"], qstat["S"], qstat["Queue"]) for qstat in all_values]
         job_ids, usernames, job_states, queue_names = map(list, zip(*records)) if records else ([], [], [], [])
 

@@ -84,6 +84,8 @@ poll_min_interval_enforced: False
 ## Loopback is the default; exposing it on a network is an explicit operator choice.
 experimental_web_host: 127.0.0.1
 experimental_web_port: 8080
+## true serves only /summary.json and /schema.json, which name no user, job, node or queue.
+experimental_web_public: False
 
 ## Each backend in qtop_py/plugins/ declares its scheduler commands, the signature command that
 ## -b auto looks for, and its state names. Set any of them here: a layer overrides only the keys

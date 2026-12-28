@@ -111,6 +111,8 @@ def test_source_trace_archives_preserve_private_input_and_replay_masked_formats(
         for job in actual["jobs"]:
             if job["queue"] == "Pending":
                 job["queue"] = expected_jobs[job["id"]]["queue"]
+    for job in expected["jobs"]:  # masked traces hold no real dates
+        job.pop("submit_time", None)
     assert actual["jobs"] == expected["jobs"]
     assert {node["domainname"]: (node["np"], node["core_job_map"]) for node in actual["nodes"]} == {
         node["domainname"]: (node["np"], node["core_job_map"]) for node in expected["nodes"]
@@ -318,7 +320,7 @@ def test_anonymization_preserves_array_job_links_and_removes_extra_node_fields()
     state = {
         "jobs": [{"id": "42", "user": "alice", "queue": "private", "state": "R"}],
         "queues": [{"name": "private", "running": 1, "queued": 0, "limit": "0", "state": "E"}],
-        "nodes": [{"domainname": "private-node", "state": "-", "np": 2, "qname": ["private"], "core_job_map": {0: "42[7]"}, "comment": "private secret"}],
+        "nodes": [{"domainname": "private-node", "state": "-", "np": 2, "qname": ["private"], "core_job_map": {0: "42[7]"}, "comment": "private secret", "slurm_block": "rack-7"}],
     }
     masked, mappings = sample.anonymize_state(state)
     assert masked["nodes"][0]["core_job_map"]["0"] == masked["jobs"][0]["id"] + "[7]"
@@ -326,6 +328,9 @@ def test_anonymization_preserves_array_job_links_and_removes_extra_node_fields()
     assert "comment" not in masked["nodes"][0]
     assert state["jobs"][0]["user"] == "alice"
     assert mappings["user"]["alice"] == masked["jobs"][0]["user"]
+    assert masked["nodes"][0]["slurm_block"] == mappings["block"]["rack-7"] != "rack-7"
+    bob = dict(state, jobs=[dict(state["jobs"][0], user="bob")])
+    assert sample.anonymize_state(bob, mappings)[0]["jobs"][0]["user"] not in ("bob", masked["jobs"][0]["user"])  # the same names keep the same masks
 
 
 @pytest.mark.parametrize("kind", ("missing", "invalid-json", "version", "symlink", "oversize"))
@@ -398,6 +403,15 @@ def test_config_masking_translates_regexes_without_changing_control_strings():
     assert config["savepath"] == "/private/place"
 
 
+def test_every_setting_named_as_omitted_leaves_the_anonymous_config():
+    names = sample.sanitize_config({}, {"user": {}, "node": {}, "queue": {}})[1]
+    config = dict({name: "site-secret" for name in names}, queue_color_mappings=[{"^sho": "Red"}], filtering=[{"include_numbers": ["1"]}])
+    sanitized, omitted = sample.sanitize_config(config, {"user": {}, "node": {}, "queue": {"short": "q0", "long": "q1"}})
+    assert omitted == names and "site-secret" not in json.dumps(sanitized)
+    assert not {name for name in names if "web" in name or "header" in name} & set(sanitized) and sanitized["schedulers"] == {}
+    assert sanitized["queue_color_mappings"] == [{"^q0$": "Red"}] and sanitized["filtering"] == [{"include_numbers": ["1"]}]
+
+
 def test_a_support_snapshot_from_a_newer_qtop_still_opens(tmp_path, caplog):
     """--load-sample reads tolerantly: what a newer release adds is ignored with a warning, not an error."""
     archive = tmp_path / "newer.tar"
@@ -430,7 +444,12 @@ def test_loading_disables_lookup_commands_from_archive(tmp_path):
                 "format_version": 1,
                 "scheduler": "slurm",
                 "state": {"jobs": [], "nodes": [], "queues": []},
-                "config": {"extract_info": {"user_details_cache": "private command"}, "experimental_web_host": "0.0.0.0", "experimental_web_port": 8181},
+                "config": {
+                    "extract_info": {"user_details_cache": "private command"},
+                    "experimental_web_host": "0.0.0.0",
+                    "experimental_web_port": 8181,
+                    "experimental_web_public": True,
+                },
                 "options": {"GET_GECOS": True, "SHOW_GROUPS": True},
             },
         )
@@ -438,6 +457,7 @@ def test_loading_disables_lookup_commands_from_archive(tmp_path):
     assert loaded["config"]["extract_info"] is None
     assert "experimental_web_host" not in loaded["config"]
     assert "experimental_web_port" not in loaded["config"]
+    assert "experimental_web_public" not in loaded["config"]
     assert loaded["options"]["GET_GECOS"] is False
     assert loaded["options"]["SHOW_GROUPS"] is False
 

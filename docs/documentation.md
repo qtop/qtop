@@ -625,7 +625,8 @@ qtop applies settings in this order; later values replace earlier ones:
 4. The file selected by ``-f FILE``. Relative names are searched in
    ``$HOME/.local/qtop`` first, then the directory where qtop was launched;
    an absolute path selects that file directly. A selected file must exist.
-   In files 2 to 4, a line qtop cannot read is an error that names it.
+   In files 2 to 4, a line qtop cannot read is an error that names it; a key
+   qtop does not read gets a warning that names the closest known key.
 5. Repeated ``-o KEY=VALUE`` overrides, processed from left to right. A key
    qtop does not read is an error that names the closest known key.
    Dedicated CLI switches also apply their documented display behavior.
@@ -1240,6 +1241,11 @@ multiple JSON files.
 ./qtop -b slurm -s tests/plugins/slurm_samples/basic --json | python3 -m json.tool
 ```
 
+``qtop --schema`` prints the JSON Schema of that output: every field with its type and meaning, for
+scripts, code generators and AI agents. It asks no scheduler and needs no network. JSON Schema is also
+the language of OpenAPI (FastAPI) and of MCP tools, so one description serves a web client, an MCP server
+and an agent that writes its own code against `qtop --json`.
+
 ### Capacity, capex and opex checks
 
 Three options print a short answer instead of the terminal view, once, for scripts and monitoring:
@@ -1291,7 +1297,7 @@ The export contains three top-level arrays:
 | ``queues`` | Records with ``name``, string ``limit``, integer ``queued`` and ``running`` counts, and ``state``. Unknown limits may be ``"--"``. |
 
 [schema/cluster-state.schema.json](../schema/cluster-state.schema.json) is the
-export's JSON Schema (draft 2020-12), so tools outside qtop can check an export
+export's JSON Schema (draft 2020-12), the one ``qtop --schema`` prints, so tools outside qtop can check an export
 before reading it; it mirrors the CUE contract
 [schema/cluster-state.cue](../schema/cluster-state.cue):
 
@@ -1307,11 +1313,20 @@ no schema-version or capture-timestamp field; the filename supplies a local
 capture time. Empty collections are arrays. Keep backend-specific fields when
 processing exports rather than assuming all backends have identical records.
 
-With `slurm` and `slurm_json`, a job may also carry `submit_time` and `reason` (why it waits), a node
-`reason` (why it is out of use) and `reason_time`. Times are seconds since 1970 in UTC; `slurm` asks for
-them with `SLURM_TIME_FORMAT=%s`, and leaves out the dates of a trace saved without it, as they do not
-say their time zone. `-A` keeps the times, and a reason only if it is one word, such as `Priority`, as
-free text may hold names.
+A job may also carry `submit_time` and `reason` (why it waits), a node `reason` (why it is out of use)
+and `reason_time`. Times are seconds since 1970 in UTC. What each scheduler gives:
+
+| Backend | `submit_time` | Job `reason` | Node `reason`, `reason_time` |
+| --- | --- | --- | --- |
+| `slurm`, `slurm_json` | yes | yes | yes |
+| `pbs` (`qstat -f` or JSON) | yes | the comment of a waiting job | no |
+| `sge` | waiting jobs only | no, as `qstat -xml` has none | no |
+| `oar` | yes | no, as plain `oarstat` has none | no |
+| `lsf` | yes, to the minute; the year is worked out | add `pend_reason` before `delimiter` in `bjobs_file` (LSF 10.1) | no |
+
+PBS, SGE, OAR and LSF print dates without a time zone; qtop reads them in the zone of the host it
+runs on, so read saved traces on a host in the cluster's zone (or set `TZ`). `-A` keeps the times, and
+a reason only if it is one word, such as `Priority`, as free text may hold names.
 
 The first record of each array in that export (`slurm_` fields are the backend's own):
 
@@ -1785,13 +1800,29 @@ to turn it on; "checked" means qtop refuses to start without the stated options.
 
 The web interface remains experimental and has no authentication or TLS. The
 missing login is deliberate: `api.json` carries scheduler state that any local
-user can already query with the workload manager's commands. Only `/`,
-`/index.html` and `/api.json` are served; any other path returns 404.
+user can already query with the workload manager's commands. Only these paths are
+served; any other returns 404:
+
+| Path | Content | Names |
+| --- | --- | --- |
+| `/`, `/index.html` | the page | all |
+| `/api.json` | the cluster state; it links to its schema (`Link: rel="describedby"`) | all |
+| `/metrics` | the [Prometheus metrics](#prometheus-metrics), to scrape without a file | nodes, queues, jobs on accelerators; users with `--metrics-users` |
+| `/summary.json` | how many nodes, jobs, CPUs and accelerators are free, allocated or unavailable | none |
+| `/schema.json` | the JSON Schema of `/api.json` | none |
+
+`experimental_web_public: true` serves only the last two, for a status page that others may
+see. `-A` masks the names everywhere instead. A replay with `-R` publishes neither
+`/metrics` nor `/summary.json`, as past states are not current totals. While the server
+listens on `127.0.0.1` or `localhost`, it answers only requests addressed to `localhost`
+or an IP address, so that a web site cannot read it through your browser under
+its own name; a reverse proxy in front of it must send such a `Host` header.
 Configure its IPv4 address or hostname and port in `qtopconf.yaml`:
 
 ```yaml
 experimental_web_host: 127.0.0.1
 experimental_web_port: 8080
+experimental_web_public: False
 ```
 
 The port must be an integer from 1 to 65535. Set the host to `0.0.0.0` only
@@ -2093,6 +2124,7 @@ preemptions, and `sacct.txt` has a `PREEMPTED` row for each requeued run.
 
 `make dev-demo-gif` records `./qtop -b demo_slurm_arrays -Gw` in `artifacts/demo/` and turns it
 into the README's demo GIF, `qtop_py/contrib/qtop_demo.gif`, with asciinema's `agg`.
+Run it in an unpacked release (`git archive v<version>`), so that the GIF shows a version users can install.
 The README links the GIF by the commit that added it, so a pull request and
 each PyPI release show their own GIF: after committing a new one, point the
 README's link at that commit.
@@ -2349,7 +2381,7 @@ is on the `PATH`. Each frame runs three commands (see `qtopconf.yaml`):
 ```console
 bhosts -w
 bqueues -w
-bjobs -u all -o "jobid jobindex stat user queue exec_host delimiter='|'"
+bjobs -u all -o "jobid jobindex stat user queue exec_host submit_time delimiter='|'"
 ./qtop -b lsf -s tests/plugins/lsf_samples/basic -F
 ```
 

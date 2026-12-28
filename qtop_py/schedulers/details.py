@@ -1,23 +1,50 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""Optional job and node details: a job's submit_time and reason, a node's reason and reason_time.
+"""Optional job and node details, the same for every backend: why, and since when.
 
-Times are whole seconds since 1970 in UTC. A backend sets a time only if the scheduler gives it that
-way: a date without its zone is left out rather than guessed.
+A job may carry submit_time and reason, a node reason and reason_time. Times are whole seconds since
+1970 in UTC. Schedulers that print a date without its zone mean the zone of the host qtop runs on, so
+such a date is read in that zone; see "Reliable UTC times" in docs/ROADMAP.md.
 """
 
+import functools
 import re
-from typing import Any, Dict, Mapping
+import time
+from typing import Any, Dict, Mapping, Optional, Tuple
 
 from qtop_py.core_errors import SchedulerInputError
 
-NO_REASON = ("", "None", "none", "N/A")
+NO_REASON = ("", "-", "None", "none", "N/A", "(null)")
+CLOCK = re.compile(r"\b[0-9]{2}:[0-9]{2}:([0-5][0-9])\b")
 FIELDS = ("submit_time", "reason", "reason_time")
 
 
-def details(reason: Any = None, **times: Any) -> Dict[str, Any]:
-    """Return the fields that are set, for a job or node record; times are numbers or their digits."""
-    found: Dict[str, Any] = {name: int(value) for name, value in times.items() if re.fullmatch(r"[1-9][0-9]{0,11}", str(value))}
+@functools.lru_cache(maxsize=4096)
+def _local_seconds(text: str, formats: Tuple[str, ...], _zone: Tuple[str, str]) -> Optional[int]:
+    """Convert a date in this host's zone; strptime is slow, so each text is converted once (_zone: not again in another zone)."""
+    for layout in formats:
+        try:
+            return max(0, int(time.mktime(time.strptime(text, layout)))) or None
+        except (ValueError, OverflowError):
+            continue
+    return None
+
+
+def utc_seconds(text: Any, *formats: str) -> Optional[int]:
+    """Return text as seconds since 1970: digits as they are, a date in one of formats in this host's zone, else None."""
+    text = str(text).strip()
+    if re.fullmatch(r"[1-9][0-9]{0,11}", text):
+        return int(text)
+    clock = CLOCK.search(text)  # jobs of the same minute share one conversion
+    if clock is None:
+        return _local_seconds(text, formats, time.tzname)
+    minute = _local_seconds(text[: clock.start(1)] + "00" + text[clock.end(1) :], formats, time.tzname)
+    return minute and minute + int(clock.group(1))
+
+
+def details(reason: Any = None, **times: Optional[int]) -> Dict[str, Any]:
+    """Return the fields that are set, for a job or node record."""
+    found: Dict[str, Any] = {name: seconds for name, seconds in times.items() if seconds}
     return dict(found, reason=reason.strip()) if isinstance(reason, str) and reason.strip() not in NO_REASON else found
 
 

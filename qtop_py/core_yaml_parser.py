@@ -12,6 +12,7 @@
 
 import logging
 import os
+import re
 from typing import TYPE_CHECKING, Any, Dict, Iterable, Iterator, List, Mapping, Optional, Tuple
 
 from qtop_py import core_inputs as inputs
@@ -89,6 +90,11 @@ def check_line(line: str, after_blank: bool) -> None:
         raise ValueError("%s is never closed" % value[0])
 
 
+def unquoted(word: str) -> str:
+    """Return a word or key without the quotes around it: 'key': is key:."""
+    return re.sub(r"^(['\"])(.*)\1(:?)$", r"\2\3", word)
+
+
 def get_line(fin: Iterable[str], verbatim: bool = False, SEPARATOR: Optional[str] = None, DEF_INDENT: int = 2, strict: bool = False) -> Iterator[List[Any]]:
     """Yield [indentation change, text up to SEPARATOR, rest] per line, without comments.
 
@@ -136,11 +142,7 @@ def get_line(fin: Iterable[str], verbatim: bool = False, SEPARATOR: Optional[str
         list_line: List[Any] = verbatim and [d_indent, line] or [d_indent] + line.split(None or SEPARATOR, 1)
 
         if len(list_line) > 1:
-            value = list_line[1]
-            if isinstance(value, str) and value.startswith(('"', "'")):
-                list_line[1] = value[1:-1]
-        else:
-            pass
+            list_line[1] = unquoted(list_line[1])
         yield list_line
 
 
@@ -289,7 +291,7 @@ def process_line(list_line: List[Any], fin: Iterable[str], get_lines: Iterator[L
 
         if container.endswith(":"):  # key: '-'           - testkey:
             parent_key = key
-            key = container
+            key = unquoted(container)
             new_container: Dict[str, Any] = {}
             return {parent_key: [{key.rstrip(":"): new_container}]}, new_container  # list
 
@@ -299,7 +301,7 @@ def process_line(list_line: List[Any], fin: Iterable[str], get_lines: Iterator[L
             container = "" if container in ("''", '""') else container
             if isinstance(container, list):
                 container = expand_single_literal_list(container)
-            return {"-": [{key.rstrip(":"): container}]}, container  # list
+            return {"-": [{unquoted(key).rstrip(":"): container}]}, container  # list
 
         if container.endswith("|"):
             container = process_code(fin)

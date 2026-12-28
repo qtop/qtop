@@ -4,10 +4,12 @@
 
 import logging
 import re
+import time
 from collections import OrderedDict
-from typing import TYPE_CHECKING, Any, Dict, List, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from qtop_py.core_api import GenericBatchSystem, SchedulerInputError, open_input
+from qtop_py.schedulers.details import details, pick, utc_seconds
 from qtop_py.schedulers.resources import mark_estimated_placement
 
 if TYPE_CHECKING:
@@ -42,12 +44,24 @@ EXEC_SLOT = re.compile(r"(?:([0-9]+)\*)?([^\s:*]+)")
 JOB_COLUMN_KINDS: "Final" = {"JOBID": "job", "USER": "user", "QUEUE": "queue"}
 ## The columns whose names a masked trace may show; any other is masked, as it may be no header at all.
 TRACE_COLUMNS: "Final" = frozenset(
-    ("JOBINDEX",)
+    ("JOBINDEX", "SUBMIT_TIME", "PEND_REASON")
     + BJOBS_COLUMNS
     + ("HOST_NAME", "STATUS", "JL/U", "MAX", "NJOBS", "RUN", "SSUSP", "USUSP", "RSV")  # bhosts -w
     + ("QUEUE_NAME", "PRIO", "JL/P", "JL/H", "PEND", "SUSP")  # bqueues -w, besides those above
 )
 TRACE_NAMES: "Final" = {"bhosts_file": "bhosts.txt", "bqueues_file": "bqueues.txt", "bjobs_file": "bjobs.txt"}
+
+
+def submit_seconds(text: str) -> Optional[int]:
+    """Return a SUBMIT_TIME such as "Nov 23 01:02" as UTC seconds; bjobs leaves the year out, so it is the latest one not in the future."""
+    now = time.time()
+    if not re.match(r"[A-Z][a-z]{2} ", text.strip()):
+        return None
+    for year in range(time.localtime(now).tm_year, 0, -1)[:5]:  # Feb 29 needs a leap year
+        seconds = utc_seconds("%s %d" % (text.strip(), year), "%b %d %H:%M %Y", "%b %d %H:%M:%S %Y")
+        if seconds and seconds <= now + 86400:
+            return seconds
+    return None
 
 
 def parse_exec_host(value: str) -> "OrderedDict[str, int]":
@@ -73,7 +87,7 @@ class LSFBatchSystem(GenericBatchSystem):
         # Hosts and queues as wide whitespace tables; jobs with a named, '|'-delimited header.
         "bhosts_file": "%(savepath)s/bhosts%(pid)s.txt, bhosts -w",
         "bqueues_file": "%(savepath)s/bqueues%(pid)s.txt, bqueues -w",
-        "bjobs_file": "%(savepath)s/bjobs%(pid)s.txt, bjobs -u all -o \"jobid jobindex stat user queue exec_host delimiter='|'\"",
+        "bjobs_file": "%(savepath)s/bjobs%(pid)s.txt, bjobs -u all -o \"jobid jobindex stat user queue exec_host submit_time delimiter='|'\"",
     }
     state_abbreviations = {
         "RUN": "running_of_user",
@@ -112,6 +126,7 @@ class LSFBatchSystem(GenericBatchSystem):
     def get_jobs_info(self) -> "JobsInfo":
         """Return job IDs (array elements as id[index]), users, LSF states and queues from bjobs."""
         jobs = self._jobs()
+        self.job_details = {job["id"]: pick(job) for job in jobs}
         return [job["id"] for job in jobs], [job["user"] for job in jobs], [job["state"] for job in jobs], [job["queue"] for job in jobs]
 
     def get_queues_info(self) -> "QueuesInfo":
@@ -180,7 +195,7 @@ class LSFBatchSystem(GenericBatchSystem):
             if no_jobs or not line.strip():
                 rows.append(no_jobs or "")  # the message alone: names may follow it
                 continue
-            fields = line.strip().split(separator)
+            fields = line.strip().split(separator, len(header) - 1 if separator and header else -1)
             if not header:
                 header = fields
                 rows.append((separator or " ").join(name if name in TRACE_COLUMNS else mask(name, "field") for name in header))
@@ -210,7 +225,7 @@ class LSFBatchSystem(GenericBatchSystem):
         if missing:
             raise SchedulerInputError("bjobs output lacks columns %s; use the -o format in qtopconf.yaml" % ", ".join(missing))
         for line in lines[1:]:
-            fields = line.strip().split("|")
+            fields = line.strip().split("|", len(header) - 1)  # PEND_REASON, if asked for, comes last and is free text
             if len(fields) != len(header):
                 raise SchedulerInputError("Cannot parse LSF job row: %s" % line.strip())
             row = dict(zip(header, fields))
@@ -220,6 +235,7 @@ class LSFBatchSystem(GenericBatchSystem):
             slots = parse_exec_host(row["EXEC_HOST"])
             jobs.append(
                 {
+                    **details(row.get("PEND_REASON"), submit_time=submit_seconds(row.get("SUBMIT_TIME", ""))),
                     "id": row["JOBID"] if index == "0" else "%s[%s]" % (row["JOBID"], index),
                     "user": row["USER"],
                     "state": row["STAT"],

@@ -5,8 +5,11 @@
 import ast
 import json
 import os
+import threading
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from qtop_py import core_api
 from qtop_py.schedulers import collector
@@ -174,21 +177,40 @@ def test_collect_state_reads_source_traces_outside_the_workdir(tmp_path):
 
 
 def test_collect_state_reports_a_failing_required_command(tmp_path):
-    import pytest
-
     with pytest.raises(core_api.OperationalError, match="failed"):
         core_api.collect_state(_TableBackend, str(tmp_path), env=os.environ)  # runs "false"
     with pytest.raises(ValueError, match="env="):
         core_api.collect_state(_TableBackend, str(tmp_path))
 
 
+def test_a_cancelled_collection_stops_its_commands(tmp_path):
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(core_api.OperationalError, match="cancelled"):
+        core_api.collect_state(_TableBackend, str(tmp_path), commands={"jobs": "%(savepath)s/jobs%(pid)s.txt, sleep 20"}, cancel=cancel, env=os.environ)
+
+
+def test_an_optional_trace_may_be_missing_or_have_another_name(tmp_path):
+    class Backend(_TableBackend):
+        optional_trace_keys = ("failed", "gone", "renamed")
+        optional_trace_aliases = {"renamed": "old.txt", "gone": "nowhere.txt", "jobs": "old.txt"}
+
+    commands = {key: (str(tmp_path / (key + ".txt")), "") for key in ("failed", "gone", "renamed", "jobs")}
+    for name in ("jobs.txt", "old.txt"):
+        (tmp_path / name).write_text("")
+    collected = dict({key: path for key, (path, _) in commands.items()}, failed=core_api.OperationalError("no"))
+    assert core_api.trace_files(commands, Backend, core_api.BackendOptions(), collected) == {"jobs": commands["jobs"][0]}
+    saved = core_api.trace_files(commands, Backend, core_api.BackendOptions(SOURCEDIR=str(tmp_path)))
+    assert saved == {"jobs": commands["jobs"][0], "renamed": str(tmp_path / "old.txt")}
+
+
 def test_a_live_trace_name_without_pid_warns_once(caplog):
     from qtop_py.plugins.demo import DemoBatchSystem
 
-    entries = {"demo_file": "%(savepath)s/demo.txt, echo 'Demo here'"}
+    entries = {"demo_file": "%(savepath)s/demo.txt, echo 'Demo, here'"}
     for _ in range(2):
         lines = core_api.command_lines(DemoBatchSystem, entries, "/work", SimpleNamespace(SOURCEDIR=None))
-    assert lines["demo_file"][0] == "/work/demo.txt"
+    assert lines["demo_file"] == ("/work/demo.txt", "echo 'Demo, here'")
     assert caplog.text.count("demo_file: /work/demo.txt has no %(pid)s") == 1
     caplog.clear()
     core_api.command_lines(DemoBatchSystem, {"demo_file": "%(savepath)s/demo%(pid)s.txt, echo 'Demo here'"}, "/work", SimpleNamespace(SOURCEDIR=None))

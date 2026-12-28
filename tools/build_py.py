@@ -1,6 +1,6 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""setuptools build step that ships qtopconf.yaml, palettes.yaml and helpfile.txt inside the package."""
+"""setuptools build step that ships qtopconf.yaml, palettes.yaml, helpfile.txt and the JSON Schema inside the package."""
 
 import os
 
@@ -11,8 +11,9 @@ class BuildPy(build_py):
     """Copy the source defaults into installed packages."""
 
     def run(self):
-        """Build the package, then copy the default config and help file into it."""
+        """Build the package, then copy the default config, help file and JSON Schema into it."""
         super().run()
         package_dir = os.path.join(self.build_lib, "qtop_py")
-        for filename in ("qtopconf.yaml", "palettes.yaml", "helpfile.txt"):
+        self.mkpath(os.path.join(package_dir, "schema"))
+        for filename in ("qtopconf.yaml", "palettes.yaml", "helpfile.txt", "schema/cluster-state.schema.json"):
             self.copy_file(filename, os.path.join(package_dir, filename))

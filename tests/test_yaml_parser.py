@@ -23,6 +23,10 @@ from qtop_py.core_yaml_parser import convert_dash_key_in_dict, fix_config_list, 
         (["   - r'moonshot'"], [2, "-", "r'moonshot'"]),
         ([" - '\\w*cms048': Blue"], [1, "-", "'\\w*cms048': Blue"]),
         (["term_size: [53, 176]"], [0, "term_size:", "[53, 176]"]),
+        (["key: a b  # one # two"], [0, "key:", "a b"]),
+        (["'key': 'a b'"], [0, "key:", "'a b'"]),
+        (['  "key":'], [1, "key:"]),
+        (["'word'"], [0, "word"]),
     ),
 )
 def test_detect_indentation_level(fin, t):
@@ -318,6 +322,7 @@ def test_list_continuation_preserves_text_as_one_item():
         ("a: [1,\n", 1, "[ is never closed"),
         ("a: 1\n\nb: 'x\n", 3, "' is never closed"),
         ("a:\n  - {x: 1\n", 2, "{ is never closed"),
+        ("a:\n  - two words: [1\n", 2, "[ is never closed"),
         ("# note\nhello\n", 2, "expected 'key:' or 'key: value', not 'hello'"),
         ("a:1\n", 1, "expected 'key:'"),
         ("a:\n\tb: 1\n", 2, "indent with spaces, not tabs"),
@@ -334,6 +339,17 @@ def test_a_broken_configuration_file_is_refused_with_its_line(tmp_path, text, li
         parse_layer(str(path))
     assert str(refused.value).startswith("line %d of %s: " % (line, path))
     assert problem in str(refused.value)
+
+
+def test_quotes_around_a_key_are_not_part_of_it(tmp_path):
+    path = tmp_path / "quoted.yaml"
+    path.write_text("a:\n  'gpu': red\n  \"cpu\": b c\nb:\n  - 'x': y\n  - \"z\":\n      k: v\n")
+    assert yaml_parser.parse(str(path), strict=True) == {"a": {"gpu": "red", "cpu": "b c"}, "b": [{"x": "y"}, {"z": {"k": "v"}}]}
+
+
+def test_lines_that_only_look_broken_are_accepted():
+    for line in ("key: a\tb", "- two words: 'b: [c'", "- {a: b}", "- {a: b, c: d}"):
+        yaml_parser.check_line(line, after_blank=False)
 
 
 def test_a_configuration_file_of_comments_changes_nothing(tmp_path):

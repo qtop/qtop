@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterable, Iterator, List, Mapping, 
 
 from qtop_py.core_api import FileEmptyError, GenericBatchSystem, SchedulerInputError, check_empty_file, open_input, resolve_job_id
 from qtop_py.core_safety import load_json
+from qtop_py.schedulers.details import details, pick, utc_seconds
 from qtop_py.schedulers.tabular import TabularStatExtractor
 
 if TYPE_CHECKING:
@@ -172,7 +173,11 @@ class PBSStatExtractor(TabularStatExtractor):
         """
         arrays = {_array_id(job_id) for job_id in jobs if not job_id.split(".")[0].endswith("[]")}
         return [
-            {"JobId": job_id.split(".")[0], "Queue": job["queue"], "JobName": job["Job_Name"], "UnixAccount": job["Job_Owner"].split("@")[0], "S": job["job_state"]}
+            dict(
+                {"JobId": job_id.split(".")[0], "Queue": job["queue"], "JobName": job["Job_Name"], "UnixAccount": job["Job_Owner"].split("@")[0], "S": job["job_state"]},
+                # A running job's comment says when and where it started, not why it waits.
+                **details(job.get("comment") if job["job_state"] in "HQSTW" else None, submit_time=utc_seconds(job.get("ctime"), "%a %b %d %H:%M:%S %Y")),
+            )
             for job_id, job in jobs.items()
             if job["job_state"] != "X" and not (job["job_state"] == "B" and _array_id(job_id) in arrays)
         ]
@@ -270,20 +275,25 @@ def _array_id(job_id: str) -> str:
 
 
 QSTAT_FULL_FIELDS = ("Job_Name", "Job_Owner", "job_state", "queue")
+QSTAT_DETAIL_FIELDS = ("ctime", "comment")  # optional
 
 
 def qstat_full_jobs(lines: Iterable[str]) -> Dict[str, Dict[str, str]]:
     """Read qstat -f text into {job id: fields}, as PBS Pro's JSON has them; unlike Torque's table, user names are whole."""
     jobs: Dict[str, Dict[str, str]] = {}
     job: Dict[str, str] = {}
+    name = ""
     for line in lines:
         if line.startswith("Job Id:"):
             job = jobs.setdefault(line.split(":", 1)[1].strip(), {})
-        elif " = " in line and not line.startswith("\t"):  # a tab continues the previous value
+        elif line.startswith("\t"):  # a tab continues the previous value
+            if name == "comment":
+                job[name] += line.strip("\t\n")
+        elif " = " in line:
             name, value = line.strip().split(" = ", 1)
-            if name in QSTAT_FULL_FIELDS:
+            if name in QSTAT_FULL_FIELDS + QSTAT_DETAIL_FIELDS:
                 job[name] = value
-    if any(len(fields) != len(QSTAT_FULL_FIELDS) for fields in jobs.values()):
+    if any(not set(QSTAT_FULL_FIELDS) <= set(fields) for fields in jobs.values()):
         raise SchedulerInputError("qstat -f job without %s" % ", ".join(QSTAT_FULL_FIELDS))
     return jobs
 
@@ -486,6 +496,7 @@ class PBSBatchSystem(GenericBatchSystem):
         job_ids, usernames, job_states, queue_names = [], [], [], []
 
         qstats = self.qstat_maker.extract_qstat(self.qstat_file)
+        self.job_details = {re.sub(r"\[\]$", "", str(qstat["JobId"])): pick(qstat) for qstat in qstats}
         for qstat in qstats:
             job_ids.append(re.sub(r"\[\]$", "", str(qstat["JobId"])))
             usernames.append(qstat["UnixAccount"])

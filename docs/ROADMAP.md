@@ -165,9 +165,10 @@ or a release is prepared.
     with Python regressions and the shared Python/CUE fixture corpus.
   - [ ] Define concrete timestamps and generic quantities/units when a backend
     and consumer require them; current observations contain no usage history.
-  - [ ] Submit times and reasons from PBS, SGE, OAR and LSF; Slurm has them. It needs reliable UTC times:
-    these schedulers print dates without a zone, so a trace read in another zone would be wrong, and an
-    hour is ambiguous when clocks go back; LSF also leaves out the year.
+  - [ ] Reliable UTC times. PBS, SGE, OAR and LSF print dates without a zone, which qtop reads in the
+    zone of its own host (`qtop_py/schedulers/details.py`): wrong for a trace saved in another zone and
+    up to an hour off when clocks go back; LSF also leaves out the year. Options: save the zone with a
+    trace, or ask for epoch seconds where the scheduler can give them, as `SLURM_TIME_FORMAT=%s` does.
   - [x] [CI] Check scheduler exports and normalized-state round trips in `tests/test_runtime.py` and `tests/test_cluster_state.py`.
   - [ ] Open a separate proposal if live streaming has a demonstrated use case.
 
@@ -344,8 +345,8 @@ chosen release revision.
   ([test/coverage configuration](../cicd/ci/test.gitlab-ci.yml)).
 - [x] SAST, IaC SAST and Secret Detection template integration
   ([security configuration](../cicd/ci/security.gitlab-ci.yml)).
-- [x] Dependency Scanning v2 template integration targeting
-  `requirements-ci.txt`; execution requires the applicable GitLab tier.
+- [x] Dependency Scanning left out: it needs GitLab Ultimate; GitHub's
+  `dependency-audit` checks the pins of `requirements-ci.txt`.
 - [x] Ruff-derived GitLab Code Quality reports, pinned pip-licenses
   Markdown/JSON reports and repository-sanity report jobs.
 - [x] Scheduled/manual compatibility matrix using `NIGHTLY_MATRIX=1`

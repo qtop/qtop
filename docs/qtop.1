@@ -1,6 +1,6 @@
 .\" Copyright (c) 2026 qtop contributors
 .\" SPDX-License-Identifier: MIT
-.TH QTOP 1 "2026-12-22" "qtop 0.9.20261222" "User Commands"
+.TH QTOP 1 "2026-12-23" "qtop 0.9.20261223" "User Commands"
 .nh
 .SH NAME
 qtop \- text-mode monitor of batch-cluster utilization and job status
@@ -293,7 +293,9 @@ the screen.
 .TP
 .B \-\-json
 Print the cluster data as JSON instead of the screen, e.g. for
-.BR jq .
+.BR jq ;
+.B \-\-schema
+explains its fields.
 Cannot be combined with
 .B \-w
 or
@@ -314,7 +316,9 @@ Labels follow dcgm\-exporter (Hostname, gpu, hpc_job). qtop opens no port.
 .B \-\-metrics\-users
 Add user names to the
 .B \-\-metrics\-out
-metrics; they are left out by default.
+metrics and to
+.I /metrics
+of the web view; they are left out by default.
 .TP
 .BR \-L ", " \-\-sample
 Create a support archive with the log, the scheduler output and the qtop
@@ -392,10 +396,15 @@ Serve the view on
 .BR \-e ).
 Only
 .IR / ,
-.I /index.html
+.IR /index.html ,
+.IR /api.json ,
+.IR /metrics ,
+.I /summary.json
 and
-.I /api.json
-are served. There is no login or TLS; change the address with
+.I /schema.json
+are served, or the last two alone with
+.BR "experimental_web_public: true" ,
+as they name no user, job, node or queue. There is no login or TLS; change the address with
 .B experimental_web_host
 and
 .B experimental_web_port
@@ -452,6 +461,13 @@ Print the version and exit.
 Print what a bug report needs, and exit: the versions of qtop, Python, the
 system and the schedulers found, the configuration files in use and the log.
 Your home directory shows as ~.
+.TP
+.B \-\-schema
+Print the JSON Schema of
+.B \-\-json
+and
+.BR \-E :
+every field with its type and meaning, and exit.
 .TP
 .B \-\-list\-backends
 Print every backend's signature command and default scheduler commands, as

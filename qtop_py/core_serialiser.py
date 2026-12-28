@@ -45,6 +45,7 @@ class StatExtractor(object):
 class GenericBatchSystem(object):
     """The interface each scheduler backend implements, with defaults for the optional hooks."""
 
+    job_details: Mapping[str, Mapping[str, Any]] = {}  # job ID -> submit_time and reason, set by get_jobs_info (schedulers/details.py)
     optional_trace_keys: Tuple[str, ...] = ()
     optional_trace_aliases: Dict[str, str] = {}
     optional_trace_warning = "Optional scheduler details unavailable."
@@ -139,6 +140,8 @@ class GenericBatchSystem(object):
         _running, _queued, queues = self.get_queues_info()
         nodes = self.get_worker_nodes(job_ids, job_queues, options)
         state = build_cluster_state(job_ids, users, job_states, job_queues, nodes, queues)
+        for job in state["jobs"]:
+            cast("Dict[str, object]", job).update(self.job_details.get(job["id"], {}))
         counts = self.cluster_diagnostics()
         if counts and self.extensions is not None and self.extensions.diagnostics:
             cast("Dict[str, object]", state)[self.extensions.diagnostics[0]] = dict(counts)

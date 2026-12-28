@@ -154,6 +154,26 @@ def test_snapshot_limits_apply_to_decompressed_data(tmp_path, monkeypatch, mode)
         sample.load_snapshot(str(path))
 
 
+def test_a_limited_reader_allows_the_limit_and_reads_at_most_one_byte_more():
+    source = io.BytesIO(b"x" * 9)
+    reader = safety.LimitedReader(source, 4)
+    assert (reader.read(3), reader.read(1)) == (b"xxx", b"x") and source.tell() == 4
+    for size in (-1, 100):
+        source.seek(0)
+        with pytest.raises(safety.ResourceLimitError):
+            safety.LimitedReader(source, 4).read(size)
+        assert source.tell() == 5
+
+
+def test_nesting_counts_brackets_outside_strings_only(monkeypatch):
+    monkeypatch.setattr(safety, "MAX_DEPTH", 2)
+    for text in (r'[["\"[[["]]', r"""[['"[[[', "'[["]]""", "[[1], [2]]"):
+        safety.check_nesting(text)
+    for text in ("[[[", '["a", [[', r'["\\", [['):
+        with pytest.raises(safety.ResourceLimitError):
+            safety.check_nesting(text)
+
+
 def test_snapshot_archive_closes_source_on_invalid_header(monkeypatch):
     source = io.BytesIO(b"invalid tar header")
     monkeypatch.setattr(safety, "open", lambda *args: source, raising=False)
@@ -199,7 +219,14 @@ def test_bounded_command_drains_both_pipes_without_deadlock():
 
 @pytest.mark.parametrize(
     "key,value",
-    [("experimental_web_port", 0), ("experimental_web_port", 65536), ("experimental_web_port", True), ("experimental_web_host", ""), ("experimental_web_host", "127.0.0.1\n")],
+    [
+        ("experimental_web_port", 0),
+        ("experimental_web_port", 65536),
+        ("experimental_web_port", True),
+        ("experimental_web_host", ""),
+        ("experimental_web_host", "127.0.0.1\n"),
+        ("experimental_web_public", "maybe"),
+    ],
 )
 def test_invalid_experimental_web_configuration_is_rejected(key, value):
     config = configuration.with_backend_defaults(yaml_parser.parse(str(Path(__file__).resolve().parents[1] / "qtopconf.yaml")))

@@ -60,9 +60,13 @@ flag, `Bugfix` over `Tests` for a fix that comes with its test, `Release` over
   A long item SHOULD be shortened, and MUST NOT be wrapped.
 - Items MUST be sorted by prefix in the order of the table above, keeping their
   order within a prefix. `Release` items come last, and
-  `Release: update version metadata to <version>` MUST be the last of them.
+  ``Release: update version metadata to `<version>` `` MUST be the last of them.
+- Identifiers MUST be in backticks: options, keys, `make` targets, files and folders, versions, commits,
+  branches, and the names of software (`qtop`, `Slurm`, `pytest 9.1`), so that all items look alike. Services,
+  operating systems, languages and standards stay plain: GitHub, PyPI, Ubuntu 22.04, Python 3.6, SLSA.
 - An item SHOULD say what a user or contributor notices, not how the code changed.
-- Older sections MUST NOT be rewritten to fit these rules.
+- Older sections MUST NOT be rewritten to fit these rules, except to add backticks. The sections since
+  `0.9.20261201` have them, so some of their items are longer than 100 characters.
 
 ## Release notes
 
