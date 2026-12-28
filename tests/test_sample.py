@@ -320,7 +320,7 @@ def test_anonymization_preserves_array_job_links_and_removes_extra_node_fields()
     state = {
         "jobs": [{"id": "42", "user": "alice", "queue": "private", "state": "R"}],
         "queues": [{"name": "private", "running": 1, "queued": 0, "limit": "0", "state": "E"}],
-        "nodes": [{"domainname": "private-node", "state": "-", "np": 2, "qname": ["private"], "core_job_map": {0: "42[7]"}, "comment": "private secret"}],
+        "nodes": [{"domainname": "private-node", "state": "-", "np": 2, "qname": ["private"], "core_job_map": {0: "42[7]"}, "comment": "private secret", "slurm_block": "rack-7"}],
     }
     masked, mappings = sample.anonymize_state(state)
     assert masked["nodes"][0]["core_job_map"]["0"] == masked["jobs"][0]["id"] + "[7]"
@@ -328,6 +328,9 @@ def test_anonymization_preserves_array_job_links_and_removes_extra_node_fields()
     assert "comment" not in masked["nodes"][0]
     assert state["jobs"][0]["user"] == "alice"
     assert mappings["user"]["alice"] == masked["jobs"][0]["user"]
+    assert masked["nodes"][0]["slurm_block"] == mappings["block"]["rack-7"] != "rack-7"
+    bob = dict(state, jobs=[dict(state["jobs"][0], user="bob")])
+    assert sample.anonymize_state(bob, mappings)[0]["jobs"][0]["user"] not in ("bob", masked["jobs"][0]["user"])  # the same names keep the same masks
 
 
 @pytest.mark.parametrize("kind", ("missing", "invalid-json", "version", "symlink", "oversize"))
