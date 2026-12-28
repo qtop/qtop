@@ -15,7 +15,7 @@
 #                                 shared Makefile contract (``make ci-gitlab``)
 #                                 with Cobertura and the Python 3.6 gate.
 # - ``cicd/ci/build.gitlab-ci.yml`` -- sdist/wheel build on top of green tests.
-# - ``cicd/ci/security.gitlab-ci.yml`` -- SAST/Secret-Detection/Dependency-Scanning
+# - ``cicd/ci/security.gitlab-ci.yml`` -- SAST/Secret-Detection
 #                                 templates plus ci-code-quality, license and
 #                                 repo-sanity jobs (#488).
 # - ``cicd/ci/nightly-matrix.gitlab-ci.yml`` -- scheduled distro x python matrix:

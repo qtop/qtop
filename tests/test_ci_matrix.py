@@ -119,6 +119,9 @@ def test_pull_requests_run_the_core_debian_lane_on_both_forges():
     assert build["container"].startswith("debian:bookworm@sha256:") and command in [step.get("run") for step in build["steps"]]
     merge_request = yaml.safe_load((ROOT / "cicd/ci/test.gitlab-ci.yml").read_text())
     assert merge_request["schema-compat"]["image"] == jobs["schema-compat"]["container"]
+    # GitLab may mirror main alone: each comparison works out its base the same way, never from a stale develop.
+    bases = [[line for line in merge_request[job]["before_script"] if "CI_COMMIT_BEFORE_SHA" in line] for job in ("modern-python", "state-compat", "schema-compat")]
+    assert len(bases[0]) == 1 and bases[0] == bases[1] == bases[2]
     gitlab = merge_request["nightly-lane"]
     assert gitlab["image"] == build["container"] and gitlab["script"] == [command]
 

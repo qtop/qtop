@@ -16,6 +16,8 @@
 #   ci          -> make ci-nightly   (pinned CI deps, pytest, sample gates)
 #   compat-py36 -> make compat-py36  (dependency-light stdlib-only gate)
 #
+# The lanes install git all the same: tests of the git helpers run it on repositories of their own.
+#
 # Usage: matrix_lane.sh FAMILY PKGS PYBIN TARGET
 #   FAMILY  pythonimg|pypyimg|debian|rhel|fedora|suse|arch|amazon
 #   PKGS    comma-separated distro packages to install, or "-" for none
@@ -60,10 +62,10 @@ fix_eol_apt_sources() {
 apt_install() {
     # Mirrors can rotate a package between update and install (notably old
     # Debian/PyPy images). Refresh and retry once after clearing stale lists.
-    if ! apt-get update ${APT_OPTS} || ! DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends make ca-certificates ${PKG_LIST}; then
+    if ! apt-get update ${APT_OPTS} || ! DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends make git ca-certificates ${PKG_LIST}; then
         rm -rf /var/lib/apt/lists/*
         apt-get update ${APT_OPTS}
-        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends make ca-certificates ${PKG_LIST}
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends make git ca-certificates ${PKG_LIST}
     fi
 }
 
@@ -76,7 +78,7 @@ case "${FAMILY}" in
         ;;
     rhel|fedora|amazon)
         # Minimal images lack the "which" package, and it stays out: the project must not need it.
-        dnf -y install make findutils ${PKG_LIST}
+        dnf -y install make git findutils ${PKG_LIST}
         ;;
     suse)
         # openSUSE mirrors intermittently skip a repo, so zypper exits with an
@@ -85,7 +87,7 @@ case "${FAMILY}" in
         # range (100-107) and let the interpreter check below be the real gate;
         # a genuine "package not found" (104) still surfaces there / at build.
         zypper --non-interactive refresh || true
-        if zypper --non-interactive install make ${PKG_LIST}; then
+        if zypper --non-interactive install make git ${PKG_LIST}; then
             :
         else
             rc=$?
@@ -94,7 +96,7 @@ case "${FAMILY}" in
         fi
         ;;
     arch)
-        pacman -Syu --noconfirm make ${PKG_LIST}
+        pacman -Syu --noconfirm make git ${PKG_LIST}
         ;;
     *)
         echo "unknown family: ${FAMILY}" >&2

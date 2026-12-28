@@ -16,9 +16,18 @@ modern-python:
     - apt-get update
     - apt-get install -y --no-install-recommends make git
     - make ci-deps PYTHON=python
-    - export TARGET_BRANCH="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-${CI_EXTERNAL_PULL_REQUEST_TARGET_BRANCH_NAME:-develop}}"
-    - git fetch origin "${TARGET_BRANCH}:refs/remotes/origin/${TARGET_BRANCH}"
-    - export FORTIFY_BASE_REF="origin/${TARGET_BRANCH}"
+    # Compare with a merge request's target, else with what the branch was before this push: a mirror may
+    # hold no current develop or tags. The other jobs below reuse it.
+    - &base-ref |
+      TARGET_BRANCH="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-${CI_EXTERNAL_PULL_REQUEST_TARGET_BRANCH_NAME:-}}"
+      if [ -n "$TARGET_BRANCH" ]; then
+        git fetch origin "+${TARGET_BRANCH}:refs/remotes/origin/${TARGET_BRANCH}"
+        FORTIFY_BASE_REF="origin/${TARGET_BRANCH}"
+      else
+        FORTIFY_BASE_REF="$(git merge-base "$CI_COMMIT_BEFORE_SHA" HEAD 2>/dev/null || git rev-parse HEAD^)"
+      fi
+      export FORTIFY_BASE_REF
+      echo "comparing with $FORTIFY_BASE_REF"
   script:
     - make pre-pr ci-coverage-xml PYTHON=python
   after_script:
@@ -40,7 +49,7 @@ modern-python:
         coverage_format: cobertura
         path: artifacts/coverage/coverage.xml
 
-# Every committed sample's state must load in the last release and vice versa (docs/cluster-state-model.md, rule 6).
+# Every committed sample's state must load in the base commit and vice versa (docs/cluster-state-model.md, rule 6).
 state-compat:
   image: python:3.12.3-bookworm
   stage: test
@@ -49,12 +58,10 @@ state-compat:
   before_script:
     - apt-get update
     - apt-get install -y --no-install-recommends make git
-    - export TARGET_BRANCH="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-${CI_EXTERNAL_PULL_REQUEST_TARGET_BRANCH_NAME:-develop}}"
-    - git fetch --tags origin "${TARGET_BRANCH}:refs/remotes/origin/${TARGET_BRANCH}"
-    - export FORTIFY_BASE_REF="origin/${TARGET_BRANCH}"
+    - *base-ref
     - export STATE_COMPAT_NOTE="${CI_MERGE_REQUEST_DESCRIPTION:-}"
   script:
-    - make ci-state-compat PYTHON=python
+    - make ci-state-compat PYTHON=python STATE_COMPAT_BASE="$(git merge-base "$FORTIFY_BASE_REF" HEAD)"
 
 # The nightly-core debian:bookworm lane on every MR: root, the distro's Python and its toolchain.
 nightly-lane:
@@ -96,8 +103,6 @@ schema-compat:
     GIT_DEPTH: "0"
   before_script:
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
-    - export TARGET_BRANCH="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-${CI_EXTERNAL_PULL_REQUEST_TARGET_BRANCH_NAME:-develop}}"
-    - git fetch origin "${TARGET_BRANCH}:refs/remotes/origin/${TARGET_BRANCH}"
-    - export FORTIFY_BASE_REF="origin/${TARGET_BRANCH}"
+    - *base-ref
   script:
     - make ci-schema

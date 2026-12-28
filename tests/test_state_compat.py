@@ -61,7 +61,8 @@ def test_both_ci_providers_run_the_check():
     github = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8"))["jobs"]["audits"]
     gitlab = yaml.safe_load((ROOT / "cicd/ci/test.gitlab-ci.yml").read_text(encoding="utf-8"))["state-compat"]
     assert github["steps"][-1]["run"] == "make ci-state-compat PYTHON=python" and github["steps"][0]["with"]["fetch-depth"] == 0
-    assert gitlab["script"] == ["make ci-state-compat PYTHON=python"] and gitlab["variables"]["GIT_DEPTH"] == "0"
+    # GitLab has no recent tags to compare with, so it names the base commit.
+    assert gitlab["script"] == ['make ci-state-compat PYTHON=python STATE_COMPAT_BASE="$(git merge-base "$FORTIFY_BASE_REF" HEAD)"'] and gitlab["variables"]["GIT_DEPTH"] == "0"
 
 
 @pytest.mark.skipif(not shutil.which("make"), reason="needs make")

@@ -345,8 +345,8 @@ chosen release revision.
   ([test/coverage configuration](../cicd/ci/test.gitlab-ci.yml)).
 - [x] SAST, IaC SAST and Secret Detection template integration
   ([security configuration](../cicd/ci/security.gitlab-ci.yml)).
-- [x] Dependency Scanning v2 template integration targeting
-  `requirements-ci.txt`; execution requires the applicable GitLab tier.
+- [x] Dependency Scanning left out: it needs GitLab Ultimate; GitHub's
+  `dependency-audit` checks the pins of `requirements-ci.txt`.
 - [x] Ruff-derived GitLab Code Quality reports, pinned pip-licenses
   Markdown/JSON reports and repository-sanity report jobs.
 - [x] Scheduled/manual compatibility matrix using `NIGHTLY_MATRIX=1`

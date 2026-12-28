@@ -7,6 +7,8 @@ Notable changes by version, newest first. See the
 
 - Bugfix: a silent client no longer blocks the web view for everyone else
 - CI: a release run has one job less: the signatures are verified by the job that fills the draft
+- CI: GitLab compares with the previous push, not a stale `develop`; its lanes install `git`
+- CI: GitLab no longer starts the dependency scan, which needs a paid plan; GitHub checks the pins
 - Docs: December items here put versions, files, commits and software names in backticks
 - Feature: `qtop --schema` prints the JSON Schema of `--json`, which now explains every field
 - Feature: `PBS` and `LSF` jobs carry `submit_time` and `reason`, `SGE` and `OAR` jobs `submit_time`
