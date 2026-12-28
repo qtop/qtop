@@ -59,7 +59,7 @@ cd-sbom-build:: cd-sbom-tool ## Write a CycloneDX SBOM of the build environment 
 		--output-file "$(SBOM_DIR)/ci.cdx.json" "$(BUILD_VENV)/bin/python"
 	@echo "wrote $(SBOM_DIR)/ci.cdx.json"
 
-# Consumers run this on downloaded release files; the release workflow runs it right after attesting.
+# Consumers run this on downloaded release files; release.yml runs it before the upload to PyPI.
 cd-verify-attestations:: ## Verify GitHub provenance and SBOM attestations of each DIST_DIR wheel/sdist (needs gh)
 	for artifact in "$(DIST_DIR)"/*.whl "$(DIST_DIR)"/*.tar.gz; do \
 		gh attestation verify "$$artifact" $(ATTEST_CHECKS) || exit 1; \

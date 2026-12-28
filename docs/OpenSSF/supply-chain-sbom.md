@@ -96,12 +96,12 @@ formats immediately.
    commit-pinned, once the digests match those its `build` and `verify`
    jobs recorded (docs/ci-structure.md). Both produce in-toto
    statements signed through Sigstore with the workflow's OIDC identity.
-   `make cd-verify-attestations` then checks both, as a consumer would, before
-   PyPI publishing. A separate `release-assets` job, the only one with
-   `contents: write`, attaches the distributions, `qtop.cdx.json`, `ci.cdx.json`,
+   A separate `release-assets` job, the only one with `contents: write`,
+   verifies both, as a consumer would, then attaches the distributions, `qtop.cdx.json`, `ci.cdx.json`,
    `qtop-provenance.intoto.jsonl`, `qtop-sbom.intoto.jsonl` and the
    `cd-release-check` report `qtop-release-evidence.json` to the draft release;
-   `release.yml` verifies the attestations again before the upload to PyPI.
+   `release.yml` verifies them again, with `make cd-verify-attestations`,
+   before the upload to PyPI.
 2. **GitLab provenance:** enable
    [runner artifact provenance metadata](https://docs.gitlab.com/ci/runners/configure_runners/#artifact-provenance-metadata)
    with `RUNNER_GENERATE_ARTIFACTS_METADATA: "true"`. Its JSON statement is
@@ -156,7 +156,7 @@ Earlier releases were signed too, but built outside the signing workflow.
   in a directory, `make cd-verify-attestations DIST_DIR=<dir>` runs both checks for
   each file, rejecting signatures made on self-hosted runners; add
   `ATTEST_SOURCE_REF=refs/tags/v<version>` to also require the release tag, as
-  the release workflow does on `dist/` right after attesting.
+  `release.yml` does before the upload to PyPI.
 - [x] Document [offline verification](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/verify-attestations-offline).
   On a connected machine, download the release's `qtop-*.whl`/`.tar.gz` and the
   two `.intoto.jsonl` bundles into one directory, and save the Sigstore trusted

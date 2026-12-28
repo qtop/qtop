@@ -172,13 +172,12 @@ may do:
   commit, and the pull request the linters and fuzzers.
 - `attest`, the only job that can sign, runs no pip, make or project code. It signs only files that
   match the digests of the two jobs before it.
-- `check` (read-only) verifies the new attestations as a consumer would.
 
 Consumers verify `attest.yml` as the signer (`ATTEST_SIGNER`), so no step of its caller can produce a
 valid attestation; [SLSA Build L3](OpenSSF/supply-chain-sbom.md#slsa-build-level-3) lists what this covers.
 `notes` (read-only) writes the title and the release notes from the tagged CHANGELOG and the merged pull
-request. `release-assets`, the only job that can edit a release, runs no project code: it creates the
-draft with them, unless there is one, and attaches the distributions, SBOMs, signature bundles and
+request. `release-assets`, the only job that can edit a release, runs no project code: it verifies the
+new attestations as a consumer would, creates the draft with the notes, unless there is one, and attaches the distributions, SBOMs, signature bundles and
 recording. Published releases are immutable, so publish the draft only once it
 lists those files: `release.yml` then downloads the distributions, verifies their attestations
 against the tag and uploads them to PyPI, building nothing. A broken or hostile tool can therefore

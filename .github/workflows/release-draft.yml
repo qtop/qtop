@@ -70,14 +70,16 @@ jobs:
           name: release-notes
           path: notes/
 
-  # Its own job, so contents: write never reaches the build or the notes, which run project code.
+  # Its own job, so contents: write never reaches the build or the notes, which run project code. It first
+  # verifies the signatures as consumers will (make cd-verify-attestations), with gh alone.
   release-assets:
-    name: Attach distributions, SBOMs and attestation bundles to the draft
+    name: Verify the signatures and fill the draft
     needs: [attest, notes]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
+      attestations: read
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -95,6 +97,15 @@ jobs:
         with:
           name: release-notes
           path: notes/
+      - run: |
+          for artifact in release-assets/*.whl release-assets/*.tar.gz; do
+            for predicate in https://slsa.dev/provenance/v1 https://cyclonedx.org/bom; do
+              gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY" --deny-self-hosted-runners --source-ref "$GITHUB_REF" \
+                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/attest.yml" --predicate-type "$predicate"
+            done
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
       # A draft that exists keeps its title and text, edited or not; --clobber lets a rerun finish a partial upload.
       - run: |
           gh release view "$RELEASE_TAG" --json tagName > /dev/null ||

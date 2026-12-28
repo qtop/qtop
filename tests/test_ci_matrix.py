@@ -223,8 +223,11 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     # Consumers and the release reject self-hosted signers; the release also binds its own tag.
     assert "--deny-self-hosted-runners" in makefile.split("ATTEST_CHECKS = ", 1)[1].splitlines()[0]
     assert all("$(ATTEST_CHECKS)" in make_recipe(target) for target in ("cd-verify-attestations", "cd-verify-attestations-offline"))
-    assert "make cd-verify-attestations" in signer["check"]["steps"][-1]["run"] and 'ATTEST_SOURCE_REF="$GITHUB_REF"' in signer["check"]["steps"][-1]["run"]
-    assert signer["check"]["needs"] == "attest"
+    # The draft's files are verified like that before they are attached, by the job that attaches them.
+    verified = next(step["run"] for step in jobs["release-assets"]["steps"] if "run" in step)
+    for part in ("--deny-self-hosted-runners", '--source-ref "$GITHUB_REF"', '--signer-workflow "$GITHUB_REPOSITORY/.github/workflows/attest.yml"'):
+        assert part in verified
+    assert "https://slsa.dev/provenance/v1 https://cyclonedx.org/bom" in verified and "gh release" not in verified
     assert all("timeout-minutes" in job for job in every_job if "steps" in job)
     assert positions["Check the digests of the build and verify jobs"] < positions["provenance"] < positions["sbom-attestation"]
     assert not any("checkout" in step.get("uses", "") or re.search(r"\b(make|pip|python3?)\b", step.get("run", "")) for step in steps)
@@ -235,7 +238,7 @@ def test_release_attests_the_published_distributions_and_their_sbom():
     assert jobs["attest"]["permissions"] == signer["attest"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
     assert published["verify-published"]["needs"] == "publish" and published["verify-published"]["permissions"] == {}
     assert "--require-hashes -r pinned.txt" in published["verify-published"]["steps"][-1]["run"]  # Scorecard Pinned-Dependencies
-    assert jobs["release-assets"]["permissions"] == {"contents": "write"}
+    assert jobs["release-assets"]["permissions"] == {"contents": "write", "attestations": "read"}
     # The release recording is made in verify, where project code runs read-only; release-assets only attaches it.
     assert not any("make " in step.get("run", "") for step in jobs["release-assets"]["steps"])
     assert jobs["release-assets"]["needs"] == ["attest", "notes"]
