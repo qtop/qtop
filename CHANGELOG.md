@@ -6,26 +6,27 @@ Notable changes by version, newest first. See the
 ## 0.9.20261223
 
 - Bugfix: a silent client no longer blocks the web view for everyone else
+- Docs: December items here put versions, files, commits and software names in backticks
 - Feature: `qtop --schema` prints the JSON Schema of `--json`, which now explains every field
-- Feature: PBS and LSF jobs carry `submit_time` and `reason`, SGE and OAR jobs `submit_time`
+- Feature: `PBS` and `LSF` jobs carry `submit_time` and `reason`, `SGE` and `OAR` jobs `submit_time`
 - Feature: a mistyped key in a configuration file gets a warning with the closest known key
 - Security: the web view answers only to `localhost` or an IP address while it is on loopback
-- Release: update version metadata to 0.9.20261223
+- Release: update version metadata to `0.9.20261223`
 
 ## 0.9.20261222
 
 - Bugfix: a name the MCP server masks with `-A` keeps its meaning when other jobs end
-- Bugfix: Slurm JSON cut inside a string is read once, not again from each quote in it
+- Bugfix: `Slurm` JSON cut inside a string is read once, not again from each quote in it
 - Bugfix: a malformed `filtering` or `highlight` rule is an error that names it
 - Docs: the README GIF is the newer recording, which starts `demo_slurm_arrays`
 - Feature: `qtop mcp` runs the command an installed package registers in `qtop.commands`
-- Feature: Slurm jobs carry `submit_time` and `reason`, nodes `reason` and `reason_time`
+- Feature: `Slurm` jobs carry `submit_time` and `reason`, nodes `reason` and `reason_time`
 - Feature: `qtop mcp --mcp-path PROGRAM` runs that program instead of the installed package
 - Feature: `--gpu-only`, `--capacity-check` and `--capex-check` answer questions about GPUs and CPUs
 - Feature: `--opex-check` prints which queues hold the CPUs and GPUs in service, and what idles
 - Refactor: four unused arguments, attributes and helpers are gone
-- Tests: the release tests also pass with git 2.34, the version in Ubuntu 22.04
-- Release: update version metadata to 0.9.20261222
+- Tests: the release tests also pass with `git 2.34`, the version in Ubuntu 22.04
+- Release: update version metadata to `0.9.20261222`
 
 ## 0.9.20261221
 
@@ -35,11 +36,11 @@ Notable changes by version, newest first. See the
 - Bugfix: the MCP server no longer passes off the time it read a `--state` file as `collected_at`
 - Bugfix: the release recording ends with a pause, so that players no longer lose its last line
 - CI: `make ci-deps` installs only listed, prebuilt packages, and each GitHub job has a time limit
-- CI: digests pin the images of two PR jobs, and a date pins what Darnit pulls in
+- CI: digests pin the images of two PR jobs, and a date pins what `Darnit` pulls in
 - CI: the smoke test also runs on ARM Linux, and every night on macOS
 - Docs: an issue form for wrong numbers; PyPI links the source and lists Python 3.7 and 3.8
-- Docs: the user guide matches qtop again, and a test runs its commands on the committed traces
-- Docs: the SonarQube review adds the one new finding of the 5494be6 scan, to be accepted
+- Docs: the user guide matches `qtop` again, and a test runs its commands on the committed traces
+- Docs: the `SonarQube` review adds the one new finding of the `5494be6` scan, to be accepted
 - Feature: `--support-info` prints what a bug report needs: versions, system, schedulers and files
 - Feature: `--json` prints the export to stdout, e.g. for `jq`; `-b slrum` suggests `slurm`
 - Feature: the audit report has a version, a schema and the source of each fact; `audit.report()`
@@ -48,290 +49,290 @@ Notable changes by version, newest first. See the
 - Refactor: `tools/run_tests.py` `changed`, `commits` and `mutants` replaces three scripts
 - Refactor: `tools/soak.py` `watch` and `replay` replaces two scripts; `watch` takes any backend
 - Tests: `make lint` checks the spelling, and a test that hangs for two minutes prints where
-- Release: update version metadata to 0.9.20261221
+- Release: update version metadata to `0.9.20261221`
 
 ## 0.9.20261220
 
-- Bugfix: an odd Flux resource list no longer slows qtop down; also in the PBS sample check
+- Bugfix: an odd `Flux` resource list no longer slows `qtop` down; also in the `PBS` sample check
 - CI: baseline image `20261226-2024` replaces `20261224-2350`: same packages, user renamed to `ci`
 - CI: the coverage job runs on Python 3.15.3
-- CI: the weekly OSPS audit pins every part of Darnit; the newer ones leave 26 controls unjudged
+- CI: the weekly OSPS audit pins every part of `Darnit`; the newer ones leave 26 controls unjudged
 - CI: the release recording plays the session of the README's animation, scene by scene
-- Docs: `ROADMAP.md` moves to docs/; `QUICKSTART.md`, only a pointer to the one in docs/, is gone
-- Docs: the OpenSSF documents and the threat model live in docs/OpenSSF; the old paths link to them
-- Docs: the SonarQube review covers the 35 findings of the f366b0d scan and how to accept them
+- Docs: `ROADMAP.md` moves to `docs/`; `QUICKSTART.md`, only a pointer to the one in `docs/`, is gone
+- Docs: the OpenSSF documents and the threat model live in `docs/OpenSSF`; the old paths link to them
+- Docs: the `SonarQube` review covers the 35 findings of the `f366b0d` scan and how to accept them
 - Feature: scheduler names accept a hyphen for the underscore: `-b slurm-json` is `slurm_json`
 - Refactor: the job array demo `demo_arrays` is now `demo_slurm_arrays`; the README GIF shows it
 - Release: the release workflow writes the draft's title and notes, which a rerun leaves alone
 - Release: `make cd-release` tags after CI, `make cd-release-finish` publishes and moves `main`
-- Release: update version metadata to 0.9.20261220
+- Release: update version metadata to `0.9.20261220`
 
 ## 0.9.20261219
 
-- CI: the release recording plays in full; asciinema on macOS showed only its first lines
+- CI: the release recording plays in full; `asciinema` on macOS showed only its first lines
 - CI: the release recording takes 3 seconds, not 1, so that slow terminals show every line too
-- CI: the release SBOM is attested with actions/attest, as actions/attest-sbom is deprecated
-- Docs: the SonarQube review covers the 28 vulnerability findings of the 2026-12-26 scan
-- Refactor: ATTEST_REPO, the make variable for the project's GitHub repository, is now CICD_REPO
-- Refactor: CI files move from ci/ to cicd/ci/ and the release tools from tools/ to cicd/cd/
-- Refactor: build, SBOM, attestation, release and baseline targets move to a reusable cicd/cicd.mk
-- Refactor: code in cicd/ names no project; the Makefile and .gitlab-ci.yml pass in names and files
-- Refactor: the live scheduler tests move to cicd-tests/live, which LIVE_DIR in the Makefile names
-- Tools: state-compat refuses a base that starts with a dash, which git took for an option
-- Tools: make help groups the targets; CI, release and helper ones now start with ci-, cd- or dev-
-- Release: update version metadata to 0.9.20261219
+- CI: the release SBOM is attested with `actions/attest`, as `actions/attest-sbom` is deprecated
+- Docs: the `SonarQube` review covers the 28 vulnerability findings of the 2026-12-26 scan
+- Refactor: `ATTEST_REPO`, the `make` variable for the project's GitHub repository, is now `CICD_REPO`
+- Refactor: CI files move from `ci/` to `cicd/ci/` and the release tools from `tools/` to `cicd/cd/`
+- Refactor: build, SBOM, attestation, release and baseline targets move to a reusable `cicd/cicd.mk`
+- Refactor: code in `cicd/` names no project; the `Makefile` and `.gitlab-ci.yml` pass in names and files
+- Refactor: the live scheduler tests move to `cicd-tests/live`, which `LIVE_DIR` in the `Makefile` names
+- Tools: `state-compat` refuses a base that starts with a dash, which `git` took for an option
+- Tools: `make help` groups the targets; CI, release and helper ones now start with `ci-`, `cd-` or `dev-`
+- Release: update version metadata to `0.9.20261219`
 
 ## 0.9.20261218
 
-- CI: the AlmaLinux 8 baseline image 20261224-2350 updates shadow-utils and sqlite-libs
-- CI: GitHub workflow names start with CI: or CD:, and a test keeps the release ones under CD:
+- CI: the AlmaLinux 8 baseline image `20261224-2350` updates `shadow-utils` and `sqlite-libs`
+- CI: GitHub workflow names start with `CI:` or `CD:`, and a test keeps the release ones under `CD:`
 - Docs: the SLSA Build L3 self-assessment cites SLSA v1.2 and the v* tag protection now in place
-- Release: update version metadata to 0.9.20261218
+- Release: update version metadata to `0.9.20261218`
 
 ## 0.9.20261217
 
 - CI: the baseline image builds from a newer AlmaLinux 8 image
 - CI: a release no longer waits for the quick soak, which moves below its path in the run graph
-- CI: Dependabot opens one PR a month, for pins at least 21 days old; security fixes come any time
+- CI: `Dependabot` opens one PR a month, for pins at least 21 days old; security fixes come any time
 - CI: a release no longer runs the test suite again after the core matrix, about a minute less
 - Docs: the README introduces plugins as a generic mechanism
 - Security: releases are built in the workflow that signs them, as SLSA Build L3 asks
-- Release: make release-sign signs the release tag, from the version and commit on develop
-- Release: update version metadata to 0.9.20261217
+- Release: `make release-sign` signs the release tag, from the version and commit on `develop`
+- Release: update version metadata to `0.9.20261217`
 
 ## 0.9.20261216
 
-- CI: a release tag also uploads its signed files to TestPyPI and installs qtop from there
-- CI: Dependabot keeps the OS release of Docker images and groups their digest updates in one PR
-- CI: pins: OSV-Scanner 2.8.0, CodeQL action 4.39.7, CUE 0.18.1, cyclonedx-bom 9.0.2, PyYAML 6.0.5
-- Docs: when PyPy is faster than CPython, and why PYTHONOPTIMIZE does not help
-- Release: update version metadata to 0.9.20261216
+- CI: a release tag also uploads its signed files to TestPyPI and installs `qtop` from there
+- CI: `Dependabot` keeps the OS release of Docker images and groups their digest updates in one PR
+- CI: pins: `OSV-Scanner 2.8.0`, `CodeQL action 4.39.7`, `CUE 0.18.1`, `cyclonedx-bom 9.0.2`, `PyYAML 6.0.5`
+- Docs: when `PyPy` is faster than `CPython`, and why `PYTHONOPTIMIZE` does not help
+- Release: update version metadata to `0.9.20261216`
 
 ## 0.9.20261215.post1
 
 - CI: release files are signed and attached to the draft; publishing it uploads them to PyPI
 - CI: the fixture soak takes 2 minutes, not 10, and a release runs it beside its other checks
-- Tools: release helpers accept 0.9.YYYYMMDD.postN, for a second release of the same date
-- Release: release tags are signed; the release helper prints git tag -s instead of git tag -a
-- Release: update version metadata to 0.9.20261215.post1
+- Tools: release helpers accept `0.9.YYYYMMDD.postN`, for a second release of the same date
+- Release: release tags are signed; the release helper prints `git tag -s` instead of `git tag -a`
+- Release: update version metadata to `0.9.20261215.post1`
 
 ## 0.9.20261215
 
-- Bugfix: OpenPBS nodes show the CPUs PBS offers, not pcpus; offering more no longer stops qtop
-- Bugfix: jobs on OpenPBS hosts with several vnodes no longer hide each other on the same core
-- Bugfix: OpenPBS job arrays count each unfinished task for its user, not the array as one job
+- Bugfix: `OpenPBS` nodes show the CPUs `PBS` offers, not `pcpus`; offering more no longer stops `qtop`
+- Bugfix: jobs on `OpenPBS` hosts with several vnodes no longer hide each other on the same core
+- Bugfix: `OpenPBS` job arrays count each unfinished task for its user, not the array as one job
 - CI: a release is signed and published only after the core nightly matrix passes on its own tag
-- CI: the SBOM tool's dependencies, and colorama for pytest on Windows, are pinned by version
-- CI: weekly, qtop runs against live Slurm 24.11, Torque 6.1.3 and Flux and must match their counts
-- CI: live scheduler image digests move from the Makefile to Dockerfiles that Dependabot updates
+- CI: the SBOM tool's dependencies, and `colorama` for `pytest` on Windows, are pinned by version
+- CI: weekly, `qtop` runs against live `Slurm 24.11`, `Torque 6.1.3` and `Flux` and must match their counts
+- CI: live scheduler image digests move from the `Makefile` to Dockerfiles that `Dependabot` updates
 - CI: pull requests must render a 100k-job cluster within 5% of their base, confirmed by a rerun
 - CI: 5 fewer checks per pull request; live schedulers, audits and base comparisons share jobs
-- Docs: profiling.md shows where a 1008-node frame spends its time, measured with line_profiler
-- Docs: on Windows, the README runs qtop with uvx, pipx run or python -m qtop_py, whatever the PATH
+- Docs: `profiling.md` shows where a 1008-node frame spends its time, measured with `line_profiler`
+- Docs: on Windows, the README runs `qtop` with `uvx`, `pipx run` or `python -m qtop_py`, whatever the `PATH`
 - Docs: the guide drops jokes and stale limits; the YAML rules, GPU view and SBOM status are current
-- Docs: security-insights.yml has a project section; a Gemara baseline scan's result is recorded
-- Feature: --record saves a sample with its UTC time; qtop_py.audit reports GPU use and checks sacct
+- Docs: `security-insights.yml` has a project section; a `Gemara` baseline scan's result is recorded
+- Feature: `--record` saves a sample with its UTC time; `qtop_py.audit` reports GPU use and checks `sacct`
 - Performance: a 1008-node frame draws 20% faster; job cells are kept, equal colours grouped first
 - Performance: 100k small jobs draw 5% faster; jobs of one user and queue share a coloured cell
-- Refactor: the Kubernetes backend's CPU requests dict no longer reads as the HTTP library to Bandit
-- Release: update version metadata to 0.9.20261215
+- Refactor: the `Kubernetes` backend's CPU requests dict no longer reads as the HTTP library to `Bandit`
+- Release: update version metadata to `0.9.20261215`
 
 ## 0.9.20261214
 
 - CI: the release check installs from PyPI only the wheel its run built, pinned by hash
-- CI: make osps-audit installs Darnit outside the checkout, whose files its binary controls scan
+- CI: `make osps-audit` installs `Darnit` outside the checkout, whose files its binary controls scan
 - CI: pull requests list the sample screens they change; a monthly run names the release of each
-- CI: each release attaches qtop-<version>.cast, an asciinema recording of a fixed Slurm sample
+- CI: each release attaches `qtop-<version>.cast`, an `asciinema` recording of a fixed `Slurm` sample
 - Docs: a threat model, and security policies stated where OSPS Baseline audits look for them
 - Docs: Copilot custom agents for bug reproduction, new backends and release sprints
-- Tests: make expected-states records each sample's export as counts and a digest, which tests check
-- Tools: make expected-states saves each export as <sha256>.json, ready to share in qtop-artifacts
-- Release: update version metadata to 0.9.20261214
+- Tests: `make expected-states` records each sample's export as counts and a digest, which tests check
+- Tools: `make expected-states` saves each export as `<sha256>.json`, ready to share in `qtop-artifacts`
+- Release: update version metadata to `0.9.20261214`
 
 ## 0.9.20261213
 
-- Bugfix: an idle Torque, Slurm or OAR cluster, whose job list is empty, no longer logs an error
-- Bugfix: on live Torque, qtop reads qstat -f, so user names longer than 15 characters stay whole
+- Bugfix: an idle `Torque`, `Slurm` or `OAR` cluster, whose job list is empty, no longer logs an error
+- Bugfix: on live `Torque`, `qtop` reads `qstat -f`, so user names longer than 15 characters stay whole
 - Bugfix: user names longer than 18 characters widen the account column instead of shifting rows
 - CI: after publishing, the PyPI release runs the README's job array demo with and without colour
-- CI: pylint, as Codacy runs it, uses ruff's 180-character line limit
-- Refactor: the Windows log opens like the POSIX one, which clears 13 CodeQL file-not-closed alerts
+- CI: `pylint`, as Codacy runs it, uses `ruff`'s 180-character line limit
+- Refactor: the Windows log opens like the POSIX one, which clears 13 `CodeQL` file-not-closed alerts
 - Refactor: per-user job counts come from one Counter and comprehensions, not zero-filled dict loops
 - Refactor: config colour rules and remappings are normalized once, when the config loads
 - Refactor: each worker node's label, job IDs and users are built once, as a new record per node
 - Refactor: 18 loops that build a fresh list, dict, set or total become comprehensions
-- Tools: make test-pbs-samples checks each capture's job and node counts against its own files
-- Tools: make check-commits skips commits whose trees, checker and arguments passed before
-- Release: update version metadata to 0.9.20261213
+- Tools: `make test-pbs-samples` checks each capture's job and node counts against its own files
+- Tools: `make check-commits` skips commits whose trees, checker and arguments passed before
+- Release: update version metadata to `0.9.20261213`
 
 ## 0.9.20261212
 
-- Bugfix: make release-notes no longer adds ', we have' to the release title it suggests
-- Bugfix: the demos run on Windows without Git's echo.exe on PATH; the CI smoke test hides it now
-- Bugfix: -b pbs works on live Torque, whose qstat has no JSON; checked on 6.1.3
-- Bugfix: an idle PBS Pro, whose JSON has no Jobs, no longer stops qtop with a KeyError
+- Bugfix: `make release-notes` no longer adds `', we have'` to the release title it suggests
+- Bugfix: the demos run on Windows without `Git`'s `echo.exe` on `PATH`; the CI smoke test hides it now
+- Bugfix: `-b pbs` works on live `Torque`, whose `qstat` has no JSON; checked on `6.1.3`
+- Bugfix: an idle `PBS Pro`, whose JSON has no `Jobs`, no longer stops `qtop` with a `KeyError`
 - CI: each release is installed from PyPI and runs the demo after publishing
 - Docs: four finished pilot and evidence notes that nothing linked to are removed
-- Docs: PyPI no longer labels qtop Beta; the roadmap sets the status with the 1.0 decision
+- Docs: PyPI no longer labels `qtop` Beta; the roadmap sets the status with the 1.0 decision
 - Docs: the README, metadata and man page headline only the established schedulers
-- Docs: LSF is marked experimental, as it is not yet checked against a live cluster
+- Docs: `LSF` is marked experimental, as it is not yet checked against a live cluster
 - Docs: what each scheduler needs, known limitations, and a roadmap checked against the source
 - Docs: the README states the coverage floors that CI enforces, 95% statements and 93% branches
 - Docs: new issues link to the support page and the user guide
-- Docs: a shorter description for PyPI and CITATION.cff: see your whole cluster in one terminal
-- Removed: the wheel leaves out contrib's sample traces and recordings: 293 KB instead of 923 KB
-- Removed: contrib/gpu_rack_cast.py; make demo-gif records -b demo_arrays instead
+- Docs: a shorter description for PyPI and `CITATION.cff`: see your whole cluster in one terminal
+- Removed: the wheel leaves out `contrib/`'s sample traces and recordings: 293 KB instead of 923 KB
+- Removed: `contrib/gpu_rack_cast.py`; `make demo-gif` records `-b demo_arrays` instead
 - Removed: the sdist leaves out images, recordings and unused references: 1.1 MB, not 1.6 MB
 - Tests: the suite passes from the sdist; tests that need a full checkout are marked and skip there
 - Tests: the quickstart's trace commands run, and the README's command lines parse
-- Tests: warnings, unknown markers and unexpected passes fail the suite, as in pytest and httpx
-- Tools: the EasyBuild recipe uses the PyPI sdist and passes EasyBuild's contribution checks
-- Tools: make soak reports the scheduler version (--live) and cluster size
-- Tools: make test-pbs-samples looks in ../pbs-samples by default; PBS_SAMPLES_DIR overrides it
-- Release: update version metadata to 0.9.20261212
+- Tests: warnings, unknown markers and unexpected passes fail the suite, as in `pytest` and `httpx`
+- Tools: the `EasyBuild` recipe uses the PyPI sdist and passes `EasyBuild`'s contribution checks
+- Tools: `make soak` reports the scheduler version (`--live`) and cluster size
+- Tools: `make test-pbs-samples` looks in `../pbs-samples` by default; `PBS_SAMPLES_DIR` overrides it
+- Release: update version metadata to `0.9.20261212`
 
 ## 0.9.20261211
 
-- Bugfix: -b slurm counts the last task of stepped arrays, which squeue -r drops (slurm#253)
-- CI: BASELINE 20261219-0127, the first attested pin, clears the pending security advisories
+- Bugfix: `-b slurm` counts the last task of stepped arrays, which `squeue -r` drops (`slurm#253`)
+- CI: `BASELINE` `20261219-0127`, the first attested pin, clears the pending security advisories
 - CI: the wheel is reproducible from its commit; each release rebuilds it and compares the bytes
 - Docs: the README's demo GIF is one real, steady watch session of the job array demo
-- Feature: worker nodes are labelled by name by default (-F); --numbered-nodes shows numbers
-- Feature: -b demo_arrays shows Slurm's squeue -r array bug (slurm#253) on an NVL72 rack, in 20 s
-- Feature: qtop runs on native Windows (python qtop, console keys, own temp dir); CI smoke test
-- Tools: make agent-check also runs ty, as CI does
-- Release: update version metadata to 0.9.20261211
+- Feature: worker nodes are labelled by name by default (`-F`); `--numbered-nodes` shows numbers
+- Feature: `-b demo_arrays` shows `Slurm`'s `squeue -r` array bug (`slurm#253`) on an NVL72 rack, in 20 s
+- Feature: `qtop` runs on native Windows (`python qtop`, console keys, own temp dir); CI smoke test
+- Tools: `make agent-check` also runs `ty`, as CI does
+- Release: update version metadata to `0.9.20261211`
 
 ## 0.9.20261210
 
-- CI: pytest-xdist 3.9.0 in CI
-- CI: both forges pin one BASELINE digest; weekly candidates are attested, scanned, adopted by hand
+- CI: `pytest-xdist 3.9.0` in CI
+- CI: both forges pin one `BASELINE` digest; weekly candidates are attested, scanned, adopted by hand
 - CI: release builds use only a hash-pinned build set; CI tools run in a job that cannot sign
-- CI: release attestations are signed in the reusable attest.yml: GitHub's SLSA Build L3 route
+- CI: release attestations are signed in the reusable `attest.yml`: GitHub's SLSA Build L3 route
 - Security: attestation checks deny self-hosted runners and other tags; baseline-pin verifies too
-- Tools: make debug-info prints the host, OS, tools and CI identity, never a token
-- Release: update version metadata to 0.9.20261210
+- Tools: `make debug-info` prints the host, OS, tools and CI identity, never a token
+- Release: update version metadata to `0.9.20261210`
 
 ## 0.9.20261209
 
-- CI: the 3.12 lane and the coverage job cache pip downloads; build and release stay uncached
-- CI: a newer push to a pull request cancels its older build, coverage and CodeQL runs
-- CI: the coverage run is GitHub's only Python 3.15 suite; build-qtop no longer repeats it
-- CI: Python 3.6 jobs run in the weekly-rebuilt BASELINE image, no dnf: ~25 s faster each
-- CI: workflow-audit runs the pinned zizmor on each pull request, not only in the weekly OSPS audit
-- CI: 3.12+ tool pins: pip 26.3.1, ty 1.4.0, mypy 2.4.1, hypothesis 6.170.41 and their deps
-- CI: Go 1.27.5 for schema-compat, in its go.mod and in the GitHub and GitLab job images
-- CI: ruff 0.17.7 in CI and pre-commit; github/codeql-action 4.39.6
-- CI: CUE 0.18.0 for schema-compat; the schema spreads #Data... as strict embedding now requires
+- CI: the 3.12 lane and the coverage job cache `pip` downloads; build and release stay uncached
+- CI: a newer push to a pull request cancels its older build, coverage and `CodeQL` runs
+- CI: the coverage run is GitHub's only Python 3.15 suite; `build-qtop` no longer repeats it
+- CI: Python 3.6 jobs run in the weekly-rebuilt `BASELINE` image, no `dnf`: ~25 s faster each
+- CI: `workflow-audit` runs the pinned `zizmor` on each pull request, not only in the weekly OSPS audit
+- CI: 3.12+ tool pins: `pip 26.3.1`, `ty 1.4.0`, `mypy 2.4.1`, `hypothesis 6.170.41` and their deps
+- CI: `Go 1.27.5` for `schema-compat`, in its `go.mod` and in the GitHub and GitLab job images
+- CI: `ruff 0.17.7` in CI and `pre-commit`; `github/codeql-action 4.39.6`
+- CI: `CUE 0.18.0` for `schema-compat`; the schema spreads `#Data...` as strict embedding now requires
 - Docs: README credits the Python 2 and Python 3 ports and what each author contributed
-- Release: update version metadata to 0.9.20261209
+- Release: update version metadata to `0.9.20261209`
 
 ## 0.9.20261208
 
-- CI: schema-compat uses Go 1.26.12 and x/net 0.64.0 (GO-2026-7051, -7052); Dependabot covers it
-- CI: dependency-audit fails a pull request when a pinned CI tool or Go module has an OSV advisory
-- Docs: SECURITY.md has policies for vulnerable dependencies and for secrets and credentials
-- Release: update version metadata to 0.9.20261208
+- CI: `schema-compat` uses `Go 1.26.12` and `x/net 0.64.0` (`GO-2026-7051`, `-7052`); `Dependabot` covers it
+- CI: `dependency-audit` fails a pull request when a pinned CI tool or `Go` module has an OSV advisory
+- Docs: `SECURITY.md` has policies for vulnerable dependencies and for secrets and credentials
+- Release: update version metadata to `0.9.20261208`
 
 ## 0.9.20261207
 
-- Bugfix: LSF, HTCondor and SGE mark CPU placement estimated: qtop lays out their slot counts
+- Bugfix: `LSF`, `HTCondor` and `SGE` mark CPU placement estimated: `qtop` lays out their slot counts
 - Bugfix: metric HELP names scheduler CPUs, estimated placement and allocation, not cores or use
 - Bugfix: the Summary's Free counts each node once, not once per state letter
 - Docs: CPU units per backend, Summary Up and Free, capacity vs allocation vs consumption (FOCUS)
-- Docs: CITATION.cff lets GitHub, Zenodo and research software indexes cite qtop
-- Feature: schema/cluster-state.schema.json is the JSON Schema of -E exports, kept in step with CUE
-- Feature: absolute XDG_CONFIG_HOME and XDG_STATE_HOME move qtop's user config and log under them
-- Feature: bash and zsh complete qtop's options when the optional argcomplete package is installed
-- Feature: contrib/systemd timer and service write --metrics-out for node_exporter every minute
-- Feature: NO_COLOR turns colour off with -c AUTO unless QTOP_COLOR is set (no-color.org)
-- Feature: python -m qtop_py runs qtop; pip and pipx installs also install the qtop(1) man page
-- Refactor: qtop.py no longer imports MVU_collect_snapshot, unused since 0.9.20261205 (CodeQL)
-- Tools: PyPI classifiers name the tested Python versions, Beta status and Typing :: Typed
-- Release: update version metadata to 0.9.20261207
+- Docs: `CITATION.cff` lets GitHub, Zenodo and research software indexes cite `qtop`
+- Feature: `schema/cluster-state.schema.json` is the JSON Schema of `-E` exports, kept in step with `CUE`
+- Feature: absolute `XDG_CONFIG_HOME` and `XDG_STATE_HOME` move `qtop`'s user config and log under them
+- Feature: `bash` and `zsh` complete `qtop`'s options when the optional `argcomplete` package is installed
+- Feature: `contrib/systemd` timer and service write `--metrics-out` for `node_exporter` every minute
+- Feature: `NO_COLOR` turns colour off with `-c AUTO` unless `QTOP_COLOR` is set (`no-color.org`)
+- Feature: `python -m qtop_py` runs `qtop`; `pip` and `pipx` installs also install the `qtop(1)` man page
+- Refactor: `qtop.py` no longer imports `MVU_collect_snapshot`, unused since `0.9.20261205` (`CodeQL`)
+- Tools: PyPI classifiers name the tested Python versions, Beta status and `Typing :: Typed`
+- Release: update version metadata to `0.9.20261207`
 
 ## 0.9.20261206
 
-- Docs: the README's demo GIF shows qtop on a simulated GPU rack with LHC pool accounts
-- Feature: -R replays the whole cluster state: scroll, filter, pause (c) and step (, .); not with -L
-- Tools: make replay-demo, replay-last, replay-masked and replay-soak try out -R
-- Tools: gpu_rack_cast.py --accounts lhc records LHC pool accounts with GECOS names; make demo-gif
-- Tools: fortifications pass a reviewed binary whose SHA-256 is pinned in tools/repo_sanity.py
-- Release: update version metadata to 0.9.20261206
+- Docs: the README's demo GIF shows `qtop` on a simulated GPU rack with LHC pool accounts
+- Feature: `-R` replays the whole cluster state: scroll, filter, pause (`c`) and step (`,` `.`); not with `-L`
+- Tools: `make replay-demo`, `replay-last`, `replay-masked` and `replay-soak` try out `-R`
+- Tools: `gpu_rack_cast.py` `--accounts lhc` records LHC pool accounts with GECOS names; `make demo-gif`
+- Tools: fortifications pass a reviewed binary whose SHA-256 is pinned in `tools/repo_sanity.py`
+- Release: update version metadata to `0.9.20261206`
 
 ## 0.9.20261205
 
-- Bugfix: --masked-traces masks all unrecognized text in LSF and OAR traces; names were left in
-- Bugfix: watch-mode notices of h, l, 0, $, g, G and similar keys say Scrolling, not Going
+- Bugfix: `--masked-traces` masks all unrecognized text in `LSF` and `OAR` traces; names were left in
+- Bugfix: watch-mode notices of `h`, `l`, `0`, `$`, `g`, `G` and similar keys say Scrolling, not Going
 - Bugfix: watch mode no longer ignores a Ctrl-C or SIGTERM that lands as a subprocess is cleaned up
-- Docs: the guide and man page say that h and l scroll half a screen, not one
-- Docs: CHANGELOG entries up to 0.9.20161130 follow the current style; later prefixes are unified
-- Refactor: bring 41 functions and three tests with a ruff complexity above 10 down to 10 or less
-- Removed: unused helpers, constants and qtop.py's old aliases, such as collect_snapshot
-- Tools: ruff rejects functions with a complexity above 10, down from 15, even with noqa
-- Release: update version metadata to 0.9.20261205
+- Docs: the guide and man page say that `h` and `l` scroll half a screen, not one
+- Docs: CHANGELOG entries up to `0.9.20161130` follow the current style; later prefixes are unified
+- Refactor: bring 41 functions and three tests with a `ruff` complexity above 10 down to 10 or less
+- Removed: unused helpers, constants and `qtop.py`'s old aliases, such as `collect_snapshot`
+- Tools: `ruff` rejects functions with a complexity above 10, down from 15, even with `noqa`
+- Release: update version metadata to `0.9.20261205`
 
 ## 0.9.20261204
 
-- Bugfix: -T no longer hides a bad -o transpose_wn_matrices, such as false or no, which counted true
-- Docs: AGENTS.md notes YAML booleans and zsh; tests/AGENTS.md keeps helpers from starting with test
+- Bugfix: `-T` no longer hides a bad `-o transpose_wn_matrices`, such as `false` or `no`, which counted true
+- Docs: `AGENTS.md` notes YAML booleans and `zsh`; `tests/AGENTS.md` keeps helpers from starting with test
 - Docs: older CHANGELOG items named Feature enhancement are now named Feature
-- Feature: -o rejects keys qtop does not read and suggests the closest one
-- Tests: test_qtop.py and test_cli.py are split by topic; run_cli moves to support.py
-- Tests: support.wait_until replaces hand-written polling loops and a fixed 0.4 s sleep
-- Tools: make codeql falls back to gh codeql and says how to install it
-- Tools: make check-commits runs the pinned ruff and pytest, whatever python3 has installed
-- Tools: make mutation-sample lists mutants of a random core sample that no test catches
-- Release: update version metadata to 0.9.20261204
+- Feature: `-o` rejects keys `qtop` does not read and suggests the closest one
+- Tests: `test_qtop.py` and `test_cli.py` are split by topic; `run_cli` moves to `support.py`
+- Tests: `support.wait_until` replaces hand-written polling loops and a fixed 0.4 s sleep
+- Tools: `make codeql` falls back to `gh codeql` and says how to install it
+- Tools: `make check-commits` runs the pinned `ruff` and `pytest`, whatever `python3` has installed
+- Tools: `make mutation-sample` lists mutants of a random core sample that no test catches
+- Release: update version metadata to `0.9.20261204`
 
 ## 0.9.20261203
 
-- Docs: changelog-style.md sets the closed list of commit and CHANGELOG prefixes, Release included
-- Docs: AGENTS.md, CONTRIBUTING.md and changelog-style.md state rules as RFC 2119 MUST/SHOULD/MAY
-- Docs: AGENTS.md lists invariants and their checks; plugins/ and tests/ get their own AGENTS.md
-- Docs: slurm.py, mvu_query.py and mvu_view.py open with a map of their contents
-- Docs: changelog-style.md sets when to split commits, release-sprint names and PR Summary bullets
-- Feature: --min-poll-interval and poll_min_interval set the least seconds between scheduler queries
-- Feature: /etc/qtop.conf can enforce poll_min_interval; redraws, keys and retries reuse results
-- Tests: test_agents_md.py fails when an AGENTS.md names a missing path, make target or backend
-- Tests: a Python 3.6 AST guard flags :=, PEP 585/604 annotations and 3.7+ imports and keywords
-- Tests: pytest stops at once, naming the fix, when ruff, PyYAML or packaging is not installed
-- Tests: the polling policy is checked against real squeue and sinfo processes found on PATH
+- Docs: `changelog-style.md` sets the closed list of commit and CHANGELOG prefixes, Release included
+- Docs: `AGENTS.md`, `CONTRIBUTING.md` and `changelog-style.md` state rules as RFC 2119 MUST/SHOULD/MAY
+- Docs: `AGENTS.md` lists invariants and their checks; `plugins/` and `tests/` get their own `AGENTS.md`
+- Docs: `slurm.py`, `mvu_query.py` and `mvu_view.py` open with a map of their contents
+- Docs: `changelog-style.md` sets when to split commits, release-sprint names and PR Summary bullets
+- Feature: `--min-poll-interval` and `poll_min_interval` set the least seconds between scheduler queries
+- Feature: `/etc/qtop.conf` can enforce `poll_min_interval`; redraws, keys and retries reuse results
+- Tests: `test_agents_md.py` fails when an `AGENTS.md` names a missing path, `make` target or backend
+- Tests: a Python 3.6 AST guard flags `:=`, PEP 585/604 annotations and 3.7+ imports and keywords
+- Tests: `pytest` stops at once, naming the fix, when `ruff`, `PyYAML` or `packaging` is not installed
+- Tests: the polling policy is checked against real `squeue` and `sinfo` processes found on `PATH`
 - Tools: fortifications reject commit subjects without a listed prefix and name the right one
-- Tools: make agent-check runs lint, format, type checks and tests with the pinned tools on any OS
-- Tools: make test-changed runs the tests covering changed files; make codeql runs CodeQL locally
+- Tools: `make agent-check` runs lint, format, type checks and tests with the pinned tools on any OS
+- Tools: `make test-changed` runs the tests covering changed files; `make codeql` runs `CodeQL` locally
 - Tools: non-ASCII and core-boundary failures say what to write instead
-- Tools: make check-commits checks each branch commit on its own: ruff, format and its tests
-- Release: release_notes.py (make release-notes) prints the GitHub release notes from the CHANGELOG
-- Release: release_notes.py --pr-summary prints the CHANGELOG items as PR Summary bullets
-- Release: update version metadata to 0.9.20261203
+- Tools: `make check-commits` checks each branch commit on its own: `ruff`, format and its tests
+- Release: `release_notes.py` (`make release-notes`) prints the GitHub release notes from the CHANGELOG
+- Release: `release_notes.py` `--pr-summary` prints the CHANGELOG items as PR Summary bullets
+- Release: update version metadata to `0.9.20261203`
 
 ## 0.9.20261202
 
-- Bugfix: names are read only with -G, from the getent_passwd.txt cache or else once per user
+- Bugfix: names are read only with `-G`, from the `getent_passwd.txt` cache or else once per user
 - Bugfix: node remapping is logged at info level, no longer as a warning on every run
-- CI: CodeQL 4.39.5 (bundle 2.27.6)
-- Docs: hardware-map-examples.md gives a hardware map line for each of a range of architectures
-- Docs: hardware-map-examples-systems.md, map lines for 100 large systems, AI-made, unvalidated
-- Feature: f and H take one-line queries (state:d !node:login), shown in a status line; Esc clears
-- Feature: s takes a sort query; < > change the main sort key, I reverses, u highlights a user ID
-- Feature: --filter, --highlight and --sort start qtop with the same queries as f, H and s
-- Feature: Slurm topology/block notes say link domains, like the hardware map's link=@<group>
-- Tools: repo_sanity.py also checks untracked files, so a new file fails locally as it would in CI
-- Release: update version metadata to 0.9.20261202
+- CI: `CodeQL 4.39.5` (bundle `2.27.6`)
+- Docs: `hardware-map-examples.md` gives a hardware map line for each of a range of architectures
+- Docs: `hardware-map-examples-systems.md`, map lines for 100 large systems, AI-made, unvalidated
+- Feature: `f` and `H` take one-line queries (`state:d !node:login`), shown in a status line; `Esc` clears
+- Feature: `s` takes a sort query; `<` `>` change the main sort key, `I` reverses, `u` highlights a user ID
+- Feature: `--filter`, `--highlight` and `--sort` start `qtop` with the same queries as `f`, `H` and `s`
+- Feature: `Slurm` `topology/block` notes say link domains, like the hardware map's `link=@<group>`
+- Tools: `repo_sanity.py` also checks untracked files, so a new file fails locally as it would in CI
+- Release: update version metadata to `0.9.20261202`
 
 ## 0.9.20261201
 
-- CI: Ruff 0.17.6 (CI, pre-commit), PyYAML 6.0.4, packaging 26.4, CodeQL 4.39.4, Scorecard 2.6.0
-- Feature: kubernetes_cpu_accounting shares cores among small pods; kubernetes_ignore_pods by regex
-- Feature: flux, htcondor and kubernetes are marked experimental, also in --list-backends
-- Feature: experimental_hardware_map: hostlist or regex lines group nodes, list devices; a note each
+- CI: `Ruff 0.17.6` (CI, `pre-commit`), `PyYAML 6.0.4`, `packaging 26.4`, `CodeQL 4.39.4`, `Scorecard 2.6.0`
+- Feature: `kubernetes_cpu_accounting` shares cores among small pods; `kubernetes_ignore_pods` by regex
+- Feature: `flux`, `htcondor` and `kubernetes` are marked experimental, also in `--list-backends`
+- Feature: `experimental_hardware_map`: hostlist or regex lines group nodes, list devices; a note each
 - Feature: the Summary line and the Totals row take the colour of the word Summary, not the default
-- Feature: --state-bg is now --node-state-bg, and the bare flag means health, not availability
-- Feature: dcgm-job-map reads DCGM_JOB_MAP_LOCK_TRIES; the stale-lock test now takes 0.5 s, not 11 s
-- Feature: the hardware map names GPU links link=, not nvlink=, for NVLink, Infinity Fabric, Xe Link
-- Feature: hardware map core=, card=, nic=, x-<name>=, <set>.core=, /N runs and link=@rack domains
-- Release: update version metadata to 0.9.20261201
+- Feature: `--state-bg` is now `--node-state-bg`, and the bare flag means health, not availability
+- Feature: `dcgm-job-map` reads `DCGM_JOB_MAP_LOCK_TRIES`; the stale-lock test now takes 0.5 s, not 11 s
+- Feature: the hardware map names GPU links `link=`, not `nvlink=`, for NVLink, Infinity Fabric, Xe Link
+- Feature: hardware map `core=`, `card=`, `nic=`, `x-<name>=`, `<set>.core=`, `/N` runs and `link=@rack` domains
+- Release: update version metadata to `0.9.20261201`
 
 ## 0.9.20261130
 

@@ -46,7 +46,7 @@ def release_plan(root, VERSION, files):
     notes, history = pending.split("\n## ", 1)
     notes = notes.strip()
     changelog = intro + "## " + VERSION + "\n\n" + (notes + "\n" if notes else "")
-    changelog += "- Release: update version metadata to " + VERSION + "\n\n## " + history
+    changelog += "- Release: update version metadata to `" + VERSION + "`\n\n## " + history
     edits = {"CHANGELOG.md": changelog}
     for name in files:
         before, after = name.format(version=old), name.format(version=VERSION)
