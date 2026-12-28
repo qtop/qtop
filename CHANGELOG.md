@@ -12,6 +12,7 @@ Notable changes by version, newest first. See the
 - CI: the source archive is reproducible too: rebuilding a commit gives the same bytes
 - CI: GitLab measures coverage in a job of its own, on Python 3.15 and 4 CPUs, as GitHub does
 - CI: GitLab shows coverage with two decimals, so that its history chart shows small changes
+- CI: GitLab puts its builds in its package registry: releases by itself, other branches by hand
 - Docs: list every CI tool and where its version is fixed in `docs/ci-structure.md`
 - Docs: compare what each CI tool can reach on GitHub, and if GitLab would confine it better
 - Docs: `skills/qtop-python-release` guides AI agents that change, check or release `qtop`

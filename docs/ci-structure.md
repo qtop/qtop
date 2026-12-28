@@ -14,7 +14,7 @@ cicd/
   cicd.mk                   # build, SBOM, attestation, release and baseline targets, project-neutral
   ci/
     test.gitlab-ci.yml      # test concern: modern python + py3.6/rhel8 gate
-    build.gitlab-ci.yml     # build concern: sdist/wheel
+    build.gitlab-ci.yml     # build concern: sdist/wheel, package registry
     scripts/                # CI-only helpers (never on the runtime path)
   cd/                       # release tools: version metadata, notes, tag audit, signing
 .gitlab/
@@ -263,6 +263,20 @@ pull requests do not start it, and the free plan has 400 minutes a month, about
 
 So: keep the gates and the release on GitHub, and use GitLab as a second opinion
 that holds no secrets.
+
+### Packages in GitLab's registry
+
+The job `publish-package` (`cicd/cd/gitlab_package.sh`) uploads the files that GitLab built
+itself, wheel, sdist, SBOMs and `evidence.json`, under Deploy > Package registry:
+
+| Branch | When | Version |
+|---|---|---|
+| `main` | by itself, once every other job passed | the release's, such as `0.9.20261224` |
+| any other | when someone presses the job's play button | the same with the commit, such as `0.9.20261224-e37e260c` |
+
+It uses the token GitLab gives each job, so nothing is stored. The registry is a second
+copy for comparing and testing: PyPI and the GitHub release stay the places to install
+from, as only their files carry attestations.
 
 ## Rendered screen diff
 
