@@ -82,12 +82,16 @@ def check_line(line: str, after_blank: bool) -> None:
     key, _, value = text.partition(" ")
     if not dashed and (key == ":" or not key.endswith(":")):
         raise ValueError("expected 'key:' or 'key: value', not %r" % text[:60])
-    if text[:1] == "{" or not key.endswith(":"):  # an item without a key, or with one of several words
-        value = text if text[:1] == "{" else text.partition(": ")[2] or text
+    if text[:1] in ("{", "[") or not key.endswith(":"):  # an item without a key
+        if text[:1] != "{" and ": " in text:
+            raise ValueError("a key in a list may not contain spaces: %r" % text[:60])
+        value = text
     value = value.strip()
     closing = CLOSING.get(value[:1])
     if closing and (len(value) < 2 or value[-1] != closing):
         raise ValueError("%s is never closed" % value[0])
+    if re.match(r"\{[^{}]*: ", value):
+        raise ValueError("write each 'key: value' on a line of its own, not inside {}")
 
 
 def unquoted(word: str) -> str:
