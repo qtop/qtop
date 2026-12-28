@@ -10,6 +10,7 @@ Notable changes by version, newest first. See the
 - CI: a release draft is ready about 30 seconds sooner: shorter soak, signatures checked in parallel
 - CI: `make cd-release-finish` also pushes `main` to GitLab, which stopped pulling it from GitHub
 - Docs: list every CI tool and where its version is fixed in `docs/ci-structure.md`
+- Docs: compare what each CI tool can reach on GitHub, and if GitLab would confine it better
 - Feature: the web view serves `/openapi.json`, which describes its paths for clients and AI agents
 - Release: update version metadata to `0.9.20261224`
 

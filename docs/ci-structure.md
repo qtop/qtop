@@ -219,6 +219,46 @@ GitHub code quality, the DCO check, SonarCloud and Codacy. Dependabot is set up 
 `.github/dependabot.yml`. Used by hand only: uv, nox, pre-commit, podman,
 asciinema, agg, GnuPG, the CodeQL CLI and jsonschema.
 
+### Could a tool run on GitLab instead?
+
+The question is what a tool could reach if it, or one of its dependencies, turned
+hostile. "Protection" says whether running it on GitLab would limit that.
+&#x1F7E2; yes, &#x1F7E1; partly, &#x1F534; no.
+
+| Tool or job | What it can reach on GitHub | Could run on GitLab | Protection gained |
+|---|---|---|---|
+| Tests, lint, types, fuzzing | read-only token, pip cache | &#x1F7E2; does already | &#x1F7E1; small: only that cache is out of reach |
+| Schema check, state compatibility | read-only token | &#x1F7E2; does already | &#x1F7E1; small |
+| Python 3.6 lane, one Debian lane | read-only token | &#x1F7E2; does already | &#x1F7E1; small |
+| Package build and SBOM, on a pull request | read-only token; the files are not released | &#x1F7E2; does already | &#x1F7E2; as a second builder: its wheel can be compared with the release's |
+| zizmor | read-only token | &#x1F7E2; about 8 lines | &#x1F7E1; small |
+| OSV-Scanner | read-only token | &#x1F7E2; about 12 lines, from its image | &#x1F7E1; small |
+| Nightly lanes, long Hypothesis run | read-only token | &#x1F7E1; set up, but too many minutes for the free plan | &#x1F7E1; small |
+| Live schedulers | read-only token, Docker on the runner | &#x1F7E1; needs Docker-in-Docker, about 20 lines | &#x1F7E1; small: floating packages, but in containers |
+| macOS, Windows and Arm smoke tests | read-only token | &#x1F7E1; Arm yes; the other two are beta there | &#x1F7E1; small |
+| CodeQL | may write code-scanning alerts | &#x1F534; Semgrep is the counterpart, and runs there | &#x1F7E2; from Semgrep: another tool, so another opinion |
+| Scorecard | may write alerts, signs its result | &#x1F7E1; the scan is set up; publishing the score is not possible | &#x1F7E1; needs a GitHub token stored on GitLab |
+| Darnit (OSPS audit) | read-only token, some 60 dependencies | &#x1F534; it reads GitHub's settings | &#x1F534; worse: needs a GitHub token stored on GitLab |
+| Baseline image build | may push the image and sign it | &#x1F7E1; would move the image to GitLab's registry | &#x1F7E1; moves the risk; the digest pin protects either way |
+| Release build and signing | its output is the release; may sign | &#x1F534; the signature names GitHub's workflow | &#x1F534; loses the SLSA provenance that users verify |
+| PyPI and TestPyPI upload | may publish qtop | &#x1F7E1; PyPI accepts GitLab as a publisher | &#x1F534; a second place that could publish |
+| Release draft and notes | may write releases | &#x1F534; they are GitHub releases | &#x1F534; needs a write token stored on GitLab |
+
+Why most of the last column is yellow: the check jobs are already isolated on
+GitHub. Each gets a fresh machine, a read-only token and no stored secret, and
+the release jobs use neither their files nor their pip cache. Both sites install
+the same pinned versions, so a hostile release of a tool would mislead both; moving
+it limits what it reaches, not what it reports.
+
+What GitLab does add is a one-way copy: nothing on GitHub or PyPI reads from it, so
+harm done there stays there. That holds only while GitLab stores no GitHub or
+PyPI token. In return, its result is no check on the pull request, contributors'
+pull requests do not start it, and the free plan has 400 minutes a month, about
+25 runs of the present pipeline.
+
+So: keep the gates and the release on GitHub, and use GitLab as a second opinion
+that holds no secrets.
+
 ## Rendered screen diff
 
 On every pull request, `render-diff.yml` runs `tools/render_diff.py`: the sample gate renders
