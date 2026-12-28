@@ -322,7 +322,10 @@ def test_list_continuation_preserves_text_as_one_item():
         ("a: [1,\n", 1, "[ is never closed"),
         ("a: 1\n\nb: 'x\n", 3, "' is never closed"),
         ("a:\n  - {x: 1\n", 2, "{ is never closed"),
-        ("a:\n  - two words: [1\n", 2, "[ is never closed"),
+        ("a:\n  - [1\n", 2, "[ is never closed"),
+        ("a:\n  - 'two words': x\n", 2, "a key in a list may not contain spaces: \"'two words': x\""),
+        ("a: {b: 1}\n", 1, "on a line of its own, not inside {}"),
+        ("a:\n  - {'b': 1, c: 2}\n", 2, "on a line of its own, not inside {}"),
         ("# note\nhello\n", 2, "expected 'key:' or 'key: value', not 'hello'"),
         ("a:1\n", 1, "expected 'key:'"),
         ("a:\n\tb: 1\n", 2, "indent with spaces, not tabs"),
@@ -348,7 +351,7 @@ def test_quotes_around_a_key_are_not_part_of_it(tmp_path):
 
 
 def test_lines_that_only_look_broken_are_accepted():
-    for line in ("key: a\tb", "- two words: 'b: [c'", "- {a: b}", "- {a: b, c: d}"):
+    for line in ("key: a\tb", "- key: 'b: [c'", "- two words", "key: {ranking}", "key: '{a: b}'", "- [a, b]"):
         yaml_parser.check_line(line, after_blank=False)
 
 

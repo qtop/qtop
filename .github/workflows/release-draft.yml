@@ -91,10 +91,10 @@ jobs:
       - run: |
           for artifact in release-assets/*.whl release-assets/*.tar.gz; do
             for predicate in https://slsa.dev/provenance/v1 https://cyclonedx.org/bom; do
-              gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY" --deny-self-hosted-runners --source-ref "$GITHUB_REF" \
-                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/attest.yml" --predicate-type "$predicate"
+              echo "$artifact $predicate"
             done
-          done
+          done | xargs -n 2 -P 4 sh -c 'gh attestation verify "$0" --repo "$GITHUB_REPOSITORY" --deny-self-hosted-runners \
+            --source-ref "$GITHUB_REF" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/attest.yml" --predicate-type "$1"'
         env:
           GH_TOKEN: ${{ github.token }}
       # A draft that exists keeps its title and text, edited or not; --clobber lets a rerun finish a partial upload.
@@ -146,7 +146,7 @@ jobs:
           echo "qtop==${RELEASE_TAG#v} --hash=sha256:$(sha256sum dist/*.whl | cut -d ' ' -f 1)" > pinned.txt
           rm -r dist/
           python3 -m venv venv
-          for delay in 15 30 60 120 0; do
+          for delay in 5 10 30 60 120 0; do
             venv/bin/pip install --index-url https://test.pypi.org/simple/ --no-cache-dir --only-binary=:all: --no-deps --require-hashes -r pinned.txt && break
             sleep "$delay"
           done

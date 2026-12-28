@@ -4,8 +4,10 @@
 # make cd-release-finish: publish the draft of v<version> on RELEASE_REPO's develop (or of TAG) after asking, wait
 # until PyPI serves it, then move main to it. Each step is skipped when already done, so it can be run again.
 # Not a workflow: it needs the maintainer's own rights to main, and a person to confirm.
-# cicd/cicd.mk sets REPO (<owner>/<repo>), RELEASE_REPO (its URL) and PACKAGE (the importable package).
+# cicd/cicd.mk sets REPO (<owner>/<repo>), RELEASE_REPO (its URL), PACKAGE (the importable package) and
+# MIRROR (a Git URL whose main follows, or empty).
 set -eu
+export GH_PAGER=cat # long release notes must not hide the question below
 run() { gh run list -R "$REPO" --workflow "$1" --branch "$TAG" -L 1 --json databaseId,status,conclusion --jq ".[] | $2"; }
 
 if [ -z "${TAG:-}" ]; then
@@ -36,3 +38,5 @@ gh run watch "$ID" -R "$REPO" --interval 10 --exit-status > /dev/null || { echo 
 git fetch -q --no-tags "$RELEASE_REPO" "refs/tags/$TAG"
 git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push "$RELEASE_REPO" "$COMMIT:refs/heads/main"
 echo "$TAG is on PyPI and main is at $COMMIT"
+[ -z "${MIRROR:-}" ] || git push "$MIRROR" "$COMMIT:refs/heads/main" ||
+    echo "WARNING: the release is out, but $MIRROR did not take main; run this again to retry"

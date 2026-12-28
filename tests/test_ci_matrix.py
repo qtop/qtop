@@ -162,7 +162,7 @@ def test_retry_keeps_the_exit_code_and_annotates_github_retries():
     assert result.stdout.count("::warning title=lane retry::") == 1 and ".........." in result.stdout
 
 
-def test_github_split_runs_every_pre_pr_check_once():
+def test_both_forges_split_pre_pr_and_run_every_check_once():
     def workflow(name):
         return yaml.safe_load((ROOT / ".github/workflows" / name).read_text())
 
@@ -172,6 +172,11 @@ def test_github_split_runs_every_pre_pr_check_once():
     assert "make ci-coverage-xml PYTHON=python" in coverage_runs
     assert "coverage" in make_prerequisites("ci-coverage-xml")
     assert Counter(build_checks + ["coverage"]) == Counter(make_prerequisites("pre-pr"))
+    gitlab = yaml.safe_load((ROOT / "cicd/ci/test.gitlab-ci.yml").read_text())
+    assert gitlab["modern-python"]["script"] == ["make %s PYTHON=python" % " ".join(build_checks)]
+    assert gitlab["coverage"]["script"] == ["make ci-coverage-xml PYTHON=python"]
+    github_python = next(step["with"]["python-version"] for step in workflow("coverage.yml")["jobs"]["coverage"]["steps"] if "setup-python" in step.get("uses", ""))
+    assert gitlab["coverage"]["image"] == "python:%s-bookworm" % github_python
 
 
 @pytest.mark.parametrize("change", ("missing", "duplicate", "tier", "target"))

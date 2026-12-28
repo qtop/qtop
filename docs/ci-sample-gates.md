@@ -8,10 +8,9 @@ make ci
 ```
 
 That target runs unit tests, the fast committed scheduler sample gate, and the
-fortification checks. The GitLab PR lane uses `make pre-pr ci-coverage-xml`,
-sharing this contract and running the full suite once under coverage. GitHub
-runs the same checks, with the coverage run in `CI: coverage` and the rest of
-`pre-pr` in `CI: build`; the coverage run is GitHub's Python 3.15 suite.
+fortification checks. Pull requests run the same contract in two jobs on both
+forges: `coverage` runs the full suite once, on Python 3.15, and `modern-python`
+the rest of `pre-pr`.
 
 For the complete local pre-PR gate, install the pinned dependencies with
 `make ci-deps` in a Linux x86-64 CPython 3.12 virtual environment, then run

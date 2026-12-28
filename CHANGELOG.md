@@ -3,6 +3,22 @@
 Notable changes by version, newest first. See the
 [roadmap](docs/ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261224
+
+- Bugfix: inline maps and list keys with spaces in a configuration file are refused, not misread
+- CI: `make cd-release-finish` asks its question directly, without opening a pager first
+- CI: a release draft is ready about 30 seconds sooner: shorter soak, signatures checked in parallel
+- CI: `make cd-release-finish` also pushes `main` to GitLab, which stopped pulling it from GitHub
+- CI: the source archive is reproducible too: rebuilding a commit gives the same bytes
+- CI: GitLab measures coverage in a job of its own, on Python 3.15 and 4 CPUs, as GitHub does
+- CI: GitLab shows coverage with two decimals, so that its history chart shows small changes
+- CI: GitLab puts its builds in its package registry: releases by itself, other branches by hand
+- Docs: list every CI tool and where its version is fixed in `docs/ci-structure.md`
+- Docs: compare what each CI tool can reach on GitHub, and if GitLab would confine it better
+- Docs: `skills/qtop-python-release` guides AI agents that change, check or release `qtop`
+- Feature: the web view serves `/openapi.json`, which describes its paths for clients and AI agents
+- Release: update version metadata to `0.9.20261224`
+
 ## 0.9.20261223
 
 - Bugfix: a silent client no longer blocks the web view for everyone else

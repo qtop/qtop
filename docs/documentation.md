@@ -1810,8 +1810,9 @@ served; any other returns 404:
 | `/metrics` | the [Prometheus metrics](#prometheus-metrics), to scrape without a file | nodes, queues, jobs on accelerators; users with `--metrics-users` |
 | `/summary.json` | how many nodes, jobs, CPUs and accelerators are free, allocated or unavailable | none |
 | `/schema.json` | the JSON Schema of `/api.json` | none |
+| `/openapi.json` | the [OpenAPI](https://www.openapis.org/) 3.1 description of these paths, for client generators and AI agents | none |
 
-`experimental_web_public: true` serves only the last two, for a status page that others may
+`experimental_web_public: true` serves only the last three, for a status page that others may
 see. `-A` masks the names everywhere instead. A replay with `-R` publishes neither
 `/metrics` nor `/summary.json`, as past states are not current totals. While the server
 listens on `127.0.0.1` or `localhost`, it answers only requests addressed to `localhost`

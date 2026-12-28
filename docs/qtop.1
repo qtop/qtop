@@ -1,6 +1,6 @@
 .\" Copyright (c) 2026 qtop contributors
 .\" SPDX-License-Identifier: MIT
-.TH QTOP 1 "2026-12-23" "qtop 0.9.20261223" "User Commands"
+.TH QTOP 1 "2026-12-24" "qtop 0.9.20261224" "User Commands"
 .nh
 .SH NAME
 qtop \- text-mode monitor of batch-cluster utilization and job status
@@ -399,10 +399,11 @@ Only
 .IR /index.html ,
 .IR /api.json ,
 .IR /metrics ,
-.I /summary.json
-and
+.IR /summary.json ,
 .I /schema.json
-are served, or the last two alone with
+and
+.I /openapi.json
+are served, or the last three alone with
 .BR "experimental_web_public: true" ,
 as they name no user, job, node or queue. There is no login or TLS; change the address with
 .B experimental_web_host

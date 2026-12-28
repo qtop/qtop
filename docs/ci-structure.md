@@ -14,7 +14,7 @@ cicd/
   cicd.mk                   # build, SBOM, attestation, release and baseline targets, project-neutral
   ci/
     test.gitlab-ci.yml      # test concern: modern python + py3.6/rhel8 gate
-    build.gitlab-ci.yml     # build concern: sdist/wheel
+    build.gitlab-ci.yml     # build concern: sdist/wheel, package registry
     scripts/                # CI-only helpers (never on the runtime path)
   cd/                       # release tools: version metadata, notes, tag audit, signing
 .gitlab/
@@ -54,20 +54,19 @@ wrong: the file is at the repository root.
 `make pre-pr` combines coverage (including the full pytest/Hypothesis suite),
 scheduler samples, deterministic and Atheris fuzzing, lint/format, and type
 checks. It requires Linux x86-64 CPython 3.12 with `make ci-deps` installed and
-runs pytest once. GitLab runs `make pre-pr ci-coverage-xml` in its primary PR job:
-coverage, samples, lint, types and fuzzing share one environment. GitHub runs
-the same checks split across two workflows, so the `CI: coverage` badge
-reports only the coverage gate: `.github/workflows/coverage.yml` runs
-`make ci-coverage-xml`, and the 3.12 lane of `build.yml` runs the other `pre-pr`
-prerequisites. `tests/test_ci_matrix.py` fails if the split drifts from `pre-pr`.
+runs pytest once. Both forges split it in two jobs that run side by side: `coverage`
+runs `make ci-coverage-xml` on Python 3.15, whose `sys.monitoring` makes measuring
+cheap, and `modern-python` runs the other `pre-pr` prerequisites on 3.12. On GitHub
+`coverage` is a workflow of its own, so the `CI: coverage` badge reports only that gate.
+`tests/test_ci_matrix.py` fails if either split drifts from `pre-pr`.
 GitLab emits its Ruff code-quality report in `after_script`, including on
 validation failures. `make ci` remains the portable shared test gate, run by the
-nightly lanes; on GitHub the coverage run is also the Python 3.15 suite.
+nightly lanes; the coverage run is also the Python 3.15 suite.
 
 | Concern | Makefile target | GitHub Actions | GitLab CI |
 |---|---|---|---|
-| Primary PR validation | `make pre-pr ci-coverage-xml` | `.github/workflows/build.yml` (`modern-python`, all but coverage) | `cicd/ci/test.gitlab-ci.yml` (`modern-python`) |
-| Coverage gate and Cobertura | `make ci-coverage-xml` | `.github/workflows/coverage.yml` | `cicd/ci/test.gitlab-ci.yml` (`modern-python`) |
+| Primary PR validation | the parts of `make pre-pr` | `.github/workflows/build.yml` (`modern-python`, all but coverage) | `cicd/ci/test.gitlab-ci.yml` (`modern-python`, likewise) |
+| Coverage gate and Cobertura | `make ci-coverage-xml` | `.github/workflows/coverage.yml` | `cicd/ci/test.gitlab-ci.yml` (`coverage`) |
 | Python 3.6 / RHEL8 floor | `make compat-py36` | `.github/workflows/build.yml` (`almalinux-python36`) | `cicd/ci/test.gitlab-ci.yml` (`almalinux-python36`) |
 | Validated package build | `make ci-github-build` / `make ci-gitlab-build` | `.github/workflows/build.yml` (`build`) | `cicd/ci/build.gitlab-ci.yml` (`build`) |
 
@@ -80,12 +79,14 @@ path. It checks version metadata, entry points, bundled defaults, help, demo and
 committed PBS/OAR/SGE/Slurm samples, and reports unchanged input SHA-256 digests.
 Rebuilding the sdist uses the current pinned backend without dependency downloads.
 The original release files are never replaced by that rebuild.
-`make cd-rebuild-check` builds the wheel again from the commit and compares the bytes:
-`SOURCE_DATE_EPOCH` defaults to the commit time. The release `verify` job runs it on
-a second runner, before any CI tool. To check a PyPI wheel, put it in a fresh `DIST_DIR`
-and run the target in a clean checkout of its tag (v0.9.20261211 or later) with umask 022
-and the release's Python (3.12.3; another zlib may compress differently). The sdist is
-not covered: setuptools stamps its members with the checkout's file times.
+`make cd-rebuild-check` builds the wheel and the sdist again from the commit and compares
+the bytes: `SOURCE_DATE_EPOCH` defaults to the commit time. As setuptools records the
+builder's name and the time of the build in the sdist, `make build` repacks it without them
+(`cicd/cd/repack_sdist.py`). The release `verify` job runs the check on a second runner,
+before any CI tool. To check a release from PyPI, put its wheel and sdist in a fresh
+`DIST_DIR` and run the target in a clean checkout of its tag with umask 022 and the
+release's Python (3.12.3; another zlib may compress differently). Tags before
+v0.9.20261224 compare the wheel only, those before v0.9.20261211 nothing.
 Then `make cd-sbom cd-sbom-build` writes CycloneDX SBOMs of the installed wheel and of
 the build environment to `artifacts/sbom/`, kept as build artifacts; see
 [supply-chain-sbom.md](OpenSSF/supply-chain-sbom.md).
@@ -103,6 +104,10 @@ make cd-release-check DIST_DIR=/path/to/dist # validate an existing pair; leave 
 When the coverage gate passes, it produces a Cobertura report. GitHub stores it as
 a workflow artifact, while GitLab reads the percentage and report natively.
 Neither path requires an external coverage service.
+
+GitLab draws the coverage history under Analyze > Repository analytics, one value a day and
+branch, and records it only when the whole pipeline passes. The page opens on the default
+branch, `main`, which moves at releases; pick a sprint branch there to follow one.
 
 ### BASELINE image
 
@@ -160,7 +165,7 @@ dependencies, hash-checked with `--require-hashes`) into a fresh
 venvs. `ci.cdx.json` inventories that build venv.
 
 Pushing a release tag starts `release-draft.yml`. `core-matrix` (read-only) calls `nightly-core.yml`
-on the tag: its 8 lanes, extended properties and quick soak take about 2.5 minutes, and a failure
+on the tag: its 8 lanes, extended properties and quick soak take about 2 minutes, and a failure
 there stops the release before anything is built. After the matrix, `attest` calls the reusable `attest.yml`, split into jobs by what each
 may do:
 
@@ -187,6 +192,91 @@ the wheel from there, pinned by hash: a rehearsal of `release.yml` to read befor
 draft. No other job waits for them, so a TestPyPI outage does not hold a release. TestPyPI needs a
 trusted publisher once: project `qtop`, repository `qtop/qtop`, workflow `release-draft.yml`,
 environment `testpypi`.
+
+## CI tools
+
+Every tool that CI and the release rely on, and the file that fixes its version.
+"Floating" means the version current on the day of the run. Change this table
+when adding or removing a tool; versions stay in the named files only.
+
+| Purpose | Tools | Version fixed in |
+|---|---|---|
+| Tests | pytest, pytest-xdist, coverage, Hypothesis, Atheris | `requirements-ci.txt` |
+| Lint, types, spelling | ruff, ty, mypy, Pyright, codespell | `requirements-ci.txt` |
+| Package build | build, setuptools, wheel, pip | `requirements-build.txt`, `requirements-ci.txt` |
+| SBOM | cyclonedx-bom | `cicd/ci/requirements-sbom.txt` |
+| Workflow audit | zizmor | `Makefile` (`OSPS_TOOLS`) |
+| OSPS audit | Darnit | `Makefile` (`OSPS_TOOLS`); its dependencies by date (`OSPS_AS_OF`) |
+| Licence report | pip-licenses | `Makefile`; its dependencies float |
+| Schema check | Go, CUE | `tools/schema-compat/go.mod` |
+| Workflow steps | checkout, setup-python, upload-artifact, download-artifact | commit in `.github/workflows/` |
+| Security scans | CodeQL, OSV-Scanner, Scorecard | commit in `.github/workflows/`; Scorecard's image by digest |
+| Signing and publishing | attest, attest-build-provenance, gh-action-pypi-publish | commit in `.github/workflows/` |
+| Python 3.6 lane | AlmaLinux 8 baseline image | digest (see [BASELINE image](#baseline-image)) |
+| Live schedulers | Slurm, Torque, Flux images | digest in `cicd-tests/live/`; the Slurm and Torque packages float |
+| Nightly lanes, GitLab jobs | distribution, Python and PyPy images | tag only, so that the nightly lanes meet new packages |
+| GitLab analyzers | Semgrep, KICS, secret detection | major version, by GitLab's templates |
+| Runner tools | gh, jq, docker, git | the runner image, `ubuntu-24.04` |
+| System packages | make, git and others from apt and dnf | floating |
+
+Set up outside the repository's files: secret scanning with push protection,
+GitHub code quality, the DCO check, SonarCloud and Codacy. Dependabot is set up in
+`.github/dependabot.yml`. Used by hand only: uv, nox, pre-commit, podman,
+asciinema, agg, GnuPG, the CodeQL CLI and jsonschema.
+
+### Could a tool run on GitLab instead?
+
+The question is what a tool could reach if it, or one of its dependencies, turned
+hostile. "Protection" says whether running it on GitLab would limit that.
+&#x1F7E2; yes, &#x1F7E1; partly, &#x1F534; no.
+
+| Tool or job | What it can reach on GitHub | Could run on GitLab | Protection gained |
+|---|---|---|---|
+| Tests, lint, types, fuzzing | read-only token, pip cache | &#x1F7E2; does already | &#x1F7E1; small: only that cache is out of reach |
+| Schema check, state compatibility | read-only token | &#x1F7E2; does already | &#x1F7E1; small |
+| Python 3.6 lane, one Debian lane | read-only token | &#x1F7E2; does already | &#x1F7E1; small |
+| Package build and SBOM, on a pull request | read-only token; the files are not released | &#x1F7E2; does already | &#x1F7E2; as a second builder: its files can be compared with the release's |
+| zizmor | read-only token | &#x1F7E2; about 8 lines | &#x1F7E1; small |
+| OSV-Scanner | read-only token | &#x1F7E2; about 12 lines, from its image | &#x1F7E1; small |
+| Nightly lanes, long Hypothesis run | read-only token | &#x1F7E1; set up, but too many minutes for the free plan | &#x1F7E1; small |
+| Live schedulers | read-only token, Docker on the runner | &#x1F7E1; needs Docker-in-Docker, about 20 lines | &#x1F7E1; small: floating packages, but in containers |
+| macOS, Windows and Arm smoke tests | read-only token | &#x1F7E1; Arm yes; the other two are beta there | &#x1F7E1; small |
+| CodeQL | may write code-scanning alerts | &#x1F534; Semgrep is the counterpart, and runs there | &#x1F7E2; from Semgrep: another tool, so another opinion |
+| Scorecard | may write alerts, signs its result | &#x1F7E1; the scan is set up; publishing the score is not possible | &#x1F7E1; needs a GitHub token stored on GitLab |
+| Darnit (OSPS audit) | read-only token, some 60 dependencies | &#x1F534; it reads GitHub's settings | &#x1F534; worse: needs a GitHub token stored on GitLab |
+| Baseline image build | may push the image and sign it | &#x1F7E1; would move the image to GitLab's registry | &#x1F7E1; moves the risk; the digest pin protects either way |
+| Release build and signing | its output is the release; may sign | &#x1F534; the signature names GitHub's workflow | &#x1F534; loses the SLSA provenance that users verify |
+| PyPI and TestPyPI upload | may publish qtop | &#x1F7E1; PyPI accepts GitLab as a publisher | &#x1F534; a second place that could publish |
+| Release draft and notes | may write releases | &#x1F534; they are GitHub releases | &#x1F534; needs a write token stored on GitLab |
+
+Why most of the last column is yellow: the check jobs are already isolated on
+GitHub. Each gets a fresh machine, a read-only token and no stored secret, and
+the release jobs use neither their files nor their pip cache. Both sites install
+the same pinned versions, so a hostile release of a tool would mislead both; moving
+it limits what it reaches, not what it reports.
+
+What GitLab does add is a one-way copy: nothing on GitHub or PyPI reads from it, so
+harm done there stays there. That holds only while GitLab stores no GitHub or
+PyPI token. In return, its result is no check on the pull request, contributors'
+pull requests do not start it, and the free plan has 400 minutes a month, about
+25 runs of the present pipeline.
+
+So: keep the gates and the release on GitHub, and use GitLab as a second opinion
+that holds no secrets.
+
+### Packages in GitLab's registry
+
+The job `publish-package` (`cicd/cd/gitlab_package.sh`) uploads the files that GitLab built
+itself, wheel, sdist, SBOMs and `evidence.json`, under Deploy > Package registry:
+
+| Branch | When | Version |
+|---|---|---|
+| `main` | by itself, once every other job passed | the release's, such as `0.9.20261224` |
+| any other | when someone presses the job's play button | the same with the commit, such as `0.9.20261224-e37e260c` |
+
+It uses the token GitLab gives each job, so nothing is stored. The registry is a second
+copy for comparing and testing: PyPI and the GitHub release stay the places to install
+from, as only their files carry attestations.
 
 ## Rendered screen diff
 
@@ -260,6 +350,7 @@ After the release pull request merges, the maintainer runs two commands in a ter
    sign; `COMMIT=<sha>` picks an earlier commit of `develop`. `make cd-release-sign` signs without pushing.
 2. `make cd-release-finish`, once that run ends, shows the draft and asks before it publishes it. It
    then waits for `release.yml` and moves `main` to the release; if publishing fails, `main` stays.
+   Last, it pushes `main` to GitLab over SSH (`CICD_MIRROR`; empty skips it), as GitLab does not pull it.
    Publishing on the website first is fine, and so is running it again: finished steps are skipped.
 
 No workflow moves `main`: its token cannot pass the branch's protection, and its push would start no CI.
@@ -282,7 +373,7 @@ The core lanes take one lane per dimension that has caught regressions:
 python.org CPython 3.12 and 3.15, Debian bookworm and Ubuntu 24.04 system
 Python, Fedora 42, AlmaLinux 9 with Python 3.12, and the runtime floors
 AlmaLinux 8 Python 3.6 and Rocky Linux 9 system Python 3.9 (`compat-py36`).
-The extended property tests and the 2-minute fixture soak run beside them.
+The extended property tests and the 90-second fixture soak run beside them.
 Pull requests also run the core `debian:bookworm` lane (job `nightly-lane` in
 `build.yml` and `cicd/ci/test.gitlab-ci.yml`): as root, with the distro's Python and
 a checkout owned by another user, it meets the conditions behind most nightly
@@ -404,10 +495,10 @@ backend, scheduler version (with `--live`), cluster size, observed frame interva
 capture counts to `artifacts/soak/report.json`, with an ANSI transcript beside it.
 Default budgets are 256 MiB RSS, 1,000 files and 10 seconds between frames.
 Reports and raw captures may contain identities; review before sharing.
-GitHub, GitLab and each release tag also run `make ci-quick-fixture-soak`: 2 minutes on
+GitHub, GitLab and each release tag also run `make ci-quick-fixture-soak`: 90 seconds on
 the Slurm `basic` fixture with a 300-file budget. Watch mode leaves about 2 files per
 frame in `savepath` until `auto_delete_old_output_files_after` (24h) prunes them,
-so a 120-second run peaks near 240 files; the report artifact records it.
+so it peaks near 180 files; the report artifact records it.
 
 ```sh
 make dev-soak SOAK_ARGS='--duration 300 --backend slurm --source tests/plugins/slurm_samples/basic'

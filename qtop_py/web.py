@@ -7,20 +7,47 @@
 ##
 ## SPDX-License-Identifier: MIT
 ##
-"""The optional web view: index.html, the exported api.json and its schema.json; totals as summary.json and metrics."""
+"""The optional web view: index.html, the exported api.json and its schema.json; totals as summary.json and metrics; openapi.json."""
 
+import json
 import os
 import re
 from multiprocessing import Process, Queue
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Tuple, Union
 
+from qtop_py import __version__
+
 if TYPE_CHECKING:
     import multiprocessing.queues
     from typing import Final
 
-PUBLIC_PATHS: "Final" = ("/schema.json", "/summary.json")  # they name no user, job, node or queue
+PUBLIC_PATHS: "Final" = ("/schema.json", "/summary.json", "/openapi.json")  # they name no user, job, node or queue
 PAGES: "Final" = ("/", "/index.html")
+COUNTS: "Final" = {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}
+SUMMARY: "Final" = {"updated_utc": {"type": "string", "format": "date-time"}, "nodes": COUNTS, "jobs": COUNTS, "cpus": COUNTS, "accelerators": COUNTS}
+ENDPOINTS: "Final" = {  # path: what it is, its content type and its schema
+    "/api.json": ("The cluster state", "application/json", {"$ref": "/schema.json"}),
+    "/schema.json": ("The JSON Schema of the cluster state", "application/json", {"type": "object"}),
+    "/summary.json": ("Totals without names", "application/json", {"type": "object", "required": ["jobs", "nodes", "updated_utc"], "properties": SUMMARY}),
+    "/metrics": ("Prometheus metrics", "text/plain", {"type": "string"}),
+}
+
+
+def openapi(public: bool) -> Dict[str, Any]:
+    """Return the OpenAPI description of the data paths that are served; public keeps PUBLIC_PATHS alone."""
+    paths = {
+        path: {
+            "get": {
+                "operationId": path.strip("/").replace(".", "_"),
+                "summary": summary,
+                "responses": {"200": {"description": summary, "content": {content_type: {"schema": schema}}}, "404": {"description": "Not published (yet)"}},
+            }
+        }
+        for path, (summary, content_type, schema) in ENDPOINTS.items()
+        if path in PUBLIC_PATHS or not public
+    }
+    return {"openapi": "3.1.0", "info": {"title": "qtop web view", "version": __version__}, "paths": paths}
 
 
 def host_allowed(name: str, bound: str) -> bool:
@@ -71,6 +98,7 @@ class Web(object):
         self.server.start()
         self.started = True
         self.publish("/schema.json", "application/json", self.schema)
+        self.publish("/openapi.json", "application/json", json.dumps(openapi(self.public)).encode("utf-8"))
 
     @staticmethod
     def _http_server(web_dir: str, port: int, q: "multiprocessing.queues.Queue[Any]", host: str, pages: Tuple[str, ...]) -> None:
