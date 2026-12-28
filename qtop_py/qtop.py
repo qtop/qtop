@@ -245,6 +245,10 @@ def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
 
         print("\n".join(support_info(discover_qtop_batch_systems())))
         sys.exit(0)
+    if args.schema:
+        with open(os.path.join(_run_paths().qtoppath, "schema", "cluster-state.schema.json"), encoding="utf-8") as schema:
+            print(schema.read(), end="")
+        sys.exit(0)
     if args.list_backends:
         print("\n".join(describe_backends(discover_qtop_batch_systems())))
         sys.exit(0)

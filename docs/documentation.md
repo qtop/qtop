@@ -1240,6 +1240,9 @@ multiple JSON files.
 ./qtop -b slurm -s tests/plugins/slurm_samples/basic --json | python3 -m json.tool
 ```
 
+``qtop --schema`` prints the JSON Schema of that output: every field with its type and meaning, for
+scripts, code generators and AI agents. It asks no scheduler and needs no network.
+
 ### Capacity, capex and opex checks
 
 Three options print a short answer instead of the terminal view, once, for scripts and monitoring:
@@ -1291,7 +1294,7 @@ The export contains three top-level arrays:
 | ``queues`` | Records with ``name``, string ``limit``, integer ``queued`` and ``running`` counts, and ``state``. Unknown limits may be ``"--"``. |
 
 [schema/cluster-state.schema.json](../schema/cluster-state.schema.json) is the
-export's JSON Schema (draft 2020-12), so tools outside qtop can check an export
+export's JSON Schema (draft 2020-12), the one ``qtop --schema`` prints, so tools outside qtop can check an export
 before reading it; it mirrors the CUE contract
 [schema/cluster-state.cue](../schema/cluster-state.cue):
 

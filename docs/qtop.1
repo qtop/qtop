@@ -293,7 +293,9 @@ the screen.
 .TP
 .B \-\-json
 Print the cluster data as JSON instead of the screen, e.g. for
-.BR jq .
+.BR jq ;
+.B \-\-schema
+explains its fields.
 Cannot be combined with
 .B \-w
 or
@@ -452,6 +454,13 @@ Print the version and exit.
 Print what a bug report needs, and exit: the versions of qtop, Python, the
 system and the schedulers found, the configuration files in use and the log.
 Your home directory shows as ~.
+.TP
+.B \-\-schema
+Print the JSON Schema of
+.B \-\-json
+and
+.BR \-E :
+every field with its type and meaning, and exit.
 .TP
 .B \-\-list\-backends
 Print every backend's signature command and default scheduler commands, as

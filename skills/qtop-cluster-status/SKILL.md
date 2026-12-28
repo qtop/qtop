@@ -28,6 +28,8 @@ query commands and writes its outputs, exports and logs to `savepath`
      `cluster_summary`, `list_nodes`, `list_jobs` and `job_status` tools.
    - `-c OFF` keeps ANSI colour codes out of captured output.
    - `-F` shows full node names instead of numbers.
+   - `qtop --schema` prints the JSON Schema of the exports: read it before writing a
+     script against their fields (from 0.9.20261223).
    - `-E` writes `qtop_json_<timestamp>_<random>.json` into `savepath`; `-O`
      suppresses the screen. Redirecting stdout does not capture the JSON, so
      read the file. It holds `jobs`, `nodes` and `queues` lists.

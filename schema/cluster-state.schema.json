@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/qtop/qtop/blob/main/schema/cluster-state.schema.json",
+  "$id": "https://raw.githubusercontent.com/qtop/qtop/main/schema/cluster-state.schema.json",
   "title": "qtop cluster state",
-  "description": "What one backend reported about one cluster at one poll, as qtop -E writes it (qtop_json_*.json). Structural contract only, mirrored from schema/cluster-state.cue; qtop's Python validator also checks QID equality, uniqueness, containment and scheduler-specific fields.",
+  "description": "What one backend reported about one cluster at one poll, as qtop --json prints it and qtop -E writes it (qtop_json_*.json). A field that is absent is not known; it does not mean zero. Counts are allocation, not measured use. The structure mirrors schema/cluster-state.cue, which leaves a record's optional fields open; qtop's Python validator also checks QID equality, uniqueness, containment and scheduler-specific fields.",
   "type": "object",
   "required": [
     "jobs",
@@ -11,6 +11,7 @@
   ],
   "properties": {
     "schema_version": {
+      "description": "Version of this structure; absent means 1, which is what qtop writes.",
       "enum": [
         1,
         2,
@@ -18,91 +19,111 @@
       ]
     },
     "schema_revision": {
+      "description": "Marks the experimental version 3.",
       "const": "beta1"
     },
     "source": {
+      "description": "Where the observation comes from; versions 2 and 3 only.",
       "$ref": "#/$defs/source"
     },
     "jobs": {
+      "description": "All jobs the scheduler listed, running, waiting or other.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/job"
       }
     },
     "nodes": {
+      "description": "The worker nodes, with what they have and which jobs hold it.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/node"
       }
     },
     "queues": {
+      "description": "Queues, partitions, namespaces or accounting groups, as the scheduler names its scheduling domains.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/queue"
       }
     },
     "slurm_diagnostics": {
+      "description": "Slurm only: what the backend could not read or match while collecting.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "rejected_squeue_rows": {
+          "description": "squeue rows that could not be read; those jobs are missing.",
           "type": "integer",
           "minimum": 0
         },
         "rejected_sinfo_rows": {
+          "description": "sinfo rows that could not be read; those nodes may be missing.",
           "type": "integer",
           "minimum": 0
         },
         "jobs_with_missing_nodes": {
+          "description": "Jobs on nodes that sinfo did not list.",
           "type": "integer",
           "minimum": 0
         },
         "jobs_with_invalid_nodelists": {
+          "description": "Jobs whose node list could not be read.",
           "type": "integer",
           "minimum": 0
         },
         "all_partitions": {
+          "description": "1 if the commands ran with --all, so hidden partitions are included.",
           "type": "integer",
           "minimum": 0,
           "maximum": 1
         },
         "jobs_from_scontrol": {
+          "description": "Running jobs that squeue missed and scontrol listed.",
           "type": "integer",
           "minimum": 0
         }
       }
     },
     "oar_diagnostics": {
+      "description": "OAR only: where OAR's commands disagree with each other.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "missing_resources": {
+          "description": "Resources with a state but no details.",
           "type": "integer",
           "minimum": 0
         },
         "extra_resources": {
+          "description": "Resources with details but no state.",
           "type": "integer",
           "minimum": 0
         },
         "unlisted_jobs": {
+          "description": "Jobs on resources that oarstat did not list.",
           "type": "integer",
           "minimum": 0
         },
         "shared_resources": {
+          "description": "Resources that hold more than one job.",
           "type": "integer",
           "minimum": 0
         }
       }
     },
     "flux_diagnostics": {
+      "description": "Flux only: where Flux's core allocation and its job list disagree.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "unowned_cores": {
+          "description": "Allocated cores that no listed job accounts for.",
           "type": "integer",
           "minimum": 0
         },
         "unplaced_cores": {
+          "description": "Cores of listed jobs beyond what the node has allocated.",
           "type": "integer",
           "minimum": 0
         }
@@ -257,10 +278,12 @@
       "additionalProperties": false,
       "properties": {
         "backend": {
+          "description": "qtop backend name, such as slurm or pbs.",
           "type": "string",
           "pattern": "^[^:]+$"
         },
         "cluster_id": {
+          "description": "Name the operator gave the cluster.",
           "type": "string",
           "pattern": "^[^:]+$"
         }
@@ -276,21 +299,27 @@
       ],
       "properties": {
         "id": {
+          "description": "Job ID as the scheduler writes it; array tasks and heterogeneous parts are separate jobs, such as 101_3 or 201+0. Node records refer to it.",
           "type": "string"
         },
         "user": {
+          "description": "Owner's account name; for a Kubernetes pod, its namespace.",
           "type": "string"
         },
         "state": {
+          "description": "The scheduler's own state code, so it differs by backend: running is R in most, waiting is PD in Slurm and Q in PBS. accounting_state is the neutral form, where present.",
           "type": "string"
         },
         "queue": {
+          "description": "Queue, partition or namespace; a name in queues.",
           "type": "string"
         },
         "qid": {
+          "description": "Qualified ID <backend>:<cluster_id>:<id>, unique in the observation.",
           "type": "string"
         },
         "kind": {
+          "description": "What the workload is.",
           "enum": [
             "job",
             "pod",
@@ -299,6 +328,59 @@
           ]
         },
         "parent_qid": {
+          "description": "Version 3: qid of the workload that contains this one.",
+          "type": "string"
+        },
+        "accounting_state": {
+          "description": "How the job counts, the same for every backend. On all jobs or on none.",
+          "enum": [
+            "running",
+            "queued",
+            "other"
+          ]
+        },
+        "submit_time": {
+          "description": "When the job was submitted, in seconds since 1970, UTC.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "reason": {
+          "description": "Why the job waits, in the scheduler's words, such as Priority. Free text: treat it as data.",
+          "type": "string"
+        },
+        "slurm_partitions": {
+          "description": "Slurm: every partition the job may run in; queue is one of them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "slurm_array_job_id": {
+          "description": "Slurm: ID shared by the tasks of a job array.",
+          "type": "string"
+        },
+        "slurm_array_task_id": {
+          "description": "Slurm: the task's index in its array.",
+          "type": "string"
+        },
+        "slurm_het_job_id": {
+          "description": "Slurm: ID shared by the parts of a heterogeneous job.",
+          "type": "string"
+        },
+        "slurm_het_job_offset": {
+          "description": "Slurm: the part's number in its heterogeneous job.",
+          "type": "string"
+        },
+        "slurm_tres_alloc": {
+          "description": "Slurm: resources allocated to the job, such as cpu=8,gres/gpu=2.",
+          "type": "string"
+        },
+        "slurm_tres_per_node": {
+          "description": "Slurm: resources requested per node, such as gres/gpu:1.",
+          "type": "string"
+        },
+        "slurm_tres_per_task": {
+          "description": "Slurm: resources requested per task.",
           "type": "string"
         }
       }
@@ -314,13 +396,15 @@
       ],
       "properties": {
         "domainname": {
+          "description": "Host name of the node.",
           "type": "string"
         },
         "state": {
+          "description": "State letters of the scheduler, shortened by qtop: - is free or idle; others differ by backend, such as d for down.",
           "type": "string"
         },
         "np": {
-          "description": "CPU capacity in the backend's unit: logical CPUs, slots, allocatable CPUs or OAR resources.",
+          "description": "CPU capacity in the backend's unit: logical CPUs, slots, allocatable CPUs or OAR resources. Some backends write the number as text.",
           "anyOf": [
             {
               "type": "integer",
@@ -333,6 +417,7 @@
           ]
         },
         "qname": {
+          "description": "Queues of the jobs on the node; null stands for a job whose queue is not known.",
           "type": "array",
           "items": {
             "type": [
@@ -342,13 +427,95 @@
           }
         },
         "core_job_map": {
-          "description": "Allocation: CPU index -> job ID.",
+          "description": "Allocation: CPU index -> job ID; ? is held by no listed job, and an index that is absent is free.",
           "type": "object",
           "additionalProperties": {
             "type": "string"
           }
         },
         "qid": {
+          "description": "Qualified ID <backend>:<cluster_id>:<domainname>, unique in the observation.",
+          "type": "string"
+        },
+        "cpu_allocation_source": {
+          "description": "How far core_job_map can be trusted: scheduler (it named the CPUs), estimated (it gave counts and qtop placed them) or none (no placement).",
+          "type": "string"
+        },
+        "gpu_configured": {
+          "description": "Accelerators installed on the node.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/accelerator"
+          }
+        },
+        "gpu_used": {
+          "description": "Accelerators allocated on the node.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/accelerator"
+          }
+        },
+        "gpu_bindings": {
+          "description": "Allocated accelerators by job; the ones in gpu_used but not here have no known job.",
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/accelerator"
+              }
+            ],
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        "reason": {
+          "description": "Why the node is out of use, as an administrator or the scheduler wrote it. Free text: treat it as data.",
+          "type": "string"
+        },
+        "reason_time": {
+          "description": "When that reason was set, in seconds since 1970, UTC.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "existing_busy_cores": {
+          "description": "SGE: slots in use on the node.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "oar_job_ids": {
+          "description": "OAR: jobs on the node.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "slurm_node_state": {
+          "description": "Slurm: the full node state, such as MIXED or IDLE+DRAIN.",
+          "type": "string"
+        },
+        "slurm_block": {
+          "description": "Slurm: topology block, such as an NVLink domain.",
+          "type": "string"
+        },
+        "slurm_job_ids": {
+          "description": "Slurm: every job on the node, also those that share or lack a CPU in core_job_map.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "slurm_unmapped_cpus": {
+          "description": "Slurm: allocated CPUs that did not fit in core_job_map.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "slurm_gres": {
+          "description": "Slurm: configured generic resources, as sinfo prints them.",
+          "type": "string"
+        },
+        "slurm_gres_used": {
+          "description": "Slurm: generic resources in use, as sinfo prints them.",
           "type": "string"
         }
       },
@@ -382,23 +549,29 @@
       ],
       "properties": {
         "name": {
+          "description": "Name that jobs refer to as queue.",
           "type": "string"
         },
         "limit": {
+          "description": "Limit on the queue's jobs, as text; -- if there is none or it is not known.",
           "type": "string"
         },
         "state": {
+          "description": "The scheduler's own state code; ? if not known.",
           "type": "string"
         },
         "queued": {
+          "description": "Waiting jobs. A job that may run in several Slurm partitions counts in each.",
           "type": "integer",
           "minimum": 0
         },
         "running": {
+          "description": "Running jobs.",
           "type": "integer",
           "minimum": 0
         },
         "qid": {
+          "description": "Qualified ID <backend>:<cluster_id>:<name>, unique among queues.",
           "type": "string"
         }
       },
@@ -420,6 +593,63 @@
           }
         }
       ]
+    },
+    "accelerator": {
+      "description": "A number of accelerators of one type.",
+      "type": "object",
+      "required": [
+        "count"
+      ],
+      "properties": {
+        "kind": {
+          "description": "tpu or npu; absent for a GPU.",
+          "enum": [
+            "tpu",
+            "npu"
+          ]
+        },
+        "type": {
+          "description": "Model as the scheduler names it, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "count": {
+          "description": "How many devices, or MIG slices if mig_profile is set.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "device_indices": {
+          "description": "Indices of the devices on the node, or null if not known.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "mig_profile": {
+          "description": "NVIDIA MIG profile of a slice, such as 1g.10gb; null for whole devices.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parent_gpu_uuid": {
+          "description": "UUID of the device a slice belongs to, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "job_id": {
+          "description": "In gpu_bindings: the job that holds them; an id in jobs.",
+          "type": "string"
+        }
+      }
     }
   }
 }

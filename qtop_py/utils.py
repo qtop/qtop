@@ -184,7 +184,13 @@ def parse_qtop_cmdline_args() -> Namespace:
     parser.add_argument("-d", "--debug", action="store_true", dest="DEBUG", default=False, help="print debug messages and operational-error tracebacks to stderr and the log file.")
     parser.add_argument("-E", "--export", action="store_true", dest="EXPORT", default=False, help="export cluster data to json")
     checks = parser.add_mutually_exclusive_group()
-    checks.add_argument("--json", action="store_true", dest="JSON", default=False, help="print the cluster data as json instead of the screen, e.g. for jq; not with -w or -R")
+    checks.add_argument(
+        "--json",
+        action="store_true",
+        dest="JSON",
+        default=False,
+        help="print the cluster data as json instead of the screen, e.g. for jq; not with -w or -R; --schema explains its fields",
+    )
     checks.add_argument(
         "--capacity-check",
         action="store_const",
@@ -381,6 +387,7 @@ def parse_qtop_cmdline_args() -> Namespace:
     parser.add_argument("-v", "--verbose", dest="verbose", action="count", help="Increase verbosity (specify multiple times for more)")
     parser.add_argument("-V", "--version", dest="version", action="store_true", help="Print qtop version")
     parser.add_argument("--support-info", dest="support_info", action="store_true", help="Print what a bug report needs: versions, system, schedulers and files, then exit")
+    parser.add_argument("--schema", dest="schema", action="store_true", help="Print the JSON Schema of --json and -E: every field, its type and meaning, then exit")
     parser.add_argument("--list-backends", dest="list_backends", action="store_true", help="Print each backend's default commands and signature command, then exit")
     parser.add_argument(
         "-w",
