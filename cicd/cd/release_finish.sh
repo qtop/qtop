@@ -6,6 +6,7 @@
 # Not a workflow: it needs the maintainer's own rights to main, and a person to confirm.
 # cicd/cicd.mk sets REPO (<owner>/<repo>), RELEASE_REPO (its URL) and PACKAGE (the importable package).
 set -eu
+export GH_PAGER=cat # long release notes must not hide the question below
 run() { gh run list -R "$REPO" --workflow "$1" --branch "$TAG" -L 1 --json databaseId,status,conclusion --jq ".[] | $2"; }
 
 if [ -z "${TAG:-}" ]; then

@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261224
 
 - Bugfix: inline maps and list keys with spaces in a configuration file are refused, not misread
+- CI: `make cd-release-finish` asks its question directly, without opening a pager first
 - Release: update version metadata to `0.9.20261224`
 
 ## 0.9.20261223
