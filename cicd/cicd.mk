@@ -6,7 +6,7 @@
 ## CICD_PACKAGE (the importable package with __version__), CICD_DIST (its name on PyPI), CICD_VERSION_FILES
 ## (the files that hold the version, the package's first; {version} stands for it in a name),
 ## CICD_FIRST_RELEASE (older versions have no tag), CICD_REPO (<owner>/<repo>), BASELINE_IMAGE and
-## BASELINE_CONSUMERS (the files that pin it).
+## BASELINE_CONSUMERS (the files that pin it). CICD_MIRROR, a Git URL, is optional: main is pushed there too.
 
 CICD_DIR := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
 SBOM_DIR ?= artifacts/sbom
@@ -102,8 +102,8 @@ cd-release-sign:: ## Sign v<version> on CICD_REPO's develop, as a new local tag 
 cd-release:: ## As cd-release-sign, but only once CI has passed there, and push the tag: that starts the release run
 	@PUSH=1 $(RELEASE_ENV) sh $(CICD_DIR)/cd/release_sign.sh
 
-cd-release-finish:: ## Publish the draft after asking, wait for PyPI, then move main to the release (TAG=<tag> picks another)
-	@TAG="$(TAG)" $(RELEASE_ENV) sh $(CICD_DIR)/cd/release_finish.sh
+cd-release-finish:: ## Publish the draft after asking, wait for PyPI, then move main to it, on CICD_MIRROR too (TAG=<tag> picks another)
+	@TAG="$(TAG)" MIRROR="$(CICD_MIRROR)" $(RELEASE_ENV) sh $(CICD_DIR)/cd/release_finish.sh
 
 # Read-only; RELEASE_NOTES_ARGS e.g. --pr 632 --theme "Query filters" (gh reads the PR titles).
 cd-release-notes:: ## Print the GitHub release notes of the latest CHANGELOG version

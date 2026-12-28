@@ -54,7 +54,8 @@ class Release:
         for command in (["init", "-q"], ["checkout", "-q", "-b", "main"], ["commit", "-q", "--allow-empty", "-m", "old"], ["checkout", "-q", "-b", "develop"], ["add", "."]):
             self.git(*command)
         self.git("commit", "-q", "-m", "release")
-        self.clone = tmp_path / "clone"
+        self.clone, self.mirror = tmp_path / "clone", tmp_path / "mirror"
+        subprocess.run(["git", "init", "-q", "--bare", str(self.mirror)], check=True)  # nosec B603 B607
         subprocess.run(["git", "clone", "-q", str(self.remote), str(self.clone)], check=True)  # nosec B603 B607
 
     def set(self, **values):
@@ -65,7 +66,7 @@ class Release:
         return subprocess.run(("git", "-C", str(self.remote)) + args, env=self.env, check=True, stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()  # nosec B603
 
     def make(self, target, answer="", **variables):
-        env = dict(self.env, GIT_DIR=str(self.clone / ".git"), RELEASE_REPO=str(self.remote), **variables)
+        env = dict(self.env, GIT_DIR=str(self.clone / ".git"), RELEASE_REPO=str(self.remote), CICD_MIRROR=str(self.mirror), **variables)
         command = ["make", "-s", "--no-print-directory", target]
         done = subprocess.run(command, cwd=str(ROOT), env=env, input=answer, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)  # nosec B603
         return done.returncode, done.stdout
@@ -109,7 +110,11 @@ def test_finish_publishes_only_on_yes_then_moves_main(release):
         assert code and "nothing published" in output and not release.published() and not release.main_moved()
     code, output = release.make("cd-release-finish", "y\n")
     assert code == 0 and "the draft's title" in output and release.published() and release.main_moved(), output
+    assert release.git("ls-remote", str(release.mirror), "refs/heads/main").split()[0] == release.git("rev-parse", "main")
     assert release.make("cd-release-finish")[0] == 0  # again: asks nothing, changes nothing
+    shutil.rmtree(str(release.mirror))
+    code, output = release.make("cd-release-finish")
+    assert code == 0 and "WARNING: the release is out" in output
 
 
 def test_finish_waits_for_the_release_run_and_leaves_main_when_publishing_fails(release):

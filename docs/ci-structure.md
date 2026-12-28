@@ -260,6 +260,7 @@ After the release pull request merges, the maintainer runs two commands in a ter
    sign; `COMMIT=<sha>` picks an earlier commit of `develop`. `make cd-release-sign` signs without pushing.
 2. `make cd-release-finish`, once that run ends, shows the draft and asks before it publishes it. It
    then waits for `release.yml` and moves `main` to the release; if publishing fails, `main` stays.
+   Last, it pushes `main` to GitLab over SSH (`CICD_MIRROR`; empty skips it), as GitLab does not pull it.
    Publishing on the website first is fine, and so is running it again: finished steps are skipped.
 
 No workflow moves `main`: its token cannot pass the branch's protection, and its push would start no CI.

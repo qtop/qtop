@@ -8,6 +8,7 @@ Notable changes by version, newest first. See the
 - Bugfix: inline maps and list keys with spaces in a configuration file are refused, not misread
 - CI: `make cd-release-finish` asks its question directly, without opening a pager first
 - CI: a release draft is ready about 30 seconds sooner: shorter soak, signatures checked in parallel
+- CI: `make cd-release-finish` also pushes `main` to GitLab, which stopped pulling it from GitHub
 - Feature: the web view serves `/openapi.json`, which describes its paths for clients and AI agents
 - Release: update version metadata to `0.9.20261224`
 
