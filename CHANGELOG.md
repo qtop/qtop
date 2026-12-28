@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261225
 
+- CI: tools come only from files PyPI had by `CICD_AS_OF`, so none added later can get in
 - Release: update version metadata to `0.9.20261225`
 
 ## 0.9.20261224

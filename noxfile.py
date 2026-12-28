@@ -7,6 +7,8 @@ nox is pinned here and in docs/local-testing.md, not in requirements-ci.txt, whi
 """
 
 import os
+import re
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import nox
@@ -26,7 +28,8 @@ nox.options.sessions = ["gates"]
 @nox.session(python=NOX_PYTHON)
 def gates(session: nox.Session) -> None:
     """Install requirements-ci.txt, then run the requested Make targets (default: pre-pr ci-schema)."""
-    session.install("-r", "requirements-ci.txt")
+    as_of = re.search(r"^CICD_AS_OF \?= (\S+)", Path("Makefile").read_text(encoding="utf-8"), re.M).group(1)
+    session.install("-r", "requirements-ci.txt", env={"UV_EXCLUDE_NEWER": as_of, "PIP_UPLOADED_PRIOR_TO": as_of})
     targets = session.posargs or ["pre-pr", "ci-schema"]
     if any(target.startswith("-") or "=" in target for target in targets):
         session.error("pass Make target names only, e.g. nox -- dev-test-fast")

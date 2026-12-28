@@ -6,7 +6,8 @@
 ## CICD_PACKAGE (the importable package with __version__), CICD_DIST (its name on PyPI), CICD_VERSION_FILES
 ## (the files that hold the version, the package's first; {version} stands for it in a name),
 ## CICD_FIRST_RELEASE (older versions have no tag), CICD_REPO (<owner>/<repo>), BASELINE_IMAGE and
-## BASELINE_CONSUMERS (the files that pin it). CICD_MIRROR, a Git URL, is optional: main is pushed there too.
+## BASELINE_CONSUMERS (the files that pin it), CICD_PIP (the pinned pip==<version>) and CICD_AS_OF (tools
+## are installed only from files PyPI had by then). CICD_MIRROR, a Git URL, is optional: main is pushed there too.
 
 CICD_DIR := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
 SBOM_DIR ?= artifacts/sbom
@@ -40,7 +41,8 @@ cd-rebuild-check:: ## Rebuild the DIST_DIR wheel and sdist from this commit and 
 # before its wheels, mid-release; pip then tried to build it and failed. Dependencies are pinned too, so an upload cannot change the set.
 cd-sbom-tool::
 	$(PYTHON) -m venv "$(SBOM_TOOL_VENV)"
-	"$(SBOM_TOOL_VENV)/bin/python" -m pip install --disable-pip-version-check -q --only-binary=:all: --no-deps -r $(CICD_DIR)/ci/requirements-sbom.txt
+	"$(SBOM_TOOL_VENV)/bin/python" -m pip install --disable-pip-version-check -q "$(CICD_PIP)"
+	"$(SBOM_TOOL_VENV)/bin/python" -m pip install --disable-pip-version-check -q --only-binary=:all: --uploaded-prior-to "$(CICD_AS_OF)" --no-deps -r $(CICD_DIR)/ci/requirements-sbom.txt
 
 # The release SBOM inventories the built wheel installed alone, as users get it.
 # --no-index with --find-links keeps local paths out and yields the pkg:pypi purl.

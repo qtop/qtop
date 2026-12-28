@@ -199,6 +199,13 @@ Every tool that CI and the release rely on, and the file that fixes its version.
 "Floating" means the version current on the day of the run. Change this table
 when adding or removing a tool; versions stay in the named files only.
 
+The tools installed from PyPI also have a cutoff date, `CICD_AS_OF` in the `Makefile`:
+pip and uv ignore every file uploaded after it. PyPI never lets a published file be
+replaced, but a stolen account could add a new one to an old version; the date keeps it
+out. Whoever moves a pin, in Dependabot's monthly pull request too, moves the date past
+the new version's upload; otherwise the install fails with "No matching distribution".
+Darnit has a date of its own (`OSPS_AS_OF`), and the build of `dist/` checks hashes instead.
+
 | Purpose | Tools | Version fixed in |
 |---|---|---|
 | Tests | pytest, pytest-xdist, coverage, Hypothesis, Atheris | `requirements-ci.txt` |
@@ -207,7 +214,7 @@ when adding or removing a tool; versions stay in the named files only.
 | SBOM | cyclonedx-bom | `cicd/ci/requirements-sbom.txt` |
 | Workflow audit | zizmor | `Makefile` (`OSPS_TOOLS`) |
 | OSPS audit | Darnit | `Makefile` (`OSPS_TOOLS`); its dependencies by date (`OSPS_AS_OF`) |
-| Licence report | pip-licenses | `Makefile`; its dependencies float |
+| Licence report | pip-licenses | `Makefile`; its dependencies by date (`CICD_AS_OF`) |
 | Schema check | Go, CUE | `tools/schema-compat/go.mod` |
 | Workflow steps | checkout, setup-python, upload-artifact, download-artifact | commit in `.github/workflows/` |
 | Security scans | CodeQL, OSV-Scanner, Scorecard | commit in `.github/workflows/`; Scorecard's image by digest |

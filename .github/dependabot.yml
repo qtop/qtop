@@ -8,6 +8,7 @@
 ## (main) and opens one pull request a month against develop, with every version that has been out for
 ## 21 days, reviewed under the four-eyes rule (MAINTAINERS.md) and merged only once CI is green. Pins
 ## move in that pull request and nowhere else; only security updates come outside it, without a wait.
+## A moved Python pin also needs a later CICD_AS_OF in the Makefile, which the reviewer adds; the install fails without it.
 ## The python_version-marked pins for 3.10/3.11 lanes may receive bumps those interpreters
 ## cannot install: the nightly 3.11 lanes and tests/test_ci_requirements.py are the check.
 ## GitLab CI images and workflow `container:` images are not covered by Dependabot;
