@@ -61,7 +61,7 @@ GENERATED_OR_BINARY = re.compile(
 # Binary files a maintainer has reviewed, by the SHA-256 of the exact bytes reviewed: any other
 # content of these paths still needs manual review. Pin a new hash only after looking at the file.
 REVIEWED_BINARIES = {
-    "qtop_py/contrib/qtop_demo.gif": "f1da18ec79f8dab72af85a17ca609e40881e9d705d68ef914a53f125424c9ba3",  # make dev-demo-gif
+    "qtop_py/contrib/qtop_demo.gif": "11438ad76203be51017946096e79ad3b5fc9ab9ce694b8a0d815a6fcaa88d379",  # make dev-demo-gif
 }
 
 

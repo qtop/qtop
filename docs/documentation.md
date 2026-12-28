@@ -2124,6 +2124,7 @@ preemptions, and `sacct.txt` has a `PREEMPTED` row for each requeued run.
 
 `make dev-demo-gif` records `./qtop -b demo_slurm_arrays -Gw` in `artifacts/demo/` and turns it
 into the README's demo GIF, `qtop_py/contrib/qtop_demo.gif`, with asciinema's `agg`.
+Run it in an unpacked release (`git archive v<version>`), so that the GIF shows a version users can install.
 The README links the GIF by the commit that added it, so a pull request and
 each PyPI release show their own GIF: after committing a new one, point the
 README's link at that commit.

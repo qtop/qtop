@@ -11,6 +11,7 @@ Notable changes by version, newest first. See the
 - CI: GitLab no longer starts the dependency scan, which needs a paid plan; GitHub checks the pins
 - CI: the quick soak is part of the core matrix, so a failed soak now stops a release
 - Docs: December items here put versions, files, commits and software names in backticks
+- Docs: the README GIF shows `qtop` `0.9.20261222`, recorded from the files of that release
 - Feature: `qtop --schema` prints the JSON Schema of `--json`, which now explains every field
 - Feature: `PBS` and `LSF` jobs carry `submit_time` and `reason`, `SGE` and `OAR` jobs `submit_time`
 - Feature: a mistyped key in a configuration file gets a warning with the closest known key
