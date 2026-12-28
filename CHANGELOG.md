@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](docs/ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261225
+
+- Release: update version metadata to `0.9.20261225`
+
 ## 0.9.20261224
 
 - Bugfix: inline maps and list keys with spaces in a configuration file are refused, not misread
