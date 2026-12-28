@@ -80,12 +80,14 @@ path. It checks version metadata, entry points, bundled defaults, help, demo and
 committed PBS/OAR/SGE/Slurm samples, and reports unchanged input SHA-256 digests.
 Rebuilding the sdist uses the current pinned backend without dependency downloads.
 The original release files are never replaced by that rebuild.
-`make cd-rebuild-check` builds the wheel again from the commit and compares the bytes:
-`SOURCE_DATE_EPOCH` defaults to the commit time. The release `verify` job runs it on
-a second runner, before any CI tool. To check a PyPI wheel, put it in a fresh `DIST_DIR`
-and run the target in a clean checkout of its tag (v0.9.20261211 or later) with umask 022
-and the release's Python (3.12.3; another zlib may compress differently). The sdist is
-not covered: setuptools stamps its members with the checkout's file times.
+`make cd-rebuild-check` builds the wheel and the sdist again from the commit and compares
+the bytes: `SOURCE_DATE_EPOCH` defaults to the commit time. As setuptools records the
+builder's name and the time of the build in the sdist, `make build` repacks it without them
+(`cicd/cd/repack_sdist.py`). The release `verify` job runs the check on a second runner,
+before any CI tool. To check a release from PyPI, put its wheel and sdist in a fresh
+`DIST_DIR` and run the target in a clean checkout of its tag with umask 022 and the
+release's Python (3.12.3; another zlib may compress differently). Tags before
+v0.9.20261224 compare the wheel only, those before v0.9.20261211 nothing.
 Then `make cd-sbom cd-sbom-build` writes CycloneDX SBOMs of the installed wheel and of
 the build environment to `artifacts/sbom/`, kept as build artifacts; see
 [supply-chain-sbom.md](OpenSSF/supply-chain-sbom.md).
@@ -230,7 +232,7 @@ hostile. "Protection" says whether running it on GitLab would limit that.
 | Tests, lint, types, fuzzing | read-only token, pip cache | &#x1F7E2; does already | &#x1F7E1; small: only that cache is out of reach |
 | Schema check, state compatibility | read-only token | &#x1F7E2; does already | &#x1F7E1; small |
 | Python 3.6 lane, one Debian lane | read-only token | &#x1F7E2; does already | &#x1F7E1; small |
-| Package build and SBOM, on a pull request | read-only token; the files are not released | &#x1F7E2; does already | &#x1F7E2; as a second builder: its wheel can be compared with the release's |
+| Package build and SBOM, on a pull request | read-only token; the files are not released | &#x1F7E2; does already | &#x1F7E2; as a second builder: its files can be compared with the release's |
 | zizmor | read-only token | &#x1F7E2; about 8 lines | &#x1F7E1; small |
 | OSV-Scanner | read-only token | &#x1F7E2; about 12 lines, from its image | &#x1F7E1; small |
 | Nightly lanes, long Hypothesis run | read-only token | &#x1F7E1; set up, but too many minutes for the free plan | &#x1F7E1; small |

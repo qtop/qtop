@@ -13,7 +13,7 @@ SBOM_DIR ?= artifacts/sbom
 SBOM_VENV ?= build/sbom-venv
 SBOM_TOOL_VENV ?= build/sbom-tool
 BUILD_VENV ?= build/build-venv
-# The wheel's timestamps are the commit's, so a rebuild is byte-identical; empty (build time) outside git.
+# The timestamps in the wheel and the sdist are the commit's, so a rebuild is byte-identical; empty (build time) outside git.
 SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null)
 ATTEST_SIGNER ?= $(CICD_REPO)/.github/workflows/attest.yml
 # ATTEST_SOURCE_REF=refs/tags/v<version> also binds each attestation to its release tag.
@@ -27,11 +27,13 @@ build-deps::
 
 build:: build-deps ## Build source and wheel distributions with only the hash-pinned build set (Python 3.12+)
 	$(if $(SOURCE_DATE_EPOCH),SOURCE_DATE_EPOCH="$(SOURCE_DATE_EPOCH)") "$(BUILD_VENV)/bin/python" -m build --no-isolation --outdir "$(DIST_DIR)"
+	$(if $(SOURCE_DATE_EPOCH),VERSION="$$($(PYTHON) -c 'from $(CICD_PACKAGE) import __version__; print(__version__)')"; \
+	"$(BUILD_VENV)/bin/python" $(CICD_DIR)/cd/repack_sdist.py "$(DIST_DIR)/$(CICD_DIST)-$$VERSION.tar.gz" "$(SOURCE_DATE_EPOCH)")
 
-cd-rebuild-check:: ## Rebuild the DIST_DIR wheel from this commit and fail unless it is byte-identical
+cd-rebuild-check:: ## Rebuild the DIST_DIR wheel and sdist from this commit and fail unless they are byte-identical
 	$(MAKE) build DIST_DIR=build/rebuild
-	for wheel in "$(DIST_DIR)"/*.whl; do cmp "$$wheel" "build/rebuild/$${wheel##*/}" || exit 1; done
-	@echo "cd-rebuild-check: the wheel is reproducible"
+	for file in "$(DIST_DIR)"/*.whl "$(DIST_DIR)"/*.tar.gz; do cmp "$$file" "build/rebuild/$${file##*/}" || exit 1; done
+	@echo "cd-rebuild-check: the wheel and the sdist are reproducible"
 
 # The generator lives in its own venv, so neither scanned environment lists it.
 # Wheels only: a dependency's sdist is never compiled here. lxml 6.2.1 once reached PyPI as an sdist minutes
