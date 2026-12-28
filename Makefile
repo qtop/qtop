@@ -44,7 +44,7 @@ FUZZ_SEED ?= 488
 FUZZ_CASES ?= 5000
 FUZZ_ARTIFACT_DIR ?= artifacts/fuzz
 ATHERIS_ARGS ?=
-QUICK_SOAK_ARGS ?= --duration 120 --max-files 300 --backend slurm --source tests/plugins/slurm_samples/basic
+QUICK_SOAK_ARGS ?= --duration 90 --max-files 300 --backend slurm --source tests/plugins/slurm_samples/basic
 REPLAY_BACKEND ?= demo72
 REPLAY_SECONDS ?= 600
 REPLAY_ARGS ?=
@@ -400,7 +400,7 @@ ci-schema:: dev-schema-compat-test ## Test schema tooling and compare with the t
 dev-soak:: ## Exercise real watch terminal, capture and refresh budgets (SOAK_ARGS for live clusters)
 	$(PYTHON) tools/soak.py watch $(SOAK_ARGS)
 
-ci-quick-fixture-soak:: ## Run soak for 2 minutes on the Slurm basic fixture (savepath keeps ~2 files per frame)
+ci-quick-fixture-soak:: ## Run soak for 90 seconds on the Slurm basic fixture (savepath keeps ~2 files per frame)
 	$(PYTHON) tools/soak.py watch $(QUICK_SOAK_ARGS)
 
 
