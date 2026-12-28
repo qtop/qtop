@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](docs/ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261223
+
+- Release: update version metadata to 0.9.20261223
+
 ## 0.9.20261222
 
 - Bugfix: a name the MCP server masks with `-A` keeps its meaning when other jobs end
