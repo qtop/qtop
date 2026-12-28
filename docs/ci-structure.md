@@ -188,6 +188,37 @@ draft. No other job waits for them, so a TestPyPI outage does not hold a release
 trusted publisher once: project `qtop`, repository `qtop/qtop`, workflow `release-draft.yml`,
 environment `testpypi`.
 
+## CI tools
+
+Every tool that CI and the release rely on, and the file that fixes its version.
+"Floating" means the version current on the day of the run. Change this table
+when adding or removing a tool; versions stay in the named files only.
+
+| Purpose | Tools | Version fixed in |
+|---|---|---|
+| Tests | pytest, pytest-xdist, coverage, Hypothesis, Atheris | `requirements-ci.txt` |
+| Lint, types, spelling | ruff, ty, mypy, Pyright, codespell | `requirements-ci.txt` |
+| Package build | build, setuptools, wheel, pip | `requirements-build.txt`, `requirements-ci.txt` |
+| SBOM | cyclonedx-bom | `cicd/ci/requirements-sbom.txt` |
+| Workflow audit | zizmor | `Makefile` (`OSPS_TOOLS`) |
+| OSPS audit | Darnit | `Makefile` (`OSPS_TOOLS`); its dependencies by date (`OSPS_AS_OF`) |
+| Licence report | pip-licenses | `Makefile`; its dependencies float |
+| Schema check | Go, CUE | `tools/schema-compat/go.mod` |
+| Workflow steps | checkout, setup-python, upload-artifact, download-artifact | commit in `.github/workflows/` |
+| Security scans | CodeQL, OSV-Scanner, Scorecard | commit in `.github/workflows/`; Scorecard's image by digest |
+| Signing and publishing | attest, attest-build-provenance, gh-action-pypi-publish | commit in `.github/workflows/` |
+| Python 3.6 lane | AlmaLinux 8 baseline image | digest (see [BASELINE image](#baseline-image)) |
+| Live schedulers | Slurm, Torque, Flux images | digest in `cicd-tests/live/`; the Slurm and Torque packages float |
+| Nightly lanes, GitLab jobs | distribution, Python and PyPy images | tag only, so that the nightly lanes meet new packages |
+| GitLab analyzers | Semgrep, KICS, secret detection | major version, by GitLab's templates |
+| Runner tools | gh, jq, docker, git | the runner image, `ubuntu-24.04` |
+| System packages | make, git and others from apt and dnf | floating |
+
+Set up outside the repository's files: secret scanning with push protection,
+GitHub code quality, the DCO check, SonarCloud and Codacy. Dependabot is set up in
+`.github/dependabot.yml`. Used by hand only: uv, nox, pre-commit, podman,
+asciinema, agg, GnuPG, the CodeQL CLI and jsonschema.
+
 ## Rendered screen diff
 
 On every pull request, `render-diff.yml` runs `tools/render_diff.py`: the sample gate renders
