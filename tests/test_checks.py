@@ -7,7 +7,9 @@ import re
 import pytest
 from support import ROOT, run_cli
 
+from qtop_py import metrics
 from qtop_py.checks import NOTHING_FREE, capacity, capex, opex, resource_use, summary
+from qtop_py.plugins.slurm import SlurmBatchSystem
 
 KUBERNETES = ["-b", "kubernetes", "-s", str(ROOT / "tests/plugins/kubernetes_samples/basic")]
 FULL = ["-b", "slurm", "-s", str(ROOT / "tests/plugins/slurm_samples/rack_draining")]
@@ -29,6 +31,16 @@ def test_every_installed_cpu_and_accelerator_is_counted_once():
         "CPUs": {"allocated": 13, "free": 6, "out of reach": 0, "unavailable": 13},
         "accelerators": {"allocated": 2, "free": 3, "out of reach": 3, "unavailable": 4},
     }
+    assert opex(state, None)[0] == "CPUs: 19 in service, 68.4% ?, 31.6% idle\naccelerators: 8 in service, 25.0% ?, 75.0% idle"
+
+
+def test_a_node_that_only_the_scheduler_mark_calls_unavailable_is_never_free():
+    state = cluster(dict(node("-", 8, 0), slurm_node_state="IDLE+NOT_RESPONDING"))
+    assert capacity(state, None)[1] == 0 and capacity(state, SlurmBatchSystem) == ("nothing free (CPUs): 0 of 8 CPUs free; 2 jobs waiting", NOTHING_FREE)
+    assert "100.0% unavailable" in capex(state, SlurmBatchSystem)[0] and opex(state, SlurmBatchSystem)[0] == "CPUs: 0 in service, 0.0% idle"
+    totals = summary(state, SlurmBatchSystem)
+    assert (totals["nodes"]["unavailable"], totals["cpus"]["unavailable"]) == (1, 8)
+    assert 'qtop_nodes{tier="unavailable"} 1' in metrics.render(state, SlurmBatchSystem)
 
 
 def test_capacity_tells_what_is_missing_and_sets_the_exit_status():
@@ -51,12 +63,12 @@ def test_the_web_summary_holds_totals_and_no_names():
 
 
 def test_opex_names_the_largest_queues_and_leaves_out_what_idles_on_down_nodes():
-    down, up = node("d", 8, 1), node("-", 16, 9, 4, 3)
+    down, up = node("d", 8, 1), node("-", 16, 9, 5, 4)
     up["core_job_map"] = {str(core): str(core) for core in range(9)}  # jobs 0 to 6 have queues q0 to q6, 7 and 8 are not listed
-    up["gpu_bindings"] = [{"job_id": "0", "type": "a100", "count": 2}, {"job_id": "0", "type": "a100", "mig_profile": "1g", "count": 5}]
+    up["gpu_bindings"] = [{"job_id": job_id, "type": "a100", "count": 1} for job_id in "008"] + [{"job_id": "0", "type": "a100", "mig_profile": "1g", "count": 5}]
     state = dict(cluster(down, up), jobs=[{"id": str(number), "user": "a", "state": "R", "queue": "q%d" % number} for number in range(7)])
     assert opex(state, None) == (
-        "CPUs: 17 in service, 11.8% ?, 11.8% q1, 5.9% q0, 5.9% q2, 5.9% q3, 17.6% other queues, 41.2% idle\naccelerators: 4 in service, 50.0% q0, 25.0% ?, 25.0% idle",
+        "CPUs: 17 in service, 11.8% ?, 11.8% q1, 5.9% q0, 5.9% q2, 5.9% q3, 17.6% other queues, 41.2% idle\naccelerators: 5 in service, 40.0% ?, 40.0% q0, 20.0% idle",
         0,
     )
     assert opex(cluster(), None) == ("no CPU counts reported", 0)

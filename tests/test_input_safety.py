@@ -154,6 +154,26 @@ def test_snapshot_limits_apply_to_decompressed_data(tmp_path, monkeypatch, mode)
         sample.load_snapshot(str(path))
 
 
+def test_a_limited_reader_allows_the_limit_and_reads_at_most_one_byte_more():
+    source = io.BytesIO(b"x" * 9)
+    reader = safety.LimitedReader(source, 4)
+    assert (reader.read(3), reader.read(1)) == (b"xxx", b"x") and source.tell() == 4
+    for size in (-1, 100):
+        source.seek(0)
+        with pytest.raises(safety.ResourceLimitError):
+            safety.LimitedReader(source, 4).read(size)
+        assert source.tell() == 5
+
+
+def test_nesting_counts_brackets_outside_strings_only(monkeypatch):
+    monkeypatch.setattr(safety, "MAX_DEPTH", 2)
+    for text in (r'[["\"[[["]]', r"""[['"[[[', "'[["]]""", "[[1], [2]]"):
+        safety.check_nesting(text)
+    for text in ("[[[", '["a", [[', r'["\\", [['):
+        with pytest.raises(safety.ResourceLimitError):
+            safety.check_nesting(text)
+
+
 def test_snapshot_archive_closes_source_on_invalid_header(monkeypatch):
     source = io.BytesIO(b"invalid tar header")
     monkeypatch.setattr(safety, "open", lambda *args: source, raising=False)

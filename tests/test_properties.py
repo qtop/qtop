@@ -2,11 +2,13 @@
 ## SPDX-License-Identifier: MIT
 """Bounded, shrinkable checks for qtop's data and parser contracts."""
 
+import calendar
 import copy
 import os
 import sys
 import tarfile
 import tempfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -120,7 +122,9 @@ def test_portable_snapshot_round_trip(state):
         path = str(Path(directory) / "sample.tar")
         with tarfile.open(path, "w") as archive:
             sample.save_snapshot(archive, masked, {"extract_info": None}, SimpleNamespace(ANONYMIZE=True, COLOR="OFF"), "slurm", "test", [])
-        assert sample.load_snapshot(path)["state"] == masked
+        loaded = sample.load_snapshot(path)
+        assert loaded["state"] == masked
+        assert abs(time.time() - calendar.timegm(time.strptime(loaded["captured_at_utc"], "%Y-%m-%dT%H:%M:%SZ"))) < 60
 
 
 @given(st.integers(0, 90), st.integers(0, 8), st.integers(1, 3))

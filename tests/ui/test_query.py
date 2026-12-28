@@ -21,10 +21,11 @@ from qtop_py.ui.viewport import Viewport
         ("gpu", [{"include_name_patterns": ["gpu"]}]),
         ("state:d,o", [{"include_node_states": ["d", "o"]}]),
         (
-            "!state:d !login node:^gpu queue:short",
+            "node:^gpu !state:d !login queue:short",
             [{"exclude_node_states": ["d"]}, {"exclude_name_patterns": ["login"]}, {"include_name_patterns": ["^gpu"]}, {"include_queues": ["short"]}],
         ),
-        ("num:1,4-6", [{"include_numbers": ["1", "4", "5", "6"]}]),
+        ("num:1,4-6,8-8", [{"include_numbers": ["1", "4", "5", "6", "8"]}]),
+        ("node:a:b", [{"include_name_patterns": ["a:b"]}]),
     ),
 )
 def test_filter_queries_become_filtering_rules_with_exclusions_first(query, rules):
@@ -51,6 +52,7 @@ def test_highlight_queries_match_any_value_of_one_term_and_all_of_several(query,
         (parse_filter, "state:", "state: needs a value"),
         (parse_filter, "node:[", "node:[ is not a valid pattern"),
         (parse_filter, "num:5-2", "num:5-2 is not a number or a rising range"),
+        (parse_filter, "num:x-2", "num:x-2 is not a number or a rising range"),
         (parse_filter, "!queue:short", "!queue: is not supported"),
         (parse_highlight, "!alice", "highlight has no !"),
         (parse_highlight, "id:1,2 queue:gpu", "id: takes one value"),

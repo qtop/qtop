@@ -75,7 +75,8 @@ def test_labels_follow_dcgm_exporter_so_promql_joins_device_telemetry():
 
 
 def test_nodes_carry_the_node_state_bg_tiers_and_queues_their_job_counts():
-    text = metrics.render(STATE, now=0)
+    text = metrics.render(dict(STATE, source={"backend": "pbs", "cluster_id": "c"}), now=0)
+    assert 'qtop_info{scheduler="pbs"' in text
     assert 'qtop_node_tier{Hostname="gpu01",tier="partial",state="b"} 1' in text
     assert 'qtop_node_tier{Hostname="cpu01",tier="unavailable",state="d"} 1' in text
     assert ['qtop_nodes{tier="%s"} %d' % pair for pair in zip(metrics.TIERS, (0, 1, 0, 0, 1))] == [line for line in lines(text) if line.startswith("qtop_nodes{")]
@@ -88,6 +89,7 @@ def test_user_names_appear_only_when_asked_and_are_escaped():
     text = metrics.render(STATE, now=0, users=True)
     assert 'qtop_user_jobs{user="o\\"dd\\\\name",state="PD"} 1' in text
     assert 'qtop_accelerator_allocated{Hostname="gpu01",gpu="0",hpc_job="101",user="alice",kind="gpu"} 1' in text
+    assert 'qtop_job_accelerators{Hostname="gpu01",hpc_job="101",user="alice",kind="gpu",type="a100"} 2' in text
     assert metrics.escape("a\nb") == "a\\nb"
 
 
@@ -100,6 +102,25 @@ def test_textfile_is_replaced_atomically_world_readable_and_never_through_a_syml
     assert target.read_text() == "keep" and not path.is_symlink() and path.read_text() == "qtop_up 1\n"
     assert stat.S_IMODE(path.stat().st_mode) == 0o644
     assert sorted(p.name for p in tmp_path.iterdir()) == ["qtop.prom", "victim"]  # no .part file left
+
+
+def test_a_textfile_that_cannot_be_put_in_place_leaves_no_part_behind(tmp_path, monkeypatch):
+    def refuse(partial, path):
+        assert os.path.dirname(partial) == str(tmp_path) and partial.endswith(".part")  # a rename is atomic only within one directory's filesystem
+        raise OSError("refused")
+
+    monkeypatch.setattr(metrics.os, "replace", refuse)
+    with pytest.raises(OSError, match="refused"):
+        metrics.write_textfile("qtop_up 1\n", str(tmp_path / "qtop.prom"))
+    assert not list(tmp_path.iterdir())
+
+
+def test_the_module_writes_a_file_and_names_users_only_when_asked(tmp_path, capsys):
+    export, out = tmp_path / "export.json", tmp_path / "qtop.prom"
+    export.write_text(json.dumps(dict(STATE, nodes=[])))
+    assert metrics.main([str(export)]) == 0 and "alice" not in capsys.readouterr().out
+    assert metrics.main([str(export), "--users", "-b", "slurm", "-o", str(out)]) == 0 and not capsys.readouterr().out
+    assert 'qtop_user_jobs{user="alice",state="R"} 1' in out.read_text() and 'qtop_info{scheduler="slurm"' in out.read_text()
 
 
 def test_metrics_out_writes_after_a_poll_and_the_module_converts_exports(tmp_path):

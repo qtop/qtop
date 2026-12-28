@@ -400,6 +400,15 @@ def test_config_masking_translates_regexes_without_changing_control_strings():
     assert config["savepath"] == "/private/place"
 
 
+def test_every_setting_named_as_omitted_leaves_the_anonymous_config():
+    names = sample.sanitize_config({}, {"user": {}, "node": {}, "queue": {}})[1]
+    config = dict({name: "site-secret" for name in names}, queue_color_mappings=[{"^sho": "Red"}], filtering=[{"include_numbers": ["1"]}])
+    sanitized, omitted = sample.sanitize_config(config, {"user": {}, "node": {}, "queue": {"short": "q0", "long": "q1"}})
+    assert omitted == names and "site-secret" not in json.dumps(sanitized)
+    assert not {name for name in names if "web" in name or "header" in name} & set(sanitized) and sanitized["schedulers"] == {}
+    assert sanitized["queue_color_mappings"] == [{"^q0$": "Red"}] and sanitized["filtering"] == [{"include_numbers": ["1"]}]
+
+
 def test_a_support_snapshot_from_a_newer_qtop_still_opens(tmp_path, caplog):
     """--load-sample reads tolerantly: what a newer release adds is ignored with a warning, not an error."""
     archive = tmp_path / "newer.tar"

@@ -66,6 +66,28 @@ def config():
         ("accounts_states", ["runing_of_user"]),
         ("accounts_states", [{"running_of_user": ""}]),
         ("summary_states", [{"running_of_user": "R", "queued_of_user": "Q"}]),
+        ("poll_min_interval", -1),
+        ("experimental_web_host", "two words"),
+        ("experimental_web_host", "::1"),
+        ("experimental_web_port", 0),
+        ("experimental_web_port", 65536),
+        ("experimental_nvlink_blocks", "maybe"),
+        ("accelerator_map", "sideways"),
+        ("matrix_accelerators", "abacus"),
+        ("user_accounts_header", "two\nlines"),
+        ("user_accounts_header", 1),
+        ("user_id_ranking", "all"),
+        ("user_color_mappings", [{"alice": 1}]),
+        ("queue_color_mappings", [{"(": "Red"}]),
+        ("queue_color_mappings", [{"gpu": "NoSuchColour"}]),
+        ("nodestate_backgrounds", {"nosuch": {}}),
+        ("nodestate_backgrounds", {"health": {"nosuch": "Red"}}),
+        ("palettes", {"PALETTES": ["nosuch"]}),
+        ("palettes", {"mine": {"Red": "not a code"}}),
+        ("filtering", "gpu"),
+        ("filtering", [{"nosuch": ["gpu"]}]),
+        ("highlight", [{"include_user_pat": 5}]),
+        ("workernodes_matrix", [{"wn id lines": {}, "core user map": {}}]),
     ],
 )
 def test_invalid_config_identifies_key_before_side_effects(config, path, value, monkeypatch):
@@ -75,15 +97,21 @@ def test_invalid_config_identifies_key_before_side_effects(config, path, value, 
         parent = parent[key]
     parent[keys[-1]] = value
     monkeypatch.setattr(configuration.fileutils, "private_save_directory", lambda *args: pytest.fail("Invalid config must not create directories"))
-    with pytest.raises(ValueError, match=path.split(".")[0]):
+    with pytest.raises(ValueError, match="^" + path.split(".")[0]):
         configuration.prepare_config(config)
 
 
 def test_validation_accepts_defaults_normalized_values_and_extensions(config):
     config["custom_backend_settings"] = {"new_field": "future value"}
+    config.update(experimental_web_port=65535, queue_color_mappings=[{"^gpu": "Red"}], palettes={"PALETTES": ["mine"], "mine": {"Red": "0;31"}})
     validate_config(config)
     validate_config(configuration.normalize_config(config))
     assert config["transpose_wn_matrices"] == "True"
+
+
+def test_switches_and_accelerator_lists_are_read_as_written():
+    assert [configuration.switch(value, "key") for value in ("On", True, "off", False)] == [True, True, False, False]
+    assert configuration.matrix_accelerators("gpu") == configuration.matrix_accelerators(["GPU"]) == ("gpu",)
 
 
 def _uncomment(text, block):
@@ -316,6 +344,9 @@ def test_invalid_layers_are_not_cached(tmp_path, counted_parse):
         with pytest.raises(ValueError, match="empty"):
             configuration.parse_layer(str(layer))
     assert counted_parse == ["broken.yaml", "broken.yaml"]
+    layer.write_text("a: [1\n")
+    with pytest.raises(ValueError, match="never closed"):  # as strict as a configuration file wants
+        configuration.parse_layer(str(layer))
 
 
 def test_palettes_set_by_a_layer_skip_palettes_yaml(tmp_path, counted_parse, monkeypatch):

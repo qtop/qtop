@@ -77,11 +77,12 @@ def test_the_time_window_is_the_polls_not_the_redraws():
 
 
 def test_device_hours_count_from_sample_to_sample_and_leave_gaps_out(tmp_path, capsys, nvl72):
-    paths = [_record(tmp_path, nvl72, start=NOON + offset) for offset in (0, 360, 7200)]
+    paths = [_record(tmp_path, nvl72, start=NOON + offset) for offset in (0, 360, 7200, 7560)]
     status, report = _report(capsys, tmp_path, "--users")
     held = {row["user"]: (row["max_held"], row["device_hours"]) for row in report["usage"]}
-    assert status == 0 and (held["alice"], held["bob"], held["carol"]) == ((32, 3.2), (40, 4.0), (4, 0.4))
+    assert status == 0 and (held["alice"], held["bob"], held["carol"]) == ((32, 6.4), (40, 8.0), (4, 0.8))
     assert report["gaps"] == [{"from": "2026-12-22T12:06:02Z", "to": "2026-12-22T14:00:00Z", "seconds": 6838}]
+    assert _report(capsys, tmp_path, "--max-gap", "9000")[1]["gaps"] == []
     assert {(entry["file"], entry["sha256"]) for entry in report["samples"]} == {(str(path), hashlib.sha256(path.read_bytes()).hexdigest()) for path in paths}
 
 
@@ -92,11 +93,28 @@ def test_users_are_masked_unless_asked_for(tmp_path, capsys, nvl72):
     assert text.startswith(",".join(audit.USAGE_FIELDS) + "\nuser1,gpu,gpu,gb200,,32,0.0\n") and "alice" not in text
 
 
+def test_a_disagreement_about_the_user_is_masked_too(tmp_path, capsys, nvl72):
+    _record(tmp_path, nvl72)
+    (tmp_path / "sacct.txt").write_text("\n".join((HEADER, AGREES[0].replace("alice", "mallory")) + AGREES[1:]))
+    (found,) = _report(capsys, tmp_path, "--sacct", tmp_path / "sacct.txt")[1]["sacct"]["findings"]
+    assert (found["problem"], found["sampled"], found["sacct"]) == ("user", "user1", "user4")  # alice, bob, carol, mallory
+
+
+@pytest.mark.parametrize("tres, gpus", (("cpu=8", None), ("gres/gpu=4,gres/gpu:a=3,gres/gpu:b=1", 4), ("cpu=8,gres/gpu:a=3,gres/gpu:b=2", 5)))
+def test_the_gpus_of_a_job_come_from_its_devices_and_else_from_its_tres(tres, gpus):
+    assert audit.tres_gpus(tres) == gpus
+    node = {"domainname": "n1", "core_job_map": {"0": "1"}, "slurm_job_ids": ["2"], "gpu_bindings": [{"job_id": "3", "count": 2}, {"job_id": "3", "kind": "npu", "count": 4}]}
+    jobs = [{"id": number, "user": "a", "queue": "q", "state": "R", "slurm_tres_alloc": tres} for number in "1234"]
+    sampled = audit._sampled_jobs({"nodes": [node], "jobs": jobs})
+    assert [(sorted(job.nodes), job.gpus) for job in sampled.values()] == [(["n1"], gpus), (["n1"], gpus), (["n1"], 2), ([], gpus)]
+
+
 def test_devices_in_use_without_a_known_job_are_reported():
     gpu = {"type": "a100", "count": 3, "mig_profile": None}
-    node = {"gpu_used": [gpu], "gpu_bindings": [dict(gpu, count=1, job_id="1")]}
+    node = {"gpu_used": [gpu, gpu], "gpu_bindings": [dict(gpu, count=1, job_id="1"), dict(gpu, count=2, job_id="gone")]}
     job = audit.SampledJob("alice", "batch", "R", frozenset(["n1"]), 1)
-    assert audit._held({"nodes": [node]}, {"1": job}) == {("alice", "batch", "gpu", "a100", ""): 1, ("?", "?", "gpu", "", ""): 2}
+    held = {("alice", "batch", "gpu", "a100", ""): 2, ("?", "?", "gpu", "a100", ""): 4, ("?", "?", "gpu", "", ""): 6}
+    assert audit._held({"nodes": [node, node]}, {"1": job}) == held
 
 
 def test_sacct_that_agrees_has_no_findings(tmp_path, capsys, nvl72):
@@ -120,6 +138,21 @@ def test_each_disagreement_with_sacct_is_named(tmp_path, capsys, nvl72, number, 
     _record(tmp_path, nvl72)
     records = [line for line in AGREES[:number] + (record,) + AGREES[number + 1 :] if line]
     assert _check(tmp_path, capsys, records) == ((1, {("301", finding[0]): finding[1:]}) if finding else (0, {}))
+
+
+def test_every_disagreeing_job_is_reported(tmp_path, capsys, nvl72):
+    _record(tmp_path, nvl72)
+    ended = [line.replace("Unknown", "2026-12-22T11:00:00").replace("15:00", "11:00") for line in AGREES[:3]]
+    assert {job for job, _ in _check(tmp_path, capsys, ended)[1]} == {"301", "302", "303"}
+    assert _check(tmp_path, capsys, ()) == (1, {(job, "not in sacct"): ("running", None) for job in ("301", "302", "303")})
+
+
+def test_single_files_are_accepted_and_the_most_held_is_kept(tmp_path, capsys, nvl72):
+    path = _record(tmp_path, nvl72)
+    idle = [dict(node, gpu_used=[], gpu_bindings=[], core_job_map={}) for node in nvl72["nodes"]]
+    later = _record(tmp_path, dict(nvl72, nodes=idle), start=NOON + 360)
+    status, report = _report(capsys, path, later, "--users")
+    assert status == 0 and {row["user"]: row["max_held"] for row in report["usage"]} == {"alice": 32, "bob": 40, "carol": 4}
 
 
 def test_a_job_only_sacct_calls_running_is_found_and_counted_per_sample(tmp_path, capsys, nvl72):
@@ -175,6 +208,14 @@ def test_input_that_cannot_support_a_verdict_is_refused(tmp_path, capsys, nvl72,
     (tmp_path / "sacct.txt").write_text(sacct)
     assert audit.main([str(tmp_path), "--sacct", str(tmp_path / "sacct.txt")]) == 2
     assert message in capsys.readouterr().err
+
+
+def test_samples_of_several_schedulers_and_a_csv_with_sacct_are_refused(tmp_path, capsys, nvl72):
+    for number, scheduler in enumerate(("slurm", "pbs")):
+        _record(tmp_path, nvl72, start=NOON + number, scheduler=scheduler)
+    assert audit.main([str(tmp_path)]) == 2 and "several schedulers: pbs, slurm" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        audit.main([str(tmp_path), "--csv", "--sacct", "sacct.txt"])
 
 
 def test_agreement_with_sacct_is_never_called_verified(tmp_path, capsys, nvl72):
