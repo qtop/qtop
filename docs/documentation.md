@@ -1310,11 +1310,20 @@ no schema-version or capture-timestamp field; the filename supplies a local
 capture time. Empty collections are arrays. Keep backend-specific fields when
 processing exports rather than assuming all backends have identical records.
 
-With `slurm` and `slurm_json`, a job may also carry `submit_time` and `reason` (why it waits), a node
-`reason` (why it is out of use) and `reason_time`. Times are seconds since 1970 in UTC; `slurm` asks for
-them with `SLURM_TIME_FORMAT=%s`, and leaves out the dates of a trace saved without it, as they do not
-say their time zone. `-A` keeps the times, and a reason only if it is one word, such as `Priority`, as
-free text may hold names.
+A job may also carry `submit_time` and `reason` (why it waits), a node `reason` (why it is out of use)
+and `reason_time`. Times are seconds since 1970 in UTC. What each scheduler gives:
+
+| Backend | `submit_time` | Job `reason` | Node `reason`, `reason_time` |
+| --- | --- | --- | --- |
+| `slurm`, `slurm_json` | yes | yes | yes |
+| `pbs` (`qstat -f` or JSON) | yes | the comment of a waiting job | no |
+| `sge` | waiting jobs only | no, as `qstat -xml` has none | no |
+| `oar` | yes | no, as plain `oarstat` has none | no |
+| `lsf` | yes, to the minute; the year is worked out | add `pend_reason` before `delimiter` in `bjobs_file` (LSF 10.1) | no |
+
+PBS, SGE, OAR and LSF print dates without a time zone; qtop reads them in the zone of the host it
+runs on, so read saved traces on a host in the cluster's zone (or set `TZ`). `-A` keeps the times, and
+a reason only if it is one word, such as `Priority`, as free text may hold names.
 
 The first record of each array in that export (`slurm_` fields are the backend's own):
 
@@ -2352,7 +2361,7 @@ is on the `PATH`. Each frame runs three commands (see `qtopconf.yaml`):
 ```console
 bhosts -w
 bqueues -w
-bjobs -u all -o "jobid jobindex stat user queue exec_host delimiter='|'"
+bjobs -u all -o "jobid jobindex stat user queue exec_host submit_time delimiter='|'"
 ./qtop -b lsf -s tests/plugins/lsf_samples/basic -F
 ```
 

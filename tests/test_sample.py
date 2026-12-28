@@ -111,6 +111,8 @@ def test_source_trace_archives_preserve_private_input_and_replay_masked_formats(
         for job in actual["jobs"]:
             if job["queue"] == "Pending":
                 job["queue"] = expected_jobs[job["id"]]["queue"]
+    for job in expected["jobs"]:  # masked traces hold no real dates
+        job.pop("submit_time", None)
     assert actual["jobs"] == expected["jobs"]
     assert {node["domainname"]: (node["np"], node["core_job_map"]) for node in actual["nodes"]} == {
         node["domainname"]: (node["np"], node["core_job_map"]) for node in expected["nodes"]

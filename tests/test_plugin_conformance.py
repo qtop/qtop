@@ -11,6 +11,7 @@ and replay. See "Adding a scheduler backend" in docs/documentation.md.
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -62,6 +63,16 @@ def test_extension_specs_do_not_overlap():
             seen[key] = spec.label
 
 
+@pytest.fixture
+def utc_host(monkeypatch):
+    """Dates without a zone mean this host's zone: use the one the recorded states were made in."""
+    monkeypatch.setenv("TZ", "UTC0")
+    getattr(time, "tzset", lambda: None)()
+    yield
+    monkeypatch.undo()
+    getattr(time, "tzset", lambda: None)()
+
+
 def _export(runtime, case, *extra):
     """Export the case's sample with qtop -E inside the test process; return the exported state."""
     source = ["-s", str(case["source"])] if case.get("source") else []
@@ -72,7 +83,7 @@ def _export(runtime, case, *extra):
 
 
 @pytest.mark.parametrize("case", [case for case in SAMPLE_CASES if case["scheduler"] not in ("demo", "demo72", "demo_slurm_arrays")], ids=lambda case: case["name"])
-def test_backend_sample_survives_export_anonymization_and_replay(case, runtime):
+def test_backend_sample_survives_export_anonymization_and_replay(case, utc_host, runtime):
     state = _export(runtime, case)
     expected = json.loads(EXPECTED_STATES.read_text(encoding="utf-8")).get(case["name"])
     assert state_digest(state) == expected, "%s exports another state than %s records; run make dev-expected-states" % (case["name"], EXPECTED_STATES.name)

@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Iterator, List,
 from qtop_py.core_api import FileEmptyError, GenericBatchSystem, SchedulerInputError, StatExtractor, check_empty_file, open_input
 from qtop_py.core_hostlist import HostlistParser
 from qtop_py.plugins.slurm_extension import SLURM_EXTENSION
-from qtop_py.schedulers.details import details, pick
+from qtop_py.schedulers.details import details, pick, utc_seconds
 from qtop_py.schedulers.gpu import ACCELERATOR_KINDS, parse_accelerator_gres
 
 if TYPE_CHECKING:
@@ -145,6 +145,7 @@ def slurm_node_flag(state: str) -> Optional[Tuple[str, str]]:
     return SLURM_FLAG_ONLY_STATES.get(base.lower())
 
 
+TIME_FORMAT: "Final" = "%Y-%m-%dT%H:%M:%S"  # Slurm's default, in traces saved without SLURM_TIME_FORMAT=%s
 INCOMPLETE_SNAPSHOT_COUNTERS: "Final" = ("rejected_squeue_rows", "rejected_sinfo_rows", "jobs_with_missing_nodes", "jobs_with_invalid_nodelists")
 
 
@@ -314,7 +315,7 @@ class SlurmStatExtractor(StatExtractor):
                         "Nodes": nodes,
                     }
                     if len(fields) == 13:
-                        job.update(details(fields[12], submit_time=fields[11]))
+                        job.update(details(fields[12], submit_time=utc_seconds(fields[11], TIME_FORMAT)))
                     if "_" in task_id or "+" in task_id:
                         job.update(self.identity_fields(task_id))
                     if len(fields) >= 9:
@@ -345,7 +346,7 @@ class SlurmStatExtractor(StatExtractor):
                     continue
                 try:
                     fields = [field.strip() for field in line.split("|", 8)]
-                    drained = details(fields[8], reason_time=fields[7]) if len(fields) == 9 else {}
+                    drained = details(fields[8], reason_time=utc_seconds(fields[7], TIME_FORMAT)) if len(fields) == 9 else {}
                     fields = fields[:7] if len(fields) == 9 else fields
                     if len(fields) not in (4, 5, 6, 7):
                         raise SchedulerInputError("expected 4/6 node fields with optional partition availability")

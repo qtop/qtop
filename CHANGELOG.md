@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261223
 
 - Feature: `qtop --schema` prints the JSON Schema of `--json`, which now explains every field
+- Feature: PBS and LSF jobs carry `submit_time` and `reason`, SGE and OAR jobs `submit_time`
 - Release: update version metadata to 0.9.20261223
 
 ## 0.9.20261222
