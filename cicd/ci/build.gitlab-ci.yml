@@ -16,6 +16,7 @@ build:
   stage: build
   needs:
     - modern-python
+    - coverage
     - almalinux-python36
   before_script:
     - apt-get update

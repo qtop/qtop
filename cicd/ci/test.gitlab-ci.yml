@@ -5,7 +5,7 @@
 ##
 ## SPDX-License-Identifier: MIT
 ##
-# Primary PR gate runs the suite once under coverage, matching GitHub.
+# As on GitHub, pre-pr is split: coverage runs the suite once, modern-python the other checks beside it.
 
 modern-python:
   image: python:3.12.3-bookworm
@@ -29,22 +29,39 @@ modern-python:
       export FORTIFY_BASE_REF
       echo "comparing with $FORTIFY_BASE_REF"
   script:
-    - make pre-pr ci-coverage-xml PYTHON=python
+    - make lint format-check type-check backend-validation dev-deterministic-fuzz dev-coverage-fuzz PYTHON=python
   after_script:
     - make ci-code-quality PYTHON=python
-  coverage: '/TOTAL.+ ([0-9]{1,3}%)/'
   artifacts:
     when: always
     paths:
       - artifacts/sample-gate/
       - artifacts/fuzz/
-      - artifacts/tests/
-      - artifacts/coverage/
       - artifacts/code-quality/
       - artifacts/repo-sanity/
     reports:
-      junit: artifacts/tests/*.xml
       codequality: artifacts/code-quality/gl-code-quality-report.json
+
+coverage:
+  image: python:3.15.3-bookworm  # 3.14+ measures branches with sys.monitoring, much cheaper than ctrace
+  stage: test
+  tags:
+    - saas-linux-medium-amd64  # 4 CPUs for the 4 pytest workers; a minute counts twice
+  variables:
+    GIT_DEPTH: "0"
+    COVERAGE_CORE: sysmon
+  before_script:
+    - make ci-deps PYTHON=python
+  script:
+    - make ci-coverage-xml PYTHON=python
+  coverage: '/TOTAL.+ ([0-9]{1,3}%)/'
+  artifacts:
+    when: always
+    paths:
+      - artifacts/tests/
+      - artifacts/coverage/
+    reports:
+      junit: artifacts/tests/*.xml
       coverage_report:
         coverage_format: cobertura
         path: artifacts/coverage/coverage.xml

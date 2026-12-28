@@ -54,20 +54,19 @@ wrong: the file is at the repository root.
 `make pre-pr` combines coverage (including the full pytest/Hypothesis suite),
 scheduler samples, deterministic and Atheris fuzzing, lint/format, and type
 checks. It requires Linux x86-64 CPython 3.12 with `make ci-deps` installed and
-runs pytest once. GitLab runs `make pre-pr ci-coverage-xml` in its primary PR job:
-coverage, samples, lint, types and fuzzing share one environment. GitHub runs
-the same checks split across two workflows, so the `CI: coverage` badge
-reports only the coverage gate: `.github/workflows/coverage.yml` runs
-`make ci-coverage-xml`, and the 3.12 lane of `build.yml` runs the other `pre-pr`
-prerequisites. `tests/test_ci_matrix.py` fails if the split drifts from `pre-pr`.
+runs pytest once. Both forges split it in two jobs that run side by side: `coverage`
+runs `make ci-coverage-xml` on Python 3.15, whose `sys.monitoring` makes measuring
+cheap, and `modern-python` runs the other `pre-pr` prerequisites on 3.12. On GitHub
+`coverage` is a workflow of its own, so the `CI: coverage` badge reports only that gate.
+`tests/test_ci_matrix.py` fails if either split drifts from `pre-pr`.
 GitLab emits its Ruff code-quality report in `after_script`, including on
 validation failures. `make ci` remains the portable shared test gate, run by the
-nightly lanes; on GitHub the coverage run is also the Python 3.15 suite.
+nightly lanes; the coverage run is also the Python 3.15 suite.
 
 | Concern | Makefile target | GitHub Actions | GitLab CI |
 |---|---|---|---|
-| Primary PR validation | `make pre-pr ci-coverage-xml` | `.github/workflows/build.yml` (`modern-python`, all but coverage) | `cicd/ci/test.gitlab-ci.yml` (`modern-python`) |
-| Coverage gate and Cobertura | `make ci-coverage-xml` | `.github/workflows/coverage.yml` | `cicd/ci/test.gitlab-ci.yml` (`modern-python`) |
+| Primary PR validation | the parts of `make pre-pr` | `.github/workflows/build.yml` (`modern-python`, all but coverage) | `cicd/ci/test.gitlab-ci.yml` (`modern-python`, likewise) |
+| Coverage gate and Cobertura | `make ci-coverage-xml` | `.github/workflows/coverage.yml` | `cicd/ci/test.gitlab-ci.yml` (`coverage`) |
 | Python 3.6 / RHEL8 floor | `make compat-py36` | `.github/workflows/build.yml` (`almalinux-python36`) | `cicd/ci/test.gitlab-ci.yml` (`almalinux-python36`) |
 | Validated package build | `make ci-github-build` / `make ci-gitlab-build` | `.github/workflows/build.yml` (`build`) | `cicd/ci/build.gitlab-ci.yml` (`build`) |
 
