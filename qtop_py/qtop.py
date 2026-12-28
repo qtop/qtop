@@ -70,7 +70,7 @@ from qtop_py.ui.effects import write_notice
 from qtop_py.ui.mvu_view import MVU_view
 from qtop_py.ui.viewport import Viewport
 from qtop_py.user_details import MVU_resolve_user_details as MVU_resolve_user_details
-from qtop_py.web import Web
+from qtop_py.web import Web, is_loopback
 
 logger = logging.getLogger(__name__)
 
@@ -389,6 +389,9 @@ def _start_web(args: Any, web: Web, config: Dict[str, Any]) -> None:
     web.public = switch(config.get("experimental_web_public", False), "experimental_web_public")
     web.start()
     logger.warning("Experimental web interface at http://%s:%s (no authentication or TLS).", web.host, web.port)
+    if not (web.public or is_loopback(web.host)):
+        reach = "qtop: the experimental web view on %s:%s has no login: whoever can reach it sees users, jobs and nodes" % (web.host, web.port)
+        print(reach + " (experimental_web_public: True hides them)", file=sys.stderr)
 
 
 def main(resources: RunResources) -> None:

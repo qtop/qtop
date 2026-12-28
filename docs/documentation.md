@@ -1827,7 +1827,8 @@ experimental_web_public: False
 ```
 
 The port must be an integer from 1 to 65535. Set the host to `0.0.0.0` only
-when intentionally exposing the interface on all IPv4 interfaces. These settings
+when intentionally exposing the interface on all IPv4 interfaces; unless
+`experimental_web_public` is on, qtop then warns at startup that there is no login. These settings
 are read when `-B -e` starts the server; restart qtop to change them. The address
 is recorded in the log. Anonymous support snapshots omit these site settings. Imported snapshots also
 discard them; any network exposure must be selected locally, for example with

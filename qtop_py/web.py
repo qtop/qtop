@@ -50,14 +50,18 @@ def openapi(public: bool) -> Dict[str, Any]:
     return {"openapi": "3.1.0", "info": {"title": "qtop web view", "version": __version__}, "paths": paths}
 
 
+def is_loopback(bound: str) -> bool:
+    """Whether a server bound to this address is reachable from this machine alone."""
+    return bound == "localhost" or bound.startswith("127.")
+
+
 def host_allowed(name: str, bound: str) -> bool:
     """Whether to answer a request for this Host: on loopback, only for localhost or an IP address.
 
     A web site can point its own name at 127.0.0.1 and read this server through a browser (DNS
     rebinding), but it cannot take localhost or an IP address as its name.
     """
-    loopback = bound == "localhost" or bound.startswith("127.")
-    return not loopback or bool(re.fullmatch(r"(localhost|[0-9.]+|\[[0-9a-f:.]+\])?(:[0-9]+)?", name, re.I))
+    return not is_loopback(bound) or bool(re.fullmatch(r"(localhost|[0-9.]+|\[[0-9a-f:.]+\])?(:[0-9]+)?", name, re.I))
 
 
 def accept_host(request: Any, bound: str) -> bool:

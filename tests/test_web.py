@@ -153,3 +153,17 @@ def test_public_mode_serves_only_what_names_nobody(tmp_path):
         }
     finally:
         web.stop()
+
+
+@pytest.mark.parametrize(
+    "host, public, warned", [("127.0.0.1", False, False), ("localhost", False, False), ("0.0.0.0", False, True), ("0.0.0.0", True, False), ("login1", False, True)]
+)
+def test_opening_the_view_to_a_network_warns_unless_it_names_nobody(monkeypatch, capsys, host, public, warned):
+    from types import SimpleNamespace
+
+    from qtop_py import qtop
+
+    view = web_module.Web("")
+    monkeypatch.setattr(view, "start", lambda: None)
+    qtop._start_web(SimpleNamespace(WEB=True), view, {"experimental_web_host": host, "experimental_web_public": public})
+    assert ("%s:8080 has no login" % host in capsys.readouterr().err) is warned
