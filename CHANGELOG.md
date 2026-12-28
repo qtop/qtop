@@ -8,6 +8,7 @@ Notable changes by version, newest first. See the
 - Bugfix: `./qtop -B -e` from a source checkout starts the web view on macOS and Windows too
 - CI: tools come only from files PyPI had by `CICD_AS_OF`, so none added later can get in
 - CI: GitLab runs pipelines for `main` and `develop` only, for now, to save its free minutes
+- CI: GitLab's nightly matrix and Scorecard are off for now, as GitHub runs both
 - Docs: the threat model covers the experimental web view, the only part that opens a network port
 - Security: opening the experimental web view (`-B -e`) to a network warns that it has no login
 - Release: update version metadata to `0.9.20261225`

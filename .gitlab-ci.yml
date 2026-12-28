@@ -24,6 +24,8 @@
 #
 # Project-owned validation jobs use Makefile targets where practical; included
 # GitLab analyzers and Scorecard keep their provider-native entry points.
+#
+# The nightly matrix and Scorecard are off since 2026-12-29 (#669): see ``include`` below.
 
 default:
   image: python:3.12.3-bookworm
@@ -47,12 +49,13 @@ variables:
   SCORECARD_REPO: github.com/qtop/qtop
   # BASELINE (cicd/ci/baseline), the tag@digest that GitHub's build.yml runs too (make ci-baseline-pin).
   PY36_IMAGE: ghcr.io/qtop/qtop-baseline:20261226-2024@sha256:055bc44f5a037c1a61c23d1e54318eb08bd00b39ad67870201e7badcca5e4d77
-  NIGHTLY_MATRIX:
-    value: "0"
-    options:
-      - "0"
-      - "1"
-    description: "Set to 1 for the full compatibility matrix in a manual pipeline."
+  # Off with nightly-matrix.gitlab-ci.yml below.
+  # NIGHTLY_MATRIX:
+  #   value: "0"
+  #   options:
+  #     - "0"
+  #     - "1"
+  #   description: "Set to 1 for the full compatibility matrix in a manual pipeline."
 
 stages:
   - test
@@ -71,5 +74,7 @@ include:
     rules: *regular-pipeline
   - local: cicd/ci/security.gitlab-ci.yml
     rules: *regular-pipeline
-  - local: cicd/ci/nightly-matrix.gitlab-ci.yml
-  - local: cicd/ci/scorecard.gitlab-ci.yml
+  # Off since 2026-12-29 (#669), as GitHub runs both: the matrix takes a large part of the month's free minutes,
+  # and Scorecard needs a GitHub token stored here. The files stay in step with GitHub's; uncomment to use them.
+  # - local: cicd/ci/nightly-matrix.gitlab-ci.yml
+  # - local: cicd/ci/scorecard.gitlab-ci.yml

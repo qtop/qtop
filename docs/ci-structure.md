@@ -249,7 +249,7 @@ hostile. "Protection" says whether running it on GitLab would limit that.
 | Live schedulers | read-only token, Docker on the runner | &#x1F7E1; needs Docker-in-Docker, about 20 lines | &#x1F7E1; small: floating packages, but in containers |
 | macOS, Windows and Arm smoke tests | read-only token | &#x1F7E1; Arm yes; the other two are beta there | &#x1F7E1; small |
 | CodeQL | may write code-scanning alerts | &#x1F534; Semgrep is the counterpart, and runs there | &#x1F7E2; from Semgrep: another tool, so another opinion |
-| Scorecard | may write alerts, signs its result | &#x1F7E1; the scan is set up; publishing the score is not possible | &#x1F7E1; needs a GitHub token stored on GitLab |
+| Scorecard | may write alerts, signs its result | &#x1F7E1; the scan is set up but switched off; publishing the score is not possible | &#x1F7E1; needs a GitHub token stored on GitLab |
 | Darnit (OSPS audit) | read-only token, some 60 dependencies | &#x1F534; it reads GitHub's settings | &#x1F534; worse: needs a GitHub token stored on GitLab |
 | Baseline image build | may push the image and sign it | &#x1F7E1; would move the image to GitLab's registry | &#x1F7E1; moves the risk; the digest pin protects either way |
 | Release build and signing | its output is the release; may sign | &#x1F534; the signature names GitHub's workflow | &#x1F534; loses the SLSA provenance that users verify |
@@ -370,7 +370,9 @@ tag, bare or lightweight tags and tags whose `__version__` differs, from local t
 ## Nightly compatibility lanes
 
 The nightly matrix runs as two separately reported tiers, mirrored lane for lane
-on both forges:
+on both forges. GitLab's copy and its Scorecard job are switched off since 2026-12-29
+([#669](https://github.com/qtop/qtop/issues/669)): their `include` lines in `.gitlab-ci.yml`
+are commented out, while their files stay in step with GitHub's.
 
 | Tier | Where | Lanes | A failure means |
 |---|---|---:|---|
