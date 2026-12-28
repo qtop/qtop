@@ -72,6 +72,7 @@ from qtop_py.web import Web
 
 logger = logging.getLogger(__name__)
 
+SCHEMA_FILE = os.path.join("schema", "cluster-state.schema.json")
 REPLAY_OVER = "No (more) recorded instances available to show! Exiting..."
 
 queue_to_color = colormap_queue_to_color  # re-exported; tools/validate_trace_export.py reads qtop.queue_to_color
@@ -246,7 +247,7 @@ def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
         print("\n".join(support_info(discover_qtop_batch_systems())))
         sys.exit(0)
     if args.schema:
-        with open(os.path.join(_run_paths().qtoppath, "schema", "cluster-state.schema.json"), encoding="utf-8") as schema:
+        with open(os.path.join(_run_paths().qtoppath, SCHEMA_FILE), encoding="utf-8") as schema:
             print(schema.read(), end="")
         sys.exit(0)
     if args.list_backends:
@@ -398,7 +399,7 @@ def main(resources: RunResources) -> None:
     replay = _prepare_replay(args, paths)
 
     model = None
-    web = resources.web = Web(paths.initial_cwd)
+    web = resources.web = Web(paths.initial_cwd, schema=os.path.join(paths.qtoppath, SCHEMA_FILE))
     with terminal_io.raw_mode(sys.stdin, args) as (old_attrs, new_attrs):  # single-key input; the menus switch back to old_attrs
         try:
             while True:

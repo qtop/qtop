@@ -11,6 +11,7 @@ Notable changes by version, newest first. See the
 - Feature: `qtop --schema` prints the JSON Schema of `--json`, which now explains every field
 - Feature: `PBS` and `LSF` jobs carry `submit_time` and `reason`, `SGE` and `OAR` jobs `submit_time`
 - Feature: a mistyped key in a configuration file gets a warning with the closest known key
+- Feature: the web view serves the schema of `/api.json` at `/schema.json` and links to it
 - Security: the web view answers only to `localhost` or an IP address while it is on loopback
 - Release: update version metadata to `0.9.20261223`
 

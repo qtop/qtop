@@ -381,8 +381,8 @@ not a current settings audit.
    scoped to the web view. MCP tool arguments are checked against an allow
    list (PySCG-0047) and never reach a command line: collection reruns qtop
    with the arguments fixed at server start (PySCG-0009).
-- [x] Limit static web assets. The server answers only `/`, `/index.html` and
-   `api.json`; every other path, including symlinks and subdirectories under
+- [x] Limit static web assets. The server answers only `/`, `/index.html`,
+   `api.json` and its schema, `schema.json`; every other path, including symlinks and subdirectories under
    `web/`, returns 404, so a local `web/` folder exposes only its `index.html`.
 - [ ] Refresh scanner/dependency and Scorecard evidence for the assessed commit;
    verify private-reporting, publishing and badge settings outside the source

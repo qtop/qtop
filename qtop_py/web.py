@@ -7,7 +7,7 @@
 ##
 ## SPDX-License-Identifier: MIT
 ##
-"""The optional web view: serves index.html and the exported api.json."""
+"""The optional web view: serves index.html, the exported api.json and its JSON Schema, schema.json."""
 
 import os
 import re
@@ -36,26 +36,39 @@ def accept_host(request: Any, bound: str) -> bool:
     return allowed
 
 
+def send_json(request: Any, filename: str) -> None:
+    """Answer with a JSON file and a link to the schema that describes api.json."""
+    with open(filename, "rb") as f:
+        read_data = f.read()
+    request.send_response(200)
+    request.send_header("Content-Type", "application/json")
+    request.send_header("Content-Length", str(len(read_data)))
+    if request.path == "/api.json":
+        request.send_header("Link", '</schema.json>; rel="describedby"')
+    request.end_headers()
+    request.wfile.write(read_data)
+
+
 class Web(object):
     """Serve the web view from a separate process, bound to host:port (127.0.0.1:8080 by default)."""
 
-    def __init__(self, initial_cwd: str, port: int = 8080, host: str = "127.0.0.1") -> None:
+    def __init__(self, initial_cwd: str, port: int = 8080, host: str = "127.0.0.1", schema: str = "") -> None:
         self.web_dir = os.path.join(initial_cwd, "web")
         if not os.path.isdir(self.web_dir):
             self.web_dir = os.path.join(os.path.dirname(__file__), "web")
-        self.port, self.host = port, host
+        self.port, self.host, self.schema = port, host, schema
         self.started = False
         self.filename: Optional[str] = None
 
     def start(self) -> None:
         """Start the server process."""
         self.q: "multiprocessing.queues.Queue[Any]" = Queue()
-        self.server = Process(target=self._http_server, args=(self.web_dir, self.port, self.q, self.host))
+        self.server = Process(target=self._http_server, args=(self.web_dir, self.port, self.q, self.host, self.schema))
         self.server.start()
         self.started = True
 
     @staticmethod
-    def _http_server(web_dir: str, port: int, q: "multiprocessing.queues.Queue[Any]", host: str = "127.0.0.1") -> None:
+    def _http_server(web_dir: str, port: int, q: "multiprocessing.queues.Queue[Any]", host: str, schema: str) -> None:
         # Imported only in the server process: http.server alone is ~19 ms on every plain run.
         from http.server import SimpleHTTPRequestHandler
         from socketserver import ThreadingTCPServer
@@ -64,10 +77,10 @@ class Web(object):
 
         os.chdir(web_dir)
 
-        shared = SimpleNamespace(filename="")
+        shared = SimpleNamespace(files={"/schema.json": schema})
 
         class MyHandler(SimpleHTTPRequestHandler):
-            """Serve only the page and api.json (PySCG-0055); never other files under web_dir."""
+            """Serve only the page, api.json and schema.json (PySCG-0055); never other files under web_dir."""
 
             PAGES = ("/", "/index.html")
             timeout = 10  # seconds a silent client may hold a thread
@@ -87,16 +100,8 @@ class Web(object):
                     self.send_error(404)
 
             def do_GET(self) -> None:
-                # Handle the case of api.json...
-                if self.path == "/api.json" and shared.filename:
-                    with open(shared.filename, "rb") as f:
-                        read_data = f.read()
-
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/json")
-                    self.send_header("Content-Length", str(len(read_data)))
-                    self.end_headers()
-                    self.wfile.write(read_data)
+                if shared.files.get(self.path):
+                    send_json(self, shared.files[self.path])
                 elif self.path in self.PAGES:
                     self.path = "/index.html"
                     SimpleHTTPRequestHandler.do_GET(self)
@@ -115,7 +120,7 @@ class Web(object):
         # "setfilename PATH" sets the file that api.json serves; "stop" ends the server.
         for command in iter(q.get, "stop"):
             if command.startswith("setfilename "):
-                shared.filename = command.partition(" ")[2]
+                shared.files["/api.json"] = command.partition(" ")[2]
         httpd.shutdown()
         httpd.server_close()
         thread.join()

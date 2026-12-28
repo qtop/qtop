@@ -1242,7 +1242,9 @@ multiple JSON files.
 ```
 
 ``qtop --schema`` prints the JSON Schema of that output: every field with its type and meaning, for
-scripts, code generators and AI agents. It asks no scheduler and needs no network.
+scripts, code generators and AI agents. It asks no scheduler and needs no network. JSON Schema is also
+the language of OpenAPI (FastAPI) and of MCP tools, so one description serves a web client, an MCP server
+and an agent that writes its own code against `qtop --json`.
 
 ### Capacity, capex and opex checks
 
@@ -1799,7 +1801,8 @@ to turn it on; "checked" means qtop refuses to start without the stated options.
 The web interface remains experimental and has no authentication or TLS. The
 missing login is deliberate: `api.json` carries scheduler state that any local
 user can already query with the workload manager's commands. Only `/`,
-`/index.html` and `/api.json` are served; any other path returns 404. While it
+`/index.html`, `/api.json` and `/schema.json`, the JSON Schema that `/api.json` conforms to and
+links to (`Link: rel="describedby"`), are served; any other path returns 404. While it
 listens on `127.0.0.1` or `localhost`, it answers only requests addressed to `localhost`
 or an IP address, so that a web site cannot read it through your browser under
 its own name; a reverse proxy in front of it must send such a `Host` header.

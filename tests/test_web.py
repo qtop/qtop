@@ -53,7 +53,7 @@ def test_web_preserves_local_assets_and_falls_back_to_bundled_assets(tmp_path):
     assert Path(web_module.Web(str(tmp_path)).web_dir) == custom
 
 
-def test_web_serves_only_the_page_and_api_json(tmp_path):
+def test_web_serves_only_the_page_api_json_and_its_schema(tmp_path):
     custom = tmp_path / "web"
     (custom / "sub").mkdir(parents=True)
     (custom / "index.html").write_text("custom page")
@@ -64,7 +64,10 @@ def test_web_serves_only_the_page_and_api_json(tmp_path):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
-    web = web_module.Web(str(tmp_path), port=port)
+    export, schema = tmp_path / "export.json", tmp_path / "cluster-state.schema.json"
+    export.write_text("{}")
+    schema.write_text('{"title": "state"}')
+    web = web_module.Web(str(tmp_path), port=port, schema=str(schema))
     opener = build_opener(ProxyHandler({}))
 
     def status(path, method="GET", **headers):
@@ -90,6 +93,11 @@ def test_web_serves_only_the_page_and_api_json(tmp_path):
         for path in ("/notes.txt", "/linked", "/sub/", "/sub/deep.txt", "/api.json", "/../outside.txt"):
             assert status(path)[0] == 404, path
             assert status(path, "HEAD")[0] == 404, path
+        assert status("/schema.json") == (200, b'{"title": "state"}')
+        web.set_filename(str(export))
+        assert wait_until(lambda: status("/api.json")[0] == 200, 8)
+        with opener.open("http://127.0.0.1:%s/api.json" % port, timeout=2) as response:
+            assert response.headers["Link"] == '</schema.json>; rel="describedby"'
         for name, answer in (("localhost:8080", 200), ("[::1]", 200), ("evil.example:%s" % port, 403), ("127.0.0.1.evil.example", 403)):
             assert status("/", Host=name)[0] == answer, name
         assert web_module.host_allowed("cluster.example", "0.0.0.0")  # reachable by any name, once opened to others
