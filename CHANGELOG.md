@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261225
 
+- Bugfix: `./qtop -B -e` from a source checkout starts the web view on macOS and Windows too
 - CI: tools come only from files PyPI had by `CICD_AS_OF`, so none added later can get in
 - CI: GitLab runs pipelines for `main` and `develop` only, for now, to save its free minutes
 - Docs: the threat model covers the experimental web view, the only part that opens a network port

@@ -4,6 +4,7 @@
 import json
 import multiprocessing
 import socket
+import sys
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
@@ -167,3 +168,20 @@ def test_opening_the_view_to_a_network_warns_unless_it_names_nobody(monkeypatch,
     monkeypatch.setattr(view, "start", lambda: None)
     qtop._start_web(SimpleNamespace(WEB=True), view, {"experimental_web_host": host, "experimental_web_public": public})
     assert ("%s:8080 has no login" % host in capsys.readouterr().err) is warned
+
+
+@pytest.mark.checkout
+def test_the_launcher_does_nothing_in_a_child_process(monkeypatch):
+    """Where processes are spawned (macOS, Windows), the web view's process imports the launcher as __mp_main__."""
+    import runpy
+
+    runs = []
+    run_path = runpy.run_path
+    monkeypatch.setattr(runpy, "run_module", lambda *args, **kwargs: runs.append(kwargs["run_name"]))
+    launcher = str(Path(__file__).resolve().parents[1] / "qtop")
+    monkeypatch.setattr("sys.argv", [launcher])
+    monkeypatch.setattr("sys.path", list(sys.path))
+    run_path(launcher, run_name="__mp_main__")
+    assert runs == []
+    run_path(launcher, run_name="__main__")
+    assert runs == ["__main__"]
