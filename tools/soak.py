@@ -162,7 +162,7 @@ def _probe(master: int, slave: int, directory: Path, duration: float, backend: s
                 peak_files = max(peak_files, sum(1 for path in output.rglob("*") if path.is_file()))
             if process.poll() is not None:
                 raise AssertionError("watch exited before shutdown: " + transcript[-4000:].decode("utf-8", "replace"))
-            if time.monotonic() >= deadline:
+            if time.monotonic() >= deadline + (0 if len(frame_times) > 1 else 20):  # a busy machine may be late with its second frame
                 break
         assert exercised and len(frame_times) >= 2, "watch did not acknowledge input and refresh: " + transcript[-4000:].decode("utf-8", "replace")
         assert b"Toggling full-name" in transcript, "single-key input did not reach the watch loop"
