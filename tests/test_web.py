@@ -67,9 +67,9 @@ def test_web_serves_only_the_page_and_api_json(tmp_path):
     web = web_module.Web(str(tmp_path), port=port)
     opener = build_opener(ProxyHandler({}))
 
-    def status(path, method="GET"):
+    def status(path, method="GET", **headers):
         try:
-            with opener.open(Request("http://127.0.0.1:%s%s" % (port, path), method=method), timeout=2) as response:
+            with opener.open(Request("http://127.0.0.1:%s%s" % (port, path), method=method, headers=headers), timeout=2) as response:
                 return response.status, response.read()
         except HTTPError as error:
             with error:  # an open response is a ResourceWarning on Python 3.14+
@@ -90,5 +90,10 @@ def test_web_serves_only_the_page_and_api_json(tmp_path):
         for path in ("/notes.txt", "/linked", "/sub/", "/sub/deep.txt", "/api.json", "/../outside.txt"):
             assert status(path)[0] == 404, path
             assert status(path, "HEAD")[0] == 404, path
+        for name, answer in (("localhost:8080", 200), ("[::1]", 200), ("evil.example:%s" % port, 403), ("127.0.0.1.evil.example", 403)):
+            assert status("/", Host=name)[0] == answer, name
+        assert web_module.host_allowed("cluster.example", "0.0.0.0")  # reachable by any name, once opened to others
+        with socket.create_connection(("127.0.0.1", port), timeout=2):  # a client that says nothing does not block others
+            assert status("/")[0] == 200
     finally:
         web.stop()

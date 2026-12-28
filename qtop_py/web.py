@@ -10,11 +10,30 @@
 """The optional web view: serves index.html and the exported api.json."""
 
 import os
+import re
 from multiprocessing import Process, Queue
 from typing import TYPE_CHECKING, Any, Optional
 
 if TYPE_CHECKING:
     import multiprocessing.queues
+
+
+def host_allowed(name: str, bound: str) -> bool:
+    """Whether to answer a request for this Host: on loopback, only for localhost or an IP address.
+
+    A web site can point its own name at 127.0.0.1 and read this server through a browser (DNS
+    rebinding), but it cannot take localhost or an IP address as its name.
+    """
+    loopback = bound == "localhost" or bound.startswith("127.")
+    return not loopback or bool(re.fullmatch(r"(localhost|[0-9.]+|\[[0-9a-f:.]+\])?(:[0-9]+)?", name, re.I))
+
+
+def accept_host(request: Any, bound: str) -> bool:
+    """Return whether the request's Host is allowed; if not, answer 403."""
+    allowed = host_allowed(request.headers.get("Host", "").strip(), bound)
+    if not allowed:
+        request.send_error(403, "Unknown Host; use localhost or the IP address")
+    return allowed
 
 
 class Web(object):
@@ -39,7 +58,7 @@ class Web(object):
     def _http_server(web_dir: str, port: int, q: "multiprocessing.queues.Queue[Any]", host: str = "127.0.0.1") -> None:
         # Imported only in the server process: http.server alone is ~19 ms on every plain run.
         from http.server import SimpleHTTPRequestHandler
-        from socketserver import TCPServer
+        from socketserver import ThreadingTCPServer
         from threading import Thread
         from types import SimpleNamespace
 
@@ -51,6 +70,11 @@ class Web(object):
             """Serve only the page and api.json (PySCG-0055); never other files under web_dir."""
 
             PAGES = ("/", "/index.html")
+            timeout = 10  # seconds a silent client may hold a thread
+
+            def parse_request(self) -> bool:
+                """Read the request line and headers; refuse a foreign Host."""
+                return SimpleHTTPRequestHandler.parse_request(self) and accept_host(self, host)
 
             def log_message(self, *args: Any, **kwargs: Any) -> None:
                 """Quiet!"""
@@ -79,7 +103,8 @@ class Web(object):
                 else:
                     self.send_error(404)
 
-        class MyTCPServer(TCPServer):
+        class MyTCPServer(ThreadingTCPServer):
+            daemon_threads = True  # one slow client neither blocks the others nor delays the exit
             # Allow restarting the server while previous connections finish closing.
             allow_reuse_address = True
 
@@ -87,23 +112,13 @@ class Web(object):
         thread = Thread(target=httpd.serve_forever, args=())
         thread.start()
 
-        # This process accepts stop and setfilename commands.
-        while True:
-            command = q.get()
-
-            # The "stop" command terminates the server and exits the loop
-            if command == "stop":
-                httpd.shutdown()
-                httpd.server_close()
-                thread.join()
-                break
-
-            # The "setfilename" command sets the file where "api.json"
-            # points to.
+        # "setfilename PATH" sets the file that api.json serves; "stop" ends the server.
+        for command in iter(q.get, "stop"):
             if command.startswith("setfilename "):
-                # Setting the shared filename that will
-                # be picked up by server's thread
                 shared.filename = command.partition(" ")[2]
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join()
 
     def set_filename(self, filename: str) -> None:
         """Point the server at a newly exported JSON file."""

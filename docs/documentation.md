@@ -1798,7 +1798,10 @@ to turn it on; "checked" means qtop refuses to start without the stated options.
 The web interface remains experimental and has no authentication or TLS. The
 missing login is deliberate: `api.json` carries scheduler state that any local
 user can already query with the workload manager's commands. Only `/`,
-`/index.html` and `/api.json` are served; any other path returns 404.
+`/index.html` and `/api.json` are served; any other path returns 404. While it
+listens on `127.0.0.1` or `localhost`, it answers only requests addressed to `localhost`
+or an IP address, so that a web site cannot read it through your browser under
+its own name; a reverse proxy in front of it must send such a `Host` header.
 Configure its IPv4 address or hostname and port in `qtopconf.yaml`:
 
 ```yaml
