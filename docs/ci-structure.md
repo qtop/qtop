@@ -160,10 +160,8 @@ dependencies, hash-checked with `--require-hashes`) into a fresh
 venvs. `ci.cdx.json` inventories that build venv.
 
 Pushing a release tag starts `release-draft.yml`. `core-matrix` (read-only) calls `nightly-core.yml`
-on the tag: its 8 lanes and extended properties take about 2 minutes, and a failure there stops the
-release before anything is built. `soak` (read-only) calls `quick-fixture-soak.yml` beside it; no job
-waits for it, so a failed soak turns the run red without holding the draft: read the run before
-publishing. After the matrix, `attest` calls the reusable `attest.yml`, split into jobs by what each
+on the tag: its 8 lanes, extended properties and quick soak take about 2.5 minutes, and a failure
+there stops the release before anything is built. After the matrix, `attest` calls the reusable `attest.yml`, split into jobs by what each
 may do:
 
 - `build` (read-only) builds and records the `dist/` digests.
@@ -284,6 +282,7 @@ The core lanes take one lane per dimension that has caught regressions:
 python.org CPython 3.12 and 3.15, Debian bookworm and Ubuntu 24.04 system
 Python, Fedora 42, AlmaLinux 9 with Python 3.12, and the runtime floors
 AlmaLinux 8 Python 3.6 and Rocky Linux 9 system Python 3.9 (`compat-py36`).
+The extended property tests and the 2-minute fixture soak run beside them.
 Pull requests also run the core `debian:bookworm` lane (job `nightly-lane` in
 `build.yml` and `cicd/ci/test.gitlab-ci.yml`): as root, with the distro's Python and
 a checkout owned by another user, it meets the conditions behind most nightly

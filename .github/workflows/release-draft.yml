@@ -16,22 +16,13 @@ permissions:
   contents: read
 
 jobs:
-  # The core compatibility matrix on the release tag itself: scheduled nightly runs test develop.
+  # The core compatibility matrix and the quick soak on the release tag itself: scheduled nightly runs test develop.
   core-matrix:
     name: Core matrix
-    if: github.repository == 'qtop/qtop'  # forks receive the tags too; every job but soak needs this one
+    if: github.repository == 'qtop/qtop'  # forks receive the tags too; every other job needs this one
     permissions:
       contents: read
     uses: ./.github/workflows/nightly-core.yml  # zizmor: ignore[self-repository] a job-level call: no workspace, the caller's commit
-
-  # No job waits for it, so GitHub draws it below the release's own path: a failure turns the run red,
-  # to read before publishing the draft. The same soak runs nightly on develop.
-  soak:
-    name: Quick soak
-    if: github.repository == 'qtop/qtop'  # forks receive the tags too
-    permissions:
-      contents: read
-    uses: ./.github/workflows/quick-fixture-soak.yml  # zizmor: ignore[self-repository] a job-level call: no workspace, the caller's commit
 
   # Builds, tests and signs in one reusable workflow, the signer identity consumers verify (GitHub's
   # route to SLSA Build L3): this file passes it nothing. After the matrix, so none of its distro images
