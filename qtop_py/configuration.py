@@ -7,9 +7,10 @@ import difflib
 import logging
 import os
 import re
+import sys
 import time
 from math import isfinite
-from typing import TYPE_CHECKING, Any, Dict, List, Mapping, NamedTuple, Set, Tuple, cast
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Mapping, NamedTuple, Set, Tuple, cast
 
 if TYPE_CHECKING:
     from typing import Final
@@ -31,7 +32,7 @@ from qtop_py.constants import (
 )
 from qtop_py.core_errors import OperationalError
 from qtop_py.core_process import DEFAULT_SCHEDULER_COMMAND_TIMEOUT
-from qtop_py.core_safety import ResourceLimitError, literal_eval
+from qtop_py.core_safety import ResourceLimitError, literal_eval, visible_text
 from qtop_py.schedulers import registry
 from qtop_py.schedulers.gpu import ACCELERATOR_KINDS
 
@@ -501,12 +502,30 @@ OPTION_KEYS: "Final" = frozenset(
 DERIVED_KEYS: "Final" = frozenset(("ALT_LABEL_COLORS", "SEPARATOR", "USER_CUT_MATRIX_WIDTH"))  # computed by normalize_config
 
 
+_REPORTED_KEYS: Set[Tuple[str, str]] = set()  # watch mode reads the layers again for every frame
+
+
+def _suggestion(key: str, known: Iterable[str]) -> str:
+    """Return a hint at the known key closest to key, or nothing."""
+    close = difflib.get_close_matches(key, sorted(known), n=1)
+    return "; did you mean %r?" % close[0] if close else ""
+
+
+def report_unknown_keys(layer: Mapping[str, Any], known: Set[str], path: str) -> None:
+    """Warn once about each key of a configuration file that qtop does not read, most likely a typing error."""
+    for key in sorted(str(key) for key in layer if key not in known):
+        if (path, key) not in _REPORTED_KEYS:
+            _REPORTED_KEYS.add((path, key))
+            message = visible_text("%s: qtop does not read the key %r%s" % (path, key, _suggestion(key, known)))
+            logger.warning(message)
+            sys.stderr.write("qtop: warning: %s\n" % message)
+
+
 def check_option_key(key: str, config: Mapping[str, Any]) -> None:
     """Raise OperationalError for a -o key qtop does not read, suggesting the closest known key."""
     known = (set(config) - DERIVED_KEYS) | OPTION_KEYS
     if key not in known:
-        close = difflib.get_close_matches(key, sorted(known), n=1)
-        raise OperationalError("Unknown -o key %r%s." % (key, "; did you mean %r?" % close[0] if close else ""))
+        raise OperationalError("Unknown -o key %r%s." % (key, _suggestion(key, known)))
 
 
 def get_key_val_from_option_string(string: str) -> Tuple[str, Any]:
@@ -604,6 +623,7 @@ def load_yaml_config(args: Any, package_dir: str, initial_cwd: str, system_dir: 
         return prepare_config(args.sample_snapshot["config"], args)
     config = parse_layer(os.path.join(os.path.realpath(package_dir), QTOPCONF_YAML))
     logger.info("Default configuration dictionary loaded. Length: %s items", len(config))
+    known = set(config) | OPTION_KEYS
     layers = (("Env", system_dir, SYSTEM_CONF), ("User", user_dir, QTOPCONF_YAML))
     for label, directory, name in layers[1:] if os.name == "nt" else layers:  # any Windows user may create C:\etc
         try:
@@ -611,6 +631,7 @@ def load_yaml_config(args: Any, package_dir: str, initial_cwd: str, system_dir: 
         except FileNotFoundError:
             logger.info("%s could not be found in %s/", name, directory)
         else:
+            report_unknown_keys(layer, known, os.path.join(directory, name))
             merge_layer(config, layer)
             logger.info("%s configuration loaded from %s/%s. Length: %s items", label, directory, name, len(layer))
             if label == "Env":  # only the system layer can enforce; later layers, -o and the CLI cannot lower it
@@ -622,6 +643,7 @@ def load_yaml_config(args: Any, package_dir: str, initial_cwd: str, system_dir: 
                 custom = parse_layer(os.path.join(directory, args.CONFFILE))
             except FileNotFoundError:
                 continue
+            report_unknown_keys(custom, known, os.path.join(directory, args.CONFFILE))
             merge_layer(config, custom)
             logger.info("Custom User configuration loaded from %s/. Length: %s items", directory, len(custom))
             break

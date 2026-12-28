@@ -366,3 +366,14 @@ def test_every_rule_that_a_query_makes_is_valid():
     for key, rule_lists in (("filtering", filters), ("highlight", highlights)):
         for rules in rule_lists:
             configuration._validate_rules({key: rules})
+
+
+def test_a_mistyped_key_in_a_file_is_reported_once_and_the_known_ones_are_not(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(configuration, "_REPORTED_KEYS", set())
+    layer = {"savepth": "/tmp", "colour\x1b[31m": 1, "savepath": "/tmp", "palettes": {}, "separator_after_overspill": True}
+    known = set(configuration.parse_layer(str(Path(__file__).resolve().parents[1] / "qtopconf.yaml"))) | configuration.OPTION_KEYS
+    for _ in range(2):  # as watch mode does for every frame
+        configuration.report_unknown_keys(layer, known, "/etc/qtop.conf")
+    errors = capsys.readouterr().err
+    assert errors.count("\n") == 2 and "\x1b" not in errors
+    assert "qtop: warning: /etc/qtop.conf: qtop does not read the key 'savepth'; did you mean 'savepath'?\n" in errors

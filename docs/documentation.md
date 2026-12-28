@@ -625,7 +625,8 @@ qtop applies settings in this order; later values replace earlier ones:
 4. The file selected by ``-f FILE``. Relative names are searched in
    ``$HOME/.local/qtop`` first, then the directory where qtop was launched;
    an absolute path selects that file directly. A selected file must exist.
-   In files 2 to 4, a line qtop cannot read is an error that names it.
+   In files 2 to 4, a line qtop cannot read is an error that names it; a key
+   qtop does not read gets a warning that names the closest known key.
 5. Repeated ``-o KEY=VALUE`` overrides, processed from left to right. A key
    qtop does not read is an error that names the closest known key.
    Dedicated CLI switches also apply their documented display behavior.
