@@ -1800,7 +1800,9 @@ to turn it on; "checked" means qtop refuses to start without the stated options.
 
 The web interface remains experimental and has no authentication or TLS. The
 missing login is deliberate: `api.json` carries scheduler state that any local
-user can already query with the workload manager's commands. Only these paths are
+user can already query with the workload manager's commands. Where the scheduler hides
+jobs between users (`PrivateData` in Slurm), do not use it on a shared login node: every
+user there can read the page. Only these paths are
 served; any other returns 404:
 
 | Path | Content | Names |

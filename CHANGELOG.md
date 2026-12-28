@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261225
 
 - CI: tools come only from files PyPI had by `CICD_AS_OF`, so none added later can get in
+- Docs: the threat model covers the experimental web view, the only part that opens a network port
 - Security: opening the experimental web view (`-B -e`) to a network warns that it has no login
 - Release: update version metadata to `0.9.20261225`
 
