@@ -1800,9 +1800,20 @@ to turn it on; "checked" means qtop refuses to start without the stated options.
 
 The web interface remains experimental and has no authentication or TLS. The
 missing login is deliberate: `api.json` carries scheduler state that any local
-user can already query with the workload manager's commands. Only `/`,
-`/index.html`, `/api.json` and `/schema.json`, the JSON Schema that `/api.json` conforms to and
-links to (`Link: rel="describedby"`), are served; any other path returns 404. While it
+user can already query with the workload manager's commands. Only these paths are
+served; any other returns 404:
+
+| Path | Content | Names |
+| --- | --- | --- |
+| `/`, `/index.html` | the page | all |
+| `/api.json` | the cluster state; it links to its schema (`Link: rel="describedby"`) | all |
+| `/metrics` | the [Prometheus metrics](#prometheus-metrics), to scrape without a file | nodes, queues, jobs on accelerators; users with `--metrics-users` |
+| `/summary.json` | how many nodes, jobs, CPUs and accelerators are free, allocated or unavailable | none |
+| `/schema.json` | the JSON Schema of `/api.json` | none |
+
+`experimental_web_public: true` serves only the last two, for a status page that others may
+see. `-A` masks the names everywhere instead. A replay with `-R` publishes neither
+`/metrics` nor `/summary.json`, as past states are not current totals. While the server
 listens on `127.0.0.1` or `localhost`, it answers only requests addressed to `localhost`
 or an IP address, so that a web site cannot read it through your browser under
 its own name; a reverse proxy in front of it must send such a `Host` header.
@@ -1811,6 +1822,7 @@ Configure its IPv4 address or hostname and port in `qtopconf.yaml`:
 ```yaml
 experimental_web_host: 127.0.0.1
 experimental_web_port: 8080
+experimental_web_public: False
 ```
 
 The port must be an integer from 1 to 65535. Set the host to `0.0.0.0` only

@@ -1,16 +1,17 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
-"""One-line answers instead of the screen: --capacity-check, --capex-check and --opex-check.
+"""One-line answers instead of the screen: --capacity-check, --capex-check and --opex-check; totals for the web view.
 
 Is anything free now, what do the installed machines do, and which queues hold the ones in service?
 All count CPUs and accelerators of the whole cluster, whatever the view filters. They repeat the
 scheduler's account: allocated does not mean used.
 """
 
+import time
 from collections import Counter, OrderedDict
 from typing import TYPE_CHECKING, Any, Dict, Mapping, Tuple
 
-from qtop_py.metrics import node_tier
+from qtop_py.metrics import TIERS, node_tier
 
 if TYPE_CHECKING:
     from typing import Final
@@ -79,6 +80,17 @@ def opex(state: Mapping[str, Any], backend: Any) -> Tuple[str, int]:
         shares = ranked[:TOP_QUEUES] + ([("other queues", others)] if others else []) + [("idle", idle)]
         lines.append("%s: %d in service, %s" % (name, in_service, ", ".join("%.1f%% %s" % (100.0 * count / max(1, in_service), who) for who, count in shares)))
     return "\n".join(lines) or "no CPU counts reported", 0
+
+
+def summary(state: Mapping[str, Any], backend: Any) -> Dict[str, Any]:
+    """Return the totals that the web view serves as summary.json; they name no user, job, node or queue."""
+    tiers = Counter(node_tier(node, backend) for node in state["nodes"])
+    return {
+        "updated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "nodes": {tier: tiers[tier] for tier in TIERS},
+        "jobs": {kind: sum(queue[kind] for queue in state["queues"]) for kind in ("running", "queued")},
+        **{name.lower(): {kind.replace(" ", "_"): count for kind, count in kinds.items()} for name, kinds in resource_use(state, backend).items()},
+    }
 
 
 CHECKS: "Final" = {"capacity": capacity, "capex": capex, "opex": opex}

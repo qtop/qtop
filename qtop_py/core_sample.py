@@ -152,11 +152,13 @@ def sanitize_config(config: "Config", mappings: "IdentifierMaps") -> "Tuple[Conf
         "experimental_queue_nodes",
         "experimental_web_host",
         "experimental_web_port",
+        "experimental_web_public",
         "user_accounts_header",
     )
     config.pop("user_accounts_header", None)  # free text may name the site; the default note is used instead
     config.pop("experimental_web_host", None)
     config.pop("experimental_web_port", None)
+    config.pop("experimental_web_public", None)
     config.pop("experimental_queue_nodes", None)
     config.pop("experimental_gpu_pairs", None)
     config.pop("experimental_hardware_map", None)  # a local path; the map names hosts
@@ -296,6 +298,7 @@ def load_snapshot(path: str, best_effort: bool = False, dropped: "Optional[List[
     config = cast("Config", snapshot["config"])
     config.pop("experimental_web_host", None)
     config.pop("experimental_web_port", None)
+    config.pop("experimental_web_public", None)
     config["extract_info"] = None
     snapshot["options"]["GET_GECOS"] = False
     snapshot["options"]["SHOW_GROUPS"] = False

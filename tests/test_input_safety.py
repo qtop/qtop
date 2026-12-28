@@ -199,7 +199,14 @@ def test_bounded_command_drains_both_pipes_without_deadlock():
 
 @pytest.mark.parametrize(
     "key,value",
-    [("experimental_web_port", 0), ("experimental_web_port", 65536), ("experimental_web_port", True), ("experimental_web_host", ""), ("experimental_web_host", "127.0.0.1\n")],
+    [
+        ("experimental_web_port", 0),
+        ("experimental_web_port", 65536),
+        ("experimental_web_port", True),
+        ("experimental_web_host", ""),
+        ("experimental_web_host", "127.0.0.1\n"),
+        ("experimental_web_public", "maybe"),
+    ],
 )
 def test_invalid_experimental_web_configuration_is_rejected(key, value):
     config = configuration.with_backend_defaults(yaml_parser.parse(str(Path(__file__).resolve().parents[1] / "qtopconf.yaml")))

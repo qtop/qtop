@@ -316,7 +316,9 @@ Labels follow dcgm\-exporter (Hostname, gpu, hpc_job). qtop opens no port.
 .B \-\-metrics\-users
 Add user names to the
 .B \-\-metrics\-out
-metrics; they are left out by default.
+metrics and to
+.I /metrics
+of the web view; they are left out by default.
 .TP
 .BR \-L ", " \-\-sample
 Create a support archive with the log, the scheduler output and the qtop
@@ -395,10 +397,14 @@ Serve the view on
 Only
 .IR / ,
 .IR /index.html ,
-.I /api.json
-and its JSON Schema,
-.IR /schema.json ,
-are served. There is no login or TLS; change the address with
+.IR /api.json ,
+.IR /metrics ,
+.I /summary.json
+and
+.I /schema.json
+are served, or the last two alone with
+.BR "experimental_web_public: true" ,
+as they name no user, job, node or queue. There is no login or TLS; change the address with
 .B experimental_web_host
 and
 .B experimental_web_port

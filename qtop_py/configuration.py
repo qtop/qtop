@@ -163,6 +163,7 @@ def _validate_runtime(config: Any) -> None:
     )
     port = literal(config.get("experimental_web_port", 8080))
     _require(type(port) is int and 1 <= port <= 65535, "experimental_web_port", "an integer from 1 to 65535")
+    switch(config.get("experimental_web_public", False), "experimental_web_public")
     ids = config.get("possible_ids")
     _require(isinstance(ids, (str, list, tuple)) and bool(ids), "possible_ids", "a nonempty sequence of single characters")
     _require(all(isinstance(symbol, str) and len(symbol) == 1 for symbol in ids), "possible_ids", "single characters")
@@ -488,6 +489,7 @@ OPTION_KEYS: "Final" = frozenset(
     accelerator_map accounts_states auto_delete_old_output_files_after core_coloring detection_order
     exotic_starting_wn_nr experimental_gpu_pairs experimental_hardware_map
     experimental_nvlink_blocks experimental_queue_nodes experimental_web_host experimental_web_port
+    experimental_web_public
     extract_info fill_with_user_firstletter filtering highlight horizontal_separator
     kubernetes_cpu_accounting kubernetes_ignore_pods matrix_accelerators nodestate_backgrounds
     nodestate_color_mappings non_existent_node_symbol oar_node_state_mappings occupancy_column_order

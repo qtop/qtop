@@ -228,7 +228,9 @@ def parse_qtop_cmdline_args() -> Namespace:
         help="after each poll, write Prometheus metrics to FILE atomically, e.g. into node_exporter's textfile collector "
         "directory (labels follow dcgm-exporter: Hostname, gpu, hpc_job); qtop opens no port",
     )
-    parser.add_argument("--metrics-users", action="store_true", dest="METRICS_USERS", default=False, help="add user names to --metrics-out (left out by default)")
+    parser.add_argument(
+        "--metrics-users", action="store_true", dest="METRICS_USERS", default=False, help="add user names to --metrics-out and the web view's /metrics (left out by default)"
+    )
     parser.add_argument("--queue-nodes", action="store_true", dest="SHOW_QUEUE_NODES", help="Show experimental queue idle/total node counts (requires -e)")
     parser.add_argument(
         "-e",

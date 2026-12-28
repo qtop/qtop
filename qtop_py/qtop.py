@@ -18,6 +18,7 @@
 """qtop's command line and watch loop, plus compatibility re-exports of moved helpers."""
 
 import difflib
+import json
 import logging
 import os
 import subprocess  # nosec B404 - fixed /bin/cat and /usr/bin/clear argv lists, never a shell
@@ -32,6 +33,7 @@ from qtop_py import core_sample as sample
 from qtop_py.colormap import queue_to_color as colormap_queue_to_color
 from qtop_py.commands import COMMANDS, run_command
 from qtop_py.configuration import CONFIG_ERRORS as CONFIG_ERRORS
+from qtop_py.configuration import switch
 from qtop_py.constants import (
     FALLBACK_TERMSIZE,
     KEYPRESS_TIMEOUT,
@@ -355,6 +357,15 @@ def _write_metrics(args: Any, snapshot: Any, backend: Any) -> None:
         metrics.write_textfile(metrics.render(snapshot.to_cluster_state(), backend, users=args.METRICS_USERS), args.METRICS_OUT)
 
 
+def _publish_totals(args: Any, snapshot: Any, backend: Any, web: Web) -> None:
+    if args.WEB and not args.REPLAY:  # past states are not current totals
+        from qtop_py import checks, metrics
+
+        state = snapshot.to_cluster_state()
+        web.publish("/summary.json", "application/json", json.dumps(checks.summary(state, backend)).encode("utf-8"))
+        web.publish("/metrics", "text/plain; version=0.0.4; charset=utf-8", metrics.render(state, backend, users=args.METRICS_USERS).encode("utf-8"))
+
+
 def _print_json(args: Any, snapshot: Any, stdout: Any) -> None:
     if args.JSON:
         stdout.write(snapshot.to_json() + "\n")
@@ -375,6 +386,7 @@ def _start_web(args: Any, web: Web, config: Dict[str, Any]) -> None:
         return
     web.host = config.get("experimental_web_host", "127.0.0.1")
     web.port = int(config.get("experimental_web_port", 8080))
+    web.public = switch(config.get("experimental_web_public", False), "experimental_web_public")
     web.start()
     logger.warning("Experimental web interface at http://%s:%s (no authentication or TLS).", web.host, web.port)
 
@@ -421,6 +433,7 @@ def main(resources: RunResources) -> None:
                     _print_json(args, snapshot, stdout)
                     _print_check(args, snapshot, backend, resources)
                     _write_metrics(args, snapshot, backend)
+                    _publish_totals(args, snapshot, backend, web)
                     if model is None:
                         model = MVU_Model(config, args, viewport, display_overrides=dynamic_config, package_path=paths.qtoppath, help_file=paths.help_fp)
                     model, _ = MVU_update(model, "snapshot", (snapshot, config, args, backend, user_to_color, nodestate_to_color))

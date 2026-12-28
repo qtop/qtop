@@ -7,15 +7,20 @@
 ##
 ## SPDX-License-Identifier: MIT
 ##
-"""The optional web view: serves index.html, the exported api.json and its JSON Schema, schema.json."""
+"""The optional web view: index.html, the exported api.json and its schema.json; totals as summary.json and metrics."""
 
 import os
 import re
 from multiprocessing import Process, Queue
-from typing import TYPE_CHECKING, Any, Optional
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Dict, Tuple, Union
 
 if TYPE_CHECKING:
     import multiprocessing.queues
+    from typing import Final
+
+PUBLIC_PATHS: "Final" = ("/schema.json", "/summary.json")  # they name no user, job, node or queue
+PAGES: "Final" = ("/", "/index.html")
 
 
 def host_allowed(name: str, bound: str) -> bool:
@@ -36,12 +41,11 @@ def accept_host(request: Any, bound: str) -> bool:
     return allowed
 
 
-def send_json(request: Any, filename: str) -> None:
-    """Answer with a JSON file and a link to the schema that describes api.json."""
-    with open(filename, "rb") as f:
-        read_data = f.read()
+def send_answer(request: Any, content_type: str, content: Union[bytes, str]) -> None:
+    """Answer with content, or with the file it names; api.json links to the schema that describes it."""
+    read_data = content if isinstance(content, bytes) else Path(content).read_bytes()
     request.send_response(200)
-    request.send_header("Content-Type", "application/json")
+    request.send_header("Content-Type", content_type)
     request.send_header("Content-Length", str(len(read_data)))
     if request.path == "/api.json":
         request.send_header("Link", '</schema.json>; rel="describedby"')
@@ -57,32 +61,31 @@ class Web(object):
         if not os.path.isdir(self.web_dir):
             self.web_dir = os.path.join(os.path.dirname(__file__), "web")
         self.port, self.host, self.schema = port, host, schema
+        self.public = False  # serve PUBLIC_PATHS alone
         self.started = False
-        self.filename: Optional[str] = None
 
     def start(self) -> None:
         """Start the server process."""
         self.q: "multiprocessing.queues.Queue[Any]" = Queue()
-        self.server = Process(target=self._http_server, args=(self.web_dir, self.port, self.q, self.host, self.schema))
+        self.server = Process(target=self._http_server, args=(self.web_dir, self.port, self.q, self.host, () if self.public else PAGES))
         self.server.start()
         self.started = True
+        self.publish("/schema.json", "application/json", self.schema)
 
     @staticmethod
-    def _http_server(web_dir: str, port: int, q: "multiprocessing.queues.Queue[Any]", host: str, schema: str) -> None:
+    def _http_server(web_dir: str, port: int, q: "multiprocessing.queues.Queue[Any]", host: str, pages: Tuple[str, ...]) -> None:
         # Imported only in the server process: http.server alone is ~19 ms on every plain run.
         from http.server import SimpleHTTPRequestHandler
         from socketserver import ThreadingTCPServer
         from threading import Thread
-        from types import SimpleNamespace
 
         os.chdir(web_dir)
 
-        shared = SimpleNamespace(files={"/schema.json": schema})
+        answers: Dict[str, Tuple[str, Union[bytes, str]]] = {}
 
         class MyHandler(SimpleHTTPRequestHandler):
-            """Serve only the page, api.json and schema.json (PySCG-0055); never other files under web_dir."""
+            """Serve only the page and what was published (PySCG-0055); never other files under web_dir."""
 
-            PAGES = ("/", "/index.html")
             timeout = 10  # seconds a silent client may hold a thread
 
             def parse_request(self) -> bool:
@@ -93,16 +96,16 @@ class Web(object):
                 """Quiet!"""
 
             def do_HEAD(self) -> None:
-                if self.path in self.PAGES:
+                if self.path in pages:
                     self.path = "/index.html"
                     SimpleHTTPRequestHandler.do_HEAD(self)
                 else:
                     self.send_error(404)
 
             def do_GET(self) -> None:
-                if shared.files.get(self.path):
-                    send_json(self, shared.files[self.path])
-                elif self.path in self.PAGES:
+                if self.path in answers:
+                    send_answer(self, *answers[self.path])
+                elif self.path in pages:
                     self.path = "/index.html"
                     SimpleHTTPRequestHandler.do_GET(self)
                 else:
@@ -117,18 +120,20 @@ class Web(object):
         thread = Thread(target=httpd.serve_forever, args=())
         thread.start()
 
-        # "setfilename PATH" sets the file that api.json serves; "stop" ends the server.
-        for command in iter(q.get, "stop"):
-            if command.startswith("setfilename "):
-                shared.files["/api.json"] = command.partition(" ")[2]
+        for path, content_type, content in iter(q.get, "stop"):
+            answers[path] = (content_type, content)
         httpd.shutdown()
         httpd.server_close()
         thread.join()
 
     def set_filename(self, filename: str) -> None:
         """Point the server at a newly exported JSON file."""
-        if self.started:
-            self.q.put("setfilename " + filename)
+        self.publish("/api.json", "application/json", filename)
+
+    def publish(self, path: str, content_type: str, content: Union[bytes, str]) -> None:
+        """Serve content, or the file it names, at path; when public, only if path is one of PUBLIC_PATHS."""
+        if self.started and content and (path in PUBLIC_PATHS or not self.public):
+            self.q.put((path, content_type, content))
 
     def stop(self) -> None:
         """Stop the server, terminating it after 5 seconds if needed."""

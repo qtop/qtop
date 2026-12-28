@@ -7,7 +7,7 @@ import re
 import pytest
 from support import ROOT, run_cli
 
-from qtop_py.checks import NOTHING_FREE, capacity, capex, opex, resource_use
+from qtop_py.checks import NOTHING_FREE, capacity, capex, opex, resource_use, summary
 
 KUBERNETES = ["-b", "kubernetes", "-s", str(ROOT / "tests/plugins/kubernetes_samples/basic")]
 FULL = ["-b", "slurm", "-s", str(ROOT / "tests/plugins/slurm_samples/rack_draining")]
@@ -36,6 +36,17 @@ def test_capacity_tells_what_is_missing_and_sets_the_exit_status():
     assert capacity(cluster(node("-", 8, 2, 4, 4)), None) == ("nothing free (accelerators): 6 of 8 CPUs free, 0 of 4 accelerators free; 2 jobs waiting", NOTHING_FREE)
     assert capacity(cluster(), None) == ("unknown: no CPU counts reported; 2 jobs waiting", NOTHING_FREE)
     assert capex(cluster(), None) == ("no CPU counts reported", 0)
+
+
+def test_the_web_summary_holds_totals_and_no_names():
+    totals = summary(cluster(node("-", 8, 2, 4, 1), node("d", 8, 0)), None)
+    assert re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", totals.pop("updated_utc"))
+    assert totals == {
+        "nodes": {"free": 0, "partial": 1, "full": 0, "reserved": 0, "unavailable": 1},
+        "jobs": {"running": 1, "queued": 2},
+        "cpus": {"allocated": 2, "free": 6, "out_of_reach": 0, "unavailable": 8},
+        "accelerators": {"allocated": 1, "free": 3, "out_of_reach": 0, "unavailable": 0},
+    }
 
 
 def test_opex_names_the_largest_queues_and_leaves_out_what_idles_on_down_nodes():

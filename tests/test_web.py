@@ -93,7 +93,7 @@ def test_web_serves_only_the_page_api_json_and_its_schema(tmp_path):
         for path in ("/notes.txt", "/linked", "/sub/", "/sub/deep.txt", "/api.json", "/../outside.txt"):
             assert status(path)[0] == 404, path
             assert status(path, "HEAD")[0] == 404, path
-        assert status("/schema.json") == (200, b'{"title": "state"}')
+        assert wait_until(lambda: status("/schema.json") == (200, b'{"title": "state"}'), 8)
         web.set_filename(str(export))
         assert wait_until(lambda: status("/api.json")[0] == 200, 8)
         with opener.open("http://127.0.0.1:%s/api.json" % port, timeout=2) as response:
@@ -103,5 +103,42 @@ def test_web_serves_only_the_page_api_json_and_its_schema(tmp_path):
         assert web_module.host_allowed("cluster.example", "0.0.0.0")  # reachable by any name, once opened to others
         with socket.create_connection(("127.0.0.1", port), timeout=2):  # a client that says nothing does not block others
             assert status("/")[0] == 200
+    finally:
+        web.stop()
+
+
+def test_public_mode_serves_only_what_names_nobody(tmp_path):
+    export = tmp_path / "export.json"
+    export.write_text("{}")
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+    web = web_module.Web(str(tmp_path), port=port, schema=str(export))
+    web.public = True
+    opener = build_opener(ProxyHandler({}))
+
+    def status(path):
+        try:
+            with opener.open("http://127.0.0.1:%s%s" % (port, path), timeout=2) as response:
+                return response.status
+        except HTTPError as error:
+            with error:
+                return error.code
+        except URLError:
+            return None
+
+    try:
+        web.start()
+        web.set_filename(str(export))
+        web.publish("/metrics", "text/plain", b"qtop_info 1\n")
+        web.publish("/summary.json", "application/json", b"{}")  # queued last: once it is served, the others would be
+        assert wait_until(lambda: status("/summary.json") == 200, 8)
+        assert {path: status(path) for path in ("/schema.json", "/", "/index.html", "/api.json", "/metrics")} == {
+            "/schema.json": 200,
+            "/": 404,
+            "/index.html": 404,
+            "/api.json": 404,
+            "/metrics": 404,
+        }
     finally:
         web.stop()

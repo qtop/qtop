@@ -432,7 +432,12 @@ def test_loading_disables_lookup_commands_from_archive(tmp_path):
                 "format_version": 1,
                 "scheduler": "slurm",
                 "state": {"jobs": [], "nodes": [], "queues": []},
-                "config": {"extract_info": {"user_details_cache": "private command"}, "experimental_web_host": "0.0.0.0", "experimental_web_port": 8181},
+                "config": {
+                    "extract_info": {"user_details_cache": "private command"},
+                    "experimental_web_host": "0.0.0.0",
+                    "experimental_web_port": 8181,
+                    "experimental_web_public": True,
+                },
                 "options": {"GET_GECOS": True, "SHOW_GROUPS": True},
             },
         )
@@ -440,6 +445,7 @@ def test_loading_disables_lookup_commands_from_archive(tmp_path):
     assert loaded["config"]["extract_info"] is None
     assert "experimental_web_host" not in loaded["config"]
     assert "experimental_web_port" not in loaded["config"]
+    assert "experimental_web_public" not in loaded["config"]
     assert loaded["options"]["GET_GECOS"] is False
     assert loaded["options"]["SHOW_GROUPS"] is False
 
