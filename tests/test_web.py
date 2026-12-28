@@ -1,6 +1,7 @@
 ## Copyright (c) 2026 qtop contributors
 ## SPDX-License-Identifier: MIT
 
+import json
 import multiprocessing
 import socket
 from pathlib import Path
@@ -94,6 +95,8 @@ def test_web_serves_only_the_page_api_json_and_its_schema(tmp_path):
             assert status(path)[0] == 404, path
             assert status(path, "HEAD")[0] == 404, path
         assert wait_until(lambda: status("/schema.json") == (200, b'{"title": "state"}'), 8)
+        assert wait_until(lambda: status("/openapi.json")[0] == 200, 8)
+        assert set(json.loads(status("/openapi.json")[1])["paths"]) == {"/api.json", "/schema.json", "/summary.json", "/metrics"}
         web.set_filename(str(export))
         assert wait_until(lambda: status("/api.json")[0] == 200, 8)
         with opener.open("http://127.0.0.1:%s/api.json" % port, timeout=2) as response:
@@ -105,6 +108,14 @@ def test_web_serves_only_the_page_api_json_and_its_schema(tmp_path):
             assert status("/")[0] == 200
     finally:
         web.stop()
+
+
+def test_the_openapi_description_matches_what_is_served():
+    from qtop_py.checks import summary
+
+    assert set(web_module.openapi(public=True)["paths"]) == {"/schema.json", "/summary.json"}
+    described = web_module.openapi(public=False)["paths"]["/summary.json"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+    assert described["required"] == sorted(summary({"jobs": [], "nodes": [], "queues": []}, None))  # a kind that is not installed is left out
 
 
 def test_public_mode_serves_only_what_names_nobody(tmp_path):

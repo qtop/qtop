@@ -382,8 +382,8 @@ not a current settings audit.
    list (PySCG-0047) and never reach a command line: collection reruns qtop
    with the arguments fixed at server start (PySCG-0009).
 - [x] Limit static web assets. The server answers only `/`, `/index.html`,
-   `api.json` and its schema, `schema.json`; every other path, including symlinks and subdirectories under
-   `web/`, returns 404, so a local `web/` folder exposes only its `index.html`.
+   `api.json`, `schema.json`, `openapi.json`, `summary.json` and `metrics`; every other path, including
+   symlinks and subdirectories under `web/`, returns 404, so a local `web/` folder exposes only its `index.html`.
 - [ ] Refresh scanner/dependency and Scorecard evidence for the assessed commit;
    verify private-reporting, publishing and badge settings outside the source
    tree. No new scan or external-settings audit is claimed here.
