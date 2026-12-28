@@ -54,7 +54,7 @@ coverage:
     - make ci-deps PYTHON=python
   script:
     - make ci-coverage-xml PYTHON=python
-  coverage: '/TOTAL.+ ([0-9]{1,3}%)/'
+  coverage: '/TOTAL.+ ([0-9.]+%)/'  # the last TOTAL counts: the runtime's
   artifacts:
     when: always
     paths:

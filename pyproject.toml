@@ -198,6 +198,7 @@ tools = ["tools", "*/tools"]
 cicd = ["cicd", "*/cicd"]
 
 [tool.coverage.report]
+precision = 2
 show_missing = true
 
 [tool.pyright]

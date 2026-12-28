@@ -105,6 +105,10 @@ When the coverage gate passes, it produces a Cobertura report. GitHub stores it 
 a workflow artifact, while GitLab reads the percentage and report natively.
 Neither path requires an external coverage service.
 
+GitLab draws the coverage history under Analyze > Repository analytics, one value a day and
+branch, and records it only when the whole pipeline passes. The page opens on the default
+branch, `main`, which moves at releases; pick a sprint branch there to follow one.
+
 ### BASELINE image
 
 BASELINE is `almalinux:8` with `make`, `findutils` and `python36` preinstalled
