@@ -40,7 +40,8 @@ def test_capacity_tells_what_is_missing_and_sets_the_exit_status():
 
 def test_the_web_summary_holds_totals_and_no_names():
     totals = summary(cluster(node("-", 8, 2, 4, 1), node("d", 8, 0)), None)
-    assert re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", totals.pop("updated_utc"))
+    updated = totals.pop("updated_utc")
+    assert re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", updated)
     assert totals == {
         "nodes": {"free": 0, "partial": 1, "full": 0, "reserved": 0, "unavailable": 1},
         "jobs": {"running": 1, "queued": 2},
