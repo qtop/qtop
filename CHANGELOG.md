@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261226
 
+- Bugfix: `workernodes_matrix` in `qtopconf.yaml` takes rows of your own; its example works (#28)
 - Tools: `contrib/demo-api` writes a static OpenAPI page to query the `demo72` cluster
 - Release: update version metadata to `0.9.20261226`
 

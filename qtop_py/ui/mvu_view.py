@@ -380,13 +380,21 @@ class TextDisplay(object):
             print("\n".join(lines))
             print()
 
+    def column_order(self) -> List[str]:
+        """Return the matrix columns in order; a site's own rows and gpu_map go before core_map unless the configuration places them."""
+        order = list(self.config["occupancy_column_order"])
+        scheduler = self.MVU_model.scheduler
+        rows = [row for part in self.config["workernodes_matrix"] for row in part.values() if row.get("yaml_key")]
+        found = [row["label"] for row in rows if scheduler in yaml_parser.fix_config_list(row.get("systems", [scheduler]))]
+        found += ["gpu_map"] if getattr(self.wns_occupancy, "gpu_user_map", None) else []
+        place = order.index("core_map") if "core_map" in order else len(order)
+        order[place:place] = [name for name in found if name not in order]
+        return order
+
     def display_basic_legend(self) -> None:
         """Displays the Worker Nodes occupancy label plus columns explanation."""
         if self.MVU_model.display_overrides.get("transpose_wn_matrices", self.config["transpose_wn_matrices"]):
-            order = list(self.config["occupancy_column_order"])
-            if getattr(self.wns_occupancy, "gpu_user_map", None) and "gpu_map" not in order and "core_map" in order:
-                order.insert(order.index("core_map"), "gpu_map")
-            note = "/".join(order)
+            note = "/".join(self.column_order())
         else:
             note = "you can read vertically the node IDs"
 
@@ -645,10 +653,9 @@ class TextDisplay(object):
             func_(*opts, **kwargs)
 
         if self.MVU_model.display_overrides.get("transpose_wn_matrices", self.config["transpose_wn_matrices"]):
-            order = self.config["occupancy_column_order"]
+            order = self.column_order()
             for matrix in self.MVU_model.transposed_sections:
-                # gpu_map goes right before core_map unless occupancy_column_order places it
-                matrix[0] = order.index(matrix[1]) if matrix[1] in order or matrix[1] != "gpu_map" else order.index("core_map") - 0.5
+                matrix[0] = order.index(matrix[1])
 
             self.MVU_model.transposed_sections.sort(key=lambda item: item[0])
             # TRY

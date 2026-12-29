@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any, Callable, Collection, Dict, Iterable, Ite
 from qtop_py import configuration, utils
 from qtop_py import core_yaml_parser as yaml_parser
 from qtop_py.constants import DEFAULT_USER_ID_RANKING, QTOPCONF_YAML, SYMBOL_LONG_TAIL_USER
-from qtop_py.core_errors import JobNotFound, OperationalError
+from qtop_py.core_errors import JobNotFound
 from qtop_py.core_serialiser import resolve_job_id
 from qtop_py.mvu import MVU_colorize_nodestate, MVU_keep_queue_initials_only_and_colorize, MVU_state_backgrounds
 from qtop_py.mvu import MVU_gauge_core_vectors as gauge_core_vectors
@@ -328,12 +328,11 @@ class WNOccupancy(object):
         user_max_len = int(config["workernodes_matrix"][part_name_idx][part_name]["max_len"])
         if not self.cluster.workernode_dict:
             return OrderedDict()
-        try:
-            real_max_len = max(len(self.cluster.workernode_dict[_node][yaml_key]) for _node in self.cluster.workernode_dict)
-        except KeyError as error:
-            raise OperationalError(
-                "%s lines in the matrix are not supported for %s systems; remove them from the configuration." % (part_name, self.MVU_model.scheduler)
-            ) from error
+        if not any(yaml_key in node for node in self.cluster.workernode_dict.values()):
+            logger.warning("No node has a value for the row %s of workernodes_matrix (yaml_key: %s)", part_name, yaml_key)
+        values = {name: node.get(yaml_key, "") for name, node in self.cluster.workernode_dict.items()}
+        values = {name: value if isinstance(value, (str, list)) else str(value) for name, value in values.items()}
+        real_max_len = max(len(value) for value in values.values())
         min_len = min(user_max_len, real_max_len)
         if real_max_len > user_max_len:
             logger.warning("Some longer %(attr)ss have been cropped due to %(attr)s length restriction by user", {"attr": part_name})
@@ -344,16 +343,16 @@ class WNOccupancy(object):
         for _node in self.cluster.workernode_dict:
             node_attrs = self.cluster.workernode_dict[_node]
             # distribute state, qname etc to lines
-            attribute = list(node_attrs[yaml_key][:min_len])
+            attribute: List[Any] = list(values[_node][:min_len])
             marker = backend.node_state_marker(node_attrs)
             if yaml_key == "state" and marker and attribute:
                 attribute[0] = utils.ColorStr(marker, color=attribute[0].color)
             attribute.extend(" " for _ in range(min_len - len(attribute)))
             for attr_line, ch in zip(multiline_map, attribute):
-                if ch == " ":
-                    ch = utils.ColorStr(" ")
-                elif ch == "?":
+                if ch == "?":
                     ch = utils.ColorStr("?", color="Gray_D")
+                elif not isinstance(ch, utils.ColorStr):
+                    ch = utils.ColorStr(str(ch))
                 multiline_map[attr_line].append(ch)
         return multiline_map
 
