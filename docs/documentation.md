@@ -1727,6 +1727,10 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
 -  ``--node-state-bg [SCHEME]`` colours the background of each node state by its tier,
    with red for down nodes and blue for full ones (``health``, the default) or
    as a traffic light (``availability``); see [Node state backgrounds](#node-state-backgrounds).
+-  ``--node-fields FIELD[,FIELD...]`` also shows these fields of each node before the core
+   map, named as in ``--json``: ``--node-fields np,reason`` for the CPU count and why a node
+   is out of use. A row for the same field in ``workernodes_matrix`` sets its own label,
+   length and ``colors``. A field that no node has stays blank.
 -  ``-l`` lets the matrix overflow horizontally, which is useful with
    ``less -RS``.
 -  ``-m`` disables masking of early empty worker nodes.

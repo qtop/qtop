@@ -252,7 +252,7 @@ workernodes_matrix:
  ## Add e.g. "systems: [pbs, slurm]" to a row to show it only for those schedulers.
  ## A row can show any text or number that qtop --json lists for a node, such as np, its CPU count.
  ## It comes before the core map, unless occupancy_column_order below names its label.
- ## qtop collects no temperatures. To try the row, remove the "#" signs:
+ ## qtop collects no temperatures. For a single run, use --node-fields np; to keep the row, remove the "#" signs:
 # - cpus:
 #     yaml_key: np         # the name in qtop --json
 #     label: CPUs          # its name on the screen

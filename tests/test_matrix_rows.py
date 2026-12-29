@@ -2,13 +2,16 @@
 ## SPDX-License-Identifier: MIT
 """workernodes_matrix: a site's own row, as the example in qtopconf.yaml shows it (issue 28)."""
 
+import json
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from support import run_cli
 
-from qtop_py import configuration
+from qtop_py import configuration, constants
 from qtop_py import core_yaml_parser as yaml_parser
 from qtop_py.mvu_query import value_color
 
@@ -58,3 +61,25 @@ def test_a_wrong_colour_is_refused_by_name(colors):
     config["workernodes_matrix"].append({"load": {"yaml_key": "np", "label": "Load", "max_len": 3, "colors": colors}})
     with pytest.raises(ValueError, match=r"workernodes_matrix\.load\.colors"):
         configuration.validate_config(config)
+
+
+def test_every_text_or_number_of_a_node_can_be_asked_for():
+    fields = json.loads((ROOT / "schema/cluster-state.schema.json").read_text(encoding="utf-8"))["$defs"]["node"]["properties"]
+    plain = {name for name, field in fields.items() if field.get("type") in ("string", "integer") or "oneOf" in field or "anyOf" in field}
+    assert set(constants.NODE_FIELDS) == plain - {"domainname", "state"}  # always on the screen
+
+
+@pytest.mark.parametrize("asked, columns", [("np", "np"), (" slurm_node_state,np,np", "slurm_node_state/np")])
+def test_node_fields_are_columns_before_the_core_map(tmp_path, asked, columns):
+    shown = run_cli(tmp_path, "qtop_py.qtop", "-b", "demo72", "-c", "OFF", "--node-fields", asked)
+    assert "(wnid_lines/%s/gpu_map/core_map/" % columns in shown.stdout
+    assert re.search(r"(?m)^tray02\|.*\b144\|", shown.stdout)
+
+
+def test_a_configured_row_keeps_its_label_when_its_field_is_asked_for(tmp_path):
+    assert "(wnid_lines/CPUs/gpu_map/" in matrix(tmp_path, "np", "-c", "OFF", "--node-fields", "np")[0]
+
+
+def test_an_unknown_node_field_is_a_usage_error(tmp_path):
+    refused = run_cli(tmp_path, "qtop_py.qtop", "-b", "demo72", "--node-fields", "np,temperature")
+    assert refused.returncode == 2 and "unknown field 'temperature'; choose from np, reason" in refused.stderr

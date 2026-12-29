@@ -22,6 +22,7 @@ from qtop_py import fileutils
 from qtop_py.colormap import NODE_STATE_BG_TIERS, color_to_code, nodestate_backgrounds_default, nodestate_to_color_default, user_to_color_default
 from qtop_py.constants import (
     MAX_USER_ACCOUNTS_HEADER_LEN,
+    NODE_FIELDS,
     PALETTES_YAML,
     QTOPCONF_YAML,
     SYMBOL_LONG_TAIL_USER,
@@ -566,6 +567,13 @@ def update_config_with_cmdline_vars(args: Any, config: Dict[str, Any]) -> Dict[s
             hwmap.load(config["experimental_hardware_map"])
         except ValueError as error:
             raise OperationalError("Invalid experimental_hardware_map: %s" % error) from error
+
+    asked = getattr(args, "NODE_FIELDS", [])
+    if asked:  # a row that the configuration has already keeps its own label, length and colors
+        rows = config["workernodes_matrix"]
+        shown = {row.get("yaml_key") for part in rows for row in part.values()}
+        added = [{"field " + name: {"yaml_key": name, "label": name, "max_len": NODE_FIELDS[name]}} for name in asked if name not in shown]
+        config["workernodes_matrix"] = rows[:1] + added + rows[1:]
 
     if getattr(args, "TRANSPOSE", False):
         config["transpose_wn_matrices"] = not config["transpose_wn_matrices"]

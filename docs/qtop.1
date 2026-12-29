@@ -362,6 +362,16 @@ key takes it, e.g.
 .IR "state:d,o !node:login" .
 A bad query is a usage error.
 .TP
+.BI \-\-node\-fields " field\fR[\fB,\fIfield\fR...]"
+Also show these fields of each node before the core map, named as in
+.BR \-\-json ,
+e.g.
+.BR np ,
+its CPU count, or
+.BR reason ,
+why it is out of use.
+An unknown field is a usage error, which lists the known ones.
+.TP
 .B \-\-gpu\-only
 Show only the nodes with accelerators; short for
 .BR "\-\-filter accel:any" .

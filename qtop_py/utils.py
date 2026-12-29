@@ -20,7 +20,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional
 
 from qtop_py import fileutils
 from qtop_py.colormap import nodestate_backgrounds_default
-from qtop_py.constants import QTOP_LOGFILE, xdg_path
+from qtop_py.constants import NODE_FIELDS, QTOP_LOGFILE, xdg_path
 from qtop_py.core_safety import SafeLogFormatter, visible_text
 
 logger = logging.getLogger(__name__)
@@ -106,6 +106,15 @@ def _refresh_type(text: str) -> int:
     if not (text.isdigit() and int(text) > 0):
         raise ArgumentTypeError("%r is not a whole number of seconds, 1 or more" % text)
     return int(text)
+
+
+def node_fields(text: str) -> List[str]:
+    """Return the fields that --node-fields names, each once."""
+    names = list(dict.fromkeys(name.strip() for name in text.split(",")))
+    unknown = [name for name in names if name not in NODE_FIELDS]
+    if unknown:
+        raise ArgumentTypeError("unknown field %s; choose from %s" % (", ".join(map(repr, unknown)), ", ".join(NODE_FIELDS)))
+    return names
 
 
 def _query_type(name: str) -> Callable[[str], Any]:
@@ -358,6 +367,14 @@ def parse_qtop_cmdline_args() -> Namespace:
         help="Colour the background of each node state by its tier. SCHEME health (the default): green free, cyan partly "
         "used, blue full, magenta reserved, red unavailable (down, offline, unknown, maintenance, rebooting, powered off). "
         "SCHEME availability: green free, orange partly used, red full, blue reserved, gray unavailable",
+    )
+    parser.add_argument(
+        "--node-fields",
+        dest="NODE_FIELDS",
+        metavar="FIELD[,FIELD...]",
+        type=node_fields,
+        default=[],
+        help="also show these fields of each node, named as in --json, before the core map: " + ", ".join(NODE_FIELDS),
     )
     parser.add_argument("-T", "--Transpose", dest="TRANSPOSE", action="store_true", default=False, help="Rotate matrices' positioning by 90 degrees")
     parser.add_argument(

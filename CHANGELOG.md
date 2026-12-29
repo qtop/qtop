@@ -7,6 +7,7 @@ Notable changes by version, newest first. See the
 
 - Bugfix: `workernodes_matrix` in `qtopconf.yaml` takes rows of your own; its example works (#28)
 - Feature: `colors` in a row of `workernodes_matrix` colours its values by number or by text (#28)
+- Feature: `--node-fields np,reason` shows any text or number field of the nodes before the core map
 - Tools: `contrib/demo-api` writes a static OpenAPI page to query the `demo72` cluster
 - Release: update version metadata to `0.9.20261226`
 
