@@ -176,7 +176,8 @@ def cli_main() -> int:
             if sys.stdout is not None:
                 sys.stdout.flush()  # here, not at interpreter exit, where Python would print a traceback
     except BrokenPipeError:
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), sys.stdout.fileno())
         return 141  # as a shell reports SIGPIPE
 
 
