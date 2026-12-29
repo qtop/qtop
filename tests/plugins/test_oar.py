@@ -13,6 +13,7 @@ behaviour: log the empty file and return no records.
 """
 
 import logging
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -222,3 +223,11 @@ def test_masked_traces_keep_only_the_job_ids_of_a_job_list(jobs, masked):
     backend = OARBatchSystem({}, {}, _Opts())
     _, text = backend.mask_source_trace("oarnodes_y_file", "1:\n  jobs: %s\n" % jobs, TraceMasker({}))
     assert text == "1:\n  jobs: %s\n" % masked
+
+
+def test_a_malformed_job_row_is_refused_without_backtracking(tmp_path):
+    (tmp_path / "oarstat.txt").write_text("header\n---\n1" + " " * 2000 + "!\n")
+    started = time.perf_counter()
+    with pytest.raises(SchedulerInputError, match="Cannot parse OAR job row"):
+        OarStatExtractor({}, _Opts()).extract_qstat(str(tmp_path / "oarstat.txt"))
+    assert time.perf_counter() - started < 5  # a run of spaces took cubic time

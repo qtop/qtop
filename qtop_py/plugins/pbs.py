@@ -51,15 +51,15 @@ class PBSStatExtractor(TabularStatExtractor):
         super().__init__(config, options)
         self.user_q_search = (
             r"^(?P<host_name>(?P<job_id>[0-9\[\]-]+)\.(?P<domain>[\w.*-]+))\s+"
-            r"(?P<name>.+?)\s+"
+            r"(?:(?P<name>\S+(?:\s+\S+)*?)\s+)?"  # words, not ".+?": a long run of spaces took cubic time
             r"(?P<user>[A-Za-z0-9._*-]+)\s+"
-            r"(?P<time>\d+:\d*:?\d*\*?|0)\s+"
+            r"(?P<time>\d+:\d*(?::\d*)?\*?|0)\s+"
             r"(?P<state>[A-Za-z])\s+"
             r"(?P<queue_name>[\w.-]+)(?=\s|$)"
         )
 
         self.user_q_search_prior = (
-            r"\s{0,2}"
+            r"^\s{0,2}"
             r"(?P<job_id>\d+)\s+"
             r"(?:[0-9]\.[0-9]+)\s+"
             r"(?:[\w.-]+)\s+"
@@ -209,8 +209,8 @@ class PBSStatExtractor(TabularStatExtractor):
         queue_search = (
             r"^(?P<queue_name>[\w.-]+)\s+"
             r"(?:--|[0-9]+[mgtkp]b[a-z]*)\s+"
-            r"(?:--|\d+:\d+:?\d*:?)\s+"
-            r"(?:--|\d+:\d+:?\d+:?)\s+(?:--|\d+)\s+"
+            r"(?:--|\d+:\d+(?::\d*)?:?)\s+"
+            r"(?:--|\d+:(?:\d{2,}|\d+:\d+):?)\s+(?:--|\d+)\s+"
             r"(?P<run>\d+)\s+"
             r"(?P<queued>\d+)\s+"
             r"(?P<lm>--|\d+)\s+"
@@ -349,7 +349,7 @@ class PBSBatchSystem(GenericBatchSystem):
                     if field in record:
                         value = record[field]
                         if isinstance(value, str):
-                            value = mask.public(value, r"(?:(?:Transit|Queued|Held|Waiting|Running|Exiting|Begun):[0-9]+\s*|[0-9]+|[Tt]rue|[Ff]alse|--)+")
+                            value = mask.public(value, r"(?:(?:Transit|Queued|Held|Waiting|Running|Exiting|Begun):[0-9]+(?![0-9])\s*|[0-9]+(?![0-9])|[Tt]rue|[Ff]alse|--)+")
                         elif not isinstance(value, (bool, int, float)):
                             raise SchedulerInputError("unsupported queue scalar")
                         result[field] = value
@@ -372,7 +372,7 @@ class PBSBatchSystem(GenericBatchSystem):
         elif name == "jobs":
             # Sonar regex finding: linear here, since the lookbehind only lets a match start at the beginning of a run; see docs/sonar-review.md
             value = re.sub(r"(?<![0-9,\-])([0-9,\-]+)/([0-9\[\]-]+)(?:\.[\w.*-]+)?", lambda match: match[1] + "/" + mask(match[2], "job") + ".server", value)
-            value = mask.public(value, r"(?:[0-9,\-]+/[0-9\[\]\-]+\.server(?:,?\s*)?)*")
+            value = mask.public(value, r"(?:[0-9,\-]+/[0-9\[\]\-]+\.server(?:,(?![0-9,\-]))?\s*)*")
         else:
             name, value = mask(name, "field"), mask(value)
         return "     " + name + " = " + value
@@ -385,7 +385,7 @@ class PBSBatchSystem(GenericBatchSystem):
             raise SchedulerInputError("unsupported job row")
         return "%s.server %s %s %s %s %s" % (
             mask(match["job_id"], "job"),
-            mask(match["name"]),
+            mask(match["name"] or "job"),
             mask(match["user"], "user"),
             mask.public(match["time"], r"[0-9:*]+"),
             mask.public(match["state"], "[A-Z]"),
@@ -483,7 +483,8 @@ class PBSBatchSystem(GenericBatchSystem):
             except KeyError:
                 pbs_values["core_job_map"] = dict()  # change of behaviour: all entries should contain the key even if no value
             else:
-                jobs = re.findall(r"[0-9][0-9a-zA-Z\[\],.-]*\/[^,]+", block["jobs"])
+                # The second alternative skips a run without "/" in one step, not once per digit.
+                jobs = [job for job in re.findall(r"([0-9][0-9a-zA-Z\[\],.-]*/[^,]+)|[0-9][0-9a-zA-Z\[\],.-]*", block["jobs"]) if job]
                 cores = [(core, resolve_job_id(job, known_ids)) for job, core in self._get_jobs_cores(jobs)]
                 pbs_values["core_job_map"] = dict(cores) if "np" in block else self._place_vnode_cores(cores, str(pbs_values["np"]))
             finally:

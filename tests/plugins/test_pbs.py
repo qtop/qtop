@@ -10,6 +10,7 @@
 
 import json
 import os
+import time
 from io import StringIO
 
 import pytest
@@ -320,3 +321,37 @@ def test_pbs_pro_array_tasks_replace_their_array_and_finished_ones_are_left_out(
     records = pbs.PBSStatExtractor({}, BackendOptions()).extract_qstat(str(tmp_path / "qstat.txt"))
     # 1003[] has no tasks listed, as without -t, so the array itself stands for them
     assert [(job["JobId"], job["S"]) for job in records] == [("1000", "R"), ("1002[6]", "R"), ("1002[7]", "Q"), ("1003[]", "B"), ("1004[]", "Q")]
+
+
+def test_a_malformed_job_list_is_refused_without_backtracking():
+    line = "jobs = " + ",".join(["1/1.server"] * 18) + ",?"
+    started = time.perf_counter()
+    with pytest.raises(SchedulerInputError, match="unsupported scalar"):
+        pbs.PBSBatchSystem({}, {}, BackendOptions())._mask_pbsnodes_attribute(line, TraceMasker({}))
+    assert time.perf_counter() - started < 5  # 18 jobs took 20 s, and three times as long with each one more
+
+
+def test_a_malformed_state_count_is_refused_without_backtracking():
+    started = time.perf_counter()
+    text = json.dumps({"Queue": {"workq": {"state_count": "1" * 29 + "!"}}})
+    with pytest.raises(SchedulerInputError, match="unsupported scalar"):
+        pbs.PBSBatchSystem({}, {}, BackendOptions()).mask_source_trace("qstatq_file", text, TraceMasker({}))
+    assert time.perf_counter() - started < 5  # this took 20 s, and twice as long with each digit more
+
+
+@pytest.mark.parametrize("row", ["1.server" + " " * 2000 + "!", "1 1." + "1" * 60000 + " !", "1.server a u 1:" + "1" * 60000 + "!"], ids=("name", "prior", "time"))
+def test_a_malformed_job_row_is_skipped_without_backtracking(tmp_path, row):
+    (tmp_path / "qstat.txt").write_text(row + "\n1.server sim bob 0 R workq\n")
+    started = time.perf_counter()
+    records = pbs.PBSStatExtractor({}, BackendOptions()).extract_qstat(str(tmp_path / "qstat.txt"))
+    assert time.perf_counter() - started < 5
+    assert [job["UnixAccount"] for job in records] == ["bob"]
+
+
+def test_a_job_row_without_a_name_is_read_and_masked(tmp_path):
+    row = "1.server" + " " * 18 + "bob 0 R workq"
+    (tmp_path / "qstat.txt").write_text(row + "\n")
+    records = pbs.PBSStatExtractor({}, BackendOptions()).extract_qstat(str(tmp_path / "qstat.txt"))
+    assert [(job["JobId"], job["UnixAccount"]) for job in records] == [("1", "bob")]
+    _, text = pbs.PBSBatchSystem({}, {}, BackendOptions()).mask_source_trace("qstat_file", "header\n---\n" + row + "\n", TraceMasker({}))
+    assert "bob" not in text and "None" not in text

@@ -40,7 +40,7 @@ class OarStatExtractor(TabularStatExtractor):
         super().__init__(config, options)
         self.user_q_search = (
             r"^(?P<job_id>[0-9]+)\s+"
-            r"(?:(?P<name>.*?)\s+)?"
+            r"(?:(?P<name>\S+(?:\s+\S+)*?)\s+)?"  # words, not ".*?": a long run of spaces took cubic time
             r"(?P<user>[0-9A-Za-z_.-]+)\s+"
             r"(?P<submitted>\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})\s+"
             r"(?P<job_state>[A-Za-z])\s+"
