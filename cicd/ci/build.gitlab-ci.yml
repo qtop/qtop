@@ -45,14 +45,14 @@ almalinux-python36-install:
     - make ci-legacy-install-check PYTHON="$(command -v python3.6)" DIST_DIR=dist
 
 # Puts the files of the build job above into the project's package registry, once every earlier stage passed:
-# by itself on the default branch, which holds released commits only, and by hand on other branches.
+# by itself on main, which holds released commits only, and by hand on other branches, develop included.
 publish-package:
   image: python:3.12.3-bookworm
   stage: publish
   dependencies:
     - build
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH'
       when: manual
       allow_failure: true

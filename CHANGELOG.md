@@ -3,6 +3,18 @@
 Notable changes by version, newest first. See the
 [roadmap](docs/ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261225
+
+- Bugfix: `./qtop -B -e` from a source checkout starts the web view on macOS and Windows too
+- CI: tools come only from files PyPI had by `CICD_AS_OF`, so none added later can get in
+- CI: GitLab runs pipelines for `main` and `develop` only, for now, to save its free minutes
+- CI: GitLab's nightly matrix and Scorecard are off for now, as GitHub runs both
+- CI: only `main` publishes a release version to GitLab, whichever branch is the default there
+- Docs: the threat model covers the experimental web view, the only part that opens a network port
+- Refactor: `qtop_py/metrics.py` stops at an unreadable export in a way that `CodeQL` can follow
+- Security: opening the experimental web view (`-B -e`) to a network warns that it has no login
+- Release: update version metadata to `0.9.20261225`
+
 ## 0.9.20261224
 
 - Bugfix: inline maps and list keys with spaces in a configuration file are refused, not misread

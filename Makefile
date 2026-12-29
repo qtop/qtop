@@ -22,7 +22,7 @@ BASE_SCHEMA ?= schema/cluster-state.cue
 PROPOSED_SCHEMA ?=
 SCHEMA_DEFINITION ?= \#ClusterState
 # The zizmor of OSPS_TOOLS; tests/test_ci_requirements.py keeps the two equal.
-ZIZMOR ?= $(UVX) --quiet zizmor@1.32.0
+ZIZMOR ?= $(UVX) --quiet --exclude-newer $(CICD_AS_OF) zizmor@1.32.0
 ZIZMOR_FLAGS ?= -qq --offline --no-progress --color never --render-links never --show-audit-urls never
 # all: every backend the registry finds; or a comma-separated list such as pbs,slurm
 SAMPLE_GATE_SCHEDULERS ?= all
@@ -81,11 +81,15 @@ ZIZMOR_VENV ?= build/zizmor-venv
 OSPS_TOOLS ?= darnit-mcp==0.1.1 darnit-core==0.1.1 darnit-baseline==0.1.1 darnit-gittuf==0.1.1 darnit-reproducibility==0.1.1 zizmor==1.32.0
 # Darnit pulls in some 60 more packages: only files PyPI had by this day count, so its tree stays put. Move it with OSPS_TOOLS.
 OSPS_AS_OF ?= 2026-12-06T00:00:00Z
+# The other CI tools come only from files PyPI had by this day, so a file added later to a pinned version stays out.
+# Move it in the change that moves a pin, or pip finds no matching version. An older pip lacks the option: CICD_PIP goes first.
+CICD_AS_OF ?= 2026-12-17T00:00:00Z
+CICD_PIP := $(shell grep -o '^pip==[0-9.]*' requirements-ci.txt)
 # agent-check: the pinned requirements-ci.txt tools on any OS with uv, cached, no venv and no uv.lock;
 # pyright[nodejs] bundles node (same pinned pyright), where nodeenv cannot download one.
 # check-commits runs the pinned ruff and pytest, whatever python3 has installed
 CHECK_COMMITS_PYTHON ?= $(AGENT_PYTHON)
-AGENT_PYTHON ?= uv run -q --no-project --python 3.12 --with-requirements requirements-ci.txt --with "pyright[nodejs]" python
+AGENT_PYTHON ?= uv run -q --no-project --exclude-newer $(CICD_AS_OF) --python 3.12 --with-requirements requirements-ci.txt --with "pyright[nodejs]" python
 CODEQL ?= codeql
 CODEQL_DIR ?= build/codeql
 
@@ -118,7 +122,8 @@ clean:: confirm ## Remove generated validation, build and Python cache output
 	find . -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
 
 ci-deps:: ## Install pinned CI Python dependencies
-	$(PIP) install --only-binary=:all: --no-deps -r requirements-ci.txt  # no package runs its own setup code, and none comes unlisted
+	$(PIP) install --only-binary=:all: --no-deps "$(CICD_PIP)"
+	$(PIP) install --only-binary=:all: --no-deps --uploaded-prior-to "$(CICD_AS_OF)" -r requirements-ci.txt  # no package runs its own setup code, and none comes unlisted
 	$(PIP) check
 
 test:: ## Run the Python test suite
@@ -245,7 +250,7 @@ ci-code-quality:: ## Emit GitLab Code Quality JSON from ruff (upstream CodeClima
 	@echo "wrote $(CODE_QUALITY_JSON)"
 
 ci-license-report:: ## Report licenses of the pinned CI dependency set (pip-licenses, pinned in-job)
-	$(PIP) install pip-licenses==5.0.0
+	$(PIP) install --uploaded-prior-to "$(CICD_AS_OF)" pip-licenses==5.0.0
 	@mkdir -p $(LICENSE_DIR)
 	$(PYTHON) -m piplicenses --format=markdown --with-urls > $(LICENSE_DIR)/ci-dependencies.md
 	$(PYTHON) -m piplicenses --format=json > $(LICENSE_DIR)/ci-dependencies.json
@@ -257,7 +262,7 @@ ci-license-report:: ## Report licenses of the pinned CI dependency set (pip-lice
 # The raw audit holds command evidence (e.g. the caller's GitHub profile) and stays in build/.
 ci-osps-audit:: ## Report-only OSPS Baseline audit with pinned Darnit (needs gh auth or GITHUB_TOKEN)
 	$(PYTHON) -m venv "$(OSPS_VENV)"
-	"$(OSPS_VENV)/bin/python" -m pip install --disable-pip-version-check -q "$$(grep -o '^pip==[0-9.]*' requirements-ci.txt)"
+	"$(OSPS_VENV)/bin/python" -m pip install --disable-pip-version-check -q "$(CICD_PIP)"
 	"$(OSPS_VENV)/bin/python" -m pip install --disable-pip-version-check -q --uploaded-prior-to "$(OSPS_AS_OF)" $(OSPS_TOOLS)
 	@mkdir -p build
 	PATH="$(abspath $(OSPS_VENV))/bin:$$PATH" "$(OSPS_VENV)/bin/darnit" audit --no-fail -o json . > build/osps-darnit.json
@@ -305,7 +310,8 @@ ci-zizmor:: ## Audit GitHub Actions workflows with zizmor, run through uv
 # CI runners have no uv: the zizmor pin of OSPS_TOOLS, wheels only, in its own venv.
 ci-zizmor-venv:: ## As ci-zizmor without uv, in a venv: what GitHub's CI runs
 	$(PYTHON) -m venv "$(ZIZMOR_VENV)"
-	"$(ZIZMOR_VENV)/bin/python" -m pip install --disable-pip-version-check -q --only-binary=:all: $(filter zizmor==%,$(OSPS_TOOLS))
+	"$(ZIZMOR_VENV)/bin/python" -m pip install --disable-pip-version-check -q "$(CICD_PIP)"
+	"$(ZIZMOR_VENV)/bin/python" -m pip install --disable-pip-version-check -q --only-binary=:all: --uploaded-prior-to "$(CICD_AS_OF)" $(filter zizmor==%,$(OSPS_TOOLS))
 	@"$(ZIZMOR_VENV)/bin/zizmor" $(ZIZMOR_FLAGS) .github/
 
 dev-zizmor-fix:: ## Apply zizmor's safe workflow fixes independently

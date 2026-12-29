@@ -199,6 +199,13 @@ Every tool that CI and the release rely on, and the file that fixes its version.
 "Floating" means the version current on the day of the run. Change this table
 when adding or removing a tool; versions stay in the named files only.
 
+The tools installed from PyPI also have a cutoff date, `CICD_AS_OF` in the `Makefile`:
+pip and uv ignore every file uploaded after it. PyPI never lets a published file be
+replaced, but a stolen account could add a new one to an old version; the date keeps it
+out. Whoever moves a pin, in Dependabot's monthly pull request too, moves the date past
+the new version's upload; otherwise the install fails with "No matching distribution".
+Darnit has a date of its own (`OSPS_AS_OF`), and the build of `dist/` checks hashes instead.
+
 | Purpose | Tools | Version fixed in |
 |---|---|---|
 | Tests | pytest, pytest-xdist, coverage, Hypothesis, Atheris | `requirements-ci.txt` |
@@ -207,7 +214,7 @@ when adding or removing a tool; versions stay in the named files only.
 | SBOM | cyclonedx-bom | `cicd/ci/requirements-sbom.txt` |
 | Workflow audit | zizmor | `Makefile` (`OSPS_TOOLS`) |
 | OSPS audit | Darnit | `Makefile` (`OSPS_TOOLS`); its dependencies by date (`OSPS_AS_OF`) |
-| Licence report | pip-licenses | `Makefile`; its dependencies float |
+| Licence report | pip-licenses | `Makefile`; its dependencies by date (`CICD_AS_OF`) |
 | Schema check | Go, CUE | `tools/schema-compat/go.mod` |
 | Workflow steps | checkout, setup-python, upload-artifact, download-artifact | commit in `.github/workflows/` |
 | Security scans | CodeQL, OSV-Scanner, Scorecard | commit in `.github/workflows/`; Scorecard's image by digest |
@@ -242,7 +249,7 @@ hostile. "Protection" says whether running it on GitLab would limit that.
 | Live schedulers | read-only token, Docker on the runner | &#x1F7E1; needs Docker-in-Docker, about 20 lines | &#x1F7E1; small: floating packages, but in containers |
 | macOS, Windows and Arm smoke tests | read-only token | &#x1F7E1; Arm yes; the other two are beta there | &#x1F7E1; small |
 | CodeQL | may write code-scanning alerts | &#x1F534; Semgrep is the counterpart, and runs there | &#x1F7E2; from Semgrep: another tool, so another opinion |
-| Scorecard | may write alerts, signs its result | &#x1F7E1; the scan is set up; publishing the score is not possible | &#x1F7E1; needs a GitHub token stored on GitLab |
+| Scorecard | may write alerts, signs its result | &#x1F7E1; the scan is set up but switched off; publishing the score is not possible | &#x1F7E1; needs a GitHub token stored on GitLab |
 | Darnit (OSPS audit) | read-only token, some 60 dependencies | &#x1F534; it reads GitHub's settings | &#x1F534; worse: needs a GitHub token stored on GitLab |
 | Baseline image build | may push the image and sign it | &#x1F7E1; would move the image to GitLab's registry | &#x1F7E1; moves the risk; the digest pin protects either way |
 | Release build and signing | its output is the release; may sign | &#x1F534; the signature names GitHub's workflow | &#x1F534; loses the SLSA provenance that users verify |
@@ -259,7 +266,8 @@ What GitLab does add is a one-way copy: nothing on GitHub or PyPI reads from it,
 harm done there stays there. That holds only while GitLab stores no GitHub or
 PyPI token. In return, its result is no check on the pull request, contributors'
 pull requests do not start it, and the free plan has 400 minutes a month, about
-25 runs of the present pipeline.
+25 runs of the present pipeline. So for now only pushes to `main` and `develop` start
+one (`workflow:` in `.gitlab-ci.yml`); any other branch needs Run pipeline in the web UI.
 
 So: keep the gates and the release on GitHub, and use GitLab as a second opinion
 that holds no secrets.
@@ -272,7 +280,7 @@ itself, wheel, sdist, SBOMs and `evidence.json`, under Deploy > Package registry
 | Branch | When | Version |
 |---|---|---|
 | `main` | by itself, once every other job passed | the release's, such as `0.9.20261224` |
-| any other | when someone presses the job's play button | the same with the commit, such as `0.9.20261224-e37e260c` |
+| `develop` | when someone presses the job's play button | the same with the commit, such as `0.9.20261224-e37e260c` |
 
 It uses the token GitLab gives each job, so nothing is stored. The registry is a second
 copy for comparing and testing: PyPI and the GitHub release stay the places to install
@@ -362,7 +370,9 @@ tag, bare or lightweight tags and tags whose `__version__` differs, from local t
 ## Nightly compatibility lanes
 
 The nightly matrix runs as two separately reported tiers, mirrored lane for lane
-on both forges:
+on both forges. GitLab's copy and its Scorecard job are switched off since 2026-12-29
+([#669](https://github.com/qtop/qtop/issues/669)): their `include` lines in `.gitlab-ci.yml`
+are commented out, while their files stay in step with GitHub's.
 
 | Tier | Where | Lanes | A failure means |
 |---|---|---:|---|

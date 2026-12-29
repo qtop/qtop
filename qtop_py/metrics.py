@@ -190,7 +190,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         with open(args.export, encoding="utf-8") as stream:
             state = validate_cluster_state(json.load(stream))
     except (OSError, ValueError) as error:  # not there, not JSON, or not an export
-        parser.error("cannot read %s: %s" % (args.export, getattr(error, "strerror", None) or error))
+        return parser.error("cannot read %s: %s" % (args.export, getattr(error, "strerror", None) or error))
     text = render(state, backends.get(args.scheduler) if args.scheduler else None, users=args.users)
     if args.output:
         write_textfile(text, args.output)

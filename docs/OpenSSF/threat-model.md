@@ -11,8 +11,10 @@ whenever a change adds an input, an output or a way to run code.
 
 A read-only monitor: it runs the scheduler's query commands with the privileges of whoever
 starts it, and prints, exports or serves what they return. It is not a daemon or a
-multi-user service, opens no network port and changes nothing on the cluster. It has no
-runtime dependencies beyond the Python standard library.
+multi-user service and changes nothing on the cluster. It opens no network port, except
+for the experimental web view: that starts only when `-B` and `-e` are both given, and
+listens on this machine alone unless configured otherwise. qtop has no runtime
+dependencies beyond the Python standard library.
 
 ## Assets
 
@@ -33,6 +35,7 @@ runtime dependencies beyond the Python standard library.
 | Writing through links or into shared directories | Save path, logs | Private directories (`0700`) and logs (`0600`), opened without following links and owned by the user | Not every later path operation is proven race-free |
 | Leaking identities when sharing | `-A` captures, exports, MCP | `-A` masks users, jobs, nodes and queues and drops unapproved fields | Masking is not unlinkable: topology and counts can identify a site; plain logs keep real names |
 | An AI assistant made to run something | `python -m qtop_py.mcp` | Fixed command line; tool arguments only filter collected data and never reach a command; stdio only | Job names reach the model as text, so prompt injection through them is the assistant's to resist |
+| Cluster data read through the web view, from the network or by a hostile page in the user's browser | `-B -e` (experimental, off by default) | Bound to `127.0.0.1` by default; a fixed list of paths; foreign `Host` names refused; a warning at startup when opened to a network; `experimental_web_public` serves only what names nobody | No login or TLS: other users of the same machine can read it, which matters on a login node whose scheduler hides jobs between users |
 | Untrusted code loaded as a backend or command | `qtop.backends` and `qtop.commands` entry points, `qtop mcp --mcp-path`, the import path | Only installed packages register them; a path counts only when typed; `mcp` is the only command name looked up, and only when typed; the `qtop` launcher runs Python with `-I` | Installing such a package trusts it fully; `python -m qtop_py.qtop` keeps normal imports |
 | A tampered release | Build, PyPI | Pinned CI tools and actions; provenance and SBOM attestations; Trusted Publishing; the release check installs only the wheel its run built | Users must run `gh attestation verify` themselves; GitLab provenance is unsigned |
 
@@ -41,4 +44,5 @@ runtime dependencies beyond the Python standard library.
 - Who may see which jobs: qtop shows what the scheduler shows the user running it.
 - Load on the scheduler: polling is bounded by the watch interval and command deadlines, but
   a site decides how often qtop may run.
-- Multi-tenant or networked deployments: for a shared view, export Prometheus metrics instead.
+- Multi-tenant or networked deployments of the experimental web view: for a shared view,
+  export Prometheus metrics instead.

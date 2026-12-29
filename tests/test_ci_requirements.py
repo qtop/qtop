@@ -73,7 +73,7 @@ def test_nox_is_pinned_where_it_is_launched():
 
 def test_zizmor_runs_the_osps_tools_pin():
     makefile = (Path(__file__).resolve().parents[1] / "Makefile").read_text()
-    launched = re.search(r"^ZIZMOR \?= \$\(UVX\) --quiet zizmor@(\S+)$", makefile, re.M)
+    launched = re.search(r"^ZIZMOR \?= \$\(UVX\) --quiet --exclude-newer \$\(CICD_AS_OF\) zizmor@(\S+)$", makefile, re.M)
     osps = re.search(r"^OSPS_TOOLS \?= .*\bzizmor==(\S+)", makefile, re.M)
     assert launched and osps and launched.group(1) == osps.group(1)
 
@@ -96,3 +96,15 @@ def test_build_backend_ranges_preserve_legacy_python_compatibility(python_versio
     assert selected[0].name == "setuptools"
     assert accepted in selected[0].specifier
     assert rejected not in selected[0].specifier
+
+
+@pytest.mark.checkout
+def test_every_tool_install_has_hashes_or_a_cutoff_date():
+    """A file added to PyPI after the date cannot enter CI; only the pinned pip, which brings the option, goes without."""
+    root = Path(__file__).resolve().parents[1]
+    recipes = "".join((root / name).read_text(encoding="utf-8") for name in ("Makefile", "cicd/cicd.mk"))
+    installs = [line for line in re.findall(r"^\t.*(?:-m pip|\$\(PIP\)) install.*", recipes, re.M) if "$(CICD_PIP)" not in line and "--no-index" not in line]
+    assert len(installs) >= 6
+    assert [line for line in installs if not re.search(r"--require-hashes|--uploaded-prior-to \"\$\((?:CICD|OSPS)_AS_OF\)\"", line)] == []
+    assert re.search(r"^CICD_AS_OF \?= \d{4}-\d\d-\d\dT00:00:00Z$", recipes, re.M)
+    assert "--exclude-newer $(CICD_AS_OF)" in re.search(r"^AGENT_PYTHON \?= .*", recipes, re.M).group()

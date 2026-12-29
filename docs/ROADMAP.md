@@ -349,10 +349,10 @@ chosen release revision.
   `dependency-audit` checks the pins of `requirements-ci.txt`.
 - [x] Ruff-derived GitLab Code Quality reports, pinned pip-licenses
   Markdown/JSON reports and repository-sanity report jobs.
-- [x] Scheduled/manual compatibility matrix using `NIGHTLY_MATRIX=1`
+- [x] Scheduled/manual compatibility matrix using `NIGHTLY_MATRIX=1`, off since 2026-12-29
   ([matrix configuration](../cicd/ci/nightly-matrix.gitlab-ci.yml)); a GitLab
   pipeline schedule must be configured separately.
-- [x] Optional scheduled/manual Scorecard job using `SCORECARD=1`, with
+- [x] Optional scheduled/manual Scorecard job using `SCORECARD=1`, off since 2026-12-29, with
   a digest-pinned image and JSON artifacts
   ([Scorecard configuration](../cicd/ci/scorecard.gitlab-ci.yml)); requires
   schedule/variable setup and the documented GitHub authentication token.
