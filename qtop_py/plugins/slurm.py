@@ -1062,7 +1062,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
                         node[parsed] = parse_accelerator_gres(node[raw])
                     except ValueError as error:
                         field = "Gres" if raw == "slurm_gres" else "GresUsed"
-                        logger.warning("Ignoring unreadable Slurm %s of %s (%r): %s", field, node.get("domainname", "?"), node[raw], error)
+                        logger.warning("Ignoring unreadable Slurm %s of %s (%.200r): %s", field, node.get("domainname", "?"), node[raw], error)
         if not self.scontrol_file:
             return
         allocations, invalid = self._read_gpu_allocations()

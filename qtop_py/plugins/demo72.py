@@ -28,7 +28,18 @@ CORES_PER_GPU: "Final" = 36  # 2 Grace CPUs x 72 Neoverse V2 cores, split evenly
 GPU_TYPE: "Final" = "gb200"
 PERIOD: "Final" = 20  # seconds between simulated scheduling rounds
 QUEUES: "Final" = ("train", "infer", "debug")
-USERS: "Final" = ("ada", "grace", "turing", "hopper", "lovelace", "shannon", "noether", "dijkstra")
+# LHC and grid pool accounts, whose colours colormap.py has, and the names that -G shows for them.
+ACCOUNTS: "Final" = {
+    "cmsprd": "CMS VO production pool account",
+    "atlasprd": "ATLAS VO production pool account",
+    "ops001": "OPS VO monitoring pool account",
+    "lhcbprd": "LHCb VO production pool account",
+    "alicesgm": "ALICE VO software manager",
+    "alice023": "Alice VO pool account user",
+    "biomed012": "Biomed VO pool account user",
+    "dteam005": "DTEAM VO deployment pool account",
+}
+USERS: "Final" = tuple(ACCOUNTS)
 FIRST_JOB_ID: "Final" = 4100000
 GPU_FILL: "Final" = 0.85  # small jobs stop once this share of the up GPUs is allocated
 
@@ -109,6 +120,7 @@ class Demo72BatchSystem(GenericBatchSystem):
     node_job_fields = SLURM_EXTENSION.node_job_fields
     is_simulated = True
     queues: Tuple[str, ...] = QUEUES
+    account_details = ACCOUNTS
 
     @staticmethod
     def get_mnemonic() -> str:

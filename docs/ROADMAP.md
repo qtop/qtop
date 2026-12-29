@@ -8,7 +8,7 @@ actionable failures and documented compatibility.
 usable on common Linux HPC systems with limited internet access, no administrator
 privileges and minimal Python installations, including the widespread rhel8/py36 combination.
 
-Last reviewed: 2026-12-20 (open items checked against the source, documentation and releases)
+Last reviewed: 2026-12-29 (open items checked against the source, documentation and releases)
 
 ## How to Read This Roadmap
 
@@ -208,7 +208,8 @@ Open items here are proposals, not 1.0 release requirements.
 - [x] Add repository-scoped [Security Insights](OpenSSF/security-insights.yml) and
   [OpenSSF preparation/evidence guidance](OpenSSF/openssf-readiness.md).
 - [ ] Complete Best Practices/OSPS assessments and verify external repository
-  settings against their evidence requirements.
+  settings against their evidence requirements. Best Practices stands at gold (2026-12-29);
+  OSPS level 3 is open.
   - [x] Publish the Best Practices project 16179 reference and dynamic badge in
     README; [readiness guidance](OpenSSF/openssf-readiness.md) separates
     registration from assessment completion.
@@ -249,11 +250,13 @@ Open items here are proposals, not 1.0 release requirements.
   - [ ] Requires a site use case and a maintainer able to validate deployment.
   - [ ] Verify configuration discovery and operation without administrator privileges.
 
-- [ ] Define an initial telemetry vocabulary and optional export integration.
-  - [ ] Track [#553](https://github.com/qtop/qtop/issues/553).
-  - [ ] Specify useful measurements, units, identifiers and cardinality limits.
-  - [ ] Reuse the normalized-state contract where practical.
-  - [ ] Keep integration dependencies optional and isolated from terminal monitoring.
+- [x] Define an initial telemetry vocabulary and optional export integration
+  ([#553](https://github.com/qtop/qtop/issues/553)).
+  - [x] Name qtop's keys and metrics after OpenTelemetry's conventions
+    ([table](cluster-state-model.md#opentelemetry-names)), with `--name-map` to use those or your own.
+  - [x] Reuse the normalized state; user names stay out of the metrics unless `--metrics-users` asks.
+  - [x] Keep it free of dependencies: a collector example is in `contrib/otel`.
+  - [ ] Collect what has no source yet: job name, cluster name, requested resources, queue limits.
 
 ## Delivered Foundations
 

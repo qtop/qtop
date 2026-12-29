@@ -20,7 +20,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional
 
 from qtop_py import fileutils
 from qtop_py.colormap import nodestate_backgrounds_default
-from qtop_py.constants import QTOP_LOGFILE, xdg_path
+from qtop_py.constants import NODE_FIELDS, QTOP_LOGFILE, xdg_path
 from qtop_py.core_safety import SafeLogFormatter, visible_text
 
 logger = logging.getLogger(__name__)
@@ -108,6 +108,15 @@ def _refresh_type(text: str) -> int:
     return int(text)
 
 
+def node_fields(text: str) -> List[str]:
+    """Return the fields that --node-fields names, each once."""
+    names = list(dict.fromkeys(name.strip() for name in text.split(",")))
+    unknown = [name for name in names if name not in NODE_FIELDS]
+    if unknown:
+        raise ArgumentTypeError("unknown field %s; choose from %s" % (", ".join(map(repr, unknown)), ", ".join(NODE_FIELDS)))
+    return names
+
+
 def _query_type(name: str) -> Callable[[str], Any]:
     """An argparse type that reads a query with qtop_py.ui.query.<name>, reporting a bad one as a usage error."""
 
@@ -135,6 +144,15 @@ def enable_completion(parser: ArgumentParser) -> None:
     argcomplete.autocomplete(parser)
 
 
+def _check_replay_and_names(parser: ArgumentParser, args: Namespace) -> None:
+    if args.NAME_MAP and not (args.JSON or args.METRICS_OUT or args.WEB):
+        parser.error("--name-map requires --json, --metrics-out or --web")
+    if args.REPLAY == []:
+        args.REPLAY = [""]  # from replay_last ago
+    if args.REPLAY and len(args.REPLAY) > 2:
+        parser.error("-R/--replay takes a start time and an optional duration, e.g. -R 1823 1h")
+
+
 def parse_qtop_cmdline_args() -> Namespace:
     """Parse qtop's command-line options."""
     parser = ArgumentParser(prog="qtop", description="")
@@ -149,8 +167,10 @@ def parse_qtop_cmdline_args() -> Namespace:
         default=False,
         help="Disable third section of qtop, i.e. User Accounts and Pool Mappings",
     )
-    parser.add_argument("-4", "--noaccounttotals", action="store_false", dest="SHOW_ACCOUNT_TOTALS", default=True, help="Hide independent section 4, Account totals")
-    parser.add_argument("--accounttotals", action="store_true", dest="SHOW_ACCOUNT_TOTALS", help="Show independent section 4, Account totals (the default)")
+    parser.add_argument(
+        "-4", "--no-account-totals", "--noaccounttotals", action="store_false", dest="SHOW_ACCOUNT_TOTALS", default=True, help="Hide independent section 4, Account totals"
+    )
+    parser.add_argument("--account-totals", "--accounttotals", action="store_true", dest="SHOW_ACCOUNT_TOTALS", help="Show independent section 4, Account totals (the default)")
     parser.add_argument(
         "-a",
         "--blindremapping",
@@ -167,12 +187,21 @@ def parse_qtop_cmdline_args() -> Namespace:
         default=False,
         help="Mask identifiers where supported by the backend. With -L, save a reproducible masked state/config snapshot instead of raw traces and logs.",
     )
-    parser.add_argument("-b", "--batchSystem", action="store", dest="BATCH_SYSTEM", default=None)
+    parser.add_argument(
+        "-b",
+        "--batch-system",
+        "--batchSystem",
+        action="store",
+        dest="BATCH_SYSTEM",
+        default=None,
+        help="Read this scheduler, such as slurm, or a demo, such as demo72 (default: the one found here); --list-backends names them",
+    )
     backends = backend_option_hooks()
     for backend in backends:
         backend.add_cli_options(parser)
     parser.add_argument(
         "-c",
+        "--color",
         "--COLOR",
         action="store",
         dest="COLOR",
@@ -231,6 +260,12 @@ def parse_qtop_cmdline_args() -> Namespace:
     parser.add_argument(
         "--metrics-users", action="store_true", dest="METRICS_USERS", default=False, help="add user names to --metrics-out and the web view's /metrics (left out by default)"
     )
+    parser.add_argument(
+        "--name-map",
+        dest="NAME_MAP",
+        metavar="FILE",
+        help="give the keys of --json and the metrics and labels of --metrics-out the names in FILE (lines of 'job.id: my.job.id'); 'opentelemetry' is the table that qtop ships",
+    )
     parser.add_argument("--queue-nodes", action="store_true", dest="SHOW_QUEUE_NODES", help="Show experimental queue idle/total node counts (requires -e)")
     parser.add_argument(
         "-e",
@@ -242,6 +277,7 @@ def parse_qtop_cmdline_args() -> Namespace:
     )
     parser.add_argument(
         "-F",
+        "--force-names",
         "--ForceNames",
         action="store_true",
         dest="FORCE_NAMES",
@@ -249,9 +285,18 @@ def parse_qtop_cmdline_args() -> Namespace:
         help="Show worker-node names instead of numbers (the default; F switches in watch mode).",
     )
     parser.add_argument("--numbered-nodes", action="store_false", dest="FORCE_NAMES", help="Label worker nodes with numbers instead of names.")
-    parser.add_argument("-f", "--setCUSTOMCONFFILE", action="store", dest="CONFFILE")
+    parser.add_argument(
+        "-f",
+        "--config",
+        "--setCUSTOMCONFFILE",
+        action="store",
+        dest="CONFFILE",
+        metavar="FILE",
+        help="Read this configuration file after the others, from ~/.local/qtop or the current directory",
+    )
     parser.add_argument(
         "-G",
+        "--gecos",
         "--get_GECOS_via_getent_passwd",
         action="store_true",
         dest="GET_GECOS",
@@ -279,6 +324,7 @@ def parse_qtop_cmdline_args() -> Namespace:
     parser.add_argument("-l", "--less", action="store_true", dest="LESS", help="Allow matrix to overflow in width. This allows to pipe the output into less -RS")
     parser.add_argument(
         "-m",
+        "--no-masking",
         "--noMasking",
         action="store_true",
         dest="NOMASKING",
@@ -321,7 +367,7 @@ def parse_qtop_cmdline_args() -> Namespace:
         "-R",
         "--replay",
         dest="REPLAY",
-        nargs="+",  # TIME [DURATION]; lost in the optparse-to-argparse migration
+        nargs="*",  # [TIME [DURATION]]
         metavar="TIME",
         help="""instant replay from a specific moment in time for the
                            cluster, and for a specified duration. The value
@@ -332,16 +378,19 @@ def parse_qtop_cmdline_args() -> Namespace:
                            or 10m, 1h, 90s: that long ago, up to now.
                            A second value is optional and denotes the desired
                            length of the playback, e.g. -R 1823 1m,
-                           or -R 1800 1h. Without it, a time plays 2m.""",
+                           or -R 1800 1h. Without it, a time plays 2m.
+                           -R alone plays the last replay_last of qtopconf.yaml.""",
     )
     parser.add_argument(
         "-s",
+        "--source-dir",
         "--SetSourceDir",
         dest="SOURCEDIR",
         help="Read scheduler traces from a directory or tar archive; passing a plain output file uses its parent directory",
     )
     parser.add_argument(
         "-S",
+        "--strict-check",
         "--StrictCheck",
         dest="STRICTCHECK",
         action="store_true",
@@ -359,7 +408,15 @@ def parse_qtop_cmdline_args() -> Namespace:
         "used, blue full, magenta reserved, red unavailable (down, offline, unknown, maintenance, rebooting, powered off). "
         "SCHEME availability: green free, orange partly used, red full, blue reserved, gray unavailable",
     )
-    parser.add_argument("-T", "--Transpose", dest="TRANSPOSE", action="store_true", default=False, help="Rotate matrices' positioning by 90 degrees")
+    parser.add_argument(
+        "--node-fields",
+        dest="NODE_FIELDS",
+        metavar="FIELD[,FIELD...]",
+        type=node_fields,
+        default=[],
+        help="also show these fields of each node, named as in --json, before the core map: " + ", ".join(NODE_FIELDS),
+    )
+    parser.add_argument("-T", "--transpose", "--Transpose", dest="TRANSPOSE", action="store_true", default=False, help="Rotate matrices' positioning by 90 degrees")
     parser.add_argument(
         "-B",
         "--web",
@@ -370,13 +427,11 @@ def parse_qtop_cmdline_args() -> Namespace:
     )
     parser.add_argument(
         "--strict",
-        "--demanding",
         action="store_true",
         dest="STRICT",
         default=False,
-        help="Turn on every strict check at once: -S/--StrictCheck, --strict-parents, stopping on non-strict Slurm JSON, "
-        "and re-validating each collected cluster state at the snapshot boundary (slower on large clusters; "
-        "--demanding is the former name)",
+        help="Turn on every strict check at once: -S/--strict-check, --strict-parents, stopping on non-strict Slurm JSON, "
+        "and re-validating each collected cluster state at the snapshot boundary (slower on large clusters)",
     )
     parser.add_argument(
         "--strict-parents",
@@ -438,8 +493,7 @@ def parse_qtop_cmdline_args() -> Namespace:
         backend.check_cli_options(parser, args)
     if args.SHOW_QUEUE_NODES and not args.EXPERIMENTAL:
         parser.error("--queue-nodes requires -e/--experimental")
-    if args.REPLAY and len(args.REPLAY) > 2:
-        parser.error("-R/--replay takes a start time and an optional duration, e.g. -R 1823 1h")
+    _check_replay_and_names(parser, args)
     if args.GPU_ONLY:
         args.FILTER = (args.FILTER or []) + [{"include_accelerators": ["any"]}]
     if args.JSON or args.CHECK:

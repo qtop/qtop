@@ -98,6 +98,7 @@ def test_snapshot_round_trip_preserves_cluster_state(state):
 
 @given(cluster_states())
 def test_anonymization_preserves_identity_and_core_links(state):
+    state = validate_cluster_state(state)  # core counts in text become numbers
     original = copy.deepcopy(state)
     masked, mappings = sample.anonymize_state(state)
     assert state == original

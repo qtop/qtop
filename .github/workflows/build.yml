@@ -83,7 +83,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12.10'
-      - run: python tools/smoke_cli.py
+      - run: make ci-smoke PYTHON=python
+        if: runner.os != 'Windows'
+      - run: python tools/smoke_cli.py  # as make ci-smoke; native Windows has no make
+        if: runner.os == 'Windows'
 
   # No git in the AlmaLinux jobs: it pulled in 55 packages, and checkout falls back to a REST download.
   # BASELINE (cicd/ci/baseline): AlmaLinux 8 with make, findutils and python36; one tag@digest on both forges (make ci-baseline-pin).
@@ -180,6 +183,33 @@ jobs:
           name: nightly-lane-debian-bookworm
           path: artifacts/
           if-no-files-found: ignore
+
+  # Renders every committed sample screen with the pull request's base and with the pull request,
+  # and lists the screens that changed, with their diffs, in the job summary. It never fails:
+  # a refactor shows "No committed sample screen changed"; a deliberate change shows what moved.
+  # When qtop's code changed, ci-perf-budget then times one render of a synthetic 100k-job,
+  # 10k-node Slurm cluster with both, alternating. Over +5%, a second measurement runs and both are in
+  # the job summary; the job fails only when both exceed the budget.
+  render-diff:
+    name: Sample screens and render time, base vs pull request
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      FORTIFY_BASE_REF: origin/${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: make ci-render-diff
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: render-diff
+          path: artifacts/render-diff/
+          if-no-files-found: ignore
+      - name: perf-budget
+        run: make ci-perf-budget
 
   # Starts at once, beside the test jobs: release-draft.yml builds releases, so waiting here only delayed the install check.
   build:

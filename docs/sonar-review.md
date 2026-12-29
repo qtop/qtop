@@ -233,6 +233,14 @@ The scan of the merge, 5494be6, no longer shows the three changed ones and adds 
 S8707 to accept: `cicd/cd/release_notes.py` `main`, which writes the draft's title to
 the file that the release workflow names.
 
+### Status 2026-12-29
+
+SonarCloud shows no open security or reliability issue. One maintainability issue is open,
+S3516 in `tools/render_diff.py` (a function that always returned 0); 0.9.20261221 fixed it, but
+the last analysis is of 5494be6, before that. A new analysis may report S8707 again for code
+added since, for the reason in the table: `names.py` `load` opens the table that `--name-map`
+names.
+
 ### How to accept them
 
 After the scan of the merge commit, someone with the "Administer Issues"

@@ -50,8 +50,10 @@ The [CI contract](../ci-structure.md#the-makefile-contract) identifies the jobs 
   `tests/test_web.py`; arbitrary files and subdirectories return 404.
 - [ ] Review remaining web-server isolation and remote access controls beyond
   the documented loopback default and asset allowlist.
-- [ ] Refresh standalone scanner/dependency/Scorecard results and verify external
-  repository settings for the assessed commit ([remaining work](#remaining-work)).
+- [x] Refresh standalone scanner, dependency and Scorecard results (2026-12-29,
+  [results](#scanner-results-2026-12-29)).
+- [ ] Rate the modules added since 0.9.20261129 against the 50 rules, and verify external
+  repository settings ([remaining work](#remaining-work)).
 - [x] Add source-backed [Security Insights](security-insights.yml) and
   [OpenSSF readiness guidance](openssf-readiness.md); full Best Practices and
   Baseline assessments remain open.
@@ -133,13 +135,23 @@ Live command configuration and the executable search path are operator-controlle
 trust boundaries. qtop retains Python 3.6 compatibility and a dependency-light
 runtime; modern analysis tools run separately.
 
-The July 2026 baselines recorded 53 Bandit findings (50 low, 3 medium), four
-Semgrep findings, no known vulnerabilities in the selected Python 3.12 CI
-dependencies, no gitleaks findings and one detect-secrets sample-ID false
-positive. The recorded Scorecard score was 8.1 on 2026-10-06. These are historical
-observations, not current results. Rerun tools before claiming a clean scan or
-current score. Record the scanned commit, interpreter and tool/rule versions
-with reports in CI or review artifacts.
+### Scanner results, 2026-12-29
+
+Run on the sources of 0.9.20261226 before its release, with Python 3.12:
+
+| Tool | Scope | Result |
+|---|---|---|
+| Bandit 1.9.4 | `qtop_py/` | none; suppressions carry their reason at the line |
+| Bandit 1.9.4 | `tools/` | 77 low, none higher: subprocess calls without a shell, `assert`, `random` in fuzzers |
+| Semgrep 1.190.0, `p/python` and `p/security-audit` | `qtop_py/`, `tools/` | 1, false: the XML import of `tools/deterministic_fuzz.py`, which builds test input |
+| pip-audit | `requirements-ci.txt`, Python 3.12 | no known vulnerability |
+| detect-secrets 1.5.0 | the repository | 28, all false: digests of sample states and text of tests |
+| [Scorecard](https://scorecard.dev/viewer/?uri=github.com/qtop/qtop) | `main` at 9ffc79a (0.9.20261225) | 9.9; only Branch-Protection is below 10, at 8 |
+| SonarCloud | `main` at 5494be6 (0.9.20261220) | no open security or reliability issue; see [the review](../sonar-review.md#status-2026-12-29) |
+
+In July 2026 it was 53 Bandit and four Semgrep findings, and Scorecard gave 8.1 on
+2026-10-06. gitleaks was not run again. These results are for the commits named; rerun
+the tools before claiming a clean scan of another one.
 
 ## Implemented controls and limits
 
@@ -354,8 +366,8 @@ record rule versions and triage against the current implementation.
 [GitLab security configuration](../../cicd/ci/security.gitlab-ci.yml) configure provider
 analyzers and secret scanning. Configuration does not establish successful
 execution or enabled repository settings. See [CI structure](../ci-structure.md)
-and [supply-chain controls](supply-chain-sbom.md); the old Scorecard table is
-not a current settings audit.
+and [supply-chain controls](supply-chain-sbom.md); a Scorecard result is
+not an audit of the settings.
 
 ## Remaining work
 
@@ -384,6 +396,7 @@ not a current settings audit.
 - [x] Limit static web assets. The server answers only `/`, `/index.html`,
    `api.json`, `schema.json`, `openapi.json`, `summary.json` and `metrics`; every other path, including
    symlinks and subdirectories under `web/`, returns 404, so a local `web/` folder exposes only its `index.html`.
-- [ ] Refresh scanner/dependency and Scorecard evidence for the assessed commit;
-   verify private-reporting, publishing and badge settings outside the source
-   tree. No new scan or external-settings audit is claimed here.
+- [ ] Rate the modules added since the traffic-light report, such as `audit.py`, `checks.py`,
+   `commands.py`, `hwmap.py`, `names.py` and `replay.py`. The scanners above cover them; the
+   review by rule does not.
+- [ ] Verify private-reporting and account settings outside the source tree.

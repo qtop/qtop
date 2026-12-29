@@ -40,7 +40,7 @@ jobs:
       image: ${{ steps.publish.outputs.image }}
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/qtop-baseline
-      SOURCE: ${{ github.server_url }}/${{ github.repository }}
+      BASELINE_SOURCE: ${{ github.server_url }}/${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,15 +48,9 @@ jobs:
       - name: Build
         run: |
           IMAGE="${IMAGE,,}"  # GHCR names are lowercase
-          NOW="$(date -u +%s)"
-          STAMP="$(date -u -d "@$NOW" +%Y%m%d-%H%M)"  # trail tag: one per build, sorted by date, never moved
+          STAMP="$(date -u +%Y%m%d-%H%M)"  # trail tag: one per build, sorted by date, never moved
           printf 'IMAGE=%s\nSTAMP=%s\n' "$IMAGE" "$STAMP" >> "$GITHUB_ENV"
-          docker build --pull -t "$IMAGE:$STAMP" \
-            --label "org.opencontainers.image.source=$SOURCE" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --label "org.opencontainers.image.created=$(date -u -d "@$NOW" +%Y-%m-%dT%H:%M:%SZ)" \
-            --label "org.opencontainers.image.base.name=$(sed -n 's/^FROM //p' cicd/ci/baseline/Dockerfile)" \
-            cicd/ci/baseline
+          make ci-baseline-build BASELINE="$IMAGE:$STAMP"
       - name: Smoke test, RPM changes and security advisories
         run: |
           docker run --rm "$IMAGE:$STAMP" sh -c 'python3.6 --version && make --version && find --version' | head -3

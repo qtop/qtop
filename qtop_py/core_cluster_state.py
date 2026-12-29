@@ -27,10 +27,15 @@ CLUSTER_STATE_KEYS: "Final" = ("jobs", "nodes", "queues")
 # Schema 1 is the bare jobs/nodes/queues state, with no envelope. Schema 2 adds the
 # observation envelope, an optional qid on jobs, nodes and queues, and job kind (docs/cluster-state-model.md).
 ENVELOPE_KEYS: "Final" = ("schema_version", "source")
+WRITER_KEY: "Final" = "qtop_version"  # which qtop printed the state: only in --json, allowed in every schema version
 # The top level is closed: every key is a relation, a scheduler's diagnostics or one of these envelope keys
 # of the state's schema version. A new top-level collection (issue #593) is a new row here, i.e. a new
 # schema version, so an older reader rejects it instead of silently dropping data it cannot see.
-SCHEMA_KEYS: "Final" = {1: frozenset(("schema_version",)), 2: frozenset(ENVELOPE_KEYS), 3: frozenset(ENVELOPE_KEYS + ("schema_revision",))}
+SCHEMA_KEYS: "Final" = {
+    1: frozenset(("schema_version", WRITER_KEY)),
+    2: frozenset(ENVELOPE_KEYS + (WRITER_KEY,)),
+    3: frozenset(ENVELOPE_KEYS + ("schema_revision", WRITER_KEY)),
+}
 JOB_KINDS: "Final" = ("job", "pod", "vm", "task")
 NATIVE_IDS: "Final" = {"jobs": "id", "nodes": "domainname", "queues": "name"}  # the native ID inside each relation's qid
 
@@ -115,6 +120,8 @@ def _schema_version(data: Dict[str, object]) -> int:
     version = data.get("schema_version", 1)
     if type(version) is not int or version not in SCHEMA_KEYS:
         raise SchedulerInputError("unsupported cluster state schema_version %r" % (version,))
+    if not isinstance(data.get(WRITER_KEY, ""), str):
+        raise TypeError("cluster state %s must be text" % WRITER_KEY)
     if version == 1 and "source" in data:
         raise SchedulerInputError("cluster state source requires schema_version 2")
     if version == 3 and data.get("schema_revision") != "beta1":
@@ -187,6 +194,7 @@ def _validate_node(record: Dict[str, object]) -> None:
         raise SchedulerInputError("node np must be nonnegative")
     if int(np) > MAX_CORES_PER_NODE:
         raise SchedulerInputError("node np must not exceed %d cores" % MAX_CORES_PER_NODE)
+    record["np"] = int(np)  # some backends, and exports from before 0.9.20261226, have it as text
     qnames, cores = record.get("qname"), record.get("core_job_map")
     if not isinstance(qnames, list) or any(queue is not None and not isinstance(queue, str) for queue in cast(List[object], qnames)):
         raise TypeError("node qname must be a list of strings or nulls")
@@ -313,7 +321,7 @@ def salvage_cluster_state(cluster_state: object) -> "Tuple[ClusterState, List[st
     tolerate_newer_state(data)
     dropped: List[str] = []
     known = extensions().diagnostics
-    for key in sorted(set(data) - set(CLUSTER_STATE_KEYS) - set(ENVELOPE_KEYS) - {"schema_revision"}):
+    for key in sorted(set(data) - set(CLUSTER_STATE_KEYS) - SCHEMA_KEYS[3]):
         try:
             if key not in known:
                 raise SchedulerInputError("unknown key")
@@ -321,7 +329,7 @@ def salvage_cluster_state(cluster_state: object) -> "Tuple[ClusterState, List[st
         except (TypeError, ValueError) as error:
             dropped.append("%s (%s)" % (key, error))
             del data[key]
-    envelope = {key: value for key, value in data.items() if key in ENVELOPE_KEYS or key == "schema_revision"}
+    envelope = {key: value for key, value in data.items() if key in SCHEMA_KEYS[3]}
     for key in CLUSTER_STATE_KEYS:
         data[key] = _salvage_records(key, data.get(key), envelope, dropped)
     try:

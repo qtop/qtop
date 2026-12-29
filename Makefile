@@ -51,6 +51,9 @@ REPLAY_ARGS ?=
 REPLAY_SOAK_SECONDS ?= 600
 REPLAY_SOAK_ARGS ?=
 FORTIFY_BASE_REF ?= origin/develop
+# The checkout that a change is compared with: the merge base of FORTIFY_BASE_REF.
+BASE_CHECKOUT ?= build/base
+PERF_BUDGET ?= 5
 COVERAGE_XML ?= artifacts/coverage/coverage.xml
 COVERAGE_MIN ?= 95
 COVERAGE_BRANCH_MIN ?= 93
@@ -67,7 +70,7 @@ CICD_FIRST_RELEASE = 0.9.20161130
 # The GitHub repository releases come from: whose signatures count, whose develop is signed.
 # Releases up to 0.9.20261209 were signed by release.yml itself: pass ATTEST_SIGNER=$(CICD_REPO)/.github/workflows/release.yml.
 CICD_REPO ?= qtop/qtop
-# GitLab no longer pulls from GitHub by itself: cd-release-finish pushes main there, with the maintainer's own key.
+# GitLab's own pull from GitHub has stopped before: cd-release-finish pushes main there too, with the maintainer's own key.
 CICD_MIRROR ?= git@gitlab.com:qtop/qtop.git
 # BASELINE (cicd/ci/baseline): one tag@digest shared by the GitHub and GitLab Python 3.6 jobs, bumped by hand.
 BASELINE_IMAGE = ghcr.io/qtop/qtop-baseline
@@ -182,6 +185,22 @@ ci-coverage-xml:: coverage ## Write runtime Cobertura XML after the shared cover
 	@mkdir -p $(dir $(COVERAGE_XML))
 	$(PYTHON) -m coverage xml --include='qtop_py/*' -o "$(COVERAGE_XML)"
 	@echo "wrote $(COVERAGE_XML)"
+
+dev-base-checkout:: ## Check out the merge base of FORTIFY_BASE_REF in BASE_CHECKOUT, to compare a change with
+	@set -eu; base=$$(git merge-base "$(FORTIFY_BASE_REF)" HEAD); \
+	if [ -e "$(BASE_CHECKOUT)/.git" ]; then git -C "$(BASE_CHECKOUT)" checkout -q --detach "$$base"; \
+	else git worktree add -f --detach "$(BASE_CHECKOUT)" "$$base"; fi
+
+ci-render-diff:: dev-base-checkout ## Which sample screens changed since FORTIFY_BASE_REF; a report, never fails on a change
+	$(PYTHON) tools/render_diff.py --base "$(BASE_CHECKOUT)"
+
+ci-perf-budget:: dev-base-checkout ## Fail when a large render is PERF_BUDGET percent slower than at FORTIFY_BASE_REF, twice
+	@if git diff --quiet "$(FORTIFY_BASE_REF)...HEAD" -- qtop qtop_py tools/perf_budget.py; then \
+		echo "perf-budget: skipped, no qtop code changed"; \
+	else $(PYTHON) tools/perf_budget.py --base "$(BASE_CHECKOUT)" --budget $(PERF_BUDGET); fi
+
+ci-smoke:: ## Run the launcher, samples, archives and one watch frame, as CI does on macOS and ARM
+	$(PYTHON) tools/smoke_cli.py
 
 dev-render-timeline:: ## Which sample screens changed at each release since SINCE (YYYY-MM-DD, default: first of this month)
 	$(PYTHON) tools/render_diff.py --since "$(or $(SINCE),$(shell date +%Y-%m-01))"

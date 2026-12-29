@@ -1,0 +1,31 @@
+## Copyright (c) 2026 qtop contributors
+## SPDX-License-Identifier: MIT
+# qtop --name-map opentelemetry: other names for the keys of --json and the metrics and labels of --metrics-out.
+# Copy this file to follow a convention of your own, and name the copy: qtop --name-map FILE.
+# Left: record.key of --json, a metric, a label, or metric.label for one metric only. What is not listed keeps its name.
+# In --metrics-out, "." and "-" become "_", as Prometheus names want it.
+# Names under "qtop." are a proposal; docs/cluster-state-model.md, "OpenTelemetry names", explains them.
+
+job.id: qtop.job.id
+job.user: user.name
+job.queue: qtop.queue.name
+job.accounting_state: qtop.job.state
+node.domainname: host.name
+node.np: qtop.node.cpus
+node.state: qtop.node.state
+node.tier: qtop.node.tier
+queue.name: qtop.queue.name
+
+qtop_node_cpus: qtop.node.cpus
+qtop_node_accelerators: qtop.node.gpus
+
+scheduler: qtop.scheduler.name
+Hostname: host.name
+queue: qtop.queue.name
+hpc_job: qtop.job.id
+namespace: k8s.namespace.name
+pod: k8s.pod.name
+user: user.name
+state: qtop.job.state
+tier: qtop.node.tier
+qtop_node_tier.state: qtop.node.state

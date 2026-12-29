@@ -112,11 +112,11 @@ def test_a_wrong_replay_time_is_explained_without_a_traceback(when, runtime, cap
     assert "qtop: Invalid -R %s" % " ".join(when) in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("when, minutes", ((["10m"], {1, 9}), (["10m", "5m"], {9})))
+@pytest.mark.parametrize("when, minutes", ((["10m"], {1, 9}), (["10m", "5m"], {9}), ([""], {1})))
 def test_a_time_ago_replays_up_to_now_or_for_the_given_duration(tmp_path, when, minutes):
     now = datetime.datetime.now()
     stamps = {ago: (now - datetime.timedelta(minutes=ago)).strftime(runtime.TIME_FORMAT) for ago in (1, 9, 11)}
     for stamp in stamps.values():
         _record(tmp_path, _state(), stamp)
-    paths = runtime.pick_frames_to_replay(str(tmp_path), SimpleNamespace(REPLAY=list(when)), {})[0]
+    paths = runtime.pick_frames_to_replay(str(tmp_path), SimpleNamespace(REPLAY=list(when)), {"replay_last": "2m"})[0]
     assert {ago for ago, stamp in stamps.items() if any(stamp in path for path in paths)} == minutes

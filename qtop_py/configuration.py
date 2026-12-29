@@ -22,6 +22,7 @@ from qtop_py import fileutils
 from qtop_py.colormap import NODE_STATE_BG_TIERS, color_to_code, nodestate_backgrounds_default, nodestate_to_color_default, user_to_color_default
 from qtop_py.constants import (
     MAX_USER_ACCOUNTS_HEADER_LEN,
+    NODE_FIELDS,
     PALETTES_YAML,
     QTOPCONF_YAML,
     SYMBOL_LONG_TAIL_USER,
@@ -390,6 +391,11 @@ def _validate_matrix(config: Any) -> None:
         _require(len(entry) == 1, "workernodes_matrix[%s]" % index, "one matrix definition")
         for name, settings in entry.items():
             _mapping(settings, "workernodes_matrix.%s" % name)
+            colors = settings.get("colors", [])
+            pairs = [entry.rsplit(None, 1) for entry in yaml_parser.fix_config_list(colors)] if isinstance(colors, list) else [[]]
+            _require(
+                all(len(pair) == 2 and pair[1] in color_to_code for pair in pairs), "workernodes_matrix.%s.colors" % name, "[value Color, ...], with color names from colormap.py"
+            )
     labels = _mapping(matrices[0].get("wn id lines"), "workernodes_matrix[0].wn id lines")
     for key in ("max_len", "min_masking_threshold", "user_cut_matrix_width"):
         _integer(labels.get(key), "workernodes_matrix.wn id lines.%s" % key, 1 if key == "max_len" else 0)
@@ -515,10 +521,22 @@ def _suggestion(key: str, known: Iterable[str]) -> str:
 
 def report_unknown_keys(layer: Mapping[str, Any], known: Set[str], path: str) -> None:
     """Warn once about each key of a configuration file that qtop does not read, most likely a typing error."""
+    _report_unknown(layer, known, path)
+    backends = registry.discover_qtop_batch_systems()
+    for section in BACKEND_SECTIONS:
+        names = layer.get(section)
+        if isinstance(names, dict):
+            _report_unknown(names, set(backends), path, section + ".")
+            for name in backends.keys() & names.keys() if section == "schedulers" else ():
+                if isinstance(names[name], dict):
+                    _report_unknown(names[name], set(backends[name].default_commands), path, "schedulers.%s." % name)
+
+
+def _report_unknown(layer: Mapping[str, Any], known: Set[str], path: str, prefix: str = "") -> None:
     for key in sorted(str(key) for key in layer if key not in known):
-        if (path, key) not in _REPORTED_KEYS:
-            _REPORTED_KEYS.add((path, key))
-            message = visible_text("%s: qtop does not read the key %r%s" % (path, key, _suggestion(key, known)))
+        if (path, prefix + key) not in _REPORTED_KEYS:
+            _REPORTED_KEYS.add((path, prefix + key))
+            message = visible_text("%s: qtop does not read the key %r%s" % (path, prefix + key, _suggestion(key, known)))
             logger.warning(message)
             sys.stderr.write("qtop: warning: %s\n" % message)
 
@@ -561,6 +579,13 @@ def update_config_with_cmdline_vars(args: Any, config: Dict[str, Any]) -> Dict[s
             hwmap.load(config["experimental_hardware_map"])
         except ValueError as error:
             raise OperationalError("Invalid experimental_hardware_map: %s" % error) from error
+
+    asked = getattr(args, "NODE_FIELDS", [])
+    if asked:  # a row that the configuration has already keeps its own label, length and colors
+        rows = config["workernodes_matrix"]
+        shown = {row.get("yaml_key") for part in rows for row in part.values()}
+        added = [{"field " + name: {"yaml_key": name, "label": name, "max_len": NODE_FIELDS[name]}} for name in asked if name not in shown]
+        config["workernodes_matrix"] = rows[:1] + added + rows[1:]
 
     if getattr(args, "TRANSPOSE", False):
         config["transpose_wn_matrices"] = not config["transpose_wn_matrices"]

@@ -72,6 +72,7 @@ show which release wrote it. Releases that changed what version 1 states carry:
 | Release | Change | Newer qtop reading older states | Older qtop reading newer states |
 |---|---|---|---|
 | 0.9.20261127 | `slurm_gpu_configured`, `slurm_gpu_used` and `slurm_gpu_bindings` became the neutral `gpu_configured`, `gpu_used` and `gpu_bindings`; `cpu_allocation_source` value `slurm` became `scheduler`; Flux adds `flux_diagnostics` | Renamed on load | Rejected (`cpu_allocation_source must be slurm, estimated or none`; unknown `flux_diagnostics`) |
+| 0.9.20261226 | `--json` adds `qtop_version` and the `tier` of each node; `-E` exports, recordings and support snapshots do not carry them | Nothing to do | Saved `--json` output is rejected (unknown `qtop_version`); the others load as before |
 
 A support snapshot (`-L`) opens in the release that wrote it or a newer one. From
 0.9.20261127, `--load-sample` reads tolerantly: what a newer release adds that this
@@ -179,6 +180,97 @@ observations as the same entity beyond what the backend guarantees.
   FOCUS defines them. They need intervals and live in FinOps adapters, not in
   an observation. FOCUS "allocated" columns (split cost allocation) share
   costs among consumers; they are not scheduler allocations.
+
+## OpenTelemetry names
+
+qtop writes no OpenTelemetry data, and its keys and metrics keep their names unless you
+ask for others. This table gives the matching OpenTelemetry names, for `--name-map` below
+or for a collector that renames them. Names under `qtop.` are a
+proposal; the others are in the
+[OpenTelemetry semantic conventions 1.46.0](https://github.com/open-telemetry/semantic-conventions/tree/v1.46.0),
+which come first where they fit.
+
+| OpenTelemetry name | `qtop --json` | `--metrics-out` |
+|---|---|---|
+| `qtop.scheduler.name` | - | `scheduler` of `qtop_info` |
+| `qtop.cluster.id` | `source.cluster_id`, from schema 2 | - |
+| `qtop.queue.name` | `queue.name`, `job.queue` | `queue` |
+| `host.name`; on Kubernetes `k8s.node.name` | `node.domainname` | `Hostname` |
+| `qtop.node.state` | `node.state`, in the scheduler's letters | `state` of `qtop_node_tier` |
+| `qtop.node.tier` | `node.tier`, the same words for every scheduler | `tier` |
+| `qtop.node.cpus`; on Kubernetes `k8s.node.cpu.allocatable` | `node.np` | `qtop_node_cpus` |
+| `qtop.node.gpus` | sum of `count` in `node.gpu_configured` | `qtop_node_accelerators` |
+| `qtop.job.id` | `job.id` | `hpc_job` |
+| `k8s.namespace.name`, `k8s.pod.name` | `job.id`, as `namespace/pod` | `namespace`, `pod` |
+| `user.name` | `job.user`; on Kubernetes the namespace | `user`, only with `--metrics-users` |
+| `qtop.job.state` | `job.accounting_state`, else `job.state` | `state` of `qtop_queue_jobs` |
+| `qtop.job.request.*` | not as numbers; Slurm's own text in `job.slurm_tres_per_node` and `job.slurm_tres_per_task` | - |
+
+- **Not collected:** the cluster's name and site, the scheduler's version, a queue's
+  type, priority and time limit, a node's memory, a job's name.
+- **`hw.gpu.*` does not fit:** those metrics measure a GPU (utilization, memory, errors);
+  qtop reports what the scheduler allocated. Its GPU labels follow `dcgm-exporter`,
+  so that [the two can be joined](documentation.md#prometheus-metrics).
+- **Job IDs and user names** make many series and identify people: qtop puts job IDs
+  only on accelerator metrics, and user names only where asked.
+
+### Names of your own: `--name-map`
+
+```sh
+qtop --json --name-map opentelemetry                       # the table above
+qtop -O --metrics-out qtop.prom --name-map my-names.yaml   # your own
+```
+
+A table is a file with one name a line, qtop's on the left:
+
+```yaml
+job.id: slurm.job.id               # a key of --json, as record.key
+Hostname: host.name                # a label of --metrics-out
+qtop_node_cpus: site_cores         # a metric
+qtop_node_tier.state: node_state   # a label of this metric only
+```
+
+Start from a copy of [schema/names-opentelemetry.yaml](../schema/names-opentelemetry.yaml).
+What it does not list keeps its name. qtop refuses a name it does not know on the left,
+and two that would become the same.
+
+- In `--metrics-out` a dot becomes `_` (`host_name`), as is usual for Prometheus.
+- Lists inside a record, such as `gpu_configured`, keep their keys.
+- `-E`, `--record` and support snapshots keep qtop's names, so that qtop can read them
+  back. `--schema` describes those names, not the renamed ones.
+- A renamed `Hostname`, `gpu` or `hpc_job` no longer joins `dcgm-exporter`'s metrics, nor
+  fits the dashboard in `docs/grafana`.
+
+### What each scheduler calls it
+
+| Scheduler | Node | `qtop.node.cpus` counts | `qtop.queue.name` | Job state: running, waiting |
+|---|---|---|---|---|
+| Slurm | `NodeName` | `CPUs` | partition; the first, if a job names several | `R`, `PD` |
+| PBS, Torque | node of `pbsnodes` | `np`, else `resources_available.ncpus`, else `pcpus` | queue | `R`, `Q` |
+| SGE | `hostname` | `num_proc` | queue (`qname`) | `r`, `qw` |
+| OAR | host of `oarnodes` | its resources | queue | `R`, `W` |
+| LSF | `HOST_NAME` | slots (`MAX`) | queue | `RUN`, `PEND` |
+| HTCondor | `Machine` | `TotalSlotCpus`, else `Cpus` | `AcctGroup` | `R`, `I` |
+| Flux | host of `flux resource R` | cores | queue | `R`, `S` |
+| Kubernetes | node | allocatable `cpu`, rounded up | Kueue queue | `R`, `Q` (a `Pending` pod with no node) |
+
+Slurm and Kubernetes jobs also have `accounting_state`: `running`, `queued` or `other`.
+
+### Example and samples
+
+[contrib/otel/collector.yaml](../contrib/otel/collector.yaml) has the OpenTelemetry
+Collector read `--metrics-out`, through node_exporter, and `--json`, as a file, and
+rename both, dots included. It expects qtop's own names, so without `--name-map`. A metric and the log record of a job, as the collector shows them:
+
+```text
+Name: qtop.node.cpus    host.name: h100nvl01    Value: 64
+Name: qtop_queue_jobs   qtop.queue.name: gpu    qtop.job.state: running    Value: 4
+
+LogRecord  qtop.job.id: 401    user.name: alice    qtop.queue.name: gpu    qtop.job.state: running
+```
+
+There is no sample trace: a job's span needs its start and end, and qtop has only
+`job.submit_time`. A trace of qtop's own collection would say nothing about the jobs.
 
 ## Extending the schema
 
@@ -302,8 +394,8 @@ Future betas may require migration; unsupported revisions and collections fail.
 
 ## Legacy view projection
 
-The current validator requires CPU capacity (`np`, a nonnegative integer or
-integer string in the backend's unit), `core_job_map`
+The current validator requires CPU capacity (`np`, a nonnegative integer in the backend's
+unit; text, which some backends give and exports before 0.9.20261226 hold, becomes a number), `core_job_map`
 and legacy job/node/domain fields. Adding `pod`, `vm` or `task` as a job kind
 does not itself implement a backend or general resource accounting. Current
 built-in plugins still emit schema 1; schema-2 production needs an agreed

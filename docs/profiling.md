@@ -1,8 +1,8 @@
 # Profiling qtop
 
 Where the time goes when qtop draws a large cluster, measured with
-[line_profiler](https://github.com/pyutils/line_profiler) 5.1.0 on 2026-12-23 (0.9.20261215,
-Python 3.12.6, macOS). Compare the ranking, not the seconds: they depend on the machine.
+[line_profiler](https://github.com/pyutils/line_profiler) 5.1.0 on 2026-12-29 (0.9.20261226
+before its release, Python 3.12, macOS). Compare the ranking, not the seconds: they depend on the machine.
 
 ## Reproduce
 
@@ -22,27 +22,26 @@ line_profiler is not a CI tool or a dependency; install it only to profile.
 
 ## Results
 
-Without a profiler, one coloured frame, start-up included, takes 0.55 to 0.63 seconds. The same kind of
-trace tiled to 2016 nodes and 290304 cores takes 1.8 to 1.9 seconds, so time grows roughly with the
-number of cores.
+Without a profiler, one coloured frame, start-up included, takes 0.20 to 0.21 seconds (nine runs, Python
+3.13).
 
 Line profiling slows every line it counts, so the times below are longer than in a normal run. A
-function's time includes the functions it calls; `raw_and_visible` calls itself, so its total (1.56 s)
+function's time includes the functions it calls; `raw_and_visible` calls itself, so its total (0.77 s)
 counts nested levels more than once and is left out.
 
 | Function | Time | Where it goes |
 |---|---:|---|
-| `color_cores_and_return_unused` (`mvu_query.py`) | 0.52 s | 44% looks up the job of each busy core, 134421 times |
-| `join_prints` (`ui/mvu_view.py`) | 0.25 s | 82% is the call that compresses the coloured line, below |
-| `MVU_compress_colored_line` (`mvu.py`) | 0.20 s | half splits the line into colour runs with a regex, half joins the runs again |
 | `raw_and_visible` (`core_safety.py`) | - | copies the whole cluster state and escapes each string for display |
+| `color_cores_and_return_unused` (`mvu_query.py`) | 0.10 s | seven short statements for each of 134421 busy cores, about 14% each |
+| `join_prints` (`ui/mvu_view.py`) | 0.04 s | 44% joins the colour runs, 22% makes the cells |
+| `MVU_compress_colored_line` (`mvu.py`) | 0.01 s | splits the line into colour runs and joins them again |
 
-`cProfile`, which costs less per line, ranks `color_cores_and_return_unused` first and
-`raw_and_visible` second among qtop's own functions.
+No single line stands out any more. The next candidate is `raw_and_visible`.
 
 ## What was made faster
 
-The results above led to two changes, made after them. On this trace a frame takes 20% less time
+The profile of 2026-12-23 (0.9.20261215) had `color_cores_and_return_unused` at 0.52 s, 44% of it
+looking up the job of each core, and `join_prints` at 0.25 s. That led to two changes. On this trace a frame takes 20% less time
 (median of 25 alternating runs: 0.33 to 0.27 seconds with a native Python 3.13), with the same output:
 
 - A job's coloured cell is kept for the whole frame, so each further core of the job is one lookup (about

@@ -2,6 +2,7 @@
 ## SPDX-License-Identifier: MIT
 """tools/render_diff.py: grouping and report of base and pull-request screens."""
 
+import os
 import subprocess
 
 from tools import render_diff
@@ -34,7 +35,7 @@ def test_the_timeline_names_each_screen_at_the_step_that_changed_it_and_skips_un
     assert "left out: demo" in text and "demo" not in first + second
 
 
-def test_only_dated_release_tags_count_and_the_one_before_the_start_is_kept(tmp_path):
+def test_only_release_tags_count_and_the_one_before_the_start_is_kept(tmp_path):
     def git(*args):
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=str(tmp_path), check=True, stdout=subprocess.DEVNULL)
 
@@ -43,3 +44,10 @@ def test_only_dated_release_tags_count_and_the_one_before_the_start_is_kept(tmp_
     for tag in ("v0.9.20261130", "v0.9.20261128", "v0.9.20261202", "v1.0-rc1", "v0.9.20261201"):
         git("tag", tag)
     assert render_diff.release_tags("20261201", tmp_path) == ["v0.9.20261130", "v0.9.20261201", "v0.9.20261202"]
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", "tag", "-a", "-m", "r", "v1.0.0"],
+        cwd=str(tmp_path),
+        check=True,
+        env=dict(os.environ, GIT_COMMITTER_DATE="2027-02-01T12:00:00Z"),
+    )
+    assert render_diff.release_tags("20261202", tmp_path) == ["v0.9.20261201", "v0.9.20261202", "v1.0.0"]

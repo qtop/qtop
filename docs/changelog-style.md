@@ -54,7 +54,7 @@ flag, `Bugfix` over `Tests` for a fix that comes with its test, `Release` over
 
 ## CHANGELOG items
 
-- Items MUST go under the latest `## 0.9.YYYYMMDD` heading. There MUST NOT be an
+- Items MUST go under the latest version heading, such as `## 0.9.20261226`. There MUST NOT be an
   `Unreleased` section: each release sprint has its own dated version.
 - An item MUST be one line of at most 100 characters, starting with `- Prefix: `.
   A long item SHOULD be shortened, and MUST NOT be wrapped.

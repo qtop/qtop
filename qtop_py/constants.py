@@ -27,6 +27,19 @@ DEFAULT_USER_ID_RANKING: "Final" = ("all", "R", "name_desc")
 DEFAULT_USER_ACCOUNTS_HEADER: "Final" = "(ranked by {ranking})"
 MAX_USER_ACCOUNTS_HEADER_LEN: "Final" = 200
 SYMBOL_UNKNOWN_NODE_STATE: "Final" = "?"
+# --node-fields: the text and number fields of a node in --json, and how many characters each shows.
+NODE_FIELDS: "Final" = {
+    "np": 5,
+    "reason": 30,
+    "reason_time": 10,
+    "cpu_allocation_source": 9,
+    "existing_busy_cores": 5,
+    "slurm_node_state": 20,
+    "slurm_block": 12,
+    "slurm_unmapped_cpus": 5,
+    "slurm_gres": 30,
+    "slurm_gres_used": 30,
+}
 
 
 def xdg_path(variable: str, template: str, *parts: str) -> str:

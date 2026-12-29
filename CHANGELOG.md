@@ -3,6 +3,33 @@
 Notable changes by version, newest first. See the
 [roadmap](docs/ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261226
+
+- Bugfix: `workernodes_matrix` in `qtopconf.yaml` takes rows of your own; its example works (#28)
+- Bugfix: `qtop --json` always gives `np` as a number; for Slurm, PBS and SGE it was text
+- Bugfix: `qtop --json | head` and other cut-off output end quietly, not with "Broken pipe"
+- Bugfix: `-R` without a time replays the last `replay_last`, as `qtopconf.yaml` says
+- Bugfix: qtop warns about mistyped backends and commands under `schedulers:`
+- Bugfix: `python -m qtop_py.mcp` and `qtop_py.metrics` take `--batch-system` like `qtop` itself
+- CI: a push to a pull request starts three workflow runs, not five; live tests run after the merge
+- CI: `make ci-render-diff`, `ci-perf-budget` and `ci-smoke` replace direct calls of `tools/`
+- CI: `make ci-baseline-build` builds the AlmaLinux baseline image, on GitHub or a laptop
+- Docs: `docs/cluster-state-model.md` maps the `--json` keys to OpenTelemetry names (#553)
+- Docs: `contrib/otel/collector.yaml` gives metrics and jobs those names in a collector (#553)
+- Docs: the security, testing and profiling reports give results of 2026-12-29
+- Feature: `colors` in a row of `workernodes_matrix` colours its values by number or by text (#28)
+- Feature: `--node-fields np,reason` shows any text or number field of the nodes before the core map
+- Feature: `demo72` runs jobs of LHC and grid pool accounts, with their colours and `-G` names
+- Feature: options have names like `--source-dir` and `--force-names`; the old ones still work
+- Feature: `--name-map FILE` gives `--json` and `--metrics-out` names of your own (#553)
+- Feature: `--json` gives `qtop_version` and the `tier` of each node, such as `free` or `full`
+- Removed: `--demanding`, a second name of `--strict`
+- Security: a Slurm GPU (`GRES`) string over 1024 characters is refused before it is parsed
+- Tests: `tests/public_interface.txt` lists the options and `--json` keys that have to stay
+- Tools: `contrib/demo-api` writes a static OpenAPI page to query the `demo72` cluster
+- Tools: `make cd-release-prepare` can make a `1.0.0`; until now it took only dated versions
+- Release: update version metadata to `0.9.20261226`
+
 ## 0.9.20261225
 
 - Bugfix: `./qtop -B -e` from a source checkout starts the web view on macOS and Windows too

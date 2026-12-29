@@ -28,7 +28,7 @@ import time
 import traceback
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple, Type
 
-from qtop_py import __version__, configuration, fileutils, utils
+from qtop_py import __version__, configuration, fileutils, names, utils
 from qtop_py import core_sample as sample
 from qtop_py.colormap import queue_to_color as colormap_queue_to_color
 from qtop_py.commands import COMMANDS, run_command
@@ -127,7 +127,7 @@ def require_experimental_opt_in(args: Any) -> None:
 def cli_error_message(error: BaseException) -> str:
     """Return the message the CLI prints for an expected error, or an empty one."""
     if isinstance(error, SchedulerNotSpecified):
-        return "No scheduler could be auto-detected. Select one with -b/--batchSystem, QTOP_SCHEDULER, or qtopconf.yaml."
+        return "No scheduler could be auto-detected. Select one with -b/--batch-system, QTOP_SCHEDULER, or qtopconf.yaml."
     if isinstance(error, (NoSchedulerFound, InvalidScheduler)):
         return ""
     return str(error)
@@ -168,7 +168,20 @@ def report_operational_error(error: BaseException, debug: bool = False) -> None:
 
 
 def cli_main() -> int:
-    """Run qtop and return its exit status."""
+    """Run qtop and return its exit status; end quietly when the reader of its output has gone, as with | head."""
+    try:
+        try:
+            return _run()
+        finally:
+            if sys.stdout is not None:
+                sys.stdout.flush()  # here, not at interpreter exit, where Python would print a traceback
+    except BrokenPipeError:
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), sys.stdout.fileno())
+        return 141  # as a shell reports SIGPIPE
+
+
+def _run() -> int:
     if sys.argv[1:] and sys.argv[1] in COMMANDS:
         return run_command(sys.argv[1], sys.argv[2:])
     resources = None
@@ -187,6 +200,8 @@ def cli_main() -> int:
         if message:
             sys.stderr.write("%s\n" % message)
         return 1
+    except BrokenPipeError:
+        raise
     except (OperationalError, OSError) as error:
         report_operational_error(error, debug=bool(getattr(getattr(resources, "options", None), "DEBUG", False)))
         return 1
@@ -270,6 +285,7 @@ def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
     if args.load_sample:
         args, dynamic_config["force_names"] = _load_sample(args)
     _start_view_from_flags(args, dynamic_config)
+    args.names = names.load(args.NAME_MAP, os.path.join(_run_paths().qtoppath, SCHEMA_FILE)) if args.NAME_MAP else {}
     return args, dynamic_config
 
 
@@ -354,7 +370,7 @@ def _write_metrics(args: Any, snapshot: Any, backend: Any) -> None:
     if args.METRICS_OUT and not args.REPLAY:  # past states are not current metrics
         from qtop_py import metrics
 
-        metrics.write_textfile(metrics.render(snapshot.to_cluster_state(), backend, users=args.METRICS_USERS), args.METRICS_OUT)
+        metrics.write_textfile(metrics.render(snapshot.to_cluster_state(), backend, users=args.METRICS_USERS, names=args.names), args.METRICS_OUT)
 
 
 def _publish_totals(args: Any, snapshot: Any, backend: Any, web: Web) -> None:
@@ -363,12 +379,15 @@ def _publish_totals(args: Any, snapshot: Any, backend: Any, web: Web) -> None:
 
         state = snapshot.to_cluster_state()
         web.publish("/summary.json", "application/json", json.dumps(checks.summary(state, backend)).encode("utf-8"))
-        web.publish("/metrics", "text/plain; version=0.0.4; charset=utf-8", metrics.render(state, backend, users=args.METRICS_USERS).encode("utf-8"))
+        web.publish("/metrics", "text/plain; version=0.0.4; charset=utf-8", metrics.render(state, backend, users=args.METRICS_USERS, names=args.names).encode("utf-8"))
 
 
-def _print_json(args: Any, snapshot: Any, stdout: Any) -> None:
+def _print_json(args: Any, snapshot: Any, backend: Any, stdout: Any) -> None:
     if args.JSON:
-        stdout.write(snapshot.to_json() + "\n")
+        from qtop_py.metrics import node_tier
+
+        state = snapshot.printed(lambda node: node_tier(node, backend))
+        stdout.write(json.dumps(names.rename(state, args.names) if args.names else state) + "\n")
         stdout.flush()
 
 
@@ -433,7 +452,7 @@ def main(resources: RunResources) -> None:
                     finally:
                         args._input_progress.finish()
                     MVU_export_snapshot(snapshot, args, savepath, timestr, web)
-                    _print_json(args, snapshot, stdout)
+                    _print_json(args, snapshot, backend, stdout)
                     _print_check(args, snapshot, backend, resources)
                     _write_metrics(args, snapshot, backend)
                     _publish_totals(args, snapshot, backend, web)

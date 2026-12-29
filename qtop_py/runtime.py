@@ -220,10 +220,8 @@ def init_dirs(args: Any, _savepath: str) -> Any:
 
 def pick_frames_to_replay(_savepath: str, args: Any, config: Dict[str, Any]) -> Tuple[List[str], Any]:
     """Return the cluster states saved in savepath that -R asks to replay."""
-    if args.REPLAY[0] == 0:  # add default arg, if no replay start time is set in the cmdline
-        time_delta = fileutils.get_timedelta(fileutils.parse_time_input(config["replay_last"]))
-        some_time_ago = datetime.datetime.now() - time_delta
-        args.REPLAY[0] = some_time_ago.strftime(TIME_FORMAT)
+    if not args.REPLAY[0]:  # -R alone
+        args.REPLAY[0] = str(config["replay_last"])
     if len(args.REPLAY) == 1:  # add default arg, if no replay duration is set in the cmdline
         args.REPLAY.append(args.REPLAY[0] if args.REPLAY[0].endswith(("h", "m", "s")) else "2m")  # -R 10m: all of the last ten minutes
 

@@ -65,12 +65,20 @@ def test_a_refresh_interval_is_a_positive_whole_number(monkeypatch, capsys, valu
 
 
 def test_json_prints_the_export_alone_and_only_once(tmp_path):
+    from qtop_py import __version__
+    from qtop_py.core_api import validate_cluster_state
+    from qtop_py.metrics import node_tier
+    from qtop_py.plugins.slurm import SlurmBatchSystem
+
     fixture = ("-b", "slurm", "-s", str(ROOT / "tests/plugins/slurm_samples/basic"), "-o", "savepath=%s" % (tmp_path / "out"))
     printed = run_cli(tmp_path, "qtop_py.qtop", *fixture, "--json")
     assert printed.returncode == 0, printed.stderr
     saved = run_cli(tmp_path, "qtop_py.qtop", *fixture, "-E", "-O")
     assert saved.returncode == 0 and saved.stdout == ""
-    assert json.loads(printed.stdout) == json.loads(next((tmp_path / "out").glob("qtop_json_*.json")).read_text())
+    state, exported = json.loads(printed.stdout), json.loads(next((tmp_path / "out").glob("qtop_json_*.json")).read_text())
+    assert validate_cluster_state(json.loads(printed.stdout)) == state  # qtop reads back what it prints
+    nodes = [dict(node, tier=node_tier(node, SlurmBatchSystem)) for node in exported["nodes"]]
+    assert state == dict(exported, qtop_version=__version__, nodes=nodes)
     for mode in (["-w"], ["-R", "10m"]):
         refused = run_cli(tmp_path, "qtop_py.qtop", *fixture, "--json", *mode)
         assert refused.returncode == 2 and "--json prints one state" in refused.stderr
@@ -236,7 +244,7 @@ def test_clipped_and_expanded_queue_flags_are_mutually_exclusive(monkeypatch):
     assert stopped.value.code == 2
 
 
-@pytest.mark.parametrize(("values", "expected"), ((["1823"], ["1823"]), (["1118T1823", "1h"], ["1118T1823", "1h"])))
+@pytest.mark.parametrize(("values", "expected"), ((["1823"], ["1823"]), (["1118T1823", "1h"], ["1118T1823", "1h"]), ([], [""])))
 def test_replay_takes_a_start_time_and_an_optional_duration(monkeypatch, values, expected):
     from qtop_py import utils
 
@@ -349,6 +357,18 @@ def test_writable_parent_of_savepath_stops_only_with_strict_parents(tmp_path):
     assert not strict_output.exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="no SIGPIPE on Windows")
+@pytest.mark.parametrize("option", ("--json", "--capacity-check", "--schema", "--list-backends"))
+def test_a_reader_that_has_gone_ends_qtop_quietly(tmp_path, option):
+    read, write = os.pipe()
+    os.close(read)
+    command = [sys.executable, "-m", "qtop_py.qtop", "-b", "demo72", option, "-o", "savepath=%s" % (tmp_path / "out")]
+    ended = subprocess.run(command, cwd=str(Path(__file__).resolve().parents[1]), stdout=write, stderr=subprocess.PIPE, universal_newlines=True)
+    os.close(write)
+    assert ended.returncode == 141
+    assert "Traceback" not in ended.stderr and "pipe" not in ended.stderr.lower()
+
+
 def test_strict_turns_on_strict_parents_and_strict_check(tmp_path):
     shared = tmp_path / "shared"
     shared.mkdir()
@@ -356,11 +376,11 @@ def test_strict_turns_on_strict_parents_and_strict_check(tmp_path):
     refused = run_cli(tmp_path, "qtop_py.qtop", "--strict", "-b", "demo", "-c", "OFF", "-o", "savepath=%s" % (shared / "out"))
     assert refused.returncode != 0
     assert "untrusted parent" in refused.stderr
-    checked = run_cli(tmp_path, "qtop_py.qtop", "--demanding", "-b", "demo", "-c", "OFF", "-o", "savepath=%s" % (tmp_path / "out"))
+    checked = run_cli(tmp_path, "qtop_py.qtop", "--strict", "-b", "demo", "-c", "OFF", "-o", "savepath=%s" % (tmp_path / "out"))
     assert checked.returncode == 0, checked.stderr
 
 
-@pytest.mark.parametrize("argv, strict", ((["-b", "demo"], False), (["--strict", "-b", "demo"], True), (["--demanding", "-b", "demo"], True)))
+@pytest.mark.parametrize("argv, strict", ((["-b", "demo"], False), (["--strict", "-b", "demo"], True), (["-b", "demo", "--strict"], True)))
 def test_strict_expands_to_the_strict_flags(monkeypatch, argv, strict):
     from qtop_py import qtop, utils
 

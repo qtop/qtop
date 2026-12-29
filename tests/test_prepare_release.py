@@ -10,46 +10,76 @@ import pytest
 
 from cicd.cd import prepare_release
 from cicd.cd.changelog import section_problems, sections
-from cicd.cd.prepare_release import ROOT, release_plan
-from cicd.cd.release_audit import version_key
+from cicd.cd.prepare_release import ISO_DATE, ROOT, is_dated, iso_date, release_plan, version_key
 from qtop_py import __version__
 
 FILES = re.search(r"^CICD_VERSION_FILES = (.*)$", (ROOT / "Makefile").read_text(encoding="utf-8"), re.M).group(1).split()
+NEXT = "%s.20990101" % __version__.rsplit(".", 1)[0]  # later than any release, on the same line
 
 
 @pytest.mark.checkout
 def test_release_preview_preserves_history_and_does_not_write():
     before = (ROOT / "CHANGELOG.md").read_text()
-    edits = release_plan(ROOT, "0.9.20990101", FILES)
+    edits = release_plan(ROOT, NEXT, FILES)
     assert (ROOT / "CHANGELOG.md").read_text() == before
     assert edits["CHANGELOG.md"].split("## " + __version__, 1)[1] == before.split("## " + __version__, 1)[1]
-    assert '"2099-01-01" "qtop 0.9.20990101"' in edits["docs/qtop.1"]
+    assert '"2099-01-01" "qtop %s"' % NEXT in edits["docs/qtop.1"]
     assert edits["docs/qtop-%s-GCCcore-14.3.0.eb" % __version__] is None
     assert not re.search(r"^## Unreleased$", edits["CHANGELOG.md"], re.M)  # notes go under the release heading
-    assert edits["CHANGELOG.md"].split("\n## ", 2)[1].startswith("0.9.20990101\n")
+    assert edits["CHANGELOG.md"].split("\n## ", 2)[1].startswith(NEXT + "\n")
 
 
 @pytest.mark.checkout
 def test_a_post_release_keeps_the_date_of_the_release_it_repeats():
-    edits = release_plan(ROOT, "0.9.20990101.post1", FILES)
-    assert '"2099-01-01" "qtop 0.9.20990101.post1"' in edits["docs/qtop.1"]
-    assert "docs/qtop-0.9.20990101.post1-GCCcore-14.3.0.eb" in edits
+    edits = release_plan(ROOT, NEXT + ".post1", FILES)
+    assert '"2099-01-01" "qtop %s.post1"' % NEXT in edits["docs/qtop.1"]
+    assert "docs/qtop-%s.post1-GCCcore-14.3.0.eb" % NEXT in edits
 
 
 @pytest.mark.checkout
 def test_release_metadata_agrees_with_package_version():
-    date = "%s-%s-%s" % (__version__[4:8], __version__[8:10], __version__[10:12])
     assert re.search(r"^## (.+)$", (ROOT / "CHANGELOG.md").read_text(), re.M).group(1) == __version__
-    assert '.TH QTOP 1 "%s" "qtop %s"' % (date, __version__) in (ROOT / "docs/qtop.1").read_text()
+    date = re.search(r'^\.TH QTOP 1 "(%s)" "qtop %s"' % (ISO_DATE, re.escape(__version__)), (ROOT / "docs/qtop.1").read_text(), re.M).group(1)
+    assert not is_dated(__version__) or date == iso_date(__version__)
     recipes = sorted(path.name for path in (ROOT / "docs").glob("qtop-*-GCCcore-*.eb"))
     assert recipes == ["qtop-%s-GCCcore-14.3.0.eb" % __version__]
     assert "version = '%s'" % __version__ in (ROOT / "docs" / recipes[0]).read_text()
 
 
-@pytest.mark.parametrize("version", ("0.9.20260230", "0.9.20990101.post0", "0.9.20990101bis", __version__, "bad"))
+@pytest.mark.parametrize(
+    "version", ("0.9.20260230", "99.0.20990230", NEXT + ".post0", NEXT + "bis", "99.0", "99.0.01", "99.0.209901011", "99.0.0rc1", "0.8.999", __version__, "bad")
+)
 def test_invalid_or_nonadvancing_releases_are_rejected(version):
     with pytest.raises(ValueError):
         release_plan(ROOT, version, FILES)
+
+
+def test_a_numbered_release_follows_a_dated_one_and_keeps_what_the_text_says_about_older_ones(tmp_path):
+    (tmp_path / "package.py").write_text('__version__ = "1.0.9"\n')
+    (tmp_path / "page.1").write_text('"2027-01-02" "tool 1.0.9"\nsince 1.0.9, 2027-01-02, for "11.0.9"\n')
+    (tmp_path / "CHANGELOG.md").write_text("# Log\n\n## 1.0.9\n\n- Docs: a\n")
+    edits = release_plan(tmp_path, "1.0.10", ["package.py", "page.1"])  # as text, 1.0.10 comes before 1.0.9
+    assert edits["package.py"] == '__version__ = "1.0.10"\n'
+    assert edits["page.1"] == '"%s" "tool 1.0.10"\nsince 1.0.9, 2027-01-02, for "11.0.9"\n' % iso_date("1.0.10")
+    assert version_key("0.9.20261226") < version_key("1.0.9") < version_key("1.0.10") < version_key("1.0.10.post1")
+
+
+@pytest.mark.parametrize("last, version", (("0.9.20260101", "0.9.20270203"), ("1.0.0", None)))
+def test_the_branch_gives_the_next_date_but_never_a_number(tmp_path, monkeypatch, capsys, last, version):
+    (tmp_path / "package.py").write_text('__version__ = "%s"\n' % last)
+    planned = []
+    monkeypatch.setattr(prepare_release, "ROOT", tmp_path)
+    monkeypatch.setattr(prepare_release, "release_plan", lambda root, new, files: planned.append(new) or {})
+    monkeypatch.setattr(prepare_release.subprocess, "check_output", lambda command, **kwargs: "20270203FG-release-sprint\n" if "branch" in command else "")
+    monkeypatch.setattr(prepare_release.subprocess, "call", lambda *args, **kwargs: 1)
+    monkeypatch.setattr("sys.argv", ["prepare-release", "package.py"])
+    if version:
+        prepare_release.main()
+        assert planned == [version]
+    else:
+        with pytest.raises(SystemExit):
+            prepare_release.main()
+        assert "pass --version" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("write", (False, True))
@@ -93,7 +123,7 @@ def test_release_sign_takes_the_version_from_develop_and_refuses_a_second_tag(tm
 
 @pytest.mark.parametrize(
     ("tag", "passes"),
-    (("v" + __version__, True), (__version__, False), ("v0.9.20990101", False), ("", False)),
+    (("v" + __version__, True), (__version__, False), ("v" + NEXT, False), ("", False)),
     ids=("matching", "missing-v", "other-version", "unset"),
 )
 def test_release_tag_check_requires_v_package_version(tag, passes):

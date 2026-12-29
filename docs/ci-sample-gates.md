@@ -186,7 +186,7 @@ make dev-trace-export-validation TRACE_JSON_B64=/path/to/qtop_json.json.b64 TRAC
 
 This target decodes `base64 -> gzip -> JSON`, rehydrates the exported qtop
 document, renders it locally, checks the account-symbol contract in both plain
-and colour-on output, checks that `--accounttotals` adds the totals row,
+and colour-on output, checks that `--account-totals` adds the totals row,
 checks the combined colour/account-totals rendering, and writes generated
 artifacts under `artifacts/trace-export/`, including
 `rendered-color-accounttotals.ans` and an ANSI-stripped
@@ -207,7 +207,7 @@ Expected output rules for this branch:
   because it represents a grouped tail rather than a single account
 - the colour-on trace artifact must not render `_`, `#`, or `?` as user-account
   identifiers after ANSI sequences are stripped for review
-- `--accounttotals` adds the account totals row (shown by default); it must not
+- `--account-totals` adds the account totals row (shown by default); it must not
   change the meaning of user symbols or alter prior sections
 
 ## Python 3.6 / AlmaLinux 8 gate

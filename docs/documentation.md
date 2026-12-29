@@ -121,10 +121,11 @@ transpose it, switch node ID display, apply filters, or quit.
 trays (`tray01`..`tray18`), each with 4 GPUs and 144 Grace cores, 36 per GPU.
 A training job holds a run of whole trays, inference and debug jobs take 1, 2 or
 4 GPUs of one tray, a tray may be down, a full-rack job waits, and one job's GPU
-details are missing, so its GPUs show as `?`. The jobs change every 20 seconds:
+details are missing, so its GPUs show as `?`. The jobs change every 20 seconds, and belong to
+LHC and grid pool accounts, whose names `-G` shows:
 
 ```sh
-./qtop -b demo72 -w 5
+./qtop -b demo72 -FGw
 ./qtop -b demo72 -o accelerator_map=before
 ```
 
@@ -584,6 +585,7 @@ can either be ``h``, ``m``, ``s``. Example:
 ```
 
 Without a duration, a time of day plays ``2m`` and ``-R 10m`` the last ten minutes.
+``-R`` alone plays the last ``replay_last`` (``2m``) of ``qtopconf.yaml``.
 
 Replay draws each state anew, with the header showing when it was recorded, so
 scrolling, searching, filters, highlights and sorting work as in watch mode,
@@ -651,6 +653,7 @@ schedulers:
     sinfo_file: %(savepath)s/sinfo%(pid)s.txt, sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0'
 ```
 
+qtop warns about a backend or command name that it does not know.
 Keep ``%(pid)s`` in the output file name: qtop instances that share a savepath
 would otherwise overwrite each other's traces, and qtop warns once about such
 an entry.
@@ -1059,7 +1062,7 @@ regardless of how many resource slots it uses; other states remain in the user
 job totals. Custom queue names are supported. Queue limits and availability
 are reported as unknown because this snapshot does not supply them; only queues
 present in the job snapshot can be listed. No extra
-commands or `--StrictCheck` are required.
+commands or `--strict-check` are required.
 
 OAR resource parsing accepts quoted job IDs, comma-separated or YAML job lists,
 and blank lines. Shared slots display one known owner; `oar_job_ids` retains all
@@ -1235,7 +1238,9 @@ snapshot in ``savepath`` (default ``/tmp/qtop_results_$USER``). The terminal
 view remains on stdout; ``-O`` suppresses that view. Watch mode can produce
 multiple JSON files.
 
-``--json`` prints the same JSON to stdout instead of the terminal view, once:
+``--json`` prints the same JSON to stdout instead of the terminal view, once. It adds two things that ``-E``
+exports leave out, so that older releases still read those: ``qtop_version``, and the ``tier`` of each node
+(``free``, ``partial``, ``full``, ``reserved`` or ``unavailable``), which means the same for every scheduler:
 
 ```sh
 ./qtop -b slurm -s tests/plugins/slurm_samples/basic --json | python3 -m json.tool
@@ -1347,7 +1352,7 @@ The first record of each array in that export (`slurm_` fields are the backend's
   "nodes": [
     {
       "domainname": "node001",
-      "np": "4",
+      "np": 4,
       "state": "-",
       "qname": [
         "compute"
@@ -1418,7 +1423,10 @@ python3 -m qtop_py.metrics qtop_json_20261201T120000_x1y2.json -b slurm
 
 User names are left out unless ``--metrics-users`` is given; job IDs appear
 only on accelerator series. With ``-A`` every name is masked first. Empty
-labels are omitted, as Prometheus treats them as absent.
+labels are omitted, as Prometheus treats them as absent. The matching
+OpenTelemetry names are in [a table](cluster-state-model.md#opentelemetry-names), and
+[contrib/otel/collector.yaml](../contrib/otel/collector.yaml) applies them.
+``--name-map FILE`` gives [names of your own](cluster-state-model.md#names-of-your-own---name-map).
 
 **GPU telemetry.** The label names are those of NVIDIA
 [dcgm-exporter](https://github.com/NVIDIA/dcgm-exporter), so scheduler
@@ -1691,7 +1699,7 @@ checkout.
 
 -  ``-b SYSTEM`` selects the scheduler backend, e.g. ``slurm`` or ``demo``; ``qtop
    --list-backends`` prints every backend with its default commands.
--  ``-s DIRECTORY`` / ``--SetSourceDir`` reads scheduler output files from
+-  ``-s DIRECTORY`` / ``--source-dir`` reads scheduler output files from
    ``DIRECTORY`` instead of running commands. Passing an existing output file
    selects its parent directory; qtop still needs all files for that backend.
 -  ``--load-sample ARCHIVE`` reproduces a portable anonymized support snapshot;
@@ -1706,8 +1714,8 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
 -  ``-1`` hides the accounting summary section.
 -  ``-2`` hides the worker-node occupancy section.
 -  ``-3`` hides the user accounts and pool mappings section.
--  ``-4`` / ``--noaccounttotals`` hides section 4, Account totals, shown by
-   default independently of section 3. ``--accounttotals`` explicitly shows it.
+-  ``-4`` / ``--no-account-totals`` hides section 4, Account totals, shown by
+   default independently of section 3. ``--account-totals`` explicitly shows it.
 -  ``-a`` / ``--blindremapping`` forces worker-node remapping.
 -  ``-C`` / ``--classic`` selects the classic display style.
 -  ``-F`` shows worker-node names, the default since 0.9.20261211;
@@ -1727,6 +1735,10 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
 -  ``--node-state-bg [SCHEME]`` colours the background of each node state by its tier,
    with red for down nodes and blue for full ones (``health``, the default) or
    as a traffic light (``availability``); see [Node state backgrounds](#node-state-backgrounds).
+-  ``--node-fields FIELD[,FIELD...]`` also shows these fields of each node before the core
+   map, named as in ``--json``: ``--node-fields np,reason`` for the CPU count and why a node
+   is out of use. A row for the same field in ``workernodes_matrix`` sets its own label,
+   length and ``colors``. A field that no node has stays blank.
 -  ``-l`` lets the matrix overflow horizontally, which is useful with
    ``less -RS``.
 -  ``-m`` disables masking of early empty worker nodes.
@@ -1759,7 +1771,7 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
 By default qtop favours speed and tolerates common site setups. Three checks
 can be made stricter, one at a time or all at once:
 
--  ``-S`` / ``--StrictCheck`` compares the scheduler's running-job total with
+-  ``-S`` / ``--strict-check`` compares the scheduler's running-job total with
    the jobs qtop found and displayed.
 -  ``--strict-parents`` stops qtop when a parent directory of ``savepath`` or of
    the log is writable by group or others without the sticky bit. Without it,
@@ -1773,8 +1785,7 @@ can be made stricter, one at a time or all at once:
    with ``SerializerParameters=complex`` or ``json6``) with a warning;
    ``--strict`` stops instead. See the Slurm JSON backend below.
 
-``--strict`` turns on all four; ``--demanding`` is its former name and still
-works. It costs about half a second per frame on a cluster of several thousand
+``--strict`` turns on all four. It costs about half a second per frame on a cluster of several thousand
 nodes, mostly from the second validation.
 
 ### Experimental features
@@ -1827,6 +1838,9 @@ experimental_web_host: 127.0.0.1
 experimental_web_port: 8080
 experimental_web_public: False
 ```
+
+[contrib/demo-api/demo_api.py](../contrib/demo-api/demo_api.py) writes the same answers for the simulated
+`demo72` rack as static files, with a page to try the requests; its first lines say how to open it.
 
 The port must be an integer from 1 to 65535. Set the host to `0.0.0.0` only
 when intentionally exposing the interface on all IPv4 interfaces; unless
@@ -1975,7 +1989,8 @@ transposed matrix, a `gpu_map` block precedes each node's `core_map`:
 Without `-T` transposition, the device lines (`=Gpu0`, `=Gpu1`, ..., `=Tpu0`,
 `=Npu0`) come before the CPU lines (`=Cpu0`, ...), between two dashed rules, as the
 `|` separators set off each section of the transposed matrix. `occupancy_column_order` can place
-`gpu_map` elsewhere. `_` is an idle device; a gray `?` means Slurm
+`gpu_map` elsewhere, as well as the rows a site adds: `workernodes_matrix` in `qtopconf.yaml`
+has an example that shows each node's CPU count, coloured by its `colors`. `_` is an idle device; a gray `?` means Slurm
 reports the device in use (or reports no usage, as for a down node) but not which
 job holds it, as with `--slurm-summary`, which collects no per-job indices.
 MIG slices follow a node's whole GPUs, one cell each: the user of the slice's job, or a

@@ -14,6 +14,7 @@ dcgm-exporter's HPC job mapping names it) and, for Kubernetes pods, namespace an
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -45,6 +46,7 @@ METRICS: "Final" = OrderedDict(
         ("qtop_user_jobs", ("gauge", "Jobs per user and scheduler state letter (only with --metrics-users).")),
     ]
 )
+LABELS: "Final" = ("Hostname", "gpu", "hpc_job", "kind", "mig_profile", "namespace", "pod", "queue", "scheduler", "state", "tier", "type", "user", "version")
 Sample = Tuple[str, "OrderedDict[str, str]", float]
 
 
@@ -56,6 +58,16 @@ def escape(value: object) -> str:
 def labels(**pairs: object) -> "OrderedDict[str, str]":
     """Return labels in a stable order; None becomes "", which Prometheus treats as an absent label."""
     return OrderedDict((name, "" if value is None else str(value)) for name, value in pairs.items())
+
+
+def prometheus_name(name: str) -> str:
+    """Return name as Prometheus takes it: other characters, such as a dot, become _."""
+    return re.sub(r"[^A-Za-z0-9_:]", "_", name)
+
+
+def label_name(metric: str, label: str, names: Mapping[str, str]) -> str:
+    """Return the name of a metric's label under a --name-map table; a label name takes no colon."""
+    return prometheus_name(names.get("%s.%s" % (metric, label), names.get(label, label))).replace(":", "_")
 
 
 def _number(value: float) -> str:
@@ -131,12 +143,13 @@ def samples(state: Mapping[str, Any], backend: Any = None, users: bool = False, 
     return out
 
 
-def render(state: Mapping[str, Any], backend: Any = None, users: bool = False, now: Optional[float] = None) -> str:
+def render(state: Mapping[str, Any], backend: Any = None, users: bool = False, now: Optional[float] = None, names: Optional[Mapping[str, str]] = None) -> str:
     """Return the Prometheus text exposition (format 0.0.4, as node_exporter's textfile collector reads it).
 
     User names appear only with users=True; job IDs appear only on accelerator series, as hpc_job.
-    No sample carries a timestamp: the textfile collector rejects them.
+    No sample carries a timestamp: the textfile collector rejects them. names is a --name-map table.
     """
+    names = names or {}
     grouped: "OrderedDict[str, List[Sample]]" = OrderedDict((name, []) for name in METRICS)
     for sample in samples(state, backend, users, now):
         grouped[sample[0]].append(sample)
@@ -145,10 +158,11 @@ def render(state: Mapping[str, Any], backend: Any = None, users: bool = False, n
         if not metric_samples:
             continue
         kind, text = METRICS[name]
-        lines += ["# HELP %s %s" % (name, text), "# TYPE %s %s" % (name, kind)]
+        shown = prometheus_name(names.get(name, name))
+        lines += ["# HELP %s %s" % (shown, text), "# TYPE %s %s" % (shown, kind)]
         for _, pairs, value in metric_samples:
-            label_text = ",".join('%s="%s"' % (label, escape(value_text)) for label, value_text in pairs.items() if value_text != "")
-            lines.append("%s%s %s" % (name, "{%s}" % label_text if label_text else "", _number(value)))
+            label_text = ",".join('%s="%s"' % (label_name(name, label, names), escape(value_text)) for label, value_text in pairs.items() if value_text != "")
+            lines.append("%s%s %s" % (shown, "{%s}" % label_text if label_text else "", _number(value)))
     return "\n".join(lines) + "\n"
 
 
@@ -175,7 +189,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     """Print the metrics of an -E export: python -m qtop_py.metrics EXPORT.json [-b SCHEDULER] [--users] [-o FILE]."""
     parser = argparse.ArgumentParser(prog="python -m qtop_py.metrics", description="Prometheus metrics of a qtop -E cluster-state export")
     parser.add_argument("export", help="a qtop_json_*.json file written by qtop -E")
-    parser.add_argument("-b", "--batchSystem", dest="scheduler", help="the backend that wrote it, for its node flag marks (e.g. Slurm drain)")
+    parser.add_argument("-b", "--batch-system", "--batchSystem", dest="scheduler", help="the backend that wrote it, for its node flag marks (e.g. Slurm drain)")
     parser.add_argument("--users", action="store_true", help="add per-user job counts and user labels")
     parser.add_argument("-o", "--output", help="write the textfile atomically to this path instead of stdout")
     args = parser.parse_args(argv)

@@ -1,6 +1,6 @@
 # SBOMs and verifiable supply-chain artifacts
 
-Repository configuration reviewed on 2026-11-02. This checklist records
+Repository configuration reviewed on 2026-12-29. This checklist records
 implemented tooling separately from proposed work; it does not verify external
 service settings.
 
@@ -12,8 +12,8 @@ service settings.
   This is a license inventory, not an SBOM or provenance attestation.
 - [x] Prepare tokenless PyPI Trusted Publishing in
   `.github/workflows/release.yml`.
-- [ ] Confirm the maintainer-managed `pypi` environment, trusted publisher and
-  successful publication. Workflow configuration alone does not establish these.
+- [x] Confirm the maintainer-managed `pypi` environment, trusted publisher and
+  successful publication: every release since v0.9.20261120 was published this way.
 - [x] Generate the release-package SBOM (`make cd-sbom`, CycloneDX JSON) and attest
   it to the release distributions in `.github/workflows/attest.yml`.
 - [x] Generate a separately scoped CI/build-environment SBOM (`make cd-sbom-build`).
@@ -27,8 +27,8 @@ service settings.
   (see "SBOMit readiness" below).
 - [ ] Hash-lock the complete CI toolchain (Phase 3).
 
-The 2026-10-06 Scorecard snapshot is historical evidence, not current publication
-or signing status. Recheck Packaging and Signed-Releases after release changes.
+Scorecard gives Packaging, Signed-Releases and Pinned-Dependencies 10 of 10 for `main` at
+9ffc79a (2026-12-29). Recheck them after release changes.
 
 ## Phase 1 -- inventory and SBOMs
 

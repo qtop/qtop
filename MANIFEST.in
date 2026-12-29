@@ -22,10 +22,11 @@ exclude docs/openssf-readiness.md docs/secure-coding-pyscg.md docs/supply-chain-
 recursive-include tools *.py
 recursive-include cicd/cd *.py
 include cicd/cicd.mk
-recursive-include schema *.cue *.json
+recursive-include schema *.cue *.json *.yaml
 include contrib/slurm/dcgm-job-map
 include contrib/etc/qtop.conf
 recursive-include contrib/systemd *.service *.timer
+include contrib/otel/collector.yaml
 
 recursive-include qtop_py py.typed *.py *.sh *.jdl *.html *.txt *.stdout
 exclude qtop_py/contrib/func_tests.sh
