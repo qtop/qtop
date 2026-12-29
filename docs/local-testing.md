@@ -99,7 +99,7 @@ Publishing a GitHub release runs one full Python 3.12 suite through
 workflow also runs one full Python 3.12 suite when dispatched.
 
 GitLab's modern-Python job runs the plain suite; its coverage job runs it again
-for merge requests, external PRs, `develop` and the default branch. Nightly
+for merge requests, external PRs, `develop` and `main`. Nightly
 matrices run a suite per supported interpreter/distro lane; the separate
 extended-property job runs once per nightly pipeline. Legacy lanes use the
 stdlib compatibility and scheduler-sample checks rather than the full suite.

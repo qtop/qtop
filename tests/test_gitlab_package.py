@@ -47,7 +47,7 @@ def upload(tmp_path, registry, branch, sdists=("pkg-1.2.tar.gz",)):
         "CI_API_V4_URL": "http://127.0.0.1:%d/api/v4" % registry.server_address[1],
         "CI_PROJECT_ID": "7",
         "CI_PROJECT_NAME": "pkg",
-        "CI_DEFAULT_BRANCH": "main",
+        "CI_DEFAULT_BRANCH": "develop",
         "CI_COMMIT_BRANCH": branch,
         "CI_COMMIT_SHORT_SHA": "abc12345",
         "CI_JOB_TOKEN": "t0ken",
@@ -56,7 +56,7 @@ def upload(tmp_path, registry, branch, sdists=("pkg-1.2.tar.gz",)):
     return subprocess.run(command, cwd=str(tmp_path), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
 
 
-@pytest.mark.parametrize("branch, version", [("main", "1.2"), ("trial", "1.2-abc12345")])
+@pytest.mark.parametrize("branch, version", [("main", "1.2"), ("develop", "1.2-abc12345")])
 def test_the_version_tells_a_release_from_a_trial(tmp_path, registry, branch, version):
     done = upload(tmp_path, registry, branch)
     assert done.returncode == 0, done.stdout

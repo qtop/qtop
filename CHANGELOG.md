@@ -9,6 +9,7 @@ Notable changes by version, newest first. See the
 - CI: tools come only from files PyPI had by `CICD_AS_OF`, so none added later can get in
 - CI: GitLab runs pipelines for `main` and `develop` only, for now, to save its free minutes
 - CI: GitLab's nightly matrix and Scorecard are off for now, as GitHub runs both
+- CI: only `main` publishes a release version to GitLab, whichever branch is the default there
 - Docs: the threat model covers the experimental web view, the only part that opens a network port
 - Refactor: `qtop_py/metrics.py` stops at an unreadable export in a way that `CodeQL` can follow
 - Security: opening the experimental web view (`-B -e`) to a network warns that it has no login
