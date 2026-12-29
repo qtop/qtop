@@ -180,6 +180,38 @@ observations as the same entity beyond what the backend guarantees.
   an observation. FOCUS "allocated" columns (split cost allocation) share
   costs among consumers; they are not scheduler allocations.
 
+## OpenTelemetry names
+
+qtop writes no OpenTelemetry data, and its keys and metrics keep their names. For a
+collector or dashboard that renames them, this table gives the matching names
+([issue 553](https://github.com/qtop/qtop/issues/553)). Names under `qtop.` are a
+proposal; the others are in the
+[OpenTelemetry semantic conventions 1.46.0](https://github.com/open-telemetry/semantic-conventions/tree/v1.46.0),
+which come first where they fit.
+
+| OpenTelemetry name | `qtop --json` | `--metrics-out` |
+|---|---|---|
+| `qtop.scheduler.name` | - | `scheduler` of `qtop_info` |
+| `qtop.cluster.id` | `source.cluster_id`, from schema 2 | - |
+| `qtop.queue.name` | `queue.name`, `job.queue` | `queue` |
+| `host.name`; on Kubernetes `k8s.node.name` | `node.domainname` | `Hostname` |
+| `qtop.node.state` | `node.state`, in the scheduler's letters | `state` of `qtop_node_tier`; `tier` is neutral |
+| `qtop.node.cpus`; on Kubernetes `k8s.node.cpu.allocatable` | `node.np` | `qtop_node_cpus` |
+| `qtop.node.gpus` | sum of `count` in `node.gpu_configured` | `qtop_node_accelerators` |
+| `qtop.job.id` | `job.id` | `hpc_job` |
+| `k8s.namespace.name`, `k8s.pod.name` | `job.id`, as `namespace/pod` | `namespace`, `pod` |
+| `user.name` | `job.user`; on Kubernetes the namespace | `user`, only with `--metrics-users` |
+| `qtop.job.state` | `job.accounting_state`, else `job.state` | `state` of `qtop_queue_jobs` |
+| `qtop.job.request.*` | not as numbers; Slurm's own text in `job.slurm_tres_per_node` and `job.slurm_tres_per_task` | - |
+
+- **Not collected:** the cluster's name and site, the scheduler's version, a queue's
+  type, priority and time limit, a node's memory, a job's name.
+- **`hw.gpu.*` does not fit:** those metrics measure a GPU (utilization, memory, errors);
+  qtop reports what the scheduler allocated. Its GPU labels follow `dcgm-exporter`,
+  so that [the two can be joined](documentation.md#prometheus-metrics).
+- **Job IDs and user names** make many series and identify people: qtop puts job IDs
+  only on accelerator metrics, and user names only where asked.
+
 ## Extending the schema
 
 [Issue #593](https://github.com/qtop/qtop/issues/593) proposes typed sparse

@@ -7,6 +7,7 @@ Notable changes by version, newest first. See the
 
 - Bugfix: `workernodes_matrix` in `qtopconf.yaml` takes rows of your own; its example works (#28)
 - Bugfix: `qtop --json` always gives `np` as a number; for Slurm, PBS and SGE it was text
+- Docs: `docs/cluster-state-model.md` maps the `--json` keys to OpenTelemetry names (#553)
 - Feature: `colors` in a row of `workernodes_matrix` colours its values by number or by text (#28)
 - Feature: `--node-fields np,reason` shows any text or number field of the nodes before the core map
 - Feature: `demo72` runs jobs of LHC and grid pool accounts, with their colours and `-G` names

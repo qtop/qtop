@@ -1419,7 +1419,8 @@ python3 -m qtop_py.metrics qtop_json_20261201T120000_x1y2.json -b slurm
 
 User names are left out unless ``--metrics-users`` is given; job IDs appear
 only on accelerator series. With ``-A`` every name is masked first. Empty
-labels are omitted, as Prometheus treats them as absent.
+labels are omitted, as Prometheus treats them as absent. The matching
+OpenTelemetry names are in [a table](cluster-state-model.md#opentelemetry-names).
 
 **GPU telemetry.** The label names are those of NVIDIA
 [dcgm-exporter](https://github.com/NVIDIA/dcgm-exporter), so scheduler
