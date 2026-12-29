@@ -43,6 +43,7 @@ def test_every_round_is_a_valid_rack(seed, monkeypatch):
     big = running[0]
     assert big["queue"] == "train" and len(big["gpus"]) >= 6 * 4 and len(big["gpus"]) % 4 == 0  # whole trays
     assert any(job["state"] == "PD" for job in backend.sim.jobs)
+    assert {job["user"] for job in backend.sim.jobs} == set(demo72.USERS)  # every round, so the list of accounts stays put
 
 
 def test_the_map_shows_whole_tray_jobs_and_an_unknown_gpu(monkeypatch):
