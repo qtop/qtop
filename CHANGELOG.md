@@ -9,6 +9,7 @@ Notable changes by version, newest first. See the
 - Feature: `colors` in a row of `workernodes_matrix` colours its values by number or by text (#28)
 - Feature: `--node-fields np,reason` shows any text or number field of the nodes before the core map
 - Feature: `demo72` runs jobs of LHC and grid pool accounts, with their colours and `-G` names
+- Tests: `tests/public_interface.txt` lists the options and `--json` keys that have to stay
 - Tools: `contrib/demo-api` writes a static OpenAPI page to query the `demo72` cluster
 - Release: update version metadata to `0.9.20261226`
 
