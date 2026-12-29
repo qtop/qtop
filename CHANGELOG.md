@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](docs/ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261227
+
+- Release: update version metadata to `0.9.20261227`
+
 ## 0.9.20261226
 
 - Bugfix: `workernodes_matrix` in `qtopconf.yaml` takes rows of your own; its example works (#28)
