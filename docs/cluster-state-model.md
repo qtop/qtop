@@ -182,9 +182,9 @@ observations as the same entity beyond what the backend guarantees.
 
 ## OpenTelemetry names
 
-qtop writes no OpenTelemetry data, and its keys and metrics keep their names. For a
-collector or dashboard that renames them, this table gives the matching names
-([issue 553](https://github.com/qtop/qtop/issues/553)). Names under `qtop.` are a
+qtop writes no OpenTelemetry data, and its keys and metrics keep their names unless you
+ask for others. This table gives the matching OpenTelemetry names, for `--name-map` below
+or for a collector that renames them. Names under `qtop.` are a
 proposal; the others are in the
 [OpenTelemetry semantic conventions 1.46.0](https://github.com/open-telemetry/semantic-conventions/tree/v1.46.0),
 which come first where they fit.
@@ -212,6 +212,33 @@ which come first where they fit.
 - **Job IDs and user names** make many series and identify people: qtop puts job IDs
   only on accelerator metrics, and user names only where asked.
 
+### Names of your own: `--name-map`
+
+```sh
+qtop --json --name-map opentelemetry                       # the table above
+qtop -O --metrics-out qtop.prom --name-map my-names.yaml   # your own
+```
+
+A table is a file with one name a line, qtop's on the left:
+
+```yaml
+job.id: slurm.job.id               # a key of --json, as record.key
+Hostname: host.name                # a label of --metrics-out
+qtop_node_cpus: site_cores         # a metric
+qtop_node_tier.state: node_state   # a label of this metric only
+```
+
+Start from a copy of [schema/names-opentelemetry.yaml](../schema/names-opentelemetry.yaml).
+What it does not list keeps its name. qtop refuses a name it does not know on the left,
+and two that would become the same.
+
+- In `--metrics-out` a dot becomes `_` (`host_name`), as is usual for Prometheus.
+- Lists inside a record, such as `gpu_configured`, keep their keys.
+- `-E`, `--record` and support snapshots keep qtop's names, so that qtop can read them
+  back. `--schema` describes those names, not the renamed ones.
+- A renamed `Hostname`, `gpu` or `hpc_job` no longer joins `dcgm-exporter`'s metrics, nor
+  fits the dashboard in `docs/grafana`.
+
 ### What each scheduler calls it
 
 | Scheduler | Node | `qtop.node.cpus` counts | `qtop.queue.name` | Job state: running, waiting |
@@ -231,7 +258,7 @@ Slurm and Kubernetes jobs also have `accounting_state`: `running`, `queued` or `
 
 [contrib/otel/collector.yaml](../contrib/otel/collector.yaml) has the OpenTelemetry
 Collector read `--metrics-out`, through node_exporter, and `--json`, as a file, and
-rename both. A metric and the log record of a job, as the collector shows them:
+rename both, dots included. It expects qtop's own names, so without `--name-map`. A metric and the log record of a job, as the collector shows them:
 
 ```text
 Name: qtop.node.cpus    host.name: h100nvl01    Value: 64

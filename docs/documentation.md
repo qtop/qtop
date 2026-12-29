@@ -1424,6 +1424,7 @@ only on accelerator series. With ``-A`` every name is masked first. Empty
 labels are omitted, as Prometheus treats them as absent. The matching
 OpenTelemetry names are in [a table](cluster-state-model.md#opentelemetry-names), and
 [contrib/otel/collector.yaml](../contrib/otel/collector.yaml) applies them.
+``--name-map FILE`` gives [names of your own](cluster-state-model.md#names-of-your-own---name-map).
 
 **GPU telemetry.** The label names are those of NVIDIA
 [dcgm-exporter](https://github.com/NVIDIA/dcgm-exporter), so scheduler

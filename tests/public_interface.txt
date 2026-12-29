@@ -39,6 +39,7 @@
 --metrics-out
 --metrics-users
 --min-poll-interval
+--name-map
 --no-account-totals
 --no-masking
 --no-wrap-queues

@@ -144,6 +144,15 @@ def enable_completion(parser: ArgumentParser) -> None:
     argcomplete.autocomplete(parser)
 
 
+def _check_replay_and_names(parser: ArgumentParser, args: Namespace) -> None:
+    if args.NAME_MAP and not (args.JSON or args.METRICS_OUT or args.WEB):
+        parser.error("--name-map requires --json, --metrics-out or --web")
+    if args.REPLAY == []:
+        args.REPLAY = [""]  # from replay_last ago
+    if args.REPLAY and len(args.REPLAY) > 2:
+        parser.error("-R/--replay takes a start time and an optional duration, e.g. -R 1823 1h")
+
+
 def parse_qtop_cmdline_args() -> Namespace:
     """Parse qtop's command-line options."""
     parser = ArgumentParser(prog="qtop", description="")
@@ -250,6 +259,12 @@ def parse_qtop_cmdline_args() -> Namespace:
     )
     parser.add_argument(
         "--metrics-users", action="store_true", dest="METRICS_USERS", default=False, help="add user names to --metrics-out and the web view's /metrics (left out by default)"
+    )
+    parser.add_argument(
+        "--name-map",
+        dest="NAME_MAP",
+        metavar="FILE",
+        help="give the keys of --json and the metrics and labels of --metrics-out the names in FILE (lines of 'job.id: my.job.id'); 'opentelemetry' is the table that qtop ships",
     )
     parser.add_argument("--queue-nodes", action="store_true", dest="SHOW_QUEUE_NODES", help="Show experimental queue idle/total node counts (requires -e)")
     parser.add_argument(
@@ -478,10 +493,7 @@ def parse_qtop_cmdline_args() -> Namespace:
         backend.check_cli_options(parser, args)
     if args.SHOW_QUEUE_NODES and not args.EXPERIMENTAL:
         parser.error("--queue-nodes requires -e/--experimental")
-    if args.REPLAY == []:
-        args.REPLAY = [""]  # from replay_last ago
-    if args.REPLAY and len(args.REPLAY) > 2:
-        parser.error("-R/--replay takes a start time and an optional duration, e.g. -R 1823 1h")
+    _check_replay_and_names(parser, args)
     if args.GPU_ONLY:
         args.FILTER = (args.FILTER or []) + [{"include_accelerators": ["any"]}]
     if args.JSON or args.CHECK:

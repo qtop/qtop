@@ -324,6 +324,19 @@ metrics and to
 .I /metrics
 of the web view; they are left out by default.
 .TP
+.BI \-\-name\-map " file"
+Give the keys of
+.B \-\-json
+and the metrics and labels of
+.B \-\-metrics\-out
+the names in
+.IR file ,
+which has lines such as
+.IR "job.id: my.job.id" .
+.B opentelemetry
+is a table that qtop ships.
+Exports and recordings, which qtop reads back, keep qtop's names.
+.TP
 .BR \-L ", " \-\-sample
 Create a support archive with the log, the scheduler output and the qtop
 output. With

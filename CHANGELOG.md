@@ -16,6 +16,7 @@ Notable changes by version, newest first. See the
 - Feature: `--node-fields np,reason` shows any text or number field of the nodes before the core map
 - Feature: `demo72` runs jobs of LHC and grid pool accounts, with their colours and `-G` names
 - Feature: options have names like `--source-dir` and `--force-names`; the old ones still work
+- Feature: `--name-map FILE` gives `--json` and `--metrics-out` names of your own (#553)
 - Removed: `--demanding`, a second name of `--strict`
 - Tests: `tests/public_interface.txt` lists the options and `--json` keys that have to stay
 - Tools: `contrib/demo-api` writes a static OpenAPI page to query the `demo72` cluster

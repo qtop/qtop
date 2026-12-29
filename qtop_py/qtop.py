@@ -28,7 +28,7 @@ import time
 import traceback
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple, Type
 
-from qtop_py import __version__, configuration, fileutils, utils
+from qtop_py import __version__, configuration, fileutils, names, utils
 from qtop_py import core_sample as sample
 from qtop_py.colormap import queue_to_color as colormap_queue_to_color
 from qtop_py.commands import COMMANDS, run_command
@@ -285,6 +285,7 @@ def _parse_run_options(resources: RunResources) -> Tuple[Any, Dict[str, Any]]:
     if args.load_sample:
         args, dynamic_config["force_names"] = _load_sample(args)
     _start_view_from_flags(args, dynamic_config)
+    args.names = names.load(args.NAME_MAP, os.path.join(_run_paths().qtoppath, SCHEMA_FILE)) if args.NAME_MAP else {}
     return args, dynamic_config
 
 
@@ -369,7 +370,7 @@ def _write_metrics(args: Any, snapshot: Any, backend: Any) -> None:
     if args.METRICS_OUT and not args.REPLAY:  # past states are not current metrics
         from qtop_py import metrics
 
-        metrics.write_textfile(metrics.render(snapshot.to_cluster_state(), backend, users=args.METRICS_USERS), args.METRICS_OUT)
+        metrics.write_textfile(metrics.render(snapshot.to_cluster_state(), backend, users=args.METRICS_USERS, names=args.names), args.METRICS_OUT)
 
 
 def _publish_totals(args: Any, snapshot: Any, backend: Any, web: Web) -> None:
@@ -378,12 +379,12 @@ def _publish_totals(args: Any, snapshot: Any, backend: Any, web: Web) -> None:
 
         state = snapshot.to_cluster_state()
         web.publish("/summary.json", "application/json", json.dumps(checks.summary(state, backend)).encode("utf-8"))
-        web.publish("/metrics", "text/plain; version=0.0.4; charset=utf-8", metrics.render(state, backend, users=args.METRICS_USERS).encode("utf-8"))
+        web.publish("/metrics", "text/plain; version=0.0.4; charset=utf-8", metrics.render(state, backend, users=args.METRICS_USERS, names=args.names).encode("utf-8"))
 
 
 def _print_json(args: Any, snapshot: Any, stdout: Any) -> None:
     if args.JSON:
-        stdout.write(snapshot.to_json() + "\n")
+        stdout.write((json.dumps(names.rename(snapshot.to_cluster_state(), args.names)) if args.names else snapshot.to_json()) + "\n")
         stdout.flush()
 
 
