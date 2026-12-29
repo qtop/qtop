@@ -35,7 +35,7 @@ def test_unknown_indices_are_not_invented(value):
 
 @pytest.mark.parametrize(
     "value",
-    ["gpu:2(IDX:1)", "gpu:2(IDX:1,1)", "gpu:2(IDX:2-1)", "gpu:1(IDX:0-9999999999)", "gpu:1(IDX:-1)", "gpu:x:bad", "gpu:1(IDX:0", "gpu:1(foo)"],
+    ["gpu:2(IDX:1)", "gpu:2(IDX:1,1)", "gpu:2(IDX:2-1)", "gpu:1(IDX:0-9999999999)", "gpu:1025(IDX:0-1024)", "gpu:1(IDX:-1)", "gpu:x:bad", "gpu:1(IDX:0", "gpu:1(foo)"],
 )
 def test_malformed_gpu_records_are_rejected(value):
     with pytest.raises(ValueError):

@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20261227
 
 - Bugfix: broken PBS and OAR lines (long blanks, odd job lists) can no longer keep qtop busy
+- Bugfix: a Slurm GPU entry lists 1024 devices at most, not 100000, so odd input needs less memory
 - Release: update version metadata to `0.9.20261227`
 
 ## 0.9.20261226
