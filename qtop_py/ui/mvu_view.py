@@ -20,7 +20,7 @@ from collections import Counter, OrderedDict
 from functools import lru_cache, partial
 from itertools import groupby, islice, zip_longest
 from operator import itemgetter
-from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple, overload
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 if TYPE_CHECKING:
     from typing import Final
@@ -274,7 +274,7 @@ class TextDisplay(object):
         summary_states = self.state_columns("summary_states")
         job_states = [job.job_state for job in snapshot.jobs_dict.values()] if snapshot is not None else []
         totals = WNOccupancy.job_state_totals(job_states, self.config.get("state_abbreviations", {}).get(self.MVU_model.scheduler, {}))
-        if summary_states is None and queues:  # scheduler-reported R and Q; Other is the rest of the job list
+        if not summary_states and queues:  # scheduler-reported R and Q; Other is the rest of the job list
             running, queued = int(cluster.total_running_jobs), int(cluster.total_queued_jobs)  # PBS's qstat -q also counts W and H jobs as queued
             job_counts, job_labels = [running, queued, max(len(job_states) - running - queued, 0)], ["R", "Q", "Other"]
             job_keys = ["running_of_user", "queued_of_user", "other_of_user"]
@@ -485,23 +485,14 @@ class TextDisplay(object):
         """Per-state job counts of an accounts row; rows without them (six fields) carry only R and Q."""
         return dict(line[6]) if len(line) > 6 else {"running_of_user": line[1], "queued_of_user": line[2]}
 
-    @overload
-    def state_columns(self, config_key: str) -> Optional[List[Tuple[str, str]]]: ...
-
-    @overload
-    def state_columns(self, config_key: str, default: Sequence[Any]) -> List[Tuple[str, str]]: ...
-
-    def state_columns(self, config_key: str, default: Optional[Sequence[Any]] = None) -> Optional[List[Tuple[str, str]]]:
-        """Return (state key, label) pairs from accounts_states or summary_states.
+    def state_columns(self, config_key: str, default: Sequence[Any] = ()) -> List[Tuple[str, str]]:
+        """Return (state key, label) pairs from accounts_states or summary_states, or from default when it is unset.
 
         An entry is a state key or a {state_key: label} mapping; the default label is the key's first letter, uppercased.
         other_of_user counts jobs in no listed state.
         """
-        entries = self.config.get(config_key) or default
-        if entries is None:
-            return None
         columns = []
-        for entry in entries:
+        for entry in self.config.get(config_key) or default:
             key, label = next(iter(entry.items())) if isinstance(entry, dict) else (entry, None)
             columns.append((key, str(label) if label else ("O" if key == "other_of_user" else key[0].upper())))
         return columns
