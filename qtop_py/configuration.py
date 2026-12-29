@@ -390,6 +390,11 @@ def _validate_matrix(config: Any) -> None:
         _require(len(entry) == 1, "workernodes_matrix[%s]" % index, "one matrix definition")
         for name, settings in entry.items():
             _mapping(settings, "workernodes_matrix.%s" % name)
+            colors = settings.get("colors", [])
+            pairs = [entry.rsplit(None, 1) for entry in yaml_parser.fix_config_list(colors)] if isinstance(colors, list) else [[]]
+            _require(
+                all(len(pair) == 2 and pair[1] in color_to_code for pair in pairs), "workernodes_matrix.%s.colors" % name, "[value Color, ...], with color names from colormap.py"
+            )
     labels = _mapping(matrices[0].get("wn id lines"), "workernodes_matrix[0].wn id lines")
     for key in ("max_len", "min_masking_threshold", "user_cut_matrix_width"):
         _integer(labels.get(key), "workernodes_matrix.wn id lines.%s" % key, 1 if key == "max_len" else 0)

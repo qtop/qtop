@@ -89,6 +89,15 @@ def rank_users(
     return [(user, all_counts[user]) for user in users]
 
 
+def value_color(value: Any, colors: Mapping[str, str]) -> str:
+    """Return the colour that a matrix row gives a value: of the same text, or of the highest number that it reaches."""
+    text, number = str(value), re.compile(r"-?\d+(\.\d+)?")
+    if text in colors or not number.fullmatch(text):
+        return colors.get(text, "")
+    reached = [limit for limit in colors if number.fullmatch(limit) and float(limit) <= float(text)]
+    return colors[max(reached, key=float)] if reached else ""
+
+
 class WNOccupancy(object):
     """Compute the accounts table, user IDs and core matrices behind the worker-node occupancy view."""
 
@@ -331,6 +340,8 @@ class WNOccupancy(object):
         if not any(yaml_key in node for node in self.cluster.workernode_dict.values()):
             logger.warning("No node has a value for the row %s of workernodes_matrix (yaml_key: %s)", part_name, yaml_key)
         values = {name: node.get(yaml_key, "") for name, node in self.cluster.workernode_dict.items()}
+        value_to_color = dict(entry.rsplit(None, 1) for entry in yaml_parser.fix_config_list(config["workernodes_matrix"][part_name_idx][part_name].get("colors", [])))
+        colors = {name: value_color(value, value_to_color) for name, value in values.items()}
         values = {name: value if isinstance(value, (str, list)) else str(value) for name, value in values.items()}
         real_max_len = max(len(value) for value in values.values())
         min_len = min(user_max_len, real_max_len)
@@ -352,7 +363,7 @@ class WNOccupancy(object):
                 if ch == "?":
                     ch = utils.ColorStr("?", color="Gray_D")
                 elif not isinstance(ch, utils.ColorStr):
-                    ch = utils.ColorStr(str(ch))
+                    ch = utils.ColorStr(str(ch), color=colors[_node])
                 multiline_map[attr_line].append(ch)
         return multiline_map
 

@@ -257,6 +257,7 @@ workernodes_matrix:
 #     yaml_key: np         # the name in qtop --json
 #     label: CPUs          # its name on the screen
 #     max_len: 3           # show at most this many characters
+#     colors: [100 Yellow, 200 Red_L]  # optional: from this number on, or for exactly this text
  - node state:
      yaml_key: state
      label: Node state
