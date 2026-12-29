@@ -36,6 +36,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
-      - run: python3 tools/render_diff.py --since "${SINCE:-$(date -u -d "$(date -u +%Y-%m-01) -1 month" +%Y-%m-%d)}"
+      - run: |
+          SINCE="${SINCE:-$(date -u -d "$(date -u +%Y-%m-01) -1 month" +%Y-%m-%d)}"
+          make dev-render-timeline
         env:
           SINCE: ${{ inputs.since }}

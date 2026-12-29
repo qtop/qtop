@@ -33,7 +33,8 @@ exceptions. The targets any Python project could reuse live in `cicd/cicd.mk`,
 which the Makefile includes after setting `CICD_PACKAGE`, `CICD_DIST`,
 `CICD_REPO` and the baseline image. Scorecard's branch scan uses the shared
 `make ci-scorecard-scan` target. These exceptions do not permit duplicating qtop's
-own validation logic in YAML.
+own validation logic in YAML: `tests/test_ci_matrix.py` allows one direct call of a
+script in `tools/`, the smoke test on native Windows, which has no `make`.
 The weekly `CI: OSPS baseline` workflow is GitHub-only because its OSPS
 Baseline controls read GitHub repository settings; it calls the shared
 `make ci-osps-audit` target and is report-only (see
@@ -288,12 +289,12 @@ from, as only their files carry attestations.
 
 ## Rendered screen diff
 
-On every pull request, the `render-diff` job of `build.yml` runs `tools/render_diff.py`: the sample gate renders
+On every pull request, the `render-diff` job of `build.yml` runs `make ci-render-diff`: the sample gate renders
 each committed fixture with the base commit and with the pull request, and the job summary
 lists the screens that changed, with a colourless diff of each; the changed screens are a
 workflow artifact. The pull request renders twice, so a time-seeded demo is reported as
-unstable, not as changed. The job never fails. Locally: `git worktree add --detach ../base
-origin/develop && python3 tools/render_diff.py --base ../base`.
+unstable, not as changed. The job never fails. Locally it is the
+same target; `FORTIFY_BASE_REF` names the branch to compare with, checked out in `build/base`.
 
 To date a change, `render-timeline.yml` runs on the first of each month (or by hand, with a
 start date): it renders the same screens with each release since the first of the previous
@@ -316,7 +317,7 @@ another folder of such files.
 
 ## Performance budget
 
-The `perf-budget` step of the same `render-diff` job runs when a pull request touches `qtop` or
+The next step of that job, `make ci-perf-budget`, does its work when a pull request touches `qtop` or
 `qtop_py/`: `tools/perf_budget.py` writes a synthetic Slurm cluster (100,000 jobs on 10,000
 nodes) and times one coloured `qtop -F` render with the merge base and with the pull request,
 alternating five times on the same runner and keeping each side's fastest time. If the pull
@@ -502,7 +503,7 @@ window resize, capture/export, and restoring terminal attributes after `q`,
 SIGINT, and SIGTERM. No scheduler service is required for these demo tests. They are skipped on
 native Windows before importing the POSIX harness dependencies. Run the full
 Linux suite through WSL on Windows. The GitHub-only `native-smoke` job runs
-`tools/smoke_cli.py` on native Windows (no make there) and ARM Linux, and `nightly-wide.yml` runs it on macOS; interactive keys are not covered.
+`tools/smoke_cli.py` on native Windows (no make there) and the same through `make ci-smoke` on ARM Linux; `nightly-wide.yml` does so on macOS; interactive keys are not covered.
 `make dev-soak` runs the same harness for 60 seconds and writes revision, Python,
 backend, scheduler version (with `--live`), cluster size, observed frame intervals, peak Linux RSS, output-file high water, and
 capture counts to `artifacts/soak/report.json`, with an ANSI transcript beside it.

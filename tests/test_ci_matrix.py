@@ -89,6 +89,12 @@ def test_every_make_target_ci_calls_exists():
     assert called - set(re.findall(r"^([a-z][a-z0-9-]*)::", MAKEFILE, re.M)) == set()
 
 
+def test_ci_files_run_tools_through_make():
+    files = [ROOT / ".gitlab-ci.yml", *(ROOT / ".github/workflows").glob("*.yml"), *(ROOT / "cicd").rglob("*.yml")]
+    direct = [(path.name, line.strip()) for path in files for line in path.read_text(encoding="utf-8").splitlines() if re.search(r"^[^#]*python\S* +(-m +)?(tools|cicd)\b", line)]
+    assert direct == [("build.yml", "- run: python tools/smoke_cli.py  # as make ci-smoke; native Windows has no make")]
+
+
 def test_workflow_names_tell_ci_from_cd():
     names = {path.name: yaml.safe_load(path.read_text())["name"] for path in (ROOT / ".github/workflows").glob("*.yml")}
     assert all(name.startswith(("CI: ", "CD: ")) for name in names.values()), names

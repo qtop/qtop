@@ -11,6 +11,7 @@ Notable changes by version, newest first. See the
 - Bugfix: `-R` without a time replays the last `replay_last`, as `qtopconf.yaml` says
 - Bugfix: qtop warns about mistyped backends and commands under `schedulers:`
 - CI: a push to a pull request starts three workflow runs, not five; live tests run after the merge
+- CI: `make ci-render-diff`, `ci-perf-budget` and `ci-smoke` replace direct calls of `tools/`
 - Docs: `docs/cluster-state-model.md` maps the `--json` keys to OpenTelemetry names (#553)
 - Docs: `contrib/otel/collector.yaml` gives metrics and jobs those names in a collector (#553)
 - Docs: the security, testing and profiling reports give results of 2026-12-29
