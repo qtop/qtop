@@ -24,6 +24,7 @@ Notable changes by version, newest first. See the
 - Feature: `--name-map FILE` gives `--json` and `--metrics-out` names of your own (#553)
 - Feature: `--json` gives `qtop_version` and the `tier` of each node, such as `free` or `full`
 - Removed: `--demanding`, a second name of `--strict`
+- Security: a Slurm GPU (`GRES`) string over 1024 characters is refused before it is parsed
 - Tests: `tests/public_interface.txt` lists the options and `--json` keys that have to stay
 - Tools: `contrib/demo-api` writes a static OpenAPI page to query the `demo72` cluster
 - Tools: `make cd-release-prepare` can make a `1.0.0`; until now it took only dated versions

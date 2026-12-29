@@ -6,9 +6,10 @@ import pytest
 
 from qtop_py.core_api import BackendOptions
 from qtop_py.core_cluster_state import validate_cluster_state
+from qtop_py.core_errors import SchedulerInputError
 from qtop_py.core_sample import anonymize_state
 from qtop_py.plugins.slurm import SlurmBatchSystem
-from qtop_py.schedulers.gpu import parse_gpu_gres
+from qtop_py.schedulers.gpu import MAX_GRES_LENGTH, parse_gpu_gres
 from qtop_py.snapshot import Snapshot
 
 
@@ -39,6 +40,19 @@ def test_unknown_indices_are_not_invented(value):
 def test_malformed_gpu_records_are_rejected(value):
     with pytest.raises(ValueError):
         parse_gpu_gres(value)
+
+
+def test_an_oversized_gres_string_is_refused_before_it_is_split(tmp_path, caplog):
+    entry = "gpu:h100:1(IDX:0),"
+    longest = (entry * 60)[: MAX_GRES_LENGTH // len(entry) * len(entry) - 1]
+    assert len(parse_gpu_gres(longest)) == MAX_GRES_LENGTH // len(entry)
+    for value in ("," * (MAX_GRES_LENGTH + 1), "," * 10000000):  # the second takes hours when it is split
+        with pytest.raises(SchedulerInputError, match="longer than 1024 characters"):
+            parse_gpu_gres(value)
+    slurm = backend(tmp_path, "")
+    node = {"domainname": "node1", "slurm_gres": "," * 100000}
+    slurm._apply_gpu_allocations({"node1": node})
+    assert "gpu_configured" not in node and "longer than 1024 characters" in caplog.text and len(caplog.text) < 1000
 
 
 def backend(tmp_path, details):

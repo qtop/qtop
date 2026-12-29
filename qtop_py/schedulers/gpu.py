@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from qtop_py.core_state_types import GPUResource
 
 MAX_GPU_INDICES: "Final" = 100000
+MAX_GRES_LENGTH: "Final" = 1024  # characters per node or job; the split below takes quadratic time
 ACCELERATOR_KINDS: "Final" = ("gpu", "tpu", "npu")  # kinds as Slurm GRES names them, in display order
 
 
@@ -112,6 +113,8 @@ def _gres_resource(entry: str, kind: str) -> "GPUResource":
 
 def parse_accelerator_gres(value: str) -> "List[GPUResource]":
     """Parse the gpu, tpu and npu entries of a Slurm GRES string; keep unknown indices and MIG parent identities explicit."""
+    if len(value) > MAX_GRES_LENGTH:
+        raise SchedulerInputError("A Slurm GRES string is longer than %d characters" % MAX_GRES_LENGTH)
     resources: "List[GPUResource]" = []
     for entry in re.split(r",(?![^()]*\))", value):
         kind = entry.split(":", 1)[0]
