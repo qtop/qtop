@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](docs/ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261226
+
+- Release: update version metadata to `0.9.20261226`
+
 ## 0.9.20261225
 
 - Bugfix: `./qtop -B -e` from a source checkout starts the web view on macOS and Windows too
