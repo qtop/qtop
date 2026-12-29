@@ -53,7 +53,7 @@ scheduler generates a synthetic cluster and needs no scheduler commands.
 .SH OPTIONS
 .SS Scheduler and input
 .TP
-.BI \-b " name" "\fR, \fP" \-\-batchSystem " name"
+.BI \-b " name" "\fR, \fP" \-\-batch\-system " name"
 Scheduler to query:
 .BR demo ,
 .BR demo72 ,
@@ -86,7 +86,7 @@ and
 .B lsf
 are experimental: they have fewer production hours than the others.
 .TP
-.BI \-s " path" "\fR, \fP" \-\-SetSourceDir " path"
+.BI \-s " path" "\fR, \fP" \-\-source\-dir " path"
 Read scheduler traces from a directory or a tar archive instead of running
 scheduler commands; a plain output file selects its parent directory.
 .TP
@@ -116,7 +116,7 @@ scontrol JSON, for clients returning empty job responses.
 Include hidden and group-unavailable partitions in live Slurm queries
 (subject to permissions).
 .TP
-.BR \-G ", " \-\-get_GECOS_via_getent_passwd
+.BR \-G ", " \-\-gecos
 Show users' full names. qtop reads them from
 .I ~/.local/qtop/getent_passwd.txt
 if that file exists, otherwise asks
@@ -124,7 +124,7 @@ if that file exists, otherwise asks
 once per user in the account table while qtop runs. qtop never writes the file.
 Without this option, qtop reads no account data.
 .TP
-.BR \-S ", " \-\-StrictCheck
+.BR \-S ", " \-\-strict\-check
 Compare the running-job total reported by the scheduler with the jobs qtop
 found and displayed.
 .SS Display
@@ -138,15 +138,15 @@ Hide the Worker Node Occupancy matrix.
 .BR \-3 ", " \-\-disablesection3
 Hide the User Accounts and Pool Mappings.
 .TP
-.BR \-4 ", " \-\-noaccounttotals
+.BR \-4 ", " \-\-no\-account\-totals
 Hide independent section 4, Account totals, shown by default.
 .TP
-.B \-\-accounttotals
+.B \-\-account\-totals
 Show Account totals independently of section 3 (the default; up to 0.9.20261110,
 .B \-4
 meant this).
 .TP
-.BR \-c ", " \-\-COLOR " " \fBON\fP | \fBOFF\fP | \fBAUTO\fP
+.BR \-c ", " \-\-color " " \fBON\fP | \fBOFF\fP | \fBAUTO\fP
 Color output.
 .B AUTO
 (the default) uses color on a terminal; see
@@ -172,7 +172,7 @@ in watch mode).
 .BR \-\-show\-groups
 Show each active user's primary Unix group in the account table.
 .TP
-.BR \-F ", " \-\-ForceNames
+.BR \-F ", " \-\-force\-names
 Show worker-node names instead of numbers.
 This is the default.
 .TP
@@ -188,7 +188,7 @@ Order worker nodes by appearance, numbered so with
 for node names that are not a
 plain arithmetic sequence (for example Rocks clusters).
 .TP
-.BR \-m ", " \-\-noMasking
+.BR \-m ", " \-\-no\-masking
 Do not hide leading empty worker nodes (by default, if the first 30 nodes
 are unused, numbering starts at 31).
 .TP
@@ -200,7 +200,7 @@ Given twice
 also remove rows of free CPUs
 .RB ( _ ).
 .TP
-.BR \-T ", " \-\-Transpose
+.BR \-T ", " \-\-transpose
 Rotate the matrix by 90 degrees.
 .TP
 .BR \-\-node\-state\-bg " [\fIscheme\fP]"
@@ -345,7 +345,7 @@ add experimental masked scheduler-format traces; unsupported files are
 omitted.
 .SS Configuration
 .TP
-.BI \-f " file" "\fR, \fP" \-\-setCUSTOMCONFFILE " file"
+.BI \-f " file" "\fR, \fP" \-\-config " file"
 Use
 .I file
 as the custom configuration (see
@@ -426,7 +426,7 @@ only behind an authenticating reverse proxy.
 Print debug messages and operational-error tracebacks to standard error and
 the log file.
 .TP
-.BR \-\-strict ", " \-\-demanding
+.B \-\-strict
 Turn on every strict check at once:
 .BR \-S ,
 .BR \-\-strict\-parents ,
@@ -439,8 +439,6 @@ or
 and validating each live-collected cluster state a second time when the
 snapshot is built (live collection otherwise validates it once). Slower on
 large clusters.
-.B \-\-demanding
-is the former name.
 .TP
 .B \-\-strict\-parents
 Stop when a parent directory of
@@ -487,6 +485,10 @@ lines ready to copy into a configuration layer, and exit.
 .TP
 .BR \-h ", " \-\-help
 Print a usage summary and exit.
+.SS Former spellings
+.TP
+.BR \-\-batchSystem ", " \-\-COLOR ", " \-\-setCUSTOMCONFFILE ", " \-\-ForceNames ", " \-\-get_GECOS_via_getent_passwd ", " \-\-noMasking ", " \-\-SetSourceDir ", " \-\-StrictCheck ", " \-\-Transpose ", " \-\-accounttotals ", " \-\-noaccounttotals
+Still accepted; the entries above give the present names.
 .SH INTERACTIVE COMMANDS
 In watch mode
 .RB ( \-w ):

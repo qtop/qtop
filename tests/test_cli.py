@@ -356,11 +356,11 @@ def test_strict_turns_on_strict_parents_and_strict_check(tmp_path):
     refused = run_cli(tmp_path, "qtop_py.qtop", "--strict", "-b", "demo", "-c", "OFF", "-o", "savepath=%s" % (shared / "out"))
     assert refused.returncode != 0
     assert "untrusted parent" in refused.stderr
-    checked = run_cli(tmp_path, "qtop_py.qtop", "--demanding", "-b", "demo", "-c", "OFF", "-o", "savepath=%s" % (tmp_path / "out"))
+    checked = run_cli(tmp_path, "qtop_py.qtop", "--strict", "-b", "demo", "-c", "OFF", "-o", "savepath=%s" % (tmp_path / "out"))
     assert checked.returncode == 0, checked.stderr
 
 
-@pytest.mark.parametrize("argv, strict", ((["-b", "demo"], False), (["--strict", "-b", "demo"], True), (["--demanding", "-b", "demo"], True)))
+@pytest.mark.parametrize("argv, strict", ((["-b", "demo"], False), (["--strict", "-b", "demo"], True), (["-b", "demo", "--strict"], True)))
 def test_strict_expands_to_the_strict_flags(monkeypatch, argv, strict):
     from qtop_py import qtop, utils
 

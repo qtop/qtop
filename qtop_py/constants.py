@@ -32,7 +32,6 @@ NODE_FIELDS: "Final" = {
     "np": 5,
     "reason": 30,
     "reason_time": 10,
-    "qid": 40,
     "cpu_allocation_source": 9,
     "existing_busy_cores": 5,
     "slurm_node_state": 20,

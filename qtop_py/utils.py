@@ -158,8 +158,10 @@ def parse_qtop_cmdline_args() -> Namespace:
         default=False,
         help="Disable third section of qtop, i.e. User Accounts and Pool Mappings",
     )
-    parser.add_argument("-4", "--noaccounttotals", action="store_false", dest="SHOW_ACCOUNT_TOTALS", default=True, help="Hide independent section 4, Account totals")
-    parser.add_argument("--accounttotals", action="store_true", dest="SHOW_ACCOUNT_TOTALS", help="Show independent section 4, Account totals (the default)")
+    parser.add_argument(
+        "-4", "--no-account-totals", "--noaccounttotals", action="store_false", dest="SHOW_ACCOUNT_TOTALS", default=True, help="Hide independent section 4, Account totals"
+    )
+    parser.add_argument("--account-totals", "--accounttotals", action="store_true", dest="SHOW_ACCOUNT_TOTALS", help="Show independent section 4, Account totals (the default)")
     parser.add_argument(
         "-a",
         "--blindremapping",
@@ -176,12 +178,21 @@ def parse_qtop_cmdline_args() -> Namespace:
         default=False,
         help="Mask identifiers where supported by the backend. With -L, save a reproducible masked state/config snapshot instead of raw traces and logs.",
     )
-    parser.add_argument("-b", "--batchSystem", action="store", dest="BATCH_SYSTEM", default=None)
+    parser.add_argument(
+        "-b",
+        "--batch-system",
+        "--batchSystem",
+        action="store",
+        dest="BATCH_SYSTEM",
+        default=None,
+        help="Read this scheduler, such as slurm, or a demo, such as demo72 (default: the one found here); --list-backends names them",
+    )
     backends = backend_option_hooks()
     for backend in backends:
         backend.add_cli_options(parser)
     parser.add_argument(
         "-c",
+        "--color",
         "--COLOR",
         action="store",
         dest="COLOR",
@@ -251,6 +262,7 @@ def parse_qtop_cmdline_args() -> Namespace:
     )
     parser.add_argument(
         "-F",
+        "--force-names",
         "--ForceNames",
         action="store_true",
         dest="FORCE_NAMES",
@@ -258,9 +270,18 @@ def parse_qtop_cmdline_args() -> Namespace:
         help="Show worker-node names instead of numbers (the default; F switches in watch mode).",
     )
     parser.add_argument("--numbered-nodes", action="store_false", dest="FORCE_NAMES", help="Label worker nodes with numbers instead of names.")
-    parser.add_argument("-f", "--setCUSTOMCONFFILE", action="store", dest="CONFFILE")
+    parser.add_argument(
+        "-f",
+        "--config",
+        "--setCUSTOMCONFFILE",
+        action="store",
+        dest="CONFFILE",
+        metavar="FILE",
+        help="Read this configuration file after the others, from ~/.local/qtop or the current directory",
+    )
     parser.add_argument(
         "-G",
+        "--gecos",
         "--get_GECOS_via_getent_passwd",
         action="store_true",
         dest="GET_GECOS",
@@ -288,6 +309,7 @@ def parse_qtop_cmdline_args() -> Namespace:
     parser.add_argument("-l", "--less", action="store_true", dest="LESS", help="Allow matrix to overflow in width. This allows to pipe the output into less -RS")
     parser.add_argument(
         "-m",
+        "--no-masking",
         "--noMasking",
         action="store_true",
         dest="NOMASKING",
@@ -345,12 +367,14 @@ def parse_qtop_cmdline_args() -> Namespace:
     )
     parser.add_argument(
         "-s",
+        "--source-dir",
         "--SetSourceDir",
         dest="SOURCEDIR",
         help="Read scheduler traces from a directory or tar archive; passing a plain output file uses its parent directory",
     )
     parser.add_argument(
         "-S",
+        "--strict-check",
         "--StrictCheck",
         dest="STRICTCHECK",
         action="store_true",
@@ -376,7 +400,7 @@ def parse_qtop_cmdline_args() -> Namespace:
         default=[],
         help="also show these fields of each node, named as in --json, before the core map: " + ", ".join(NODE_FIELDS),
     )
-    parser.add_argument("-T", "--Transpose", dest="TRANSPOSE", action="store_true", default=False, help="Rotate matrices' positioning by 90 degrees")
+    parser.add_argument("-T", "--transpose", "--Transpose", dest="TRANSPOSE", action="store_true", default=False, help="Rotate matrices' positioning by 90 degrees")
     parser.add_argument(
         "-B",
         "--web",
@@ -387,13 +411,11 @@ def parse_qtop_cmdline_args() -> Namespace:
     )
     parser.add_argument(
         "--strict",
-        "--demanding",
         action="store_true",
         dest="STRICT",
         default=False,
-        help="Turn on every strict check at once: -S/--StrictCheck, --strict-parents, stopping on non-strict Slurm JSON, "
-        "and re-validating each collected cluster state at the snapshot boundary (slower on large clusters; "
-        "--demanding is the former name)",
+        help="Turn on every strict check at once: -S/--strict-check, --strict-parents, stopping on non-strict Slurm JSON, "
+        "and re-validating each collected cluster state at the snapshot boundary (slower on large clusters)",
     )
     parser.add_argument(
         "--strict-parents",
