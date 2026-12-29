@@ -77,9 +77,8 @@ def test_json_prints_the_export_alone_and_only_once(tmp_path):
     assert saved.returncode == 0 and saved.stdout == ""
     state, exported = json.loads(printed.stdout), json.loads(next((tmp_path / "out").glob("qtop_json_*.json")).read_text())
     assert validate_cluster_state(json.loads(printed.stdout)) == state  # qtop reads back what it prints
-    assert state.pop("qtop_version") == __version__
-    assert [node.pop("tier") for node in state["nodes"]] == [node_tier(node, SlurmBatchSystem) for node in exported["nodes"]]
-    assert state == exported
+    nodes = [dict(node, tier=node_tier(node, SlurmBatchSystem)) for node in exported["nodes"]]
+    assert state == dict(exported, qtop_version=__version__, nodes=nodes)
     for mode in (["-w"], ["-R", "10m"]):
         refused = run_cli(tmp_path, "qtop_py.qtop", *fixture, "--json", *mode)
         assert refused.returncode == 2 and "--json prints one state" in refused.stderr
