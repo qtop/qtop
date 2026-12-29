@@ -65,12 +65,21 @@ def test_a_refresh_interval_is_a_positive_whole_number(monkeypatch, capsys, valu
 
 
 def test_json_prints_the_export_alone_and_only_once(tmp_path):
+    from qtop_py import __version__
+    from qtop_py.core_api import validate_cluster_state
+    from qtop_py.metrics import node_tier
+    from qtop_py.plugins.slurm import SlurmBatchSystem
+
     fixture = ("-b", "slurm", "-s", str(ROOT / "tests/plugins/slurm_samples/basic"), "-o", "savepath=%s" % (tmp_path / "out"))
     printed = run_cli(tmp_path, "qtop_py.qtop", *fixture, "--json")
     assert printed.returncode == 0, printed.stderr
     saved = run_cli(tmp_path, "qtop_py.qtop", *fixture, "-E", "-O")
     assert saved.returncode == 0 and saved.stdout == ""
-    assert json.loads(printed.stdout) == json.loads(next((tmp_path / "out").glob("qtop_json_*.json")).read_text())
+    state, exported = json.loads(printed.stdout), json.loads(next((tmp_path / "out").glob("qtop_json_*.json")).read_text())
+    assert validate_cluster_state(json.loads(printed.stdout)) == state  # qtop reads back what it prints
+    assert state.pop("qtop_version") == __version__
+    assert [node.pop("tier") for node in state["nodes"]] == [node_tier(node, SlurmBatchSystem) for node in exported["nodes"]]
+    assert state == exported
     for mode in (["-w"], ["-R", "10m"]):
         refused = run_cli(tmp_path, "qtop_py.qtop", *fixture, "--json", *mode)
         assert refused.returncode == 2 and "--json prints one state" in refused.stderr

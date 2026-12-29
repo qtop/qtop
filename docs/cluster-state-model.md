@@ -72,6 +72,7 @@ show which release wrote it. Releases that changed what version 1 states carry:
 | Release | Change | Newer qtop reading older states | Older qtop reading newer states |
 |---|---|---|---|
 | 0.9.20261127 | `slurm_gpu_configured`, `slurm_gpu_used` and `slurm_gpu_bindings` became the neutral `gpu_configured`, `gpu_used` and `gpu_bindings`; `cpu_allocation_source` value `slurm` became `scheduler`; Flux adds `flux_diagnostics` | Renamed on load | Rejected (`cpu_allocation_source must be slurm, estimated or none`; unknown `flux_diagnostics`) |
+| 0.9.20261226 | `--json` adds `qtop_version` and the `tier` of each node; `-E` exports, recordings and support snapshots do not carry them | Nothing to do | Saved `--json` output is rejected (unknown `qtop_version`); the others load as before |
 
 A support snapshot (`-L`) opens in the release that wrote it or a newer one. From
 0.9.20261127, `--load-sample` reads tolerantly: what a newer release adds that this
@@ -195,7 +196,8 @@ which come first where they fit.
 | `qtop.cluster.id` | `source.cluster_id`, from schema 2 | - |
 | `qtop.queue.name` | `queue.name`, `job.queue` | `queue` |
 | `host.name`; on Kubernetes `k8s.node.name` | `node.domainname` | `Hostname` |
-| `qtop.node.state` | `node.state`, in the scheduler's letters | `state` of `qtop_node_tier`; `tier` is neutral |
+| `qtop.node.state` | `node.state`, in the scheduler's letters | `state` of `qtop_node_tier` |
+| `qtop.node.tier` | `node.tier`, the same words for every scheduler | `tier` |
 | `qtop.node.cpus`; on Kubernetes `k8s.node.cpu.allocatable` | `node.np` | `qtop_node_cpus` |
 | `qtop.node.gpus` | sum of `count` in `node.gpu_configured` | `qtop_node_accelerators` |
 | `qtop.job.id` | `job.id` | `hpc_job` |

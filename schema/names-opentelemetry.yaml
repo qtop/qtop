@@ -13,6 +13,7 @@ job.accounting_state: qtop.job.state
 node.domainname: host.name
 node.np: qtop.node.cpus
 node.state: qtop.node.state
+node.tier: qtop.node.tier
 queue.name: qtop.queue.name
 
 qtop_node_cpus: qtop.node.cpus
@@ -26,4 +27,5 @@ namespace: k8s.namespace.name
 pod: k8s.pod.name
 user: user.name
 state: qtop.job.state
+tier: qtop.node.tier
 qtop_node_tier.state: qtop.node.state

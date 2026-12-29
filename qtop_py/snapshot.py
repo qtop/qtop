@@ -7,6 +7,7 @@ import json
 from collections import OrderedDict, namedtuple
 from typing import TYPE_CHECKING, Callable, Optional, Tuple, cast
 
+from qtop_py import __version__
 from qtop_py.core_cluster_state import validate_cluster_state, validated_cluster_state_totals
 from qtop_py.core_safety import raw_and_visible
 
@@ -111,6 +112,11 @@ class Snapshot(namedtuple("Snapshot", ["worker_nodes", "jobs_dict", "queues_dict
         """Return the cluster state as JSON."""
         # One dumps() call: json.dump() streams through the pure-Python encoder, ~6x slower on 1 MB exports.
         return json.dumps(self._state if hasattr(self, "_state") else self.to_cluster_state())
+
+    def printed(self, tier: "Callable[[state_types.Node], str]") -> "Dict[str, object]":
+        """Return the state as --json prints it: with this qtop's version and the availability tier of each node."""
+        state = self._state if hasattr(self, "_state") else self.to_cluster_state()
+        return dict(state, qtop_version=__version__, nodes=[dict(node, tier=tier(node)) for node in state["nodes"]])
 
     def save(self, filename: str) -> None:
         """Write the cluster state to filename as JSON."""

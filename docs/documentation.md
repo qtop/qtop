@@ -1238,7 +1238,9 @@ snapshot in ``savepath`` (default ``/tmp/qtop_results_$USER``). The terminal
 view remains on stdout; ``-O`` suppresses that view. Watch mode can produce
 multiple JSON files.
 
-``--json`` prints the same JSON to stdout instead of the terminal view, once:
+``--json`` prints the same JSON to stdout instead of the terminal view, once. It adds two things that ``-E``
+exports leave out, so that older releases still read those: ``qtop_version``, and the ``tier`` of each node
+(``free``, ``partial``, ``full``, ``reserved`` or ``unavailable``), which means the same for every scheduler:
 
 ```sh
 ./qtop -b slurm -s tests/plugins/slurm_samples/basic --json | python3 -m json.tool

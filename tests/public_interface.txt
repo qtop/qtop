@@ -142,8 +142,10 @@ node.slurm_job_ids
 node.slurm_node_state
 node.slurm_unmapped_cpus
 node.state
+node.tier
 nodes
 oar_diagnostics
+qtop_version
 queue.limit
 queue.name
 queue.queued

@@ -22,6 +22,10 @@
       "description": "Marks the experimental version 3.",
       "const": "beta1"
     },
+    "qtop_version": {
+      "description": "The qtop that printed this; only in --json, not in -E exports.",
+      "type": "string"
+    },
     "source": {
       "description": "Where the observation comes from; versions 2 and 3 only.",
       "$ref": "#/$defs/source"
@@ -398,6 +402,10 @@
         "domainname": {
           "description": "Host name of the node.",
           "type": "string"
+        },
+        "tier": {
+          "description": "What the node can take, by qtop's rules for the scheduler: free, partial (some CPUs held), full, reserved or unavailable (down, drained). Only in --json, not in -E exports.",
+          "enum": ["free", "partial", "full", "reserved", "unavailable"]
         },
         "state": {
           "description": "State letters of the scheduler, shortened by qtop: - is free or idle; others differ by backend, such as d for down.",

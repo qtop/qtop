@@ -382,9 +382,12 @@ def _publish_totals(args: Any, snapshot: Any, backend: Any, web: Web) -> None:
         web.publish("/metrics", "text/plain; version=0.0.4; charset=utf-8", metrics.render(state, backend, users=args.METRICS_USERS, names=args.names).encode("utf-8"))
 
 
-def _print_json(args: Any, snapshot: Any, stdout: Any) -> None:
+def _print_json(args: Any, snapshot: Any, backend: Any, stdout: Any) -> None:
     if args.JSON:
-        stdout.write((json.dumps(names.rename(snapshot.to_cluster_state(), args.names)) if args.names else snapshot.to_json()) + "\n")
+        from qtop_py.metrics import node_tier
+
+        state = snapshot.printed(lambda node: node_tier(node, backend))
+        stdout.write(json.dumps(names.rename(state, args.names) if args.names else state) + "\n")
         stdout.flush()
 
 
@@ -449,7 +452,7 @@ def main(resources: RunResources) -> None:
                     finally:
                         args._input_progress.finish()
                     MVU_export_snapshot(snapshot, args, savepath, timestr, web)
-                    _print_json(args, snapshot, stdout)
+                    _print_json(args, snapshot, backend, stdout)
                     _print_check(args, snapshot, backend, resources)
                     _write_metrics(args, snapshot, backend)
                     _publish_totals(args, snapshot, backend, web)

@@ -21,6 +21,7 @@ Notable changes by version, newest first. See the
 - Feature: `demo72` runs jobs of LHC and grid pool accounts, with their colours and `-G` names
 - Feature: options have names like `--source-dir` and `--force-names`; the old ones still work
 - Feature: `--name-map FILE` gives `--json` and `--metrics-out` names of your own (#553)
+- Feature: `--json` gives `qtop_version` and the `tier` of each node, such as `free` or `full`
 - Removed: `--demanding`, a second name of `--strict`
 - Tests: `tests/public_interface.txt` lists the options and `--json` keys that have to stay
 - Tools: `contrib/demo-api` writes a static OpenAPI page to query the `demo72` cluster
