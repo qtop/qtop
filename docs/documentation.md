@@ -1348,7 +1348,7 @@ The first record of each array in that export (`slurm_` fields are the backend's
   "nodes": [
     {
       "domainname": "node001",
-      "np": "4",
+      "np": 4,
       "state": "-",
       "qname": [
         "compute"
@@ -1778,8 +1778,7 @@ can be made stricter, one at a time or all at once:
    with ``SerializerParameters=complex`` or ``json6``) with a warning;
    ``--strict`` stops instead. See the Slurm JSON backend below.
 
-``--strict`` turns on all four; ``--demanding`` is its former name and still
-works. It costs about half a second per frame on a cluster of several thousand
+``--strict`` turns on all four. It costs about half a second per frame on a cluster of several thousand
 nodes, mostly from the second validation.
 
 ### Experimental features

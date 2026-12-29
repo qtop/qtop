@@ -57,7 +57,7 @@ def test_versions_preserve_inventory_identities_allocations_and_gpu(json_files, 
     nodes = {row["domainname"]: row for row in state["nodes"]}
     assert len(nodes) == 3 and nodes["node03"]["state"] == "d"
     assert nodes["node03"]["qname"] == []
-    assert nodes["node01"]["np"] == "8"
+    assert nodes["node01"]["np"] == 8
     assert nodes["node01"]["qname"] == ["batch", "debug"]  # a node's partitions in name order, as -b slurm
     assert nodes["node01"]["core_job_map"] == {4: "80+1", 5: "80+1", 0: "80+0", 1: "80+0"}
     assert nodes["node02"]["core_job_map"] == {index: "80+1" for index in range(4)}
@@ -461,6 +461,7 @@ def test_undecodable_json_is_not_repaired_into_something_else(tmp_path):
 def test_whole_core_allocations_above_job_resources_cpus_are_the_cores_held(json_files):
     ## Slurm 26.11 under CR_Core on two-thread cores: job_resources.cpus 1, node allocation and job cpus 2
     expected = backend(json_files).get_cluster_state(SimpleNamespace(ANONYMIZE=False, SOURCEDIR=True))["nodes"]
+    expected = [dict(node, np=int(node["np"])) for node in expected]
 
     def change(data):
         resource = next(row for row in data["jobs"] if row["job_id"] == 81)["job_resources"]

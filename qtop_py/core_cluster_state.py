@@ -187,6 +187,7 @@ def _validate_node(record: Dict[str, object]) -> None:
         raise SchedulerInputError("node np must be nonnegative")
     if int(np) > MAX_CORES_PER_NODE:
         raise SchedulerInputError("node np must not exceed %d cores" % MAX_CORES_PER_NODE)
+    record["np"] = int(np)  # some backends, and exports from before 0.9.20261226, have it as text
     qnames, cores = record.get("qname"), record.get("core_job_map")
     if not isinstance(qnames, list) or any(queue is not None and not isinstance(queue, str) for queue in cast(List[object], qnames)):
         raise TypeError("node qname must be a list of strings or nulls")

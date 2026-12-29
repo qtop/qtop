@@ -404,7 +404,7 @@
           "type": "string"
         },
         "np": {
-          "description": "CPU capacity in the backend's unit: logical CPUs, slots, allocatable CPUs or OAR resources. Some backends write the number as text.",
+          "description": "CPU capacity in the backend's unit: logical CPUs, slots, allocatable CPUs or OAR resources. qtop writes a number; before 0.9.20261226 it was text for some schedulers.",
           "anyOf": [
             {
               "type": "integer",

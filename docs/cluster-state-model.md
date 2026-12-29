@@ -302,8 +302,8 @@ Future betas may require migration; unsupported revisions and collections fail.
 
 ## Legacy view projection
 
-The current validator requires CPU capacity (`np`, a nonnegative integer or
-integer string in the backend's unit), `core_job_map`
+The current validator requires CPU capacity (`np`, a nonnegative integer in the backend's
+unit; text, which some backends give and exports before 0.9.20261226 hold, becomes a number), `core_job_map`
 and legacy job/node/domain fields. Adding `pod`, `vm` or `task` as a job kind
 does not itself implement a backend or general resource accounting. Current
 built-in plugins still emit schema 1; schema-2 production needs an agreed

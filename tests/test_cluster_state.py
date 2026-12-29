@@ -17,7 +17,7 @@ def sample_state():
         ["alice"],
         ["R"],
         ["debug"],
-        [{"domainname": "node001", "state": "-", "qname": ["debug"], "np": "2", "core_job_map": {}}],
+        [{"domainname": "node001", "state": "-", "qname": ["debug"], "np": 2, "core_job_map": {}}],
         [{"queue_name": "debug", "lm": "2", "queued": "0", "run": "1", "state": "E"}],
     )
 
@@ -295,6 +295,13 @@ def observation(**source):
     state["nodes"][0]["qid"] = "slurm:cluster-a:node001"
     state["queues"][0]["qid"] = "slurm:cluster-a:" + state["queues"][0]["name"]
     return state
+
+
+def test_a_core_count_in_text_becomes_a_number():
+    """As some schedulers give it, and as exports from before 0.9.20261226 hold it."""
+    state = sample_state()
+    state["nodes"][0]["np"] = "2"
+    assert validate_cluster_state(state) == sample_state()
 
 
 def test_schema_1_states_stay_valid_and_cannot_carry_schema_2_fields():
