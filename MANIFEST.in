@@ -26,6 +26,7 @@ recursive-include schema *.cue *.json
 include contrib/slurm/dcgm-job-map
 include contrib/etc/qtop.conf
 recursive-include contrib/systemd *.service *.timer
+include contrib/otel/collector.yaml
 
 recursive-include qtop_py py.typed *.py *.sh *.jdl *.html *.txt *.stdout
 exclude qtop_py/contrib/func_tests.sh

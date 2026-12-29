@@ -1,0 +1,68 @@
+# OpenTelemetry Collector (contrib distribution, tried with 0.167.0): qtop's data under OpenTelemetry names.
+# The names are explained in docs/cluster-state-model.md, "OpenTelemetry names".
+#
+#   qtop -b slurm -O --metrics-out /var/lib/node_exporter/textfile_collector/qtop.prom   # served by node_exporter
+#   qtop -b slurm --json >> /var/log/qtop/state.jsonl                                    # add -A to mask every name
+#
+# Run both from a timer (contrib/systemd), and rotate state.jsonl: each run adds a line with the whole cluster state.
+receivers:
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: qtop
+          scrape_interval: 60s
+          static_configs:
+            - targets: ["localhost:9100"]
+          metric_relabel_configs:
+            - {source_labels: [__name__], regex: "qtop_.*", action: keep}
+  file_log:
+    include: [/var/log/qtop/state.jsonl]
+    max_log_size: 64MiB
+    operators:
+      - {type: json_parser, parse_to: body}
+
+processors:
+  transform/names:
+    metric_statements:
+      - set(metric.name, "qtop.node.cpus") where metric.name == "qtop_node_cpus"
+      - set(metric.name, "qtop.node.gpus") where metric.name == "qtop_node_accelerators"
+      - set(datapoint.attributes["qtop.node.state"], datapoint.attributes["state"]) where metric.name == "qtop_node_tier"
+      - set(datapoint.attributes["qtop.job.state"], datapoint.attributes["state"]) where IsMatch(metric.name, "^qtop_(queue|user)_jobs$")
+      - delete_key(datapoint.attributes, "state")
+  attributes/names:  # insert skips a metric without the label
+    actions:
+      - {key: qtop.scheduler.name, from_attribute: scheduler, action: insert}
+      - {key: host.name, from_attribute: Hostname, action: insert}
+      - {key: qtop.queue.name, from_attribute: queue, action: insert}
+      - {key: qtop.job.id, from_attribute: hpc_job, action: insert}
+      - {key: k8s.namespace.name, from_attribute: namespace, action: insert}
+      - {key: k8s.pod.name, from_attribute: pod, action: insert}
+      - {key: user.name, from_attribute: user, action: insert}
+      - {key: scheduler, action: delete}
+      - {key: Hostname, action: delete}
+      - {key: queue, action: delete}
+      - {key: hpc_job, action: delete}
+      - {key: namespace, action: delete}
+      - {key: pod, action: delete}
+      - {key: user, action: delete}
+  # One log record per job.
+  transform/jobs:
+    log_statements:
+      - set(log.body, log.body["jobs"])
+  unroll:
+  transform/job:
+    log_statements:
+      - set(log.attributes["qtop.job.id"], log.body["id"])
+      - set(log.attributes["user.name"], log.body["user"])
+      - set(log.attributes["qtop.queue.name"], log.body["queue"])
+      - set(log.attributes["qtop.job.state"], log.body["state"])
+      - set(log.attributes["qtop.job.state"], log.body["accounting_state"]) where log.body["accounting_state"] != nil
+
+exporters:
+  debug:  # replace it with otlp or another exporter
+    verbosity: detailed
+
+service:
+  pipelines:
+    metrics: {receivers: [prometheus], processors: [transform/names, attributes/names], exporters: [debug]}
+    logs: {receivers: [file_log], processors: [transform/jobs, unroll, transform/job], exporters: [debug]}

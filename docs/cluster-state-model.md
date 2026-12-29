@@ -212,6 +212,37 @@ which come first where they fit.
 - **Job IDs and user names** make many series and identify people: qtop puts job IDs
   only on accelerator metrics, and user names only where asked.
 
+### What each scheduler calls it
+
+| Scheduler | Node | `qtop.node.cpus` counts | `qtop.queue.name` | Job state: running, waiting |
+|---|---|---|---|---|
+| Slurm | `NodeName` | `CPUs` | partition; the first, if a job names several | `R`, `PD` |
+| PBS, Torque | node of `pbsnodes` | `np`, else `resources_available.ncpus`, else `pcpus` | queue | `R`, `Q` |
+| SGE | `hostname` | `num_proc` | queue (`qname`) | `r`, `qw` |
+| OAR | host of `oarnodes` | its resources | queue | `R`, `W` |
+| LSF | `HOST_NAME` | slots (`MAX`) | queue | `RUN`, `PEND` |
+| HTCondor | `Machine` | `TotalSlotCpus`, else `Cpus` | `AcctGroup` | `R`, `I` |
+| Flux | host of `flux resource R` | cores | queue | `R`, `S` |
+| Kubernetes | node | allocatable `cpu`, rounded up | Kueue queue | `R`, `Q` (a `Pending` pod with no node) |
+
+Slurm and Kubernetes jobs also have `accounting_state`: `running`, `queued` or `other`.
+
+### Example and samples
+
+[contrib/otel/collector.yaml](../contrib/otel/collector.yaml) has the OpenTelemetry
+Collector read `--metrics-out`, through node_exporter, and `--json`, as a file, and
+rename both. A metric and the log record of a job, as the collector shows them:
+
+```text
+Name: qtop.node.cpus    host.name: h100nvl01    Value: 64
+Name: qtop_queue_jobs   qtop.queue.name: gpu    qtop.job.state: running    Value: 4
+
+LogRecord  qtop.job.id: 401    user.name: alice    qtop.queue.name: gpu    qtop.job.state: running
+```
+
+There is no sample trace: a job's span needs its start and end, and qtop has only
+`job.submit_time`. A trace of qtop's own collection would say nothing about the jobs.
+
 ## Extending the schema
 
 [Issue #593](https://github.com/qtop/qtop/issues/593) proposes typed sparse
