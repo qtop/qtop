@@ -11,7 +11,7 @@ keep the rest of demo72's rack busy. The scenes last PERIOD seconds each, so tha
 import time
 from typing import TYPE_CHECKING, List
 
-from qtop_py.plugins.demo72 import CORES_PER_GPU, GPUS_PER_TRAY, Demo72BatchSystem, RackState
+from qtop_py.plugins.demo72 import ACCOUNTS, CORES_PER_GPU, GPUS_PER_TRAY, Demo72BatchSystem, RackState
 
 if TYPE_CHECKING:
     from typing import Final
@@ -69,14 +69,7 @@ class DemoSlurmArraysBatchSystem(Demo72BatchSystem):
     signature_command = Demo72BatchSystem.signature_command  # restated: the registry reads a backend's own attributes
     state_abbreviations = Demo72BatchSystem.state_abbreviations
     queues = ("urgent", "interactive", "debug", "gpu", "batch", "transfer", "gpu-low", "batch-low")
-    account_details = {
-        "cmsprd": "CMS VO production pool account",
-        "atlasprd": "ATLAS VO production pool account",
-        "ops001": "OPS VO monitoring pool account",
-        "lhcbprd": "LHCb VO production pool account",
-        "alicesgm": "ALICE VO software manager",
-        "alice023": "Alice VO pool account user",
-    }
+    account_details = {user: ACCOUNTS[user] for user in ("cmsprd", "atlasprd", "ops001", "lhcbprd", "alicesgm", "alice023")}
 
     @staticmethod
     def get_mnemonic() -> str:

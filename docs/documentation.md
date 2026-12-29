@@ -121,10 +121,11 @@ transpose it, switch node ID display, apply filters, or quit.
 trays (`tray01`..`tray18`), each with 4 GPUs and 144 Grace cores, 36 per GPU.
 A training job holds a run of whole trays, inference and debug jobs take 1, 2 or
 4 GPUs of one tray, a tray may be down, a full-rack job waits, and one job's GPU
-details are missing, so its GPUs show as `?`. The jobs change every 20 seconds:
+details are missing, so its GPUs show as `?`. The jobs change every 20 seconds, and belong to
+LHC and grid pool accounts, whose names `-G` shows:
 
 ```sh
-./qtop -b demo72 -w 5
+./qtop -b demo72 -FGw
 ./qtop -b demo72 -o accelerator_map=before
 ```
 

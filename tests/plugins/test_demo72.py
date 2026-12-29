@@ -3,8 +3,10 @@
 """qtop -b demo72: a simulated GB200 NVL72 rack whose state is a valid, Slurm-shaped cluster state."""
 
 import json
+import re
 
 import pytest
+from support import run_cli
 
 from qtop_py.core_api import BackendOptions
 from qtop_py.core_cluster_state import validate_cluster_state
@@ -74,3 +76,11 @@ def test_notes_name_the_rack_and_list_the_accelerators(monkeypatch):
     assert "GB200 NVL72" in demo72.Demo72BatchSystem.display_messages("placement", None, state["nodes"], {})[0]
     lines = resources.messages("accelerators", state["nodes"], {})
     assert lines[0] == "INFO: Accelerators by node (job IDs, ? = unknown):" and len(lines) == 19
+
+
+def test_every_account_shows_its_name_in_a_colour_of_its_own(tmp_path):
+    shown = run_cli(tmp_path, "qtop_py.qtop", "-b", "demo72", "-FG", "-c", "ON").stdout
+    rows = re.findall(r"(?m)^\[ \x1b\[([\d;]+)m\d+\x1b\S* \S*?m([a-z]+\d*)\x1b(.*)", shown)
+    assert len(rows) >= 3
+    for colour, user, rest in rows:
+        assert colour != "1;37" and demo72.ACCOUNTS[user] in rest  # white is for an account without a colour
