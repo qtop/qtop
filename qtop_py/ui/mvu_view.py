@@ -172,8 +172,9 @@ class TextDisplay(object):
         if self.args.WATCH and all(part != "job_accounting_summary" or sections_off[idx] for idx, part in enumerate(parts, 1)):
             print(self.watch_keys_line())  # the summary, which normally carries it, is hidden
         for idx, part in enumerate(parts, 1):
-            display_func, opts = display_parts[part][0], display_parts[part][1]
-            display_func(*opts) if not sections_off[idx] else None
+            if not sections_off[idx]:
+                display_func, opts = display_parts[part]
+                display_func(*opts)
 
         if self._toggled("SHOW_ACCOUNT_TOTALS", True):
             self.display_account_totals()
