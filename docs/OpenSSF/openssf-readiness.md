@@ -1,6 +1,6 @@
 # OpenSSF readiness
 
-Progress checklist and badge references updated 2026-11-02. Keep security metadata and evidence small, public and
+Progress checklist and badge references updated 2026-12-29. Keep security metadata and evidence small, public and
 reusable across assessment tools; keep integrations outside qtop's runtime.
 
 ## Progress checklist
@@ -15,13 +15,15 @@ reusable across assessment tools; keep integrations outside qtop's runtime.
   [MAINTAINERS.md](../../MAINTAINERS.md) as administrators (2026-12-23).
 - [ ] Add pinned schema validation to the shared CI contract if this metadata
   becomes a required gate. Local validation is not marked `[CI]`.
-- [ ] Complete the Best Practices assessment and review every answer against
-  evidence; registration alone does not establish a passing status.
+- [x] Complete the Best Practices assessment: gold, all three levels
+  at 100% (last changed 2026-11-03). It is a self-assessment.
 - [ ] Complete an OSPS Baseline assessment and resolve or document gaps.
   - [x] Run a pinned, report-only Darnit audit (`make ci-osps-audit`, weekly
     `CI: OSPS baseline` workflow); see [OSPS Baseline audit](#osps-baseline-audit).
   - [x] Review its findings and record the outcome (2026-12-21, below).
   - [ ] Verify and record the seven controls Darnit leaves to manual checks.
+  - [ ] Finish the baseline part of the Best Practices project: levels 1 and 2 are at 100%,
+    level 3 at 71%.
 - [x] Produce release SBOMs/provenance and document consumer verification.
   - [x] Configure SBOM generation, build provenance and SBOM attestations in
     the release workflow, with online and offline verification recipes; see
@@ -63,10 +65,10 @@ maintainers must still verify the declarations. Do not use the evolving upstream
 The [badge application](https://www.bestpractices.dev/en) is a separate
 registration/self-assessment service, not a GitHub Action to install. qtop is
 registered as [project 16179](https://www.bestpractices.dev/projects/16179), and
-the README uses its service-provided dynamic badge. Assessment completion
-remains separate from registration.
+the README uses its service-provided dynamic badge. On 2026-12-29 the
+assessment stands at gold.
 
-Use these starting points when completing the
+Use these starting points when reviewing the answers to the
 [criteria](https://www.bestpractices.dev/en/criteria/0):
 
 | Evidence area | Repository evidence |
@@ -122,6 +124,10 @@ remains a false negative: it recognises only a few scanners by name, while the
 `.github/dependabot.yml`, outside the workflows it searches. The seven warnings
 (multi-factor authentication, branch protection and similar repository settings) need a
 maintainer to check them by hand.
+
+The weekly run of 2026-12-28 on `main`: 58 pass, 1 fail, 7 warn. A run on the sprint branch a
+day later shows OSPS-VM-05.02 as the failure left once the branch-protection controls and the
+`.so` files of local virtual environments are set aside: the false negative above.
 
 ## Future integrations
 

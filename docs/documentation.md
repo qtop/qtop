@@ -1062,7 +1062,7 @@ regardless of how many resource slots it uses; other states remain in the user
 job totals. Custom queue names are supported. Queue limits and availability
 are reported as unknown because this snapshot does not supply them; only queues
 present in the job snapshot can be listed. No extra
-commands or `--StrictCheck` are required.
+commands or `--strict-check` are required.
 
 OAR resource parsing accepts quoted job IDs, comma-separated or YAML job lists,
 and blank lines. Shared slots display one known owner; `oar_job_ids` retains all
@@ -1697,7 +1697,7 @@ checkout.
 
 -  ``-b SYSTEM`` selects the scheduler backend, e.g. ``slurm`` or ``demo``; ``qtop
    --list-backends`` prints every backend with its default commands.
--  ``-s DIRECTORY`` / ``--SetSourceDir`` reads scheduler output files from
+-  ``-s DIRECTORY`` / ``--source-dir`` reads scheduler output files from
    ``DIRECTORY`` instead of running commands. Passing an existing output file
    selects its parent directory; qtop still needs all files for that backend.
 -  ``--load-sample ARCHIVE`` reproduces a portable anonymized support snapshot;
@@ -1712,8 +1712,8 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
 -  ``-1`` hides the accounting summary section.
 -  ``-2`` hides the worker-node occupancy section.
 -  ``-3`` hides the user accounts and pool mappings section.
--  ``-4`` / ``--noaccounttotals`` hides section 4, Account totals, shown by
-   default independently of section 3. ``--accounttotals`` explicitly shows it.
+-  ``-4`` / ``--no-account-totals`` hides section 4, Account totals, shown by
+   default independently of section 3. ``--account-totals`` explicitly shows it.
 -  ``-a`` / ``--blindremapping`` forces worker-node remapping.
 -  ``-C`` / ``--classic`` selects the classic display style.
 -  ``-F`` shows worker-node names, the default since 0.9.20261211;
@@ -1769,7 +1769,7 @@ Section titles carry fixed numbers 1-4, even when other sections are hidden.
 By default qtop favours speed and tolerates common site setups. Three checks
 can be made stricter, one at a time or all at once:
 
--  ``-S`` / ``--StrictCheck`` compares the scheduler's running-job total with
+-  ``-S`` / ``--strict-check`` compares the scheduler's running-job total with
    the jobs qtop found and displayed.
 -  ``--strict-parents`` stops qtop when a parent directory of ``savepath`` or of
    the log is writable by group or others without the sticky bit. Without it,

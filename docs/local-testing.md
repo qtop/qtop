@@ -56,28 +56,24 @@ structure](ci-structure.md) for legacy contracts, coverage and soak tests.
 
 ## When tests run and how many
 
-For the pinned Linux x86-64 Python 3.12 environment at 0.9.20261125, with the
-full-run reports and collection checks reviewed on 2026-11-27:
+Collected on 2026-12-29 for 0.9.20261226 with Python 3.12 and `requirements-ci.txt`:
 
 | Target | Pytest cases per invocation | Coverage enforced |
 |---|---:|---|
-| `dev-test-fast` | 1,400 parser/model/UI cases | No |
-| `test` or `ci` | 2,639: 2,635 parallel, then 4 web cases serially | No |
-| `coverage`, `ci-coverage-xml` or `pre-pr` | Same 2,639 cases, once | 95% statements, 93% branches |
+| `dev-test-fast` | 1,762 parser/model/UI cases | No |
+| `test` or `ci` | 3,576: 3,564 parallel, then 12 web cases serially | No |
+| `coverage`, `ci-coverage-xml` or `pre-pr` | Same 3,576 cases, once | 95% statements, 93% branches |
 | `dev-property-test` | 23 cases, already included in the full suite | No |
-| `test-packaging` | 7 build-and-install cases that `test` and `coverage` skip; build jobs and nightly lanes run them | No |
+| `test-packaging` | 8 build-and-install cases that `test` and `coverage` skip; build jobs and nightly lanes run them | No |
 | `ci-nightly-properties` | Same 23 cases with the extended profile | No |
 
-Counts describe this revision and installed optional tooling, not fixed quotas.
-The observed pytest 9.2 JUnit summary counter also includes 61 unittest
-subtests: `main.xml` reports 2,696 tests and contains 2,635 `<testcase>`
-elements; `web.xml` adds four. The pytest total is therefore 2,639 cases, while the JUnit
-summary counters add up to 2,700 outcomes. Do not treat those as extra collected
-pytest cases.
+Counts describe this revision and installed optional tooling, not fixed quotas; some cases
+skip themselves on a platform. pytest 9 also counts unittest subtests, so the JUnit summary
+is higher than the number of cases.
 
 Hypothesis uses up to 100 examples for each generated property normally and
 1,000 in the nightly profile; examples are not extra pytest cases. `pre-pr`
-also runs 22 scheduler samples and both 5,000-case fuzzers (seed 488), plus
+also runs the scheduler samples and both 5,000-case fuzzers (seed 488), plus
 lint and type checks. Those checks are separate from the pytest totals.
 
 `nox` defaults to `pre-pr` followed by `ci-schema`: one full pytest run plus
@@ -90,9 +86,7 @@ On PRs targeting `main`/`develop` and pushes to `main`, `develop` or
 `releases/**`, GitHub's build.yml runs the `pre-pr` gates other than pytest in its
 Python 3.12.3 lane, and the separate coverage workflow runs the full suite once,
 under coverage, on Python 3.15.3 (also on pushes to `main`/`develop`, or by manual
-dispatch). GitLab's primary job runs the suite once on 3.12.3. Optional Atheris is not installed on 3.15. Historical 0.9.20261113 measurements were 1,491 cases
-with one skipped module on 3.15 and 1,468 cases with two skipped optional
-modules on 3.10. Those historical counts are not current-revision results.
+dispatch). GitLab's primary job runs the suite once on 3.12.3. Optional Atheris is not installed on 3.15.
 
 Publishing a GitHub release runs one full Python 3.12 suite through
 `ci-github`, followed by artifact build/install checks. The manual pytest
