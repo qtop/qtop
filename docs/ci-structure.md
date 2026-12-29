@@ -123,7 +123,8 @@ its checkout, and GitHub as the image's user 1001, the runner's own UID.
 
 `.github/workflows/baseline-image.yml` builds a candidate weekly, on `develop`
 changes to `cicd/ci/baseline/`, or by hand: `almalinux:8` (pinned by digest, bumped by
-Dependabot) upgraded to the latest AlmaLinux 8 errata. Each candidate gets a new
+Dependabot) upgraded to the latest AlmaLinux 8 errata. `make ci-baseline-build
+BASELINE=<name>:<tag>` is the same build anywhere (`DOCKER=podman` works too). Each candidate gets a new
 date tag that is never moved and a provenance attestation
 (`gh attestation verify oci://<tag@digest> -R qtop/qtop`). Before that,
 `make ci-baseline-check` writes its RPM manifest (also a run artifact), diffs it

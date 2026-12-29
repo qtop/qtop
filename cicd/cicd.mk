@@ -113,6 +113,7 @@ cd-release-finish:: ## Publish the draft after asking, wait for PyPI, then move 
 cd-release-notes:: ## Print the GitHub release notes of the latest CHANGELOG version
 	$(PYTHON) $(CICD_DIR)/cd/release_notes.py --repo "$(CICD_REPO)" $(RELEASE_NOTES_ARGS)
 
+BASELINE_SOURCE ?= https://github.com/$(CICD_REPO)
 BASELINE_RE = $(subst .,\.,$(BASELINE_IMAGE))
 BASELINE_PINNED = $(shell grep -ho '$(BASELINE_RE)[^ ]*' $(BASELINE_CONSUMERS) | sort -u)
 DOCKER ?= docker
@@ -124,6 +125,15 @@ ci-baseline-pin:: ## Pin all BASELINE consumers to BASELINE=<BASELINE_IMAGE>:YYY
 	test '$(BASELINE_ATTESTED)' = no || gh attestation verify 'oci://$(BASELINE)' --repo '$(CICD_REPO)' --deny-self-hosted-runners \
 		--signer-workflow '$(CICD_REPO)/.github/workflows/baseline-image.yml' > /dev/null
 	for f in $(BASELINE_CONSUMERS); do sed 's|$(BASELINE_RE)[^ ]*|$(BASELINE)|' "$$f" > "$$f.tmp" && mv "$$f.tmp" "$$f" || exit 1; done
+
+ci-baseline-build:: ## Build the baseline image as BASELINE=<name>:<tag>; labels name BASELINE_SOURCE and the commit
+	@test -n '$(BASELINE)' || { echo 'BASELINE=<name>:<tag> names the image to build' >&2; exit 2; }
+	$(DOCKER) build --pull -t '$(BASELINE)' \
+		--label "org.opencontainers.image.source=$(BASELINE_SOURCE)" \
+		--label "org.opencontainers.image.revision=$$(git rev-parse HEAD)" \
+		--label "org.opencontainers.image.created=$$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+		--label "org.opencontainers.image.base.name=$$(sed -n 's/^FROM //p' $(CICD_DIR)/ci/baseline/Dockerfile)" \
+		$(CICD_DIR)/ci/baseline
 
 # Writes the image's RPM manifest (NEVRA) to build/baseline-rpms.txt, diffs it against the pinned image,
 # and fails on AlmaLinux security advisories still pending in it. The digest is immutable, so this re-derives any record.
