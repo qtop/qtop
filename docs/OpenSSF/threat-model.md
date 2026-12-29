@@ -28,7 +28,7 @@ dependencies beyond the Python standard library.
 
 | Threat | Entry point | Controls | Left over |
 |---|---|---|---|
-| Hostile scheduler output: terminal escapes in a job name, XML entities, huge or deeply nested input | Every backend's parser | Control characters escaped for display and logs; XML DTDs rejected; size, nesting and expansion limits; parsed records validated | Limits apply per operation, not to the whole process |
+| Hostile scheduler output: terminal escapes in a job name, XML entities, huge or deeply nested input | Every backend's parser | Control characters escaped for display and logs; XML DTDs rejected; size, nesting and expansion limits; parsed records validated | Limits apply per operation, not to the whole process: input made by hand can still be slow to read |
 | Command injection | Live collection, account lookups | Commands run from argument lists, never a shell; deadlines and output caps | `PATH` and the scheduler's own programs must be trusted |
 | Code in configuration | `qtopconf.yaml`, `-o` | A limited YAML parser using `ast.literal_eval`; `-o` accepts known keys only; lambda remappings refused | Configuration files are trusted like a shell profile: they choose the commands run |
 | A crafted saved state or support archive | `-R` replay, sample archives, `python -m qtop_py.audit` | Read in place, never extracted; member, size and nesting limits; state validated; lookup commands from an imported file disabled | A valid but misleading state renders as given; the audit report's hashes show changes, not authorship |
@@ -41,6 +41,10 @@ dependencies beyond the Python standard library.
 
 ## Out of scope
 
+- Slow or failing reads of input that no known scheduler version produces: ordinary bugs, fixed when
+  that does not slow down normal input
+  ([SECURITY.md](../../SECURITY.md#slow-or-failing-on-unusual-input)). Input that runs code, writes files
+  or reveals masked names stays in scope, however it was made.
 - Who may see which jobs: qtop shows what the scheduler shows the user running it.
 - Load on the scheduler: polling is bounded by the watch interval and command deadlines, but
   a site decides how often qtop may run.
