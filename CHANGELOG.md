@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20261226
 
+- Tools: `contrib/demo-api` writes a static OpenAPI page to query the `demo72` cluster
 - Release: update version metadata to `0.9.20261226`
 
 ## 0.9.20261225

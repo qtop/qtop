@@ -1828,6 +1828,9 @@ experimental_web_port: 8080
 experimental_web_public: False
 ```
 
+[contrib/demo-api/demo_api.py](../contrib/demo-api/demo_api.py) writes the same answers for the simulated
+`demo72` rack as static files, with a page to try the requests; its first lines say how to open it.
+
 The port must be an integer from 1 to 65535. Set the host to `0.0.0.0` only
 when intentionally exposing the interface on all IPv4 interfaces; unless
 `experimental_web_public` is on, qtop then warns at startup that there is no login. These settings
