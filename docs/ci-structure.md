@@ -288,7 +288,7 @@ from, as only their files carry attestations.
 
 ## Rendered screen diff
 
-On every pull request, `render-diff.yml` runs `tools/render_diff.py`: the sample gate renders
+On every pull request, the `render-diff` job of `build.yml` runs `tools/render_diff.py`: the sample gate renders
 each committed fixture with the base commit and with the pull request, and the job summary
 lists the screens that changed, with a colourless diff of each; the changed screens are a
 workflow artifact. The pull request renders twice, so a time-seeded demo is reported as
@@ -303,8 +303,9 @@ so the first step naming a screen is the release that changed it. Locally:
 
 ## Live schedulers
 
-`live-schedulers.yml` runs weekly, and on pull requests that touch `qtop_py/plugins/`, in one
-job that runs all three at once: `make dev-live-scheduler LIVE_SCHEDULER=slurm|torque|flux` starts a
+`live-schedulers.yml` runs weekly, by hand, and when a merge to `develop` touches
+`qtop_py/plugins/`; `make cd-release` signs nothing while that run is open or failed. For a pull
+request that changes a backend, start it by hand on the branch or run it locally. One job runs all three at once: `make dev-live-scheduler LIVE_SCHEDULER=slurm|torque|flux` starts a
 stock container (Debian 13's Slurm 24.11, EPEL 9's Torque 6.1.3, the `fluxrm/flux-sched` image;
 pinned by digest in `cicd-tests/live/<scheduler>.Dockerfile`, which Dependabot updates), and
 `cicd-tests/live/<scheduler>.sh` submits jobs, a job array and, where the scheduler has users, two users
@@ -315,7 +316,7 @@ another folder of such files.
 
 ## Performance budget
 
-The `perf-budget` step of `render-diff.yml` runs when a pull request touches `qtop` or
+The `perf-budget` step of the same `render-diff` job runs when a pull request touches `qtop` or
 `qtop_py/`: `tools/perf_budget.py` writes a synthetic Slurm cluster (100,000 jobs on 10,000
 nodes) and times one coloured `qtop -F` render with the merge base and with the pull request,
 alternating five times on the same runner and keeping each side's fastest time. If the pull
