@@ -67,7 +67,7 @@ CICD_FIRST_RELEASE = 0.9.20161130
 # The GitHub repository releases come from: whose signatures count, whose develop is signed.
 # Releases up to 0.9.20261209 were signed by release.yml itself: pass ATTEST_SIGNER=$(CICD_REPO)/.github/workflows/release.yml.
 CICD_REPO ?= qtop/qtop
-# GitLab no longer pulls from GitHub by itself: cd-release-finish pushes main there, with the maintainer's own key.
+# GitLab's own pull from GitHub has stopped before: cd-release-finish pushes main there too, with the maintainer's own key.
 CICD_MIRROR ?= git@gitlab.com:qtop/qtop.git
 # BASELINE (cicd/ci/baseline): one tag@digest shared by the GitHub and GitLab Python 3.6 jobs, bumped by hand.
 BASELINE_IMAGE = ghcr.io/qtop/qtop-baseline

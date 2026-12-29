@@ -240,9 +240,13 @@ qtop started within the interval waits for the rest of it. A floor that
 Offline inputs (\-s, \-\-load\-sample, \-R) and the demo backends are not
 affected. See POLLING POLICY.
 .TP
-.BR \-R ", " \-\-replay " \fIdatetime\fP [\fIduration\fP]"
+.BR \-R ", " \-\-replay " [\fIdatetime\fP [\fIduration\fP]]"
 Replay the cluster states that watch mode recorded from
-.IR datetime ,
+.I datetime
+(without it, the last
+.B replay_last
+of
+.IR qtopconf.yaml ),
 given as
 .I yyyymmddTHHMMSS
 (e.g. 20161118T182300),

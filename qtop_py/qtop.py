@@ -168,7 +168,19 @@ def report_operational_error(error: BaseException, debug: bool = False) -> None:
 
 
 def cli_main() -> int:
-    """Run qtop and return its exit status."""
+    """Run qtop and return its exit status; end quietly when the reader of its output has gone, as with | head."""
+    try:
+        try:
+            return _run()
+        finally:
+            if sys.stdout is not None:
+                sys.stdout.flush()  # here, not at interpreter exit, where Python would print a traceback
+    except BrokenPipeError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 141  # as a shell reports SIGPIPE
+
+
+def _run() -> int:
     if sys.argv[1:] and sys.argv[1] in COMMANDS:
         return run_command(sys.argv[1], sys.argv[2:])
     resources = None
@@ -187,6 +199,8 @@ def cli_main() -> int:
         if message:
             sys.stderr.write("%s\n" % message)
         return 1
+    except BrokenPipeError:
+        raise
     except (OperationalError, OSError) as error:
         report_operational_error(error, debug=bool(getattr(getattr(resources, "options", None), "DEBUG", False)))
         return 1

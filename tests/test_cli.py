@@ -236,7 +236,7 @@ def test_clipped_and_expanded_queue_flags_are_mutually_exclusive(monkeypatch):
     assert stopped.value.code == 2
 
 
-@pytest.mark.parametrize(("values", "expected"), ((["1823"], ["1823"]), (["1118T1823", "1h"], ["1118T1823", "1h"])))
+@pytest.mark.parametrize(("values", "expected"), ((["1823"], ["1823"]), (["1118T1823", "1h"], ["1118T1823", "1h"]), ([], [""])))
 def test_replay_takes_a_start_time_and_an_optional_duration(monkeypatch, values, expected):
     from qtop_py import utils
 
@@ -347,6 +347,18 @@ def test_writable_parent_of_savepath_stops_only_with_strict_parents(tmp_path):
     assert strict.returncode != 0
     assert "untrusted parent" in strict.stderr
     assert not strict_output.exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="no SIGPIPE on Windows")
+@pytest.mark.parametrize("option", ("--json", "--capacity-check", "--schema", "--list-backends"))
+def test_a_reader_that_has_gone_ends_qtop_quietly(tmp_path, option):
+    read, write = os.pipe()
+    os.close(read)
+    command = [sys.executable, "-m", "qtop_py.qtop", "-b", "demo72", option, "-o", "savepath=%s" % (tmp_path / "out")]
+    ended = subprocess.run(command, cwd=str(Path(__file__).resolve().parents[1]), stdout=write, stderr=subprocess.PIPE, universal_newlines=True)
+    os.close(write)
+    assert ended.returncode == 141
+    assert "Traceback" not in ended.stderr and "pipe" not in ended.stderr.lower()
 
 
 def test_strict_turns_on_strict_parents_and_strict_check(tmp_path):

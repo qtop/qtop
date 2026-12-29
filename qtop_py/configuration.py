@@ -521,10 +521,22 @@ def _suggestion(key: str, known: Iterable[str]) -> str:
 
 def report_unknown_keys(layer: Mapping[str, Any], known: Set[str], path: str) -> None:
     """Warn once about each key of a configuration file that qtop does not read, most likely a typing error."""
+    _report_unknown(layer, known, path)
+    backends = registry.discover_qtop_batch_systems()
+    for section in BACKEND_SECTIONS:
+        names = layer.get(section)
+        if isinstance(names, dict):
+            _report_unknown(names, set(backends), path, section + ".")
+            for name in backends.keys() & names.keys() if section == "schedulers" else ():
+                if isinstance(names[name], dict):
+                    _report_unknown(names[name], set(backends[name].default_commands), path, "schedulers.%s." % name)
+
+
+def _report_unknown(layer: Mapping[str, Any], known: Set[str], path: str, prefix: str = "") -> None:
     for key in sorted(str(key) for key in layer if key not in known):
-        if (path, key) not in _REPORTED_KEYS:
-            _REPORTED_KEYS.add((path, key))
-            message = visible_text("%s: qtop does not read the key %r%s" % (path, key, _suggestion(key, known)))
+        if (path, prefix + key) not in _REPORTED_KEYS:
+            _REPORTED_KEYS.add((path, prefix + key))
+            message = visible_text("%s: qtop does not read the key %r%s" % (path, prefix + key, _suggestion(key, known)))
             logger.warning(message)
             sys.stderr.write("qtop: warning: %s\n" % message)
 

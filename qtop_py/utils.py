@@ -352,7 +352,7 @@ def parse_qtop_cmdline_args() -> Namespace:
         "-R",
         "--replay",
         dest="REPLAY",
-        nargs="+",  # TIME [DURATION]; lost in the optparse-to-argparse migration
+        nargs="*",  # [TIME [DURATION]]
         metavar="TIME",
         help="""instant replay from a specific moment in time for the
                            cluster, and for a specified duration. The value
@@ -363,7 +363,8 @@ def parse_qtop_cmdline_args() -> Namespace:
                            or 10m, 1h, 90s: that long ago, up to now.
                            A second value is optional and denotes the desired
                            length of the playback, e.g. -R 1823 1m,
-                           or -R 1800 1h. Without it, a time plays 2m.""",
+                           or -R 1800 1h. Without it, a time plays 2m.
+                           -R alone plays the last replay_last of qtopconf.yaml.""",
     )
     parser.add_argument(
         "-s",
@@ -477,6 +478,8 @@ def parse_qtop_cmdline_args() -> Namespace:
         backend.check_cli_options(parser, args)
     if args.SHOW_QUEUE_NODES and not args.EXPERIMENTAL:
         parser.error("--queue-nodes requires -e/--experimental")
+    if args.REPLAY == []:
+        args.REPLAY = [""]  # from replay_last ago
     if args.REPLAY and len(args.REPLAY) > 2:
         parser.error("-R/--replay takes a start time and an optional duration, e.g. -R 1823 1h")
     if args.GPU_ONLY:

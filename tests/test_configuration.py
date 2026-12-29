@@ -399,6 +399,20 @@ def test_every_rule_that_a_query_makes_is_valid():
             configuration._validate_rules({key: rules})
 
 
+def test_a_mistyped_backend_or_command_is_reported(monkeypatch, capsys):
+    monkeypatch.setattr(configuration, "_REPORTED_KEYS", set())
+    layer = {
+        "schedulers": {"slrum": {}, "slurm": {"sinfo_fil": "a, b", "squeue_file": "a, b"}},
+        "signature_commands": {"pbs": "qstat"},
+        "state_abbreviations": {"sge": {"zz": "x"}},
+    }
+    configuration.report_unknown_keys(layer, set(layer), "qtopconf.yaml")
+    assert capsys.readouterr().err.splitlines() == [
+        "qtop: warning: qtopconf.yaml: qtop does not read the key 'schedulers.slrum'; did you mean 'slurm'?",
+        "qtop: warning: qtopconf.yaml: qtop does not read the key 'schedulers.slurm.sinfo_fil'; did you mean 'sinfo_file'?",
+    ]
+
+
 def test_a_mistyped_key_in_a_file_is_reported_once_and_the_known_ones_are_not(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(configuration, "_REPORTED_KEYS", set())
     layer = {"savepth": "/tmp", "colour\x1b[31m": 1, "savepath": "/tmp", "palettes": {}, "separator_after_overspill": True}

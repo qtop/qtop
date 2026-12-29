@@ -585,6 +585,7 @@ can either be ``h``, ``m``, ``s``. Example:
 ```
 
 Without a duration, a time of day plays ``2m`` and ``-R 10m`` the last ten minutes.
+``-R`` alone plays the last ``replay_last`` (``2m``) of ``qtopconf.yaml``.
 
 Replay draws each state anew, with the header showing when it was recorded, so
 scrolling, searching, filters, highlights and sorting work as in watch mode,
@@ -652,6 +653,7 @@ schedulers:
     sinfo_file: %(savepath)s/sinfo%(pid)s.txt, sinfo -N -h -O 'NodeList:0|,Partition:0|,StateCompact:0|,CPUs:0'
 ```
 
+qtop warns about a backend or command name that it does not know.
 Keep ``%(pid)s`` in the output file name: qtop instances that share a savepath
 would otherwise overwrite each other's traces, and qtop warns once about such
 an entry.
