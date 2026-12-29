@@ -189,7 +189,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     """Print the metrics of an -E export: python -m qtop_py.metrics EXPORT.json [-b SCHEDULER] [--users] [-o FILE]."""
     parser = argparse.ArgumentParser(prog="python -m qtop_py.metrics", description="Prometheus metrics of a qtop -E cluster-state export")
     parser.add_argument("export", help="a qtop_json_*.json file written by qtop -E")
-    parser.add_argument("-b", "--batchSystem", dest="scheduler", help="the backend that wrote it, for its node flag marks (e.g. Slurm drain)")
+    parser.add_argument("-b", "--batch-system", "--batchSystem", dest="scheduler", help="the backend that wrote it, for its node flag marks (e.g. Slurm drain)")
     parser.add_argument("--users", action="store_true", help="add per-user job counts and user labels")
     parser.add_argument("-o", "--output", help="write the textfile atomically to this path instead of stdout")
     args = parser.parse_args(argv)

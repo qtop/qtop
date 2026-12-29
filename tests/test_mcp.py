@@ -216,3 +216,8 @@ def test_stdio_end_to_end_writes_only_protocol_messages_to_stdout(tmp_path):
     responses = [json.loads(line) for line in result.stdout.splitlines()]
     assert [response["id"] for response in responses] == [1, 2]
     assert responses[1]["result"]["structuredContent"]["nodes"]["unavailable"] == 1
+
+
+@pytest.mark.parametrize("arguments", (["-b", "slurm"], ["--batch-system", "slurm"], ["--batch-system=slurm"], ["--batchSystem", "slurm"], ["--batchSystem=slurm"]))
+def test_every_spelling_of_the_backend_option_is_seen(arguments):
+    assert mcp.StateSource(arguments).scheduler({}) == "slurm"

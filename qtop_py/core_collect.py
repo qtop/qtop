@@ -144,7 +144,7 @@ def trace_files(commands: Commands, backend: Type[GenericBatchSystem], options: 
         if key in backend.optional_trace_keys and not os.path.isfile(path):
             continue
         if not os.path.isfile(path):
-            raise OperationalError("Scheduler input file %s was not found. Check -s/--SetSourceDir and the selected scheduler." % path)
+            raise OperationalError("Scheduler input file %s was not found. Check -s/--source-dir and the selected scheduler." % path)
         files[key] = path
     if options.SOURCEDIR:
         for key, alias in backend.optional_trace_aliases.items():

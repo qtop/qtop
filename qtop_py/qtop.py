@@ -127,7 +127,7 @@ def require_experimental_opt_in(args: Any) -> None:
 def cli_error_message(error: BaseException) -> str:
     """Return the message the CLI prints for an expected error, or an empty one."""
     if isinstance(error, SchedulerNotSpecified):
-        return "No scheduler could be auto-detected. Select one with -b/--batchSystem, QTOP_SCHEDULER, or qtopconf.yaml."
+        return "No scheduler could be auto-detected. Select one with -b/--batch-system, QTOP_SCHEDULER, or qtopconf.yaml."
     if isinstance(error, (NoSchedulerFound, InvalidScheduler)):
         return ""
     return str(error)

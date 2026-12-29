@@ -10,6 +10,7 @@ Notable changes by version, newest first. See the
 - Bugfix: `qtop --json | head` and other cut-off output end quietly, not with "Broken pipe"
 - Bugfix: `-R` without a time replays the last `replay_last`, as `qtopconf.yaml` says
 - Bugfix: qtop warns about mistyped backends and commands under `schedulers:`
+- Bugfix: `python -m qtop_py.mcp` and `qtop_py.metrics` take `--batch-system` like `qtop` itself
 - CI: a push to a pull request starts three workflow runs, not five; live tests run after the merge
 - CI: `make ci-render-diff`, `ci-perf-budget` and `ci-smoke` replace direct calls of `tools/`
 - CI: `make ci-baseline-build` builds the AlmaLinux baseline image, on GitHub or a laptop

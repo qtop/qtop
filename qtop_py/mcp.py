@@ -73,11 +73,11 @@ class StateSource(object):
         self._cached: Optional[Tuple[float, Dict[str, Any], Dict[str, Any]]] = None
 
     def scheduler(self, state: Mapping[str, Any]) -> Optional[str]:
-        """The backend named by -b/--batchSystem, or by a schema 2 state's source."""
+        """The backend named by -b/--batch-system, or by a schema 2 state's source."""
         for index, arg in enumerate(self.qtop_args):
-            if arg in ("-b", "--batchSystem") and index + 1 < len(self.qtop_args):
+            if arg in ("-b", "--batch-system", "--batchSystem") and index + 1 < len(self.qtop_args):
                 return self.qtop_args[index + 1]
-            if arg.startswith("--batchSystem="):
+            if arg.startswith(("--batch-system=", "--batchSystem=")):
                 return arg.split("=", 1)[1]
         source = state.get("source")
         return str(source["backend"]) if isinstance(source, dict) and source.get("backend") else None
