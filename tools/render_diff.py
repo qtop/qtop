@@ -14,7 +14,7 @@ blanked before comparing. The report goes to $GITHUB_STEP_SUMMARY when set, else
 changed screens are copied under --out. It reports and never fails: a deliberate change is fine.
 
 With --since, it renders the last release tag before that date, each release tag from it on
-(dated by their v0.9.YYYYMMDD names) and this checkout, and reports the changes step by step,
+(dated by a YYYYMMDD in its name, else by the day it was made) and this checkout, and reports the changes step by step,
 so the release in which a screen changed is the first step that lists it.
 """
 
@@ -33,7 +33,7 @@ from typing import Dict, List
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 VOLATILE = re.compile(r"\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d|v\d+\.\d+\.\d+(?:\.post\d+)?")
 MAX_DIFF_LINES = 40
-RELEASE_TAG = re.compile(r"^v\d+\.\d+\.(\d{8})$")
+RELEASE_TAG = re.compile(r"v\d+\.\d+\.(\d+) (\d{8})")  # with the day it was made, for a version without a date
 
 
 def render(checkout: Path, artifact_dir: Path) -> Dict[str, str]:
@@ -77,8 +77,9 @@ def report(groups: Dict[str, List[str]], base: Dict[str, str], head: Dict[str, s
 
 def release_tags(since: str, cwd: Path) -> List[str]:
     """Return the last release tag dated before since (YYYYMMDD) and every one from it on, oldest first."""
-    names = subprocess.run(["git", "tag", "--list", "v*"], cwd=str(cwd), stdout=subprocess.PIPE, universal_newlines=True, check=True).stdout.split()
-    dated = sorted((match.group(1), name) for name in names for match in [RELEASE_TAG.match(name)] if match)
+    command = ["git", "tag", "--list", "v*", "--format=%(refname:short) %(creatordate:format:%Y%m%d)"]
+    names = subprocess.run(command, cwd=str(cwd), stdout=subprocess.PIPE, universal_newlines=True, check=True).stdout.splitlines()
+    dated = sorted((match.group(1) if len(match.group(1)) == 8 else match.group(2), name.split()[0]) for name in names for match in [RELEASE_TAG.fullmatch(name)] if match)
     return [name for day, name in dated if day < since][-1:] + [name for day, name in dated if day >= since]
 
 

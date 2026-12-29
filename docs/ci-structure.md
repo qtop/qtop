@@ -333,7 +333,9 @@ make cd-release-prepare
 make cd-release-prepare WRITE=1
 ```
 
-`RELEASE_PREPARE_ARGS="--version <version>"` overrides the derived `0.9.YYYYMMDD`. The version must advance;
+The version keeps the first two numbers of the last one, so it is `0.9.YYYYMMDD` now.
+`RELEASE_PREPARE_ARGS="--version 1.0.0"` names another, dated or `MAJOR.MINOR.PATCH`; after a
+release without a date it is required. The version must advance;
 existing tags and dirty release-file overwrites are rejected. The helper
 synchronizes package metadata, the manpage, changelog and EasyBuild recipe
 (`CICD_VERSION_FILES` in the Makefile).

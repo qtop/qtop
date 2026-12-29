@@ -11,6 +11,7 @@ Notable changes by version, newest first. See the
 - Feature: `demo72` runs jobs of LHC and grid pool accounts, with their colours and `-G` names
 - Tests: `tests/public_interface.txt` lists the options and `--json` keys that have to stay
 - Tools: `contrib/demo-api` writes a static OpenAPI page to query the `demo72` cluster
+- Tools: `make cd-release-prepare` can make a `1.0.0`; until now it took only dated versions
 - Release: update version metadata to `0.9.20261226`
 
 ## 0.9.20261225
