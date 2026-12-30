@@ -11,6 +11,7 @@ Notable changes by version, newest first. See the
 - Docs: `SECURITY.md` says which reports of slow or failing reads count as vulnerabilities
 - Feature: every round of `demo72` shows its eight accounts, so the list keeps its length in `-w`
 - Feature: `qtop_py.metrics.complete()` says whether Slurm records were lost while reading
+- Feature: `PBS` (Torque) and `SGE` nodes carry the `load` they reported, so idle ones stand out
 - Release: update version metadata to `0.9.20261227`
 
 ## 0.9.20261226

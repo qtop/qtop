@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterable, Iterator, List, Mapping, 
 
 from qtop_py.core_api import FileEmptyError, GenericBatchSystem, SchedulerInputError, check_empty_file, open_input, resolve_job_id
 from qtop_py.core_safety import load_json
-from qtop_py.schedulers.details import details, pick, utc_seconds
+from qtop_py.schedulers.details import details, node_load, pick, utc_seconds
 from qtop_py.schedulers.tabular import TabularStatExtractor
 
 if TYPE_CHECKING:
@@ -466,6 +466,10 @@ class PBSBatchSystem(GenericBatchSystem):
 
             # Torque's np, or the CPUs PBS Pro may allocate: a site can offer more or fewer than the physical pcpus; default is 0
             pbs_values["np"] = block.get("np") or block.get("resources_available.ncpus") or block.get("pcpus", 0)
+
+            # Torque: what the node's own daemon reported last, e.g. "rectime=1344559320,jobs=,loadave=0.04,ncpus=8"
+            report = dict(re.findall(r"(?:^|,)(rectime|loadave)=([0-9.]*)", block.get("status", "")))
+            pbs_values.update(node_load(report.get("loadave"), report.get("rectime")))
 
             raw_gpus = block.get("gpus", 0)
             try:

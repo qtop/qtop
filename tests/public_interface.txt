@@ -130,6 +130,8 @@ node.existing_busy_cores
 node.gpu_bindings
 node.gpu_configured
 node.gpu_used
+node.load
+node.load_time
 node.np
 node.oar_job_ids
 node.qname

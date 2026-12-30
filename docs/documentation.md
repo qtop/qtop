@@ -1329,6 +1329,10 @@ and `reason_time`. Times are seconds since 1970 in UTC. What each scheduler give
 | `oar` | yes | no, as plain `oarstat` has none | no |
 | `lsf` | yes, to the minute; the year is worked out | add `pend_reason` before `delimiter` in `bjobs_file` (LSF 10.1) | no |
 
+A node of `pbs` (Torque) or `sge` may also carry `load`, the load average it reported itself; Torque adds
+`load_time`, when it did. It is a second opinion beside the scheduler's: a load far below the busy cores
+means that jobs hold them without using them. `--node-fields load` shows it on the screen.
+
 PBS, SGE, OAR and LSF print dates without a time zone; qtop reads them in the zone of the host it
 runs on, so read saved traces on a host in the cluster's zone (or set `TZ`). `-A` keeps the times, and
 a reason only if it is one word, such as `Priority`, as free text may hold names.
