@@ -113,7 +113,8 @@ def test_protocol_errors_and_notifications(server):
     assert call(server, "tools/call", {"name": "shell"})["error"]["code"] == -32602
     assert call(server, "resources/list")["error"]["code"] == -32601
     assert call(server, "tools/list", params=[1])["error"]["code"] == -32602
-    assert server.handle(b"{not json")["error"]["code"] == -32700
+    assert call(server, "tools/call", {"name": ["shell"]})["error"]["code"] == -32602
+    assert server.handle(b"{not json")["error"]["code"] == server.handle(b"[" * 500000)["error"]["code"] == -32700
     assert server.handle(b'[{"jsonrpc":"2.0","id":1,"method":"ping"}]')["error"]["code"] == -32600
     assert server.handle(b'{"jsonrpc":"2.0","method":"notifications/initialized"}') is None
     assert server.handle(b'{"jsonrpc":"2.0","id":7,"result":{}}') is None
