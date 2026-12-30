@@ -65,7 +65,7 @@ def test_a_wrong_colour_is_refused_by_name(colors):
 
 def test_every_text_or_number_of_a_node_can_be_asked_for():
     fields = json.loads((ROOT / "schema/cluster-state.schema.json").read_text(encoding="utf-8"))["$defs"]["node"]["properties"]
-    plain = {name for name, field in fields.items() if field.get("type") in ("string", "integer") or "oneOf" in field or "anyOf" in field}
+    plain = {name for name, field in fields.items() if field.get("type") in ("string", "integer", "number") or "oneOf" in field or "anyOf" in field}
     assert set(constants.NODE_FIELDS) == plain - {"domainname", "state", "qid"}  # the first two are always on the screen; qtop writes no qid
 
 

@@ -1326,8 +1326,12 @@ and `reason_time`. Times are seconds since 1970 in UTC. What each scheduler give
 | `slurm`, `slurm_json` | yes | yes | yes |
 | `pbs` (`qstat -f` or JSON) | yes | the comment of a waiting job | no |
 | `sge` | waiting jobs only | no, as `qstat -xml` has none | no |
-| `oar` | yes | no, as plain `oarstat` has none | no |
+| `oar` | yes | no, as plain `oarstat` has none | `maintenance`, without a time |
 | `lsf` | yes, to the minute; the year is worked out | add `pend_reason` before `delimiter` in `bjobs_file` (LSF 10.1) | no |
+
+A node of `pbs` (Torque) or `sge` may also carry `load`, the load average it reported itself; Torque adds
+`load_time`, when it did. It is a second opinion beside the scheduler's: a load far below the busy cores
+means that jobs hold them without using them. `--node-fields load` shows it on the screen.
 
 PBS, SGE, OAR and LSF print dates without a time zone; qtop reads them in the zone of the host it
 runs on, so read saved traces on a host in the cluster's zone (or set `TZ`). `-A` keeps the times, and
@@ -2615,6 +2619,8 @@ with tempfile.TemporaryDirectory() as workdir:
   pass the mappings back in to keep the placeholders of an earlier state.
 - `qtop_py.metrics` offers `node_tier(node, backend)`, one of `TIERS`, the availability that
   `--node-state-bg` and the metrics show, and `find_backend(name)`, the backend class to give it.
+  `complete(state, backend)` says whether every record was read: `True` or `False` for Slurm, `None`
+  for a backend that does not count the records it loses (its class sets no `incomplete_counters`).
 - Errors: `OperationalError` for failed commands and missing traces,
   `SchedulerInputError` (a `ValueError`) for unparsable input, and `ValueError` for a
   missing `env=`. qtop reports any other `ValueError` from a backend as unexpected, a

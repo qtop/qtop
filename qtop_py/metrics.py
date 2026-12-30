@@ -105,6 +105,14 @@ def node_tier(node: Mapping[str, Any], backend: Any = None) -> str:
     return MVU_node_availability(node, marker)
 
 
+def complete(state: Mapping[str, Any], backend: Any = None) -> Optional[bool]:
+    """Return whether the backend read every record of the state; None if it does not count the ones it loses."""
+    counters = getattr(backend, "incomplete_counters", None)
+    if counters is None:
+        return None
+    return not any(counts.get(name) for key, counts in state.items() if key.endswith("_diagnostics") for name in counters)
+
+
 def samples(state: Mapping[str, Any], backend: Any = None, users: bool = False, now: Optional[float] = None) -> List[Sample]:
     """Return the samples of a cluster state as (metric, labels, value), in exposition order."""
     scheduler = backend.get_mnemonic() if backend is not None else str((state.get("source") or {}).get("backend", ""))

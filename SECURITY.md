@@ -50,6 +50,19 @@ above. Include the date and channel of the previous attempt, without posting
 vulnerability details publicly. This project does not promise a fixed
 acknowledgement or remediation deadline.
 
+### Slow or failing on unusual input
+
+qtop reads the output of specific schedulers, which is predictable in normal use.
+For a report that qtop is slow, hangs or runs out of memory, name the scheduler, its
+version and the command that produced the input, or say that the input was made by hand.
+
+- Input that a named scheduler version can produce: handled as a vulnerability.
+- Input made by hand only: handled as an ordinary bug, which may be reported publicly.
+  It is fixed when the fix does not measurably slow down normal input.
+
+Input that runs code, writes files or reveals masked names is always a vulnerability,
+however it was made. When unsure, report privately.
+
 ## Vulnerable dependencies
 
 qtop has no runtime dependencies. This policy covers what builds and tests it:

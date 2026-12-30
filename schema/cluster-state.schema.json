@@ -486,6 +486,16 @@
           "type": "integer",
           "minimum": 1
         },
+        "load": {
+          "description": "The load average that the node itself reported (PBS/Torque and SGE); far below its busy cores, its jobs hold them idle.",
+          "type": "number",
+          "minimum": 0
+        },
+        "load_time": {
+          "description": "When the node reported that load, in seconds since 1970, UTC (Torque); an old time means the node went silent.",
+          "type": "integer",
+          "minimum": 1
+        },
         "existing_busy_cores": {
           "description": "SGE: slots in use on the node.",
           "type": "integer",

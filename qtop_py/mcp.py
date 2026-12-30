@@ -363,7 +363,7 @@ class Server(object):
     def call_tool(self, params: Mapping[str, Any]) -> Dict[str, Any]:
         """Answer tools/call; argument and collection problems are isError results."""
         name = params.get("name")
-        if name not in TOOLS:
+        if not isinstance(name, str) or name not in TOOLS:
             raise LookupError("unknown tool: %s" % str(name)[:100])
         try:
             arguments = check_arguments(str(name), params.get("arguments", {}))
@@ -380,7 +380,7 @@ class Server(object):
             return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "message larger than %d bytes" % MAX_MESSAGE_BYTES}}
         try:
             message = json.loads(line.decode("utf-8"))
-        except (UnicodeDecodeError, ValueError):
+        except (UnicodeDecodeError, ValueError, RecursionError):
             return {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}
         if not isinstance(message, dict) or message.get("jsonrpc") != "2.0" or not isinstance(message.get("method", ""), str):
             return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid request (batches are not supported)"}}

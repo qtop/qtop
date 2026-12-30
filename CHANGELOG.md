@@ -3,6 +3,18 @@
 Notable changes by version, newest first. See the
 [roadmap](docs/ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20261227
+
+- Bugfix: broken PBS and OAR lines (long blanks, odd job lists) can no longer keep qtop busy
+- Bugfix: a Slurm GPU entry lists 1024 devices at most, not 100000, so odd input needs less memory
+- Bugfix: `qtop_py.mcp` no longer ends on a tool name that is not text or deeply nested JSON
+- Docs: `SECURITY.md` says which reports of slow or failing reads count as vulnerabilities
+- Feature: every round of `demo72` shows its eight accounts, so the list keeps its length in `-w`
+- Feature: `qtop_py.metrics.complete()` says whether Slurm records were lost while reading
+- Feature: `PBS` (Torque) and `SGE` nodes carry the `load` they reported, so idle ones stand out
+- Feature: `OAR` nodes under maintenance carry that as their `reason`
+- Release: update version metadata to `0.9.20261227`
+
 ## 0.9.20261226
 
 - Bugfix: `workernodes_matrix` in `qtopconf.yaml` takes rows of your own; its example works (#28)

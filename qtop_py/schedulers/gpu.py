@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
     from qtop_py.core_state_types import GPUResource
 
-MAX_GPU_INDICES: "Final" = 100000
+MAX_GPU_INDICES: "Final" = 1024  # devices per GRES entry; real nodes have far fewer
 MAX_GRES_LENGTH: "Final" = 1024  # characters per node or job; the split below takes quadratic time
 ACCELERATOR_KINDS: "Final" = ("gpu", "tpu", "npu")  # kinds as Slurm GRES names them, in display order
 

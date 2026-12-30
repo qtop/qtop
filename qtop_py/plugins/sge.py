@@ -18,7 +18,7 @@ from xml.etree import ElementTree as etree  # nosec B405 # nosemgrep - NoDTDTree
 
 from qtop_py import core_safety as safety
 from qtop_py.core_api import GenericBatchSystem, OperationalError, SchedulerInputError, StatExtractor, check_empty_file, open_input
-from qtop_py.schedulers.details import details, pick, utc_seconds
+from qtop_py.schedulers.details import details, node_load, pick, utc_seconds
 from qtop_py.schedulers.resources import mark_estimated_placement
 
 if TYPE_CHECKING:
@@ -342,6 +342,7 @@ class SGEBatchSystem(GenericBatchSystem):
             worker_node["state"] = self._get_state(queue_elem)
 
             if worker_node["domainname"] not in existing_node_names:
+                worker_node.update(node_load(queue_elem.findtext("resource[@name='load_avg']")))
                 job_ids, _, _ = self._extract_running_job_info(queue_elem, "job_list")
                 if queue_elem in self.sge_stat_maker.whole_queue_elems and job_ids:
                     whole_queue_jobs.setdefault(worker_node["domainname"], job_ids[0])

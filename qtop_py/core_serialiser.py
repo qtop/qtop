@@ -81,6 +81,7 @@ class GenericBatchSystem(object):
     # the specs of all registered backends, and node_job_fields comes from the spec, not a second copy.
     extensions: Optional[ExtensionSpec] = None
     node_job_fields: Tuple[str, ...] = ()
+    incomplete_counters: Optional[Tuple[str, ...]] = None  # its counters of records lost while reading; None: it does not count them
     blocked_queue_note = ""
     native_queue_membership = False
     node_is_idle = staticmethod(node_is_idle)

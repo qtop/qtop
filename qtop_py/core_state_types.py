@@ -56,6 +56,8 @@ if TYPE_CHECKING:
         gpu_bindings: List[GPUBinding]
         reason: str  # why the node is out of service, as an administrator wrote it
         reason_time: int  # when that was set, seconds since 1970, UTC
+        load: float  # the load average the node itself reported
+        load_time: int  # when it reported that, seconds since 1970, UTC
         cpu_allocation_source: str  # scheduler, estimated or none
         qid: str  # schema 2 qualified ID "<backend>:<cluster_id>:<id>", unique in the observation
 

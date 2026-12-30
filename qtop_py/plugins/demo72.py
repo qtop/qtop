@@ -10,6 +10,7 @@ slurm backends report (gpu_configured, gpu_used, gpu_bindings), so the
 accelerator map, -A, exports and replay treat them as they treat live Slurm data.
 """
 
+import itertools
 import random
 import time
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
@@ -73,13 +74,14 @@ class NVL72Simulator(RackState):
         self.down = {tray for tray in range(TRAYS) if rng.random() < 0.06}
         up = [tray for tray in range(TRAYS) if tray not in self.down]
         next_id = FIRST_JOB_ID + (seed % 1000) * 100
+        users = itertools.cycle(rng.sample(USERS, len(USERS)))  # in turn, so the list of accounts keeps its length
 
         # A training job on a run of whole up trays: what an NVL72 rack is for.
         span = rng.randint(6, max(6, len(up) - 6))
         start = rng.randint(0, len(up) - span)
         big = str(next_id)
         next_id += 1
-        self._run(big, rng.choice(USERS), "train", [(tray, gpu) for tray in up[start : start + span] for gpu in range(GPUS_PER_TRAY)])
+        self._run(big, next(users), "train", [(tray, gpu) for tray in up[start : start + span] for gpu in range(GPUS_PER_TRAY)])
 
         # Inference and debug jobs of 1, 2 or 4 GPUs on one tray, until the rack is mostly full.
         target = int(GPU_FILL * len(up) * GPUS_PER_TRAY)
@@ -90,15 +92,15 @@ class NVL72Simulator(RackState):
                 break
             tray = rng.choice(trays)
             gpus = [(tray, gpu) for gpu in range(GPUS_PER_TRAY) if (tray, gpu) not in self.gpu_owner][:size]
-            self._run(str(next_id), rng.choice(USERS), "debug" if size == 1 and rng.random() < 0.3 else "infer", gpus)
+            self._run(str(next_id), next(users), "debug" if size == 1 and rng.random() < 0.3 else "infer", gpus)
             next_id += 1
         small = [job["id"] for job in self.jobs[1:]]
         self.hidden_job = rng.choice(small) if small else None
 
         # Waiting: a full-rack job that cannot start while anything else runs, and a few small ones.
-        self.jobs.append({"id": str(next_id), "user": rng.choice(USERS), "state": "PD", "queue": "train", "gpus": []})
+        self.jobs.append({"id": str(next_id), "user": next(users), "state": "PD", "queue": "train", "gpus": []})
         for offset in range(1, rng.randint(2, 6)):
-            self.jobs.append({"id": str(next_id + offset), "user": rng.choice(USERS), "state": "PD", "queue": rng.choice(QUEUES[1:]), "gpus": []})
+            self.jobs.append({"id": str(next_id + offset), "user": next(users), "state": "PD", "queue": rng.choice(QUEUES[1:]), "gpus": []})
 
 
 def _gpu_resource(indices: Optional[List[int]], count: int) -> "GPUResource":
