@@ -2615,6 +2615,8 @@ with tempfile.TemporaryDirectory() as workdir:
   pass the mappings back in to keep the placeholders of an earlier state.
 - `qtop_py.metrics` offers `node_tier(node, backend)`, one of `TIERS`, the availability that
   `--node-state-bg` and the metrics show, and `find_backend(name)`, the backend class to give it.
+  `complete(state, backend)` says whether every record was read: `True` or `False` for Slurm, `None`
+  for a backend that does not count the records it loses (its class sets no `incomplete_counters`).
 - Errors: `OperationalError` for failed commands and missing traces,
   `SchedulerInputError` (a `ValueError`) for unparsable input, and `ValueError` for a
   missing `env=`. qtop reports any other `ValueError` from a backend as unexpected, a

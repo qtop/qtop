@@ -10,6 +10,7 @@ Notable changes by version, newest first. See the
 - Bugfix: `qtop_py.mcp` no longer ends on a tool name that is not text or deeply nested JSON
 - Docs: `SECURITY.md` says which reports of slow or failing reads count as vulnerabilities
 - Feature: every round of `demo72` shows its eight accounts, so the list keeps its length in `-w`
+- Feature: `qtop_py.metrics.complete()` says whether Slurm records were lost while reading
 - Release: update version metadata to `0.9.20261227`
 
 ## 0.9.20261226

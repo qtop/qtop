@@ -441,6 +441,7 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
     """Slurm backend."""
 
     signature_command = "sinfo"
+    incomplete_counters = INCOMPLETE_SNAPSHOT_COUNTERS
     default_commands = {
         # Copy the command after ', ' directly into a shell for debugging.
         # Include all retained job states, including suspended jobs; --all opts into hidden partitions.

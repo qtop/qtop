@@ -168,3 +168,19 @@ def test_an_unreadable_export_is_named_without_a_traceback(text, tmp_path, capsy
     with pytest.raises(SystemExit) as stopped:
         metrics.main([str(export)])
     assert stopped.value.code == 2 and "cannot read %s: " % export in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("backend", "counts", "expected"),
+    (
+        ("slurm", {}, True),
+        ("slurm_json", {"all_partitions": 1}, True),
+        ("slurm", {"rejected_squeue_rows": 2}, False),
+        ("slurm", {"jobs_with_missing_nodes": 1}, False),
+        ("pbs", {}, None),
+        (None, {}, None),
+    ),
+)
+def test_complete_tells_a_lost_record_from_one_nobody_counts(backend, counts, expected):
+    state = dict(STATE, slurm_diagnostics=counts) if counts else STATE
+    assert metrics.complete(state, metrics.find_backend(backend)) is expected
