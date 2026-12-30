@@ -37,7 +37,7 @@ CASES = {
         oar.OARBatchSystem,
         {
             "oarnodes_s_Y.txt": "---\nn1:\n    1: Alive\n",
-            "oarnodes_Y.txt": "---\n1:\n    state: Alive\n",
+            "oarnodes_Y.txt": "---\n1:\n    maintenance: on\n    state: Alive\n",
             "oarstat.txt": "Job id Name User Submission Date S Queue\n------ ---- ---- --- - ---\n1 j alice %s W q\n" % time.strftime("%Y-%m-%d %H:%M:%S", LOCAL),
         },
         {"1": None},
@@ -56,6 +56,8 @@ def test_backends_give_submit_times_in_utc_seconds_and_why_a_job_waits(tmp_path,
     assert {job["submit_time"] for job in state["jobs"]} == {SUBMITTED}
     if name == "slurm":
         assert (state["nodes"][0]["reason"], state["nodes"][0]["reason_time"]) == ("bad | fan", SUBMITTED)
+    if name == "oar":
+        assert state["nodes"][0]["reason"] == "maintenance"
     masked = json.dumps(validate_cluster_state(anonymize_state(state)[0]))
     assert "bob" not in masked and "fan" not in masked and str(SUBMITTED) in masked
 

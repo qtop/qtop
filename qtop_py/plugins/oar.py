@@ -6,11 +6,11 @@ import logging
 import os
 import re
 from collections import OrderedDict
-from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Set, Tuple
 
 from qtop_py import core_yaml_parser as yaml_parser
 from qtop_py.core_api import FileEmptyError, GenericBatchSystem, SchedulerInputError, check_empty_file, open_input
-from qtop_py.schedulers.details import pick
+from qtop_py.schedulers.details import details, pick
 from qtop_py.schedulers.extensions import ExtensionSpec
 from qtop_py.schedulers.tabular import TabularStatExtractor
 
@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 DEFAULT_NODE_STATE_MAPPING: "Final" = {"Alive": "-", "Dead": "d", "Suspected": "s", "Mixed": "%", "Unknown": "?"}
+MAINTENANCE: "Final" = frozenset(("maintenance: on", "maintenance: 'on'", 'maintenance: "on"'))  # how oarnodes -Y may print it
 
 
 def _resource_id(value: Any) -> int:
@@ -236,6 +237,8 @@ class OARBatchSystem(GenericBatchSystem):
             d["core_job_map"] = {idx: next((job for job in jobs if job in known_jobs), jobs[0]) for idx, (jobs, _) in enumerate(nodes_jobs[node]) if jobs}
             d["oar_job_ids"] = list(OrderedDict.fromkeys(job for jobs, _ in nodes_jobs[node] for job in jobs if job != "?"))
             d["state"] = self._calculate_oar_state(nodes_jobs[node], node_state_mapping)
+            if any(_resource_id(resid) in self._in_maintenance for resid, _ in nodes_resids[node]):
+                d.update(details("maintenance"))
             worker_nodes.append(d)
 
         logger.info("worker_nodes contains %s entries", len(worker_nodes))
@@ -280,6 +283,7 @@ class OARBatchSystem(GenericBatchSystem):
     def _read_oarnodes_y_textyaml(self, fn: str) -> Dict[int, Any]:
         """Stream relevant YAML fields; blanks do not terminate resource records."""
         resources: Dict[int, Any] = {}
+        self._in_maintenance: Set[int] = set()
         resid = None
         jobs_list = False
         with open_input(fn, encoding="utf-8", errors="replace", options=self.options) as stream:
@@ -298,6 +302,9 @@ class OARBatchSystem(GenericBatchSystem):
                     value = text.split(":", 1)[1].strip()
                     resources[resid] = self._parse_job_ids(value)
                     jobs_list = not value
+                elif resid is not None and text in MAINTENANCE:
+                    self._in_maintenance.add(resid)
+                    jobs_list = False
                 elif resid is not None and jobs_list and text.startswith("- "):
                     resources[resid].extend(self._parse_job_ids(text[2:]))
                 else:

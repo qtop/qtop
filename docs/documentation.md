@@ -1326,7 +1326,7 @@ and `reason_time`. Times are seconds since 1970 in UTC. What each scheduler give
 | `slurm`, `slurm_json` | yes | yes | yes |
 | `pbs` (`qstat -f` or JSON) | yes | the comment of a waiting job | no |
 | `sge` | waiting jobs only | no, as `qstat -xml` has none | no |
-| `oar` | yes | no, as plain `oarstat` has none | no |
+| `oar` | yes | no, as plain `oarstat` has none | `maintenance`, without a time |
 | `lsf` | yes, to the minute; the year is worked out | add `pend_reason` before `delimiter` in `bjobs_file` (LSF 10.1) | no |
 
 A node of `pbs` (Torque) or `sge` may also carry `load`, the load average it reported itself; Torque adds

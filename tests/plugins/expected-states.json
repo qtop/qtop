@@ -4,7 +4,7 @@
  "htcondor-basic": {"jobs": 8, "nodes": 5, "queues": 3, "sha256": "725a88eda149ccc665d573e964e3698ab13aee0a36f9e8dc027115c438dfaf86"},
  "kubernetes-basic": {"jobs": 12, "nodes": 6, "queues": 3, "sha256": "e6a47cfaa9b4838a3056f4703b658db7702d810d485813b016d90f4a8c182a91"},
  "lsf-basic": {"jobs": 9, "nodes": 5, "queues": 4, "sha256": "c1284ec15108d3d21766ddbfc82e8f5bfb45dc3b7f15aec937ba547f0542dd57"},
- "oar-contrib": {"jobs": 260, "nodes": 183, "queues": 2, "sha256": "1cf601cfa245954c0ba71f2241e1b02e2eb9cb5a3e0a81634d8c5ca9066112c6"},
+ "oar-contrib": {"jobs": 260, "nodes": 183, "queues": 2, "sha256": "0660227c75e8203afa25da69bfeca434c75bdc409054ae82f553a0c2b3176168"},
  "pbs-contrib": {"jobs": 10954, "nodes": 829, "queues": 22, "sha256": "9dea1a803e6171c8755c396d83ccf685ab1c0f669b30858fbee33a70ebd9b403"},
  "sge-contrib": {"jobs": 93, "nodes": 17, "queues": 21, "sha256": "198a2a4c40b8b4d7c088982a252b219a6953afdc728af54493139384a219732c"},
  "slurm-arrays_and_het": {"jobs": 8, "nodes": 2, "queues": 1, "sha256": "5d82f673fbe785d3fbe2d4090b53566d20fb6bf7ec40bd81cdcf7c97dc1e8720"},
