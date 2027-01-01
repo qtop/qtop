@@ -9,7 +9,7 @@ from collections import OrderedDict
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from qtop_py.core_api import GenericBatchSystem, SchedulerInputError, open_input
-from qtop_py.schedulers.details import details, pick, utc_seconds
+from qtop_py.schedulers.details import details, now, pick, utc_seconds
 from qtop_py.schedulers.resources import mark_estimated_placement
 
 if TYPE_CHECKING:
@@ -53,13 +53,13 @@ TRACE_NAMES: "Final" = {"bhosts_file": "bhosts.txt", "bqueues_file": "bqueues.tx
 
 
 def submit_seconds(text: str) -> Optional[int]:
-    """Return a SUBMIT_TIME such as "Nov 23 01:02" as UTC seconds; bjobs leaves the year out, so it is the latest one not in the future."""
-    now = time.time()
+    """Return a SUBMIT_TIME such as "Nov 23 01:02" as UTC seconds; bjobs leaves the year out, so it is the latest one before the traces were saved."""
+    saved = now()
     if not re.match(r"[A-Z][a-z]{2} ", text.strip()):
         return None
-    for year in range(time.localtime(now).tm_year, 0, -1)[:5]:  # Feb 29 needs a leap year
+    for year in range(time.gmtime(saved + 86400).tm_year, 0, -1)[:5]:  # Feb 29 needs a leap year
         seconds = utc_seconds("%s %d" % (text.strip(), year), "%b %d %H:%M %Y", "%b %d %H:%M:%S %Y")
-        if seconds and seconds <= now + 86400:
+        if seconds and seconds <= saved + 86400:
             return seconds
     return None
 

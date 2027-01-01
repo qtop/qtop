@@ -15,8 +15,10 @@ import tarfile
 import tempfile
 from typing import Any, Callable, Dict, Generator, List, Mapping, Optional, Set, TextIO, Tuple, TypeVar
 
+from qtop_py import core_sample as sample
 from qtop_py.core_safety import visible_text
 from qtop_py.core_warnings import first_time
+from qtop_py.schedulers.details import TIME_REFERENCE
 
 logger = logging.getLogger(__name__)
 
@@ -353,12 +355,14 @@ def _without_archive_owner(member: tarfile.TarInfo) -> tarfile.TarInfo:
     return member
 
 
-def save_raw_companion(savepath: str, filenames: Mapping[str, str]) -> str:
+def save_raw_companion(savepath: str, filenames: Mapping[str, str], time_reference: Optional[Mapping[str, Any]] = None) -> str:
     """Archive the raw scheduler traces next to an export; return the archive path."""
     handle, path = tempfile.mkstemp(prefix="qtop_raw_traces_", suffix=".tar", dir=savepath)
     with os.fdopen(handle, "wb") as stream, tarfile.open(fileobj=stream, mode="w", dereference=True) as archive:
         for key, source in filenames.items():
             archive.add(source, arcname=key, recursive=False, filter=_without_archive_owner)
+        if time_reference is not None:
+            sample.add_json(archive, TIME_REFERENCE, time_reference)
     return path
 
 

@@ -1334,7 +1334,11 @@ A node of `pbs` (Torque) or `sge` may also carry `load`, the load average it rep
 means that jobs hold them without using them. `--node-fields load` shows it on the screen.
 
 PBS, SGE, OAR and LSF print dates without a time zone; qtop reads them in the zone of the host it
-runs on, so read saved traces on a host in the cluster's zone (or set `TZ`). `-A` keeps the times, and
+runs on. Archives of `-L` and `--raw-companion` carry `qtop-time-reference.json`: when they were saved, and
+the host's offsets from UTC in the three years before. With it beside the traces, `-s` gives the same times
+on a host in any zone. Without it, as in older archives, read the traces on a
+host in the cluster's zone (or set `TZ`); `masked-traces/` hold no real dates. In the hour that repeats when clocks go back, a date
+counts as after the change. `-A` keeps the times, and
 a reason only if it is one word, such as `Priority`, as free text may hold names.
 
 The first record of each array in that export (`slurm_` fields are the backend's own):
@@ -1564,7 +1568,7 @@ read from the command line only, never from a configuration file or the environm
 
 ``-L`` writes ``qtop_sample_${USER}.tar`` in ``savepath`` by default. A normal
 completed one-shot run includes the rendered ``qtop_fullview_*.out``,
-``qtop.log`` and scheduler trace files. ``-LL`` additionally includes the
+``qtop.log``, scheduler trace files and the UTC offsets their dates need. ``-LL`` additionally includes the
 bundled ``qtopconf.yaml``, effective configuration in ``qtop-effective-config.json``,
 Python sources under ``qtop_py/``, help text, web assets, a launcher and license.
 Source subdirectories such as ``plugins/`` and ``ui/`` are preserved.
@@ -1670,7 +1674,7 @@ For parser investigations, opt into one or both additional outputs:
 ``--raw-companion`` writes a separate ``qtop_raw_traces_*.tar`` in the private
 save directory **before parsing**. It contains exact unmasked scheduler input
 bytes, including malformed records, with members named by scheduler input key
-(for example, ``squeue_file``). The path is printed on stderr. This archive is
+(for example, ``squeue_file``), and the UTC offsets their dates need. The path is printed on stderr. This archive is
 private evidence, separate from the anonymous archive; review it before sharing.
 It does not include logs or configuration. It remains available if parsing fails.
 

@@ -4,42 +4,133 @@
 
 A job may carry submit_time and reason, a node reason and reason_time, and the load average the node
 itself reported, with the load_time of that report. Times are whole seconds since
-1970 in UTC. Schedulers that print a date without its zone mean the zone of the host qtop runs on, so
-such a date is read in that zone; see "Reliable UTC times" in docs/ROADMAP.md.
+1970 in UTC. Schedulers that print a date without its zone mean the zone of their host. That is the
+zone qtop runs in, unless saved traces came with TIME_REFERENCE: when and with which UTC offsets they were saved.
 """
 
+import bisect
+import calendar
+import contextlib
 import functools
+import os
 import re
+import threading
 import time
-from typing import Any, Dict, Mapping, Optional, Tuple, cast
+from typing import Any, Dict, Generator, List, Mapping, Optional, Tuple, cast
 
 from qtop_py.core_errors import SchedulerInputError
+from qtop_py.core_safety import load_json
 
 NO_REASON = ("", "-", "None", "none", "N/A", "(null)")
 CLOCK = re.compile(r"\b[0-9]{2}:[0-9]{2}:([0-5][0-9])\b")
+TIME_REFERENCE = "qtop-time-reference.json"  # beside the traces of a -L archive
+REFERENCE_LIMIT = 64 * 1024
+OFFSET_YEARS = 3  # how far back the saved offsets go
+DAY = 86400
+Offsets = Tuple[Tuple[int, int], ...]  # (from this UTC second on, seconds ahead of UTC), oldest first
 FIELDS = ("submit_time", "reason", "reason_time", "load", "load_time")
 
 
+class _Source(threading.local):
+    """Where the traces being read come from: this host now, or the time reference saved with them."""
+
+    captured: Optional[int] = None
+    offsets: Offsets = ()
+
+
+_SOURCE = _Source()
+
+
+def now() -> float:
+    """Return when the traces being read were saved, if they say so, else the current time."""
+    return _SOURCE.captured or time.time()
+
+
+def _offset(seconds: int) -> int:
+    return calendar.timegm(time.localtime(seconds)) - seconds
+
+
+def _host_reference() -> Dict[str, Any]:
+    """Return the current time and this host's UTC offsets of the last years, one entry per change."""
+    captured = int(time.time())
+    first = captured - OFFSET_YEARS * 366 * DAY
+    offsets: List[Tuple[int, int]] = [(first, _offset(first))]
+    for day in range(first, captured + 2 * DAY, DAY):
+        before, after = day - DAY, day
+        if _offset(after) == offsets[-1][1]:
+            continue
+        while after - before > 1:
+            middle = (before + after) // 2
+            before, after = (middle, after) if _offset(middle) == offsets[-1][1] else (before, middle)
+        offsets.append((after, _offset(after)))
+    return {"captured": captured, "utc_offsets": offsets}
+
+
+def _read_reference(path: str) -> Dict[str, Any]:
+    """Return a saved time reference; raise SchedulerInputError if it is malformed."""
+    try:
+        with open(path, "rb") as stream:
+            saved = load_json(stream, limit=REFERENCE_LIMIT)
+        captured, offsets = saved["captured"], tuple((since, offset) for since, offset in saved["utc_offsets"])
+        numbers = [captured] + [number for pair in offsets for number in pair]
+        if not offsets or any(type(number) is not int or abs(number) > 1 << 40 for number in numbers) or captured <= 0:
+            raise ValueError("whole seconds expected")
+        if list(offsets) != sorted(offsets) or any(abs(offset) > DAY for _, offset in offsets):
+            raise ValueError("offsets out of order or beyond a day")
+    except (ValueError, TypeError, KeyError) as error:
+        raise SchedulerInputError("%s is malformed: %s" % (TIME_REFERENCE, error)) from error
+    return {"captured": captured, "utc_offsets": offsets}
+
+
+def time_reference(directory: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Return the time reference of the traces saved in directory, None if they have none; without a directory, this host's."""
+    if not directory:
+        return _host_reference()
+    path = os.path.join(directory, TIME_REFERENCE)
+    return _read_reference(path) if os.path.isfile(path) else None
+
+
+@contextlib.contextmanager
+def dates_of(directory: Optional[str]) -> Generator[None, None, None]:
+    """Read dates, in this thread, as the host meant them that saved the traces in directory; None: this host."""
+    saved = (time_reference(directory) if directory else None) or {"captured": None, "utc_offsets": ()}
+    before = _SOURCE.captured, _SOURCE.offsets
+    _SOURCE.captured, _SOURCE.offsets = saved["captured"], saved["utc_offsets"]
+    try:
+        yield
+    finally:
+        _SOURCE.captured, _SOURCE.offsets = before
+
+
+def _seconds(date: time.struct_time, offsets: Offsets) -> int:
+    """Return a date as UTC seconds: with the last offset already valid by then, else the oldest known; no offsets: in this host's zone."""
+    if not offsets:
+        return int(time.mktime(date))
+    wall = calendar.timegm(date)
+    changes = [since + offset for since, offset in offsets]  # the wall clock right after each change
+    return wall - offsets[max(0, bisect.bisect_right(changes, wall) - 1)][1]
+
+
 @functools.lru_cache(maxsize=4096)
-def _local_seconds(text: str, formats: Tuple[str, ...], _zone: Tuple[str, str]) -> Optional[int]:
-    """Convert a date in this host's zone; strptime is slow, so each text is converted once (_zone: not again in another zone)."""
+def _local_seconds(text: str, formats: Tuple[str, ...], offsets: Offsets, _zone: Tuple[str, str]) -> Optional[int]:
+    """Convert a date; strptime is slow, so each text is converted once (_zone: not again in another zone)."""
     for layout in formats:
         try:
-            return max(0, int(time.mktime(time.strptime(text, layout)))) or None
+            return max(0, _seconds(time.strptime(text, layout), offsets)) or None
         except (ValueError, OverflowError):
             continue
     return None
 
 
 def utc_seconds(text: Any, *formats: str) -> Optional[int]:
-    """Return text as seconds since 1970: digits as they are, a date in one of formats in this host's zone, else None."""
+    """Return text as seconds since 1970: digits as they are, a date in one of formats in the scheduler's zone, else None."""
     text = str(text).strip()
     if re.fullmatch(r"[1-9][0-9]{0,11}", text):
         return int(text)
     clock = CLOCK.search(text)  # jobs of the same minute share one conversion
     if clock is None:
-        return _local_seconds(text, formats, time.tzname)
-    minute = _local_seconds(text[: clock.start(1)] + "00" + text[clock.end(1) :], formats, time.tzname)
+        return _local_seconds(text, formats, _SOURCE.offsets, time.tzname)
+    minute = _local_seconds(text[: clock.start(1)] + "00" + text[clock.end(1) :], formats, _SOURCE.offsets, time.tzname)
     return minute and minute + int(clock.group(1))
 
 

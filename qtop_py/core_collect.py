@@ -19,6 +19,7 @@ from qtop_py.core_cluster_state import validate_cluster_state
 from qtop_py.core_errors import CommandFailed, OperationalError
 from qtop_py.core_process import DEFAULT_SCHEDULER_COMMAND_TIMEOUT
 from qtop_py.core_serialiser import GenericBatchSystem
+from qtop_py.schedulers import details
 
 if TYPE_CHECKING:
     from qtop_py.core_state_types import ClusterState
@@ -197,9 +198,11 @@ def collect(
         collected = None if options.SOURCEDIR else run_commands(lines, backend, workdir, env or {}, timeout=timeout, cancel=cancel, config_name=config_name, **runner)
         files = trace_files(lines, backend, options, collected)
     files = dict(files)
-    # Every backend defines __init__(files, config, options); the base class declares none (CodeQL py/missing-call-to-init).
-    system = cast(Any, backend)(files, config if isinstance(config, dict) else dict(config or {}), options)
-    return Collection(validate_cluster_state(system.get_cluster_state(options)), system, files)
+    with details.dates_of(getattr(options, "SOURCEDIR", None)):
+        # Every backend defines __init__(files, config, options); the base class declares none (CodeQL py/missing-call-to-init).
+        system = cast(Any, backend)(files, config if isinstance(config, dict) else dict(config or {}), options)
+        state = system.get_cluster_state(options)
+    return Collection(validate_cluster_state(state), system, files)
 
 
 def collect_state(
