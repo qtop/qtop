@@ -66,7 +66,6 @@ Record = NamedTuple(
         ("start", int),
         ("end", Optional[int]),
         ("gpus", Optional[int]),
-        ("has_tres", bool),
         ("models", str),
         ("nodes", FrozenSet[str]),
     ],
@@ -92,10 +91,10 @@ def tres_models(tres: str) -> str:
 
 
 def tres_gpus(tres: str) -> Optional[int]:
-    """Return the GPU count of a Slurm TRES list, its total or the sum of its types; None if it names no GPU."""
+    """Return the GPU count of a Slurm TRES list, its total or the sum of its types; 0 if it names none, None if there is no list."""
     counts = _tres_counts(tres)
     totals = [int(count) for kind, count in counts if not kind]
-    return totals[0] if totals else sum(int(count) for _, count in counts) if counts else None
+    return totals[0] if totals else sum(int(count) for _, count in counts) if "=" in tres else None
 
 
 def _sampled_jobs(state: Mapping[str, Any]) -> Dict[str, SampledJob]:
@@ -203,7 +202,6 @@ def _record(row: Mapping[str, str]) -> Optional[Record]:
         start,
         end,
         tres_gpus(row["AllocTRES"]),
-        bool(row["AllocTRES"]),
         tres_models(row["AllocTRES"]),
         frozenset(HostlistParser.expand_nodelist(nodes)),
     )
@@ -233,9 +231,8 @@ def _differences(job: SampledJob, record: Record, known: FrozenSet[str], tracks_
         yield "partition", job.queue, record.queue
     if job.nodes and job.nodes != record.nodes & known:
         yield "nodes", " ".join(sorted(job.nodes - record.nodes)), " ".join(sorted((record.nodes & known) - job.nodes))
-    accounted = 0 if record.gpus is None and record.has_tres else record.gpus  # Slurm leaves out what it gave none of
-    if tracks_gpus and (job.gpus or 0) != (accounted or 0):
-        yield "gpus", job.gpus, accounted
+    if tracks_gpus and (job.gpus or 0) != (record.gpus or 0):
+        yield "gpus", job.gpus, record.gpus
     elif tracks_gpus and job.models and record.models and job.models != record.models:
         yield "gpu models", job.models, record.models
 
@@ -259,7 +256,7 @@ def _check_sampled(sample: Sample, records: Mapping[str, List[Record]], TOLERANC
 
 def cross_check(samples: Sequence[Sample], records: Mapping[str, List[Record]], TOLERANCE: int) -> List[Dict[str, Any]]:
     """Compare samples with sacct both ways; return one finding per job and disagreement, with when it was seen."""
-    tracks_gpus = any(record.gpus is not None for known in records.values() for record in known)
+    tracks_gpus = any(record.gpus for known in records.values() for record in known)
     seen: "OrderedDict[Tuple[Any, ...], List[Sample]]" = OrderedDict()
     for sample in samples:
         for finding in _check_sampled(sample, records, TOLERANCE, tracks_gpus):

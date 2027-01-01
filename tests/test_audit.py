@@ -101,7 +101,7 @@ def test_a_disagreement_about_the_user_is_masked_too(tmp_path, capsys, nvl72):
     assert (found["problem"], found["sampled"], found["sacct"]) == ("user", "user1", "user4")  # alice, bob, carol, mallory
 
 
-@pytest.mark.parametrize("tres, gpus", (("cpu=8", None), ("gres/gpu=4,gres/gpu:a=3,gres/gpu:b=1", 4), ("cpu=8,gres/gpu:a=3,gres/gpu:b=2", 5)))
+@pytest.mark.parametrize("tres, gpus", (("", None), ("N/A", None), ("cpu=8", 0), ("gres/gpu=4,gres/gpu:a=3,gres/gpu:b=1", 4), ("cpu=8,gres/gpu:a=3,gres/gpu:b=2", 5)))
 def test_the_gpus_of_a_job_come_from_its_devices_and_else_from_its_tres(tres, gpus):
     assert audit.tres_gpus(tres) == gpus
     node = {"domainname": "n1", "core_job_map": {"0": "1"}, "slurm_job_ids": ["2"], "gpu_bindings": [{"job_id": "3", "count": 2}, {"job_id": "3", "kind": "npu", "count": 4}]}
@@ -295,6 +295,16 @@ def test_each_question_has_a_verdict_and_none_is_verified(tmp_path, nvl72, recor
     validator.validate(report)
     report["reconciliation"]["delivery"]["verdict"] = "verified"
     assert not validator.is_valid(report)
+
+
+@pytest.mark.parametrize("tres, key, sampled", (("cpu=8", "findings", 0), ("", "not_compared", None)))
+def test_a_sampled_job_without_gpus_has_none_but_without_resources_is_unknown(tmp_path, tres, key, sampled):
+    job = {"id": "1", "user": "alice", "queue": "gpu", "state": "R", "slurm_tres_alloc": tres}
+    _record(tmp_path, {"nodes": [], "queues": [], "jobs": [job]})
+    (tmp_path / "sacct.txt").write_text(HEADER + "\n1|alice|gpu|RUNNING|2026-12-22T09:00:00|Unknown|cpu=8,gres/gpu=4|n1\n")
+    found = audit.report([str(tmp_path)], SACCT=str(tmp_path / "sacct.txt"))["sacct"]
+    assert [(entry["problem"], entry["sampled"], entry["sacct"]) for entry in found[key]] == [("gpus", sampled, 4)]
+    assert len(found["findings"] + found["not_compared"]) == 1
 
 
 def test_the_evidence_id_survives_a_move_but_no_change(tmp_path, nvl72):

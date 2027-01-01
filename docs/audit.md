@@ -70,7 +70,8 @@ Each finding says in how many samples it was seen, first and last. Times may dif
 `--tolerance` seconds (default 5) before they count as a disagreement. Only jobs in state `R`
 are checked against accounting, since a completing job may already be closed there.
 
-`not_compared` lists jobs whose GPU count only one side gives: unknown, so no finding.
+`not_compared` lists jobs whose GPU count only one side gives: unknown, so no finding. A list of
+resources without GPUs is not unknown: it counts as 0.
 
 ## 4. Keep the evidence
 
