@@ -1,8 +1,11 @@
 # qtop for AI assistants (MCP): questions and answers
 
-`python -m qtop_py.mcp` is a read-only [Model Context Protocol](https://modelcontextprotocol.io)
+`qtop mcp serve`, from the package [qtop-mcp](https://github.com/qtop/qtop-mcp), is a read-only [Model Context Protocol](https://modelcontextprotocol.io)
 server. An AI assistant starts it as a child process and talks to it over stdin and stdout. It
 opens no port, runs no daemon, and stops when the assistant's session ends.
+
+Until 0.9.20261227 the server was part of qtop. Its command `python -m qtop_py.mcp` still works where
+qtop-mcp is installed: it hands over, with `--state` as `--input` and `--max-age` as `--cache-ttl`.
 
 This page answers the questions people ask when they set it up. The reference
 table is in [documentation.md](documentation.md#ai-assistants-mcp).
@@ -21,7 +24,7 @@ table is in [documentation.md](documentation.md#ai-assistants-mcp).
 
 ### What does it do?
 
-It gives an assistant four tools: `cluster_summary`, `list_nodes`, `list_jobs` and
+It gives an assistant tools, above all `cluster_summary`, `list_nodes`, `list_jobs` and
 `job_status`. Each tool answers from the cluster state that qtop collects, the same state
 that `qtop -E` exports. The assistant can answer "how busy is the GPU partition?" or "why
 hasn't my job started?" from live scheduler data, instead of guessing or asking you to paste
@@ -29,26 +32,26 @@ hasn't my job started?" from live scheduler data, instead of guessing or asking 
 
 ### What do I need?
 
-- Python 3.6 or newer and qtop, installed or as a source checkout. Use the same `python3`
-  that runs qtop, so that `qtop_py` imports.
+- Python 3.8 or newer, with qtop and qtop-mcp in the same environment:
+  `pip install qtop git+https://github.com/qtop/qtop-mcp`
 - Access to the scheduler commands from wherever the server runs: `squeue`, `sinfo` and
   `scontrol` for Slurm, `kubectl` for Kubernetes, and so on. The server queries the scheduler
   with your own permissions.
-- No MCP SDK or other extra package. The server uses only the standard library.
+- No MCP SDK. Both packages use only the standard library.
 
 ### How do I try it without a cluster?
 
 Use the demo backend, which simulates a cluster:
 
 ```sh
-python3 -m qtop_py.mcp -- -b demo
+qtop mcp serve -- -b demo
 ```
 
 Or use a committed fixture from a checkout:
 
 ```sh
-python3 -m qtop_py.mcp -- -b slurm -s tests/plugins/slurm_samples/rack_draining
-python3 -m qtop_py.mcp -- -b kubernetes -s tests/plugins/kubernetes_samples/basic
+qtop mcp serve -- -b slurm -s tests/plugins/slurm_samples/rack_draining
+qtop mcp serve -- -b kubernetes -s tests/plugins/kubernetes_samples/basic
 ```
 
 The server then waits for JSON-RPC messages on stdin. To see it answer, see
@@ -60,14 +63,14 @@ Arguments before `--` belong to the server. Arguments after it go to qtop, uncha
 time the server collects:
 
 ```sh
-python3 -m qtop_py.mcp --max-age 60 --timeout 90 -- -b slurm -A
+qtop mcp serve --cache-ttl 60 --timeout 90 -- -b slurm -A
 #                      |------- server -------|    |- qtop -|
 ```
 
 | Server option | Default | Meaning |
 | --- | --- | --- |
-| `--state FILE` | | serve this `-E` export instead of running qtop |
-| `--max-age SECS` | 30 | reuse a collected state for this long |
+| `--input FILE` | | serve this `-E` export instead of running qtop |
+| `--cache-ttl SECS` | 30 | reuse a collected state for this long |
 | `--timeout SECS` | 120 | give up on one qtop run after this long |
 
 Any qtop option that selects or masks data works after `--`. Examples: `-b`, `-s`, `-A`,
@@ -79,7 +82,7 @@ Any qtop option that selects or masks data works after `--`. Examples: `-b`, `-s
 ### How do I add it to Claude Code?
 
 ```sh
-claude mcp add qtop -- python3 -m qtop_py.mcp -- -b slurm
+claude mcp add qtop -- qtop mcp serve -- -b slurm
 ```
 
 The first `--` ends `claude`'s own options; everything after it is the command to run. To
@@ -90,8 +93,8 @@ share the server with everyone working in a repository, add `--scope project`, w
 {
   "mcpServers": {
     "qtop": {
-      "command": "python3",
-      "args": ["-m", "qtop_py.mcp", "--", "-b", "slurm"]
+      "command": "qtop",
+      "args": ["mcp", "serve", "--", "-b", "slurm"]
     }
   }
 }
@@ -109,17 +112,15 @@ on Windows in `%APPDATA%\Claude\`. Then restart the app.
 {
   "mcpServers": {
     "qtop": {
-      "command": "/usr/bin/python3",
-      "args": ["-m", "qtop_py.mcp", "--", "-b", "slurm"],
-      "env": {"PYTHONPATH": "/home/me/src/qtop"}
+      "command": "/home/me/.venv/bin/qtop",
+      "args": ["mcp", "serve", "--", "-b", "slurm"]
     }
   }
 }
 ```
 
-Desktop apps do not read your shell profile. Give the full path to the interpreter. Set
-`PYTHONPATH` when qtop is a checkout rather than an installed package, and set `PATH` in
-`env` if the scheduler commands live outside the default path.
+Desktop apps do not read your shell profile. Give the full path to `qtop`, and set
+`PATH` in `env` if the scheduler commands live outside the default path.
 
 ### My assistant runs on my laptop, but the cluster is reachable only from a login node. Now what?
 
@@ -127,7 +128,7 @@ Run the server on the login node over SSH. MCP's stdio transport works through `
 SSH carries stdin and stdout:
 
 ```sh
-claude mcp add hpc -- ssh -T login.example.org python3 -m qtop_py.mcp -- -b slurm
+claude mcp add hpc -- ssh -T login.example.org qtop mcp serve -- -b slurm
 ```
 
 ```json
@@ -136,7 +137,7 @@ claude mcp add hpc -- ssh -T login.example.org python3 -m qtop_py.mcp -- -b slur
     "hpc": {
       "command": "ssh",
       "args": ["-T", "-o", "BatchMode=yes", "login.example.org",
-               "python3", "-m", "qtop_py.mcp", "--", "-b", "slurm"]
+               "qtop", "mcp", "serve", "--", "-b", "slurm"]
     }
   }
 }
@@ -148,7 +149,7 @@ claude mcp add hpc -- ssh -T login.example.org python3 -m qtop_py.mcp -- -b slur
 - Nothing listens on the login node, and no port is forwarded. The server lives exactly as
   long as the SSH session.
 - If the login node needs `module load python` first, wrap the command:
-  `ssh -T login 'module load qtop && exec python3 -m qtop_py.mcp -- -b slurm'`.
+  `ssh -T login 'module load qtop && exec qtop mcp serve -- -b slurm'`.
 
 ### Can I connect several clusters at once?
 
@@ -156,9 +157,9 @@ Yes. Add one server per cluster under different names. The assistant sees each t
 server, for example `hpc-a` and `hpc-b`:
 
 ```sh
-claude mcp add hpc-a -- ssh -T login-a.example.org python3 -m qtop_py.mcp -- -b slurm
-claude mcp add hpc-b -- ssh -T login-b.example.org python3 -m qtop_py.mcp -- -b pbs
-claude mcp add gpu-k8s -- python3 -m qtop_py.mcp -- -b kubernetes
+claude mcp add hpc-a -- ssh -T login-a.example.org qtop mcp serve -- -b slurm
+claude mcp add hpc-b -- ssh -T login-b.example.org qtop mcp serve -- -b pbs
+claude mcp add gpu-k8s -- qtop mcp serve -- -b kubernetes
 ```
 
 For Kubernetes, the server uses kubectl's current context. To pin a cluster, set
@@ -178,7 +179,7 @@ Yes. Serve an `-E` export:
 
 ```sh
 qtop -b slurm -E -O -o savepath=/tmp/snap          # once, on the cluster
-python3 -m qtop_py.mcp --state /tmp/snap/qtop_json_20261201T090000_ab12cd34.json
+qtop mcp serve --input /tmp/snap/qtop_json_20261201T090000_ab12cd34.json
 ```
 
 This suits a post-mortem ("what did the cluster look like during the outage?") or a support
@@ -187,7 +188,7 @@ case. To ask about someone else's cluster, have them send an anonymized support 
 An export does not say when it was collected, so `collected_at` is `null` and
 `file_modified_at` gives the file's own time. To keep the real time, serve a state saved with
 `--record` instead (`qtop_state_*.json.gz`).
-With `--state`, the server reads the file again after `--max-age` seconds, so you can replace
+With `--input`, the server reads the file again after `--cache-ttl` seconds, so you can replace
 the file while the session runs.
 
 ### Does it see what the terminal view shows?
@@ -199,6 +200,8 @@ the display's filters, sorting or ID colouring. A node's `tier` uses the same ru
 ## The tools
 
 ### What tools are there, and what do they return?
+
+These four are always there; `qtop-mcp tools` lists all, with their schemas.
 
 | Tool | Arguments (all optional unless marked) | Returns |
 | --- | --- | --- |
@@ -350,7 +353,7 @@ resource requests. Add `-A` after `--` to mask user, job and node names before t
 qtop:
 
 ```sh
-claude mcp add qtop -- python3 -m qtop_py.mcp -- -b slurm -A
+claude mcp add qtop -- qtop mcp serve -- -b slurm -A
 ```
 
 A masked name means the same user, job or node until the server stops, so the assistant can
@@ -365,7 +368,7 @@ No.
 
 - Collection always runs the same command line: the server's own Python running
   `-m qtop_py.qtop`, the arguments fixed when the server started, and
-  `-E -O -c OFF -o savepath=<temporary dir>`.
+  `--record -O -c OFF -o savepath=<temporary dir>`.
   The process starts from an argument list, never through a shell.
 - Tool arguments only filter records that were already collected. They are checked against
   each tool's schema: known names only, typed, 1-256 printable characters, `limit` from 1
@@ -390,13 +393,13 @@ a namespace sees no pods from it.
 
 ### How often does it query the scheduler?
 
-At most once per `--max-age` seconds (default 30), however many tool calls the assistant
+At most once per `--cache-ttl` seconds (default 30), however many tool calls the assistant
 makes. Each collection is one `qtop -E` run: on Slurm, the usual `sinfo`, `squeue` and
 `scontrol` calls. A chatty assistant making 40 calls in a minute still triggers at most 2
 collections. On large sites, raise the interval:
 
 ```sh
-python3 -m qtop_py.mcp --max-age 120 -- -b slurm
+qtop mcp serve --cache-ttl 120 -- -b slurm
 ```
 
 ### Collection is slow on our big cluster. What can I do?
@@ -404,8 +407,8 @@ python3 -m qtop_py.mcp --max-age 120 -- -b slurm
 - Raise `--timeout` (default 120 s) if qtop itself needs longer.
 - Use `--slurm-summary` after `--` to skip the per-job `scontrol` details. Placement then
   becomes estimated.
-- Raise `--max-age`, so that most questions reuse a recent state.
-- Point several users at one shared export with `--state` and refresh it from cron. The
+- Raise `--cache-ttl`, so that most questions reuse a recent state.
+- Point several users at one shared export with `--input` and refresh it from cron. The
   scheduler then sees one query per interval for everyone.
 
 ## Troubleshooting
@@ -420,19 +423,19 @@ printf '%s\n' \
   '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
   '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"cluster_summary","arguments":{}}}' |
-python3 -m qtop_py.mcp -- -b demo
+qtop mcp serve -- -b demo
 ```
 
 Each answer is one line of JSON on stdout. Pipe it through `python3 -m json.tool --json-lines`
 to read it. For an interactive view, the MCP Inspector starts the server for you:
-`npx @modelcontextprotocol/inspector python3 -m qtop_py.mcp -- -b demo`.
+`npx @modelcontextprotocol/inspector qtop mcp serve -- -b demo`.
 
 ### The client says the server failed to start or disconnected.
 
 1. Run the exact command from the client's configuration in a terminal. If it exits at once
    with an error, the client sees the same thing.
-2. `No module named qtop_py`: the interpreter is not the one qtop is installed in. Give its
-   full path, or set `PYTHONPATH` to the checkout.
+2. `no installed package provides this command`: install qtop-mcp into the environment of this
+   `qtop`, or give the full path to the `qtop` that has it.
 3. On SSH: try `ssh -T -o BatchMode=yes HOST true`. Anything that prompts, or prints a
    banner on stdout from `.bashrc`, breaks the protocol. Keep login scripts quiet for
    non-interactive shells.
@@ -451,8 +454,8 @@ a minimal `PATH`), the wrong `-b`, or no permission to query.
 
 ### The answers are out of date.
 
-Look at `collected_at`. Results are reused for `--max-age` seconds; lower it if you need
-fresher data. With `--state`, the file itself may be old: `collected_at` is then the time it
+Look at `collected_at`. Results are reused for `--cache-ttl` seconds; lower it if you need
+fresher data. With `--input`, the file itself may be old: `collected_at` is then the time it
 was recorded, or `null` for an `-E` export.
 
 ### Where are the logs?
@@ -473,10 +476,10 @@ Nothing but protocol messages ever goes to stdout.
 
 ### Why not the official MCP Python SDK?
 
-It needs Python 3.10 or newer, and qtop supports 3.6 because many login nodes still run old
+It needs Python 3.10 or newer, and qtop-mcp supports 3.8 because many login nodes still run old
 system interpreters. The protocol subset the server needs is small: initialize, ping,
 tools/list and tools/call, as line-delimited JSON-RPC 2.0. The standard library covers it.
-Protocol versions 2024-11-05, 2025-03-26 and 2025-06-18 are accepted. A client that asks for
+Protocol versions 2024-11-05 to 2026-07-28 are accepted. A client that asks for
 another version is offered the newest.
 
 ### Why does collection run qtop in a subprocess instead of in the server?

@@ -1530,23 +1530,24 @@ the idle-allocated GPU table.
 Setup for each client, SSH to a login node, examples and troubleshooting:
 [mcp.md](mcp.md), written as questions and answers.
 
-``python -m qtop_py.mcp`` is a read-only
+``qtop mcp serve``, from the package [qtop-mcp](https://github.com/qtop/qtop-mcp), is a read-only
 [Model Context Protocol](https://modelcontextprotocol.io) server over stdio.
+``python -m qtop_py.mcp``, the server inside qtop until 0.9.20261227, hands over to it.
 The assistant starts it as a child process and it exits with the session: it
 opens no port and needs no daemon. Arguments after ``--`` go to qtop and are
-fixed for the session; each refresh runs ``qtop ARGS -E -O`` in a subprocess,
-at most once per ``--max-age`` seconds (default 30). Tool calls only select
+fixed for the session; each refresh runs ``qtop ARGS --record -O`` in a subprocess,
+at most once per ``--cache-ttl`` seconds (default 30). Tool calls only select
 and filter records of the latest state; nothing a tool call sends reaches a
 command line. Add ``-A`` to mask user, job and node names before they reach
 a model.
 
 ```sh
-claude mcp add qtop -- python3 -m qtop_py.mcp -- -b slurm -A    # Claude Code
-python3 -m qtop_py.mcp --state qtop_json_20261201T120000_x1y2.json  # a saved export, no scheduler access
+claude mcp add qtop -- qtop mcp serve -- -b slurm -A    # Claude Code
+qtop-mcp serve --input qtop_json_20261201T120000_x1y2.json  # a saved export, no scheduler access
 ```
 
 Other clients take the same command in their server configuration, e.g.
-``{"mcpServers": {"qtop": {"command": "python3", "args": ["-m", "qtop_py.mcp", "--", "-b", "slurm"]}}}``.
+``{"mcpServers": {"qtop": {"command": "qtop", "args": ["mcp", "serve", "--", "-b", "slurm"]}}}``.
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
@@ -1558,15 +1559,15 @@ Other clients take the same command in their server configuration, e.g.
 Every result carries ``collected_at`` (``null`` for an ``-E`` export, which
 records no time) and ``max_age_seconds``. A waiting job's
 position is the order in which the scheduler lists the queue's unplaced jobs,
-not its priority. The server uses only the standard library, so it runs on
-every Python that qtop supports. Arguments are checked against each tool's
+not its priority. The server uses only the standard library and runs on
+Python 3.8 or newer. Arguments are checked against each tool's
 schema (names, types, 1-256 printable characters, ``limit`` 1-1000); protocol
 messages over 1 MiB are refused.
 
-``qtop mcp ARGS`` is reserved for a separately installed package: qtop calls the
+``qtop mcp ARGS`` runs a separately installed package: qtop calls the
 function registered as ``mcp`` in the ``qtop.commands`` entry-point group with
-``ARGS`` and exits with the status it returns (Python 3.8+). No such package is
-published yet; until then the command says so and exits with 2.
+``ARGS`` and exits with the status it returns (Python 3.8+). If none is
+installed, the command says so and exits with 2.
 ``qtop mcp --mcp-path PROGRAM ARGS`` runs that program instead, or that Python
 file with qtop's own Python, for example to try another implementation. The path is
 read from the command line only, never from a configuration file or the environment.
