@@ -3,6 +3,10 @@
 Notable changes by version, newest first. See the
 [roadmap](docs/ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20270101
+
+- Release: update version metadata to `0.9.20270101`
+
 ## 0.9.20261227
 
 - Bugfix: broken PBS and OAR lines (long blanks, odd job lists) can no longer keep qtop busy
