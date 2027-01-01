@@ -307,6 +307,15 @@ def test_a_sampled_job_without_gpus_has_none_but_without_resources_is_unknown(tm
     assert len(found["findings"] + found["not_compared"]) == 1
 
 
+@pytest.mark.parametrize("tres", ("cpu=8", "cpu=8,gres/gpu=0", ""))
+def test_sacct_that_names_no_gpu_at_all_does_not_agree_with_sampled_gpus(tmp_path, tres):
+    _record(tmp_path, {"nodes": [], "queues": [], "jobs": [{"id": "1", "user": "alice", "queue": "gpu", "state": "R", "slurm_tres_alloc": "cpu=8,gres/gpu=4"}]})
+    (tmp_path / "sacct.txt").write_text(HEADER + "\n1|alice|gpu|RUNNING|2026-12-22T09:00:00|Unknown|%s|n1\n" % tres)
+    report = audit.report([str(tmp_path)], SACCT=str(tmp_path / "sacct.txt"))
+    assert report["sacct"]["findings"] == [] and report["reconciliation"]["accounting"]["verdict"] == "partial"
+    assert [(entry["problem"], entry["sampled"], entry["sacct"]) for entry in report["sacct"]["not_compared"]] == [("gpus", 4, None)]
+
+
 def test_the_evidence_id_survives_a_move_but_no_change(tmp_path, nvl72):
     for name in ("here", "there"):
         (tmp_path / name).mkdir()

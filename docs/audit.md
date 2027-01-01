@@ -63,7 +63,7 @@ status is 0 if the records agree, 1 if there are findings and 2 on an error.
 | `not in sample` | accounting says the job was running; the sample does not list it. An `End` of `Unknown` here may be a "runaway" job, whose end Slurm never recorded |
 | `user`, `partition` | the two name a different user or partition |
 | `nodes` | the nodes that only the sample, and only accounting, give the job |
-| `gpus` | the GPU counts differ. Not checked if no record names GPUs (`AccountingStorageTRES` needs `gres/gpu`) |
+| `gpus` | the GPU counts differ. If no record names GPUs (`AccountingStorageTRES` needs `gres/gpu`), such jobs are under `not_compared` |
 | `gpu models` | as many GPUs, but of other models, such as `a100 x4` and `h100 x4`. Only where both name the model of every GPU (`AccountingStorageTRES` needs each `gres/gpu:<type>`), and not for MIG slices |
 
 Each finding says in how many samples it was seen, first and last. Times may differ by

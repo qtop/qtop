@@ -231,8 +231,8 @@ def _differences(job: SampledJob, record: Record, known: FrozenSet[str], tracks_
         yield "partition", job.queue, record.queue
     if job.nodes and job.nodes != record.nodes & known:
         yield "nodes", " ".join(sorted(job.nodes - record.nodes)), " ".join(sorted((record.nodes & known) - job.nodes))
-    if tracks_gpus and (job.gpus or 0) != (record.gpus or 0):
-        yield "gpus", job.gpus, record.gpus
+    if (job.gpus or 0) != (record.gpus or 0):
+        yield "gpus", job.gpus, record.gpus if tracks_gpus else None
     elif tracks_gpus and job.models and record.models and job.models != record.models:
         yield "gpu models", job.models, record.models
 
