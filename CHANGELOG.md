@@ -5,6 +5,7 @@ Notable changes by version, newest first. See the
 
 ## 0.9.20270101
 
+- Bugfix: a saved state with a wrong type in a Slurm resource field is refused, not a traceback
 - Feature: saved traces carry the UTC offsets of their cluster, so `-s` gives right times anywhere
 - Feature: `--json` names jobs, and the cluster where `Slurm` JSON or `PBS` says it; `-A` hides both
 - Feature: the audit finds jobs whose `GPU` model differs between the samples and `sacct`

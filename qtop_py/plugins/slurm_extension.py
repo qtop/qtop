@@ -2,7 +2,7 @@
 ## SPDX-License-Identifier: MIT
 """Slurm's extension fields (slurm_*) in a cluster state: owned by the slurm and slurm_json plugins."""
 
-from typing import TYPE_CHECKING, Any, Dict, List, Mapping, cast
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Tuple, cast
 
 from qtop_py.core_api import SchedulerInputError
 from qtop_py.schedulers.extensions import ExtensionSpec, Mask, MaskJob, nonempty_texts
@@ -37,10 +37,19 @@ if TYPE_CHECKING:  # typing.Final is Python 3.8+; the quoted annotations keep 3.
 
 NODE_JOB_FIELDS: "Final" = ("slurm_job_ids",)
 JOB_IDENTITIES: "Final" = (("slurm_array_job_id", "slurm_array_task_id", "_"), ("slurm_het_job_id", "slurm_het_job_offset", "+"))
+JOB_TEXTS: "Final" = ("slurm_tres_alloc", "slurm_tres_per_node", "slurm_tres_per_task")
+NODE_TEXTS: "Final" = ("slurm_node_state", "slurm_gres", "slurm_gres_used")
+
+
+def _require_text(record: Mapping[str, object], fields: Tuple[str, ...]) -> None:
+    for field in fields:
+        if not isinstance(record.get(field, ""), str):
+            raise SchedulerInputError("%s must be text" % field)
 
 
 def validate_job(record: Dict[str, object]) -> None:
-    """Raise ValueError if slurm_partitions is malformed or omits the job's queue."""
+    """Raise ValueError if slurm_partitions is malformed or omits the job's queue, or a resource list is not text."""
+    _require_text(record, JOB_TEXTS)
     if "slurm_partitions" in record:
         values = record["slurm_partitions"]
         if not isinstance(values, list) or not values or not nonempty_texts(cast(List[object], values)):
@@ -50,9 +59,8 @@ def validate_job(record: Dict[str, object]) -> None:
 
 
 def validate_node(record: Dict[str, object]) -> None:
-    """Raise ValueError if a node's Slurm state, block or unmapped-CPU count is malformed."""
-    if "slurm_node_state" in record and not isinstance(record["slurm_node_state"], str):
-        raise SchedulerInputError("slurm_node_state must be text")
+    """Raise ValueError if a node's Slurm state, GRES, block or unmapped-CPU count is malformed."""
+    _require_text(record, NODE_TEXTS)
     if "slurm_block" in record and not nonempty_texts([record["slurm_block"]]):
         raise SchedulerInputError("slurm_block must be nonempty text")
     if "slurm_unmapped_cpus" in record and (type(record["slurm_unmapped_cpus"]) is not int or record["slurm_unmapped_cpus"] < 0):
