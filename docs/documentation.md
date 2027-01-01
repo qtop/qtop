@@ -1238,8 +1238,8 @@ snapshot in ``savepath`` (default ``/tmp/qtop_results_$USER``). The terminal
 view remains on stdout; ``-O`` suppresses that view. Watch mode can produce
 multiple JSON files.
 
-``--json`` prints the same JSON to stdout instead of the terminal view, once. It adds two things that ``-E``
-exports leave out, so that older releases still read those: ``qtop_version``, and the ``tier`` of each node
+``--json`` prints the same JSON to stdout instead of the terminal view, once. It adds three things that ``-E``
+exports leave out, so that older releases still read those: ``qtop_version``, ``cluster_name`` and the ``tier`` of each node
 (``free``, ``partial``, ``full``, ``reserved`` or ``unavailable``), which means the same for every scheduler:
 
 ```sh
@@ -1318,7 +1318,7 @@ no schema-version or capture-timestamp field; the filename supplies a local
 capture time. Empty collections are arrays. Keep backend-specific fields when
 processing exports rather than assuming all backends have identical records.
 
-A job may also carry `submit_time` and `reason` (why it waits), a node `reason` (why it is out of use)
+A job may also carry its `name`, `submit_time` and `reason` (why it waits), a node `reason` (why it is out of use)
 and `reason_time`. Times are seconds since 1970 in UTC. What each scheduler gives:
 
 | Backend | `submit_time` | Job `reason` | Node `reason`, `reason_time` |
@@ -1328,6 +1328,12 @@ and `reason_time`. Times are seconds since 1970 in UTC. What each scheduler give
 | `sge` | waiting jobs only | no, as `qstat -xml` has none | no |
 | `oar` | yes | no, as plain `oarstat` has none | `maintenance`, without a time |
 | `lsf` | yes, to the minute; the year is worked out | add `pend_reason` before `delimiter` in `bjobs_file` (LSF 10.1) | no |
+
+Job names come from `slurm` (its `scontrol` details, so not with `--slurm-summary`), `slurm_json`, `pbs`
+(`qstat -f` or JSON), `sge` and `flux`, and from `lsf` if you add `job_name` before `delimiter` in
+`bjobs_file`, instead of `pend_reason`: only the last column may hold any text. The tables of `qstat` and `oarstat`
+cut names short, so qtop leaves those out. `cluster_name`, only in `--json`, is what the scheduler calls the cluster:
+`slurm_json` and `pbs` (its server) say so; the `slurm` backend's commands do not.
 
 A node of `pbs` (Torque) or `sge` may also carry `load`, the load average it reported itself; Torque adds
 `load_time`, when it did. It is a second opinion beside the scheduler's: a load far below the busy cores
@@ -1339,7 +1345,8 @@ the host's offsets from UTC in the three years before. With it beside the traces
 on a host in any zone. Without it, as in older archives, read the traces on a
 host in the cluster's zone (or set `TZ`); `masked-traces/` hold no real dates. In the hour that repeats when clocks go back, a date
 counts as after the change. `-A` keeps the times, and
-a reason only if it is one word, such as `Priority`, as free text may hold names.
+a reason only if it is one word, such as `Priority`, as free text may hold names; it drops job names and masks
+`cluster_name`.
 
 The first record of each array in that export (`slurm_` fields are the backend's own):
 

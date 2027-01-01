@@ -255,7 +255,7 @@ Open items here are proposals, not 1.0 release requirements.
     ([table](cluster-state-model.md#opentelemetry-names)), with `--name-map` to use those or your own.
   - [x] Reuse the normalized state; user names stay out of the metrics unless `--metrics-users` asks.
   - [x] Keep it free of dependencies: a collector example is in `contrib/otel`.
-  - [ ] Collect what has no source yet: job name, cluster name, requested resources, queue limits.
+  - [ ] Collect what has no source yet: requested resources, queue limits, the cluster name from `slurm` and `sge`.
 
 ## Delivered Foundations
 

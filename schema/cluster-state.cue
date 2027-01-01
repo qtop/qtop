@@ -28,6 +28,7 @@ package schema
 #Source: {backend: string & =~"^[^:]+$", cluster_id: string & =~"^[^:]+$"}
 #Data: {
     qtop_version?: string
+    cluster_name?: string
     jobs: [...#Job]
     nodes: [...#Node]
     queues: [...#Queue]

@@ -28,13 +28,14 @@ CLUSTER_STATE_KEYS: "Final" = ("jobs", "nodes", "queues")
 # observation envelope, an optional qid on jobs, nodes and queues, and job kind (docs/cluster-state-model.md).
 ENVELOPE_KEYS: "Final" = ("schema_version", "source")
 WRITER_KEY: "Final" = "qtop_version"  # which qtop printed the state: only in --json, allowed in every schema version
+CLUSTER_KEY: "Final" = "cluster_name"  # what the scheduler calls the cluster, allowed in every schema version
 # The top level is closed: every key is a relation, a scheduler's diagnostics or one of these envelope keys
 # of the state's schema version. A new top-level collection (issue #593) is a new row here, i.e. a new
 # schema version, so an older reader rejects it instead of silently dropping data it cannot see.
 SCHEMA_KEYS: "Final" = {
-    1: frozenset(("schema_version", WRITER_KEY)),
-    2: frozenset(ENVELOPE_KEYS + (WRITER_KEY,)),
-    3: frozenset(ENVELOPE_KEYS + ("schema_revision", WRITER_KEY)),
+    1: frozenset(("schema_version", WRITER_KEY, CLUSTER_KEY)),
+    2: frozenset(ENVELOPE_KEYS + (WRITER_KEY, CLUSTER_KEY)),
+    3: frozenset(ENVELOPE_KEYS + ("schema_revision", WRITER_KEY, CLUSTER_KEY)),
 }
 JOB_KINDS: "Final" = ("job", "pod", "vm", "task")
 NATIVE_IDS: "Final" = {"jobs": "id", "nodes": "domainname", "queues": "name"}  # the native ID inside each relation's qid
@@ -120,8 +121,9 @@ def _schema_version(data: Dict[str, object]) -> int:
     version = data.get("schema_version", 1)
     if type(version) is not int or version not in SCHEMA_KEYS:
         raise SchedulerInputError("unsupported cluster state schema_version %r" % (version,))
-    if not isinstance(data.get(WRITER_KEY, ""), str):
-        raise TypeError("cluster state %s must be text" % WRITER_KEY)
+    for key in (WRITER_KEY, CLUSTER_KEY):
+        if not isinstance(data.get(key, ""), str):
+            raise TypeError("cluster state %s must be text" % key)
     if version == 1 and "source" in data:
         raise SchedulerInputError("cluster state source requires schema_version 2")
     if version == 3 and data.get("schema_revision") != "beta1":

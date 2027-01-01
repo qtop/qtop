@@ -2,7 +2,7 @@
 ## SPDX-License-Identifier: MIT
 """Optional job and node details, the same for every backend: why, and since when.
 
-A job may carry submit_time and reason, a node reason and reason_time, and the load average the node
+A job may carry its name, submit_time and reason, a node reason and reason_time, and the load average the node
 itself reported, with the load_time of that report. Times are whole seconds since
 1970 in UTC. Schedulers that print a date without its zone mean the zone of their host. That is the
 zone qtop runs in, unless saved traces came with TIME_REFERENCE: when and with which UTC offsets they were saved.
@@ -28,7 +28,7 @@ REFERENCE_LIMIT = 64 * 1024
 OFFSET_YEARS = 3  # how far back the saved offsets go
 DAY = 86400
 Offsets = Tuple[Tuple[int, int], ...]  # (from this UTC second on, seconds ahead of UTC), oldest first
-FIELDS = ("submit_time", "reason", "reason_time", "load", "load_time")
+FIELDS = ("name", "submit_time", "reason", "reason_time", "load", "load_time")
 
 
 class _Source(threading.local):
@@ -134,6 +134,12 @@ def utc_seconds(text: Any, *formats: str) -> Optional[int]:
     return minute and minute + int(clock.group(1))
 
 
+def job_name(text: Any) -> Dict[str, str]:
+    """Return the name a user gave a job, as a detail field; empty if it has none."""
+    name = text.strip() if isinstance(text, str) else ""
+    return {"name": name} if name not in ("", "(null)") else {}
+
+
 def details(reason: Any = None, **times: Optional[int]) -> Dict[str, Any]:
     """Return the fields that are set, for a job or node record."""
     found: Dict[str, Any] = {name: seconds for name, seconds in times.items() if seconds}
@@ -156,6 +162,8 @@ def validate(record: Mapping[str, object], label: str) -> None:
     """Raise SchedulerInputError if a detail is malformed."""
     if "reason" in record and not (isinstance(record["reason"], str) and record["reason"]):
         raise SchedulerInputError("%s reason must be nonempty text" % label)
+    if label == "jobs" and "name" in record and not (isinstance(record["name"], str) and record["name"]):
+        raise SchedulerInputError("job name must be nonempty text")
     load = record.get("load", 0)
     if type(load) not in (int, float) or not 0 <= cast(float, load) < float("inf"):
         raise SchedulerInputError("%s load must be a nonnegative number" % label)
@@ -166,8 +174,9 @@ def validate(record: Mapping[str, object], label: str) -> None:
 
 
 def mask(record: Mapping[str, Any]) -> Dict[str, Any]:
-    """Return the details that -A may show: times, and a reason that is one word, such as Priority; free text may hold names."""
+    """Return the details that -A may show: times, and a reason that is one word, such as Priority; job names and free text may hold names."""
     shown = pick(record)
+    shown.pop("name", None)
     if not re.fullmatch(r"[A-Za-z]+", str(shown.get("reason", ""))):
         shown.pop("reason", None)
     return shown

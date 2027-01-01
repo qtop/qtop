@@ -9,7 +9,7 @@ from collections import OrderedDict
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from qtop_py.core_api import GenericBatchSystem, SchedulerInputError, open_input
-from qtop_py.schedulers.details import details, now, pick, utc_seconds
+from qtop_py.schedulers.details import details, job_name, now, pick, utc_seconds
 from qtop_py.schedulers.resources import mark_estimated_placement
 
 if TYPE_CHECKING:
@@ -44,7 +44,7 @@ EXEC_SLOT = re.compile(r"(?:([0-9]+)\*)?([^\s:*]+)")
 JOB_COLUMN_KINDS: "Final" = {"JOBID": "job", "USER": "user", "QUEUE": "queue"}
 ## The columns whose names a masked trace may show; any other is masked, as it may be no header at all.
 TRACE_COLUMNS: "Final" = frozenset(
-    ("JOBINDEX", "SUBMIT_TIME", "PEND_REASON")
+    ("JOBINDEX", "SUBMIT_TIME", "PEND_REASON", "JOB_NAME")
     + BJOBS_COLUMNS
     + ("HOST_NAME", "STATUS", "JL/U", "MAX", "NJOBS", "RUN", "SSUSP", "USUSP", "RSV")  # bhosts -w
     + ("QUEUE_NAME", "PRIO", "JL/P", "JL/H", "PEND", "SUSP")  # bqueues -w, besides those above
@@ -225,7 +225,7 @@ class LSFBatchSystem(GenericBatchSystem):
         if missing:
             raise SchedulerInputError("bjobs output lacks columns %s; use the -o format in qtopconf.yaml" % ", ".join(missing))
         for line in lines[1:]:
-            fields = line.strip().split("|", len(header) - 1)  # PEND_REASON, if asked for, comes last and is free text
+            fields = line.strip().split("|", len(header) - 1)  # PEND_REASON or JOB_NAME, if asked for, comes last and is free text
             if len(fields) != len(header):
                 raise SchedulerInputError("Cannot parse LSF job row: %s" % line.strip())
             row = dict(zip(header, fields))
@@ -235,6 +235,7 @@ class LSFBatchSystem(GenericBatchSystem):
             slots = parse_exec_host(row["EXEC_HOST"])
             jobs.append(
                 {
+                    **job_name(row.get("JOB_NAME")),
                     **details(row.get("PEND_REASON"), submit_time=submit_seconds(row.get("SUBMIT_TIME", ""))),
                     "id": row["JOBID"] if index == "0" else "%s[%s]" % (row["JOBID"], index),
                     "user": row["USER"],

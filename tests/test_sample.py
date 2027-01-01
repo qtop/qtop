@@ -113,7 +113,8 @@ def test_source_trace_archives_preserve_private_input_and_replay_masked_formats(
                 job["queue"] = expected_jobs[job["id"]]["queue"]
     for job in expected["jobs"]:  # masked traces hold no real dates
         job.pop("submit_time", None)
-    assert actual["jobs"] == expected["jobs"]
+    named = {job.pop("name", "text_trace_0")[:11] for job in actual["jobs"]}  # placeholders, which the anonymous state leaves out
+    assert named == {"text_trace_"} and actual["jobs"] == expected["jobs"]
     assert {node["domainname"]: (node["np"], node["core_job_map"]) for node in actual["nodes"]} == {
         node["domainname"]: (node["np"], node["core_job_map"]) for node in expected["nodes"]
     }

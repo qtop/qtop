@@ -14,7 +14,7 @@ from qtop_py import core_safety as safety
 from qtop_py.core_api import SchedulerInputError, open_input
 from qtop_py.core_warnings import first_time
 from qtop_py.plugins.slurm import SlurmBatchSystem, SlurmStatExtractor, slurm_accounting_state, slurm_json_node_state
-from qtop_py.schedulers.details import details
+from qtop_py.schedulers.details import details, job_name
 from qtop_py.schedulers.gpu import parse_accelerator_gres
 
 if TYPE_CHECKING:
@@ -133,7 +133,7 @@ def decode_slurm_json(text: str, strict: bool = False) -> Tuple[Any, List[str]]:
     return data, found
 
 
-def read_response(path: str, key: str, options: Any = None) -> Tuple[str, List[Dict[str, Any]]]:
+def read_response(path: str, key: str, options: Any = None) -> Tuple[str, List[Dict[str, Any]], str]:
     """Reject unknown schemas, error responses and malformed record lists.
 
     Non-strict JSON (see decode_slurm_json) is read with one warning per response and run, or
@@ -156,7 +156,8 @@ def read_response(path: str, key: str, options: Any = None) -> Tuple[str, List[D
     rows = data.get(key)
     if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
         raise SchedulerInputError("Slurm JSON requires a %s list" % key)
-    return version, rows
+    slurm = data["meta"].get("slurm")
+    return version, rows, str((slurm.get("cluster") if isinstance(slurm, dict) else None) or "")
 
 
 class AllocationLayout(object):
@@ -287,7 +288,7 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
             path = scheduler_output_filenames[key + "_json"]
             if not os.path.getsize(path):
                 raise UnsupportedSlurmJSON("empty Slurm JSON %s response; try --slurm-json-squeue for jobs" % key)
-            version, records[key] = read_response(path, key, self.options)
+            version, records[key], self.cluster_name = read_response(path, key, self.options)
             versions.append(version)
         if len(set(versions)) != 1:
             raise SchedulerInputError("Slurm JSON responses use different schema versions")
@@ -392,7 +393,7 @@ class SlurmJSONBatchSystem(SlurmBatchSystem):
                 "CPUs": integer(row.get("cpus"), 0),
                 "Nodes": node_list,
             }
-            job.update(details(row.get("state_reason"), submit_time=integer(row.get("submit_time"), 0)))
+            job.update(details(row.get("state_reason"), submit_time=integer(row.get("submit_time"), 0)), **job_name(row.get("name")))
             for source, target in (("tres_alloc_str", "slurm_tres_alloc"), ("tres_per_node", "slurm_tres_per_node"), ("tres_per_task", "slurm_tres_per_task")):
                 job[target] = field(row, source, str, "invalid Slurm job TRES", "")
             if len(task_ids) > 1 and primary in self.ACTIVE_STATES:

@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Iterator, List,
 from qtop_py.core_api import FileEmptyError, GenericBatchSystem, SchedulerInputError, StatExtractor, check_empty_file, open_input
 from qtop_py.core_hostlist import HostlistParser
 from qtop_py.plugins.slurm_extension import SLURM_EXTENSION
-from qtop_py.schedulers.details import details, pick, utc_seconds
+from qtop_py.schedulers.details import details, job_name, pick, utc_seconds
 from qtop_py.schedulers.gpu import ACCELERATOR_KINDS, parse_accelerator_gres
 
 if TYPE_CHECKING:
@@ -1198,19 +1198,23 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
     def _get_jobs(self) -> List[Dict[str, Any]]:
         if not hasattr(self, "_jobs"):
             jobs = self.slurm_stat_maker.extract_squeue(self.squeue_file)
-            if self.scontrol_file:
-                self._name_het_components(jobs)
+            names = self._identify_from_scontrol(jobs) if self.scontrol_file else {}
             self.jobs_from_scontrol = self._scontrol_only_jobs({job["JobId"] for job in jobs}) if self.scontrol_file else []
             self._jobs = jobs + self.jobs_from_scontrol
+            for job in self._jobs:  # tasks that still wait share one record, under the array's ID
+                job.update(names.get(job["JobId"]) or names.get(job["JobId"].split("_")[0], {}))
         return self._jobs
 
-    def _name_het_components(self, jobs: List[Dict[str, Any]]) -> None:
-        """Rename heterogeneous components that squeue lists by their own job ID to HetJobId+HetJobOffset.
+    def _identify_from_scontrol(self, jobs: List[Dict[str, Any]]) -> Dict[str, Dict[str, str]]:
+        """Return the job names by job ID, and rename heterogeneous components that squeue lists by their own ID to HetJobId+HetJobOffset.
+
+        squeue could print names too, but they are free text, which its separator cannot tell apart.
 
         squeue -O JobID prints a component's own ID (6) where scontrol names it 5+1, as the JSON backend
         does; without this, scontrol's details of 5+1 match no squeue job and the component counts twice.
         """
         aliases: Dict[str, str] = {}
+        names: Dict[str, Dict[str, str]] = {}
         try:
             with open_input(self.scontrol_file, "r", encoding="utf-8", errors="replace", options=self.options) as stream:
                 for line in stream:
@@ -1218,13 +1222,16 @@ class SlurmBatchSystem(GenericBatchSystem, HostlistParser):
                     identity = self._allocation_job_id(line) if own else None
                     if own and identity and "+" in identity:
                         aliases[own.group(1)] = identity
+                    if own:
+                        names[identity or own.group(1)] = job_name(line.partition("JobName=")[2])
         except (OSError, UnicodeError):
-            return  # _read_gpu_allocations warns about the same file
+            return {}  # _read_gpu_allocations warns about the same file
         for job in jobs:
             identity = aliases.get(job["JobId"])
             if identity:
                 job["JobId"] = identity
                 job.update(self.slurm_stat_maker.identity_fields(identity))
+        return names
 
     def _scontrol_only_jobs(self, listed: Set[str]) -> List[Dict[str, Any]]:
         """Running jobs that hold accelerators in the scontrol details but are absent from squeue, as squeue rows.

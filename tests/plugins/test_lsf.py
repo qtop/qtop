@@ -139,7 +139,7 @@ def test_every_mapped_state_is_a_known_symbol():
         pytest.param("bhosts_file", "lsfmaster01: LSF is down\n", "field_trace_0 field_trace_1 field_trace_2 field_trace_3\n", id="message-for-header"),
         pytest.param(
             "bjobs_file",
-            "JOBID|STAT|USER|USER|QUEUE|EXEC_HOST|JOB_NAME\n7|RUN|jdoe|jdoe|secret|2*node9|merger plan\n",
+            "JOBID|STAT|USER|USER|QUEUE|EXEC_HOST|PROJ_NAME\n7|RUN|jdoe|jdoe|secret|2*node9|merger plan\n",
             "JOBID|STAT|USER|USER|QUEUE|EXEC_HOST|field_trace_0\n100000|RUN|user_trace_0|user_trace_0|queue_trace_0|2*node_trace_0|text_trace_0\n",
             id="extra-and-repeated-columns",
         ),

@@ -6,6 +6,7 @@ Notable changes by version, newest first. See the
 ## 0.9.20270101
 
 - Feature: saved traces carry the UTC offsets of their cluster, so `-s` gives right times anywhere
+- Feature: `--json` names jobs, and the cluster where `Slurm` JSON or `PBS` says it; `-A` hides both
 - Release: update version metadata to `0.9.20270101`
 
 ## 0.9.20261227

@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Set, Tuple
 from qtop_py.core_api import GenericBatchSystem, SchedulerInputError, open_input
 from qtop_py.core_hostlist import HostlistParser
 from qtop_py.core_safety import MAX_CORES_PER_NODE
+from qtop_py.schedulers.details import job_name, pick
 from qtop_py.schedulers.extensions import ExtensionSpec
 
 if TYPE_CHECKING:
@@ -113,6 +114,7 @@ class FluxBatchSystem(GenericBatchSystem):
     def get_jobs_info(self) -> "JobsInfo":
         """Return f58 job IDs, user names, flux jobs state letters and queues."""
         jobs = self._jobs()
+        self.job_details = {job["id"]: pick(job) for job in jobs}
         return [job["id"] for job in jobs], [job["user"] for job in jobs], [job["state"] for job in jobs], [job["queue"] for job in jobs]
 
     def get_queues_info(self) -> "QueuesInfo":
@@ -267,7 +269,7 @@ class FluxBatchSystem(GenericBatchSystem):
                 raise SchedulerInputError("Invalid flux job %s nodelist %r or ncores %r" % (job_id, record["nodelist"], ncores))
             each, extra = divmod(ncores, len(hosts))
             shares = [(host, each + (index < extra)) for index, host in enumerate(hosts)]
-        return {"id": job_id, "user": user, "state": JOB_STATES[state], "queue": queue or DEFAULT_QUEUE, "shares": shares}
+        return {"id": job_id, "user": user, "state": JOB_STATES[state], "queue": queue or DEFAULT_QUEUE, "shares": shares, **job_name(record.get("name"))}
 
     def _json(self, key: str) -> Any:
         with open_input(self.files.get(key, ""), "r", encoding="utf-8", errors="replace", options=self.options) as stream:
