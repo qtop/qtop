@@ -29,6 +29,7 @@ AGREES = (
     "303|carol|gpu|RUNNING|2026-12-22T09:00:00|Unknown|cpu=72,gres/gpu=4|nvl[023-024]",
     "304|dave|gpu|PENDING|Unknown|Unknown||None assigned",
 )
+UNKNOWN_GPUS = AGREES[0].replace("cpu=576,gres/gpu=32", "")
 
 
 @pytest.fixture(scope="module")
@@ -267,3 +268,42 @@ def test_the_report_matches_its_published_schema(tmp_path, nvl72):
     assert list(report) == list(SCHEMA["properties"]) == SCHEMA["required"] and report["report_version"] == SCHEMA["properties"]["report_version"]["const"]
     jsonschema = pytest.importorskip("jsonschema")  # optional: pip install jsonschema
     jsonschema.validate(report, SCHEMA, cls=jsonschema.Draft202012Validator)
+
+
+@pytest.mark.parametrize(
+    "records, lost, verdict",
+    (
+        (AGREES, {}, "unverified"),  # one origin: agreement proves nothing
+        ((AGREES[0].replace("=32", "=8"),) + AGREES[1:], {}, "discrepancy"),
+        ((AGREES[0].replace(",gres/gpu=32", ""),) + AGREES[1:], {}, "discrepancy"),  # Slurm leaves out a zero
+        ((UNKNOWN_GPUS,) + AGREES[1:], {}, "partial"),  # unknown, not zero
+        (AGREES, {"slurm_diagnostics": {"rejected_squeue_rows": 2}}, "partial"),
+        (None, {}, "unverified"),
+    ),
+)
+def test_each_question_has_a_verdict_and_none_is_verified(tmp_path, nvl72, records, lost, verdict):
+    _record(tmp_path, dict(nvl72, **lost))
+    if records:
+        (tmp_path / "sacct.txt").write_text("\n".join((HEADER,) + records))
+    report = json.loads(json.dumps(audit.report([str(tmp_path)], SACCT=str(tmp_path / "sacct.txt") if records else None)))
+    assert {name: found["verdict"] for name, found in report["reconciliation"].items()} == {"delivery": "unverified", "utilisation": "unverified", "accounting": verdict}
+    if records:
+        left_out = [(32, None)] if UNKNOWN_GPUS in records else []
+        assert [(found["sampled"], found["sacct"]) for found in report["sacct"]["not_compared"]] == left_out
+    jsonschema = pytest.importorskip("jsonschema")
+    validator = jsonschema.Draft202012Validator(SCHEMA)
+    validator.validate(report)
+    report["reconciliation"]["delivery"]["verdict"] = "verified"
+    assert not validator.is_valid(report)
+
+
+def test_the_evidence_id_survives_a_move_but_no_change(tmp_path, nvl72):
+    for name in ("here", "there"):
+        (tmp_path / name).mkdir()
+    sample = _record(tmp_path / "here", nvl72)
+    (tmp_path / "there" / sample.name).write_bytes(sample.read_bytes())
+    here, there = (audit.report([str(tmp_path / name)]) for name in ("here", "there"))
+    assert here["evidence_id"] == there["evidence_id"] == audit.evidence_id(json.loads(json.dumps(here)))
+    assert audit.report([str(tmp_path / "here")], MAX_GAP=60)["evidence_id"] != here["evidence_id"]
+    sample.write_bytes(sample.read_bytes() + b"\0")  # the same state in another file
+    assert audit.report([str(tmp_path / "here")])["evidence_id"] != here["evidence_id"]

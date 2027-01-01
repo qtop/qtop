@@ -70,7 +70,12 @@ Each finding says in how many samples it was seen, first and last. Times may dif
 `--tolerance` seconds (default 5) before they count as a disagreement. Only jobs in state `R`
 are checked against accounting, since a completing job may already be closed there.
 
+`not_compared` lists jobs whose GPU count only one side gives: unknown, so no finding.
+
 ## 4. Keep the evidence
+
+`evidence_id` is the SHA-256 of the whole report except file paths and the qtop version: two reports with
+the same ID rest on the same files and say the same. `qtop_py.audit.evidence_id(report)` computes it again.
 
 The report names every sample, and the `sacct` output, by SHA-256, with the qtop version and the
 time covered. Keep those files with it: anyone can then compare the hashes (`sha256sum`) and run the
@@ -92,6 +97,15 @@ lists the others under `not_observed`: unknown, not zero.
 | consumed | what the job really used | no |
 | accounted | what `sacct` recorded | with `--sacct` |
 | billed | what was charged | no |
+
+`reconciliation` answers three questions, each with a `verdict` and its `reason`. `delivery` and
+`utilisation` are always `unverified`, as nothing was measured on the nodes. `accounting` is:
+
+| Verdict | Meaning |
+|---|---|
+| `discrepancy` | `sacct` disagrees with the samples |
+| `partial` | no disagreement, but samples are missing or some facts could not be compared |
+| `unverified` | no `sacct` output was given, or it agrees, which one origin cannot prove |
 
 `independently_verified` is always `false` today. The samples and `sacct` share one origin, so their
 agreement does not show that the hardware was delivered. A sample whose backend could not read or

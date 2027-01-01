@@ -59,7 +59,17 @@ Sample = NamedTuple(
 )
 Record = NamedTuple(
     "Record",
-    [("user", str), ("queue", str), ("state", str), ("start", int), ("end", Optional[int]), ("gpus", Optional[int]), ("models", str), ("nodes", FrozenSet[str])],
+    [
+        ("user", str),
+        ("queue", str),
+        ("state", str),
+        ("start", int),
+        ("end", Optional[int]),
+        ("gpus", Optional[int]),
+        ("has_tres", bool),
+        ("models", str),
+        ("nodes", FrozenSet[str]),
+    ],
 )
 
 
@@ -187,7 +197,15 @@ def _record(row: Mapping[str, str]) -> Optional[Record]:
     end = None if row["End"] in ("", "None", "Unknown") else _utc(row["End"], "%Y-%m-%dT%H:%M:%S")
     nodes = "" if row["NodeList"] == "None assigned" else row["NodeList"]
     return Record(
-        row["User"], row["Partition"], row["State"], start, end, tres_gpus(row["AllocTRES"]), tres_models(row["AllocTRES"]), frozenset(HostlistParser.expand_nodelist(nodes))
+        row["User"],
+        row["Partition"],
+        row["State"],
+        start,
+        end,
+        tres_gpus(row["AllocTRES"]),
+        bool(row["AllocTRES"]),
+        tres_models(row["AllocTRES"]),
+        frozenset(HostlistParser.expand_nodelist(nodes)),
     )
 
 
@@ -215,8 +233,9 @@ def _differences(job: SampledJob, record: Record, known: FrozenSet[str], tracks_
         yield "partition", job.queue, record.queue
     if job.nodes and job.nodes != record.nodes & known:
         yield "nodes", " ".join(sorted(job.nodes - record.nodes)), " ".join(sorted((record.nodes & known) - job.nodes))
-    if tracks_gpus and (job.gpus or 0) != (record.gpus or 0):
-        yield "gpus", job.gpus or 0, record.gpus or 0
+    accounted = 0 if record.gpus is None and record.has_tres else record.gpus  # Slurm leaves out what it gave none of
+    if tracks_gpus and (job.gpus or 0) != (accounted or 0):
+        yield "gpus", job.gpus, accounted
     elif tracks_gpus and job.models and record.models and job.models != record.models:
         yield "gpu models", job.models, record.models
 
@@ -289,6 +308,10 @@ def _require_slurm(samples: Sequence[Sample]) -> None:
         raise ValueError("sacct is Slurm's; these samples are from %s" % samples[0].scheduler)
 
 
+def _is_compared(finding: Mapping[str, Any]) -> bool:
+    return finding["problem"] != "gpus" or None not in (finding["sampled"], finding["sacct"])
+
+
 def _sacct_section(path: str, samples: Sequence[Sample], TOLERANCE: int) -> Dict[str, Any]:
     _require_slurm(samples)
     if any(sample.anonymized for sample in samples):
@@ -296,6 +319,7 @@ def _sacct_section(path: str, samples: Sequence[Sample], TOLERANCE: int) -> Dict
     with open(path, "rb") as stream:
         content = stream.read()
     records = read_sacct(content.decode("utf-8", "replace"))
+    found = cross_check(samples, records, TOLERANCE)
     return {
         "file": path,
         "sha256": hashlib.sha256(content).hexdigest(),
@@ -303,7 +327,8 @@ def _sacct_section(path: str, samples: Sequence[Sample], TOLERANCE: int) -> Dict
         "tolerance_seconds": TOLERANCE,
         "started_jobs": len(records),
         "running_jobs_checked": len({job_id for sample in samples for job_id, job in sample.jobs.items() if job.state == "R"}),
-        "findings": cross_check(samples, records, TOLERANCE),
+        "findings": [finding for finding in found if _is_compared(finding)],
+        "not_compared": [finding for finding in found if not _is_compared(finding)],
     }
 
 
@@ -317,6 +342,31 @@ def _evidence(accounting: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
             ("independently_verified", False),  # sacct repeats what Slurm's controller said, so agreement proves nothing about the hardware
         ]
     )
+
+
+def _reconciliation(report: Mapping[str, Any]) -> Dict[str, Dict[str, str]]:
+    """Return a verdict and its reason for each question; agreement within one origin is never "verified"."""
+    accounting = report["sacct"]
+    lost = [name for name in ("gaps", "skipped") if report[name]] + ["diagnostics"] * any("diagnostics" in sample for sample in report["samples"])
+    if not accounting:
+        verdict, reason = "unverified", "no accounting was given"
+    elif accounting["findings"]:
+        verdict, reason = "discrepancy", "accounting disagrees with the samples; see findings"
+    elif lost or accounting["not_compared"]:
+        verdict, reason = "partial", "no disagreement, but not all could be compared: " + ", ".join(lost + ["not_compared"] * bool(accounting["not_compared"]))
+    else:
+        verdict, reason = "unverified", "accounting agrees, but it has the same origin as the samples: the scheduler"
+    unseen = {"verdict": "unverified", "reason": "nothing in this report was measured on the nodes"}
+    return OrderedDict([("delivery", unseen), ("utilisation", dict(unseen)), ("accounting", {"verdict": verdict, "reason": reason})])
+
+
+def evidence_id(report: Mapping[str, Any]) -> str:
+    """Return the SHA-256 of the report as canonical JSON, without what changes when the files move or qtop is updated."""
+    content = {key: value for key, value in report.items() if key not in ("qtop_version", "evidence_id")}
+    content["samples"] = [{key: value for key, value in sample.items() if key != "file"} for sample in report["samples"]]
+    content["skipped"] = len(report["skipped"])
+    content["sacct"] = report["sacct"] and {key: value for key, value in report["sacct"].items() if key != "file"}
+    return hashlib.sha256(json.dumps(content, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
 
 
 def _sample_entry(sample: Sample) -> Dict[str, Any]:
@@ -334,6 +384,9 @@ def _report(samples: Sequence[Sample], skipped: List[str], SACCT: Optional[str],
     made["evidence"] = _evidence(accounting)
     made["usage"], made["gaps"], made["sacct"], made["skipped"] = rows, gaps, accounting, skipped
     made["samples"] = [_sample_entry(sample) for sample in samples]
+    made["max_gap_seconds"] = MAX_GAP
+    made["reconciliation"] = _reconciliation(made)
+    made["evidence_id"] = evidence_id(made)
     return made
 
 

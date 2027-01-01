@@ -15,7 +15,10 @@
     "gaps",
     "sacct",
     "skipped",
-    "samples"
+    "samples",
+    "max_gap_seconds",
+    "reconciliation",
+    "evidence_id"
   ],
   "properties": {
     "report_version": {
@@ -236,6 +239,13 @@
                   }
                 }
               }
+            },
+            "not_compared": {
+              "description": "GPU counts that only one side gives: unknown, not zero, and no disagreement.",
+              "type": "array",
+              "items": {
+                "$ref": "#/properties/sacct/anyOf/1/properties/findings/items"
+              }
             }
           }
         }
@@ -276,6 +286,24 @@
           }
         }
       }
+    },
+    "max_gap_seconds": {
+      "type": "integer"
+    },
+    "reconciliation": {
+      "type": "object",
+      "required": [
+        "delivery",
+        "utilisation",
+        "accounting"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/verdict"
+      }
+    },
+    "evidence_id": {
+      "description": "SHA-256 of the report as canonical JSON, without file paths and qtop_version.",
+      "$ref": "#/$defs/sha256"
     }
   },
   "$defs": {
@@ -286,6 +314,26 @@
     "sha256": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "verdict": {
+      "type": "object",
+      "required": [
+        "verdict",
+        "reason"
+      ],
+      "properties": {
+        "verdict": {
+          "description": "There is no \"verified\": that needs a source independent of the scheduler.",
+          "enum": [
+            "discrepancy",
+            "partial",
+            "unverified"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
     }
   }
 }
