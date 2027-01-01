@@ -123,8 +123,12 @@ def test_lsf_works_out_the_year_from_when_the_traces_were_saved(traces, monkeypa
 
 
 def test_every_part_of_a_trace_set_is_read_in_one_zone_and_the_next_run_is_not_affected(traces):
-    with pytest.raises(RuntimeError), details.dates_of(str(traces)):
-        raise RuntimeError
+    def interrupted_read():
+        with details.dates_of(str(traces)):
+            raise RuntimeError
+
+    with pytest.raises(RuntimeError):
+        interrupted_read()
     assert details.utc_seconds("2026-12-29 08:00:00", "%Y-%m-%d %H:%M:%S") == calendar.timegm((2026, 12, 28, 23, 0, 0))
 
 
