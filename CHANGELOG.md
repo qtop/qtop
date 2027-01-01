@@ -10,6 +10,7 @@ Notable changes by version, newest first. See the
 - Feature: `--json` names jobs, and the cluster where `Slurm` JSON or `PBS` says it; `-A` hides both
 - Feature: the audit finds jobs whose `GPU` model differs between the samples and `sacct`
 - Feature: the audit gives `reconciliation` verdicts, `not_compared` and a portable `evidence_id`
+- Tests: rules over the whole schema, recorded `PBS` output and worked examples replace 48 tests
 - Release: update version metadata to `0.9.20270101`
 
 ## 0.9.20261227

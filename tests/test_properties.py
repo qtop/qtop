@@ -197,14 +197,6 @@ def test_imported_state_rejects_non_record_collections(state, key):
         validate_cluster_state(state)
 
 
-@pytest.mark.parametrize("field, invalid", (("np", -1), ("np", True), ("qname", "queue"), ("core_job_map", {"0": None})))
-def test_imported_state_rejects_invalid_node_fields(field, invalid):
-    state = {"jobs": [], "queues": [], "nodes": [{"domainname": "node1", "state": "-", "np": 1, "qname": [], "core_job_map": {}}]}
-    state["nodes"][0][field] = invalid
-    with pytest.raises((TypeError, ValueError)):
-        validate_cluster_state(state)
-
-
 def test_build_rejects_misaligned_job_columns():
     with pytest.raises(ValueError, match="equal lengths"):
         build_cluster_state(["42"], [], ["R"], ["debug"], [], [])

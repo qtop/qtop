@@ -11,7 +11,6 @@ import pytest
 from support import ROOT, run_cli
 
 from qtop_py.core_api import BackendOptions, SchedulerInputError, TraceMasker, collect_state, validate_cluster_state
-from qtop_py.core_sample import anonymize_state
 from qtop_py.plugins import flux, lsf, pbs, sge, slurm, slurm_json
 
 SAMPLES = ROOT / "tests/plugins"
@@ -79,13 +78,6 @@ def test_flux_sge_and_lsf_name_their_jobs(tmp_path):
     assert backend.job_details == {"1": {"name": "a|b"}}
     _, masked = backend.mask_source_trace("bjobs_file", "JOBID|STAT|USER|QUEUE|EXEC_HOST|JOB_NAME\n1|PEND|alice|q|-|merger\n", TraceMasker({}))
     assert "merger" not in masked
-
-
-def test_anonymized_states_carry_neither_name():
-    job = {"id": "1", "user": "alice", "state": "R", "queue": "q", "name": "merger"}
-    masked, _ = anonymize_state({"cluster_name": "alps", "jobs": [job], "nodes": [], "queues": []})
-    assert "name" not in masked["jobs"][0] and masked["cluster_name"] == "c_anon_cluster_0"
-    assert validate_cluster_state(masked) and "merger" not in json.dumps(masked) and "alps" not in json.dumps(masked)
 
 
 @pytest.mark.parametrize("change, error", (({"cluster_name": 1}, TypeError), ({"jobs": [{"id": "1", "user": "a", "state": "R", "queue": "q", "name": ""}]}, SchedulerInputError)))

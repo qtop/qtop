@@ -22,32 +22,6 @@ def sample_state():
     )
 
 
-@pytest.mark.parametrize("diagnostics", [{"rejected_squeue_rows": -1}, {"unknown": 1}, {"jobs_with_missing_nodes": True}, {"rejected_sinfo_rows": "1"}])
-def test_invalid_slurm_diagnostics_are_rejected(diagnostics):
-    state = sample_state()
-    state["slurm_diagnostics"] = diagnostics
-    with pytest.raises(ValueError, match="Slurm diagnostics"):
-        validate_cluster_state(state)
-
-
-def test_a_node_may_have_no_cores_but_no_count_is_negative():
-    state = sample_state()
-    state["nodes"][0]["np"] = "0"
-    assert validate_cluster_state(state) is state
-    for owner, key in ((state["queues"][0], "queued"), (state["nodes"][0], "np")):
-        kept, owner[key] = owner[key], -1
-        with pytest.raises(ValueError, match=key):
-            validate_cluster_state(state)
-        owner[key] = kept
-
-
-def test_cluster_state_rejects_nontext_slurm_node_state():
-    state = sample_state()
-    state["nodes"][0]["slurm_node_state"] = ["idle*"]
-    with pytest.raises(ValueError, match="slurm_node_state"):
-        validate_cluster_state(state)
-
-
 def test_cluster_state_is_plain_and_has_only_the_public_keys():
     state = sample_state()
 
@@ -81,19 +55,6 @@ def test_snapshot_round_trip_and_save_use_cluster_state(tmp_path):
 
     assert snapshot.to_cluster_state() == state
     assert json.loads(output.read_text()) == state
-
-
-@pytest.mark.parametrize(
-    "invalid",
-    (
-        [],
-        {"jobs": [], "nodes": []},
-        {"jobs": (), "nodes": [], "queues": []},
-    ),
-)
-def test_cluster_state_rejects_invalid_shapes(invalid):
-    with pytest.raises((TypeError, ValueError)):
-        validate_cluster_state(invalid)
 
 
 def test_states_from_before_neutral_node_fields_load_as_current_ones():
@@ -173,62 +134,6 @@ def test_best_effort_cannot_read_an_unsupported_envelope():
         salvage_cluster_state(state)
 
 
-@pytest.mark.parametrize("source", [[], {}, None, "physical"])
-def test_cluster_state_rejects_invalid_cpu_allocation_source(source):
-    state = sample_state()
-    state["nodes"][0]["cpu_allocation_source"] = source
-    with pytest.raises(ValueError, match="cpu_allocation_source"):
-        validate_cluster_state(state)
-
-
-@pytest.mark.parametrize(
-    "fields",
-    [
-        {"slurm_array_job_id": "42"},
-        {"slurm_array_task_id": "3"},
-        {"slurm_array_job_id": "42", "slurm_array_task_id": "3-7"},
-        {"slurm_array_job_id": "42", "slurm_array_task_id": 3},
-        {"slurm_array_job_id": "42", "slurm_array_task_id": "4"},
-        {"slurm_array_job_id": "42", "slurm_array_task_id": "3", "slurm_het_job_id": "42", "slurm_het_job_offset": "3"},
-    ],
-)
-def test_cluster_state_rejects_inconsistent_structured_job_identity(fields):
-    state = sample_state()
-    state["jobs"][0]["id"] = "42_3"
-    state["jobs"][0].update(fields)
-    with pytest.raises(ValueError, match="Slurm identity|both Slurm"):
-        validate_cluster_state(state)
-
-
-@pytest.mark.parametrize(
-    "field,value",
-    [("slurm_partitions", []), ("slurm_partitions", "debug"), ("slurm_partitions", ["other"]), ("slurm_partitions", [1]), ("slurm_partitions", [""]), ("accounting_state", "R")],
-)
-def test_invalid_job_membership_metadata_is_rejected(field, value):
-    state = sample_state()
-    state["jobs"][0][field] = value
-    with pytest.raises(ValueError):
-        validate_cluster_state(state)
-
-
-@pytest.mark.parametrize(
-    "field,value",
-    [("slurm_job_ids", "42"), ("slurm_job_ids", [1]), ("slurm_job_ids", [""]), ("slurm_unmapped_cpus", -1), ("slurm_unmapped_cpus", True), ("slurm_unmapped_cpus", "1")],
-)
-def test_invalid_node_membership_metadata_is_rejected(field, value):
-    state = sample_state()
-    state["nodes"][0][field] = value
-    with pytest.raises(ValueError):
-        validate_cluster_state(state)
-
-
-def test_mixed_accounting_metadata_is_rejected():
-    state = sample_state()
-    state["jobs"].append(dict(state["jobs"][0], id="43", accounting_state="running"))
-    with pytest.raises(ValueError, match="all jobs or none"):
-        validate_cluster_state(state)
-
-
 def test_snapshot_owns_lossless_state_independently_of_input_and_rendering_views(tmp_path):
     import copy
 
@@ -249,42 +154,6 @@ def test_snapshot_owns_lossless_state_independently_of_input_and_rendering_views
     path = tmp_path / "state.json"
     snapshot.save(str(path))
     assert json.loads(path.read_text()) == expected
-
-
-@pytest.mark.parametrize("np, valid", [(65536, True), ("65536", True), (65537, False), ("100000000", False)])
-def test_node_core_counts_are_bounded_for_every_backend_and_replay(np, valid):
-    state = sample_state()
-    state["nodes"][0]["np"] = np
-    if valid:
-        validate_cluster_state(state)
-    else:
-        with pytest.raises(ValueError, match="must not exceed 65536 cores"):
-            validate_cluster_state(state)
-
-
-@pytest.mark.parametrize(
-    "cores, valid",
-    [
-        ({0: "42", 1: "42"}, True),
-        ({"0": "42", "1": "42"}, True),
-        ({2: "42"}, False),
-        ({-1: "42"}, False),
-        ({"2": "42"}, False),
-        ({0: "42", "0": "42"}, False),
-        ({"01": "42"}, False),
-        ({"\u00b2": "42"}, False),
-        ({"x": "42"}, False),
-    ],
-    ids=["ints", "texts", "beyond-np", "negative", "text-beyond-np", "int-and-text-twice", "leading-zero", "superscript-digit", "not-a-number"],
-)
-def test_node_cores_must_be_within_np_and_listed_once(cores, valid):
-    state = sample_state()
-    state["nodes"][0]["core_job_map"] = cores
-    if valid:
-        validate_cluster_state(state)
-    else:
-        with pytest.raises(SchedulerInputError, match="node node001 lists core .*, outside its 2 cores or repeated"):
-            validate_cluster_state(state)
 
 
 def observation(**source):
@@ -316,51 +185,6 @@ def test_schema_1_states_stay_valid_and_cannot_carry_schema_2_fields():
         validate_cluster_state(dict(sample_state(), source={"backend": "slurm", "cluster_id": "a"}))
 
 
-@pytest.mark.parametrize("version", [0, 3, "2", True, None])
-def test_unknown_schema_versions_are_rejected(version):
-    with pytest.raises(ValueError, match="schema_version"):
-        validate_cluster_state(dict(observation(), schema_version=version))
-
-
-@pytest.mark.parametrize(
-    "change",
-    [
-        lambda state: state.pop("source"),
-        lambda state: state["source"].update(cluster_id=""),
-        lambda state: state["source"].update(cluster_id="a:b"),  # ":" would make qid namespaces ambiguous
-        lambda state: state["source"].update(region="eu"),
-        lambda state: state["jobs"][0].update(qid="slurm:cluster-b:42"),  # another cluster's namespace
-        lambda state: state["jobs"][0].update(qid="slurm:cluster-a:"),
-        lambda state: state["jobs"][0].update(qid=42),
-        lambda state: state["nodes"][0].update(qid="slurm:cluster-a:42"),  # not the node's domainname
-        lambda state: state["jobs"][0].update(qid="slurm:cluster-a:43"),  # not the job's id
-        lambda state: state["jobs"][0].update(qid="slurm:cluster-a:42:x"),
-        lambda state: state["jobs"][0].update(qid="SLURM:cluster-a:42"),  # another backend's namespace
-        lambda state: state["jobs"].append(dict(state["jobs"][0])),  # a duplicate job qid
-        lambda state: state["queues"][0].update(qid="slurm:cluster-a:other"),  # not the queue's name
-        lambda state: state["queues"].append(dict(state["queues"][0])),  # a duplicate queue qid
-        lambda state: state["jobs"][0].update(kind="container"),
-        lambda state: state["nodes"][0].update(kind="vm"),
-    ],
-)
-def test_schema_2_envelope_and_identities_are_unambiguous(change):
-    state = observation()
-    change(state)
-    with pytest.raises((TypeError, ValueError)):
-        validate_cluster_state(state)
-
-
-@pytest.mark.parametrize("version", [1, 2, 3])
-def test_top_level_is_closed_so_unknown_collections_are_rejected_not_dropped(version):
-    # Issue #593: a new collection needs a new schema version; until then an unknown key is an error, by name.
-    state = sample_state() if version == 1 else observation()
-    if version == 3:
-        state.update(schema_version=3, schema_revision="beta1")
-    state["allocations"] = []
-    with pytest.raises(ValueError, match="unknown in schema_version %d: allocations" % version):
-        validate_cluster_state(state)
-
-
 def test_qids_are_unique_per_relation_so_a_job_and_node_may_share_a_native_id():
     state = observation()
     state["nodes"][0].update(domainname="42", qid="slurm:cluster-a:42")
@@ -376,15 +200,6 @@ def test_schema_2_metadata_survives_snapshot_json_round_trip(tmp_path):
     snapshot.save(str(path))
     assert Snapshot.from_cluster_state(json.loads(path.read_text())).to_cluster_state() == state
     assert len(snapshot) == 5 and snapshot.worker_nodes[0]["qid"] == "slurm:cluster-a:node001"
-
-
-@pytest.mark.parametrize("parent", [None, 42, "slurm:other:parent", "slurm:cluster-a:", "slurm:cluster-a:42"])
-def test_beta1_rejects_invalid_workload_parents(parent):
-    state = observation()
-    state.update(schema_version=3, schema_revision="beta1")
-    state["jobs"][0]["parent_qid"] = parent
-    with pytest.raises(ValueError):
-        validate_cluster_state(state)
 
 
 def test_beta1_rejects_cycles_missing_child_identity_and_nonworkload_parents():
@@ -405,15 +220,94 @@ def test_beta1_rejects_cycles_missing_child_identity_and_nonworkload_parents():
         validate_cluster_state(state)
 
 
-@pytest.mark.parametrize("version,revision", [(1, None), (2, None), (3, None), (3, "beta2")])
-def test_beta1_parent_requires_explicit_version_and_revision(version, revision):
+BETA1 = {"schema_version": 3, "schema_revision": "beta1"}
+ARRAY = {"slurm_array_job_id": "42", "slurm_array_task_id": "3"}
+CORES = "outside its 2 cores or repeated"
+# what changes in a valid state (collection, or the top level; fields), and the error, if it is no longer valid
+CHANGES = {
+    1: [
+        ("slurm_diagnostics", {"rejected_squeue_rows": -1}, "Slurm diagnostics"),
+        ("slurm_diagnostics", {"unknown": 1}, "Slurm diagnostics"),
+        ("slurm_diagnostics", {"jobs_with_missing_nodes": True}, "Slurm diagnostics"),
+        ("slurm_diagnostics", {"rejected_sinfo_rows": "1"}, "Slurm diagnostics"),
+        ("", {"jobs": ()}, "must be a list"),
+        ("", {"allocations": []}, "unknown in schema_version 1: allocations"),
+        ("", {"schema_version": 4}, "schema_version"),
+        ("nodes", {"cpu_allocation_source": "physical"}, "cpu_allocation_source"),
+        ("nodes", {"np": 0}, None),
+        ("nodes", {"np": -1}, "np"),
+        ("nodes", {"np": "65536"}, None),
+        ("nodes", {"np": 65537}, "must not exceed 65536 cores"),
+        ("nodes", {"core_job_map": {0: "42", "1": "42"}}, None),
+        ("nodes", {"core_job_map": {2: "42"}}, CORES),
+        ("nodes", {"core_job_map": {-1: "42"}}, CORES),
+        ("nodes", {"core_job_map": {"2": "42"}}, CORES),
+        ("nodes", {"core_job_map": {0: "42", "0": "42"}}, CORES),
+        ("nodes", {"core_job_map": {"01": "42"}}, CORES),
+        ("nodes", {"core_job_map": {"\u00b2": "42"}}, CORES),
+        ("nodes", {"core_job_map": {"x": "42"}}, CORES),
+        ("jobs", {"slurm_partitions": []}, "slurm_partitions"),
+        ("jobs", {"slurm_partitions": ["other"]}, "slurm_partitions"),
+        ("jobs", {"slurm_partitions": [""]}, "slurm_partitions"),
+        ("nodes", {"slurm_job_ids": [""]}, "slurm_job_ids"),
+        ("jobs", dict(ARRAY, id="42_3"), None),
+        ("jobs", {"id": "42_3", "slurm_array_job_id": "42"}, "Slurm identity"),
+        ("jobs", {"id": "42_3", "slurm_array_task_id": "3"}, "Slurm identity"),
+        ("jobs", dict(ARRAY, id="42_3", slurm_array_task_id="3-7"), "Slurm identity"),
+        ("jobs", dict(ARRAY, id="42_3", slurm_array_task_id="4"), "Slurm identity"),
+        ("jobs", dict(ARRAY, id="42_3", slurm_het_job_id="42", slurm_het_job_offset="3"), "Slurm identity|both Slurm"),
+        ("jobs+", {"id": "43", "accounting_state": "running"}, "all jobs or none"),
+        ("jobs", {"parent_qid": "slurm:cluster-a:parent"}, "version 3"),
+    ],
+    2: [
+        ("", {"schema_version": 0}, "schema_version"),
+        ("", {"schema_version": 3}, "schema_revision"),
+        ("", {"schema_version": "2"}, "schema_version"),
+        ("", {"schema_version": True}, "schema_version"),
+        ("", {"schema_version": None}, "schema_version"),
+        ("", {"allocations": []}, "unknown in schema_version 2: allocations"),
+        ("", {"source": None}, "source"),
+        ("source", {"cluster_id": ""}, "without ':'"),
+        ("source", {"cluster_id": "a:b"}, "without ':'"),  # ":" would make qid namespaces ambiguous
+        ("source", {"region": "eu"}, "source requires"),
+        ("jobs", {"qid": "slurm:cluster-b:42"}, "jobs qid must be"),  # another cluster's namespace
+        ("jobs", {"qid": "slurm:cluster-a:"}, "jobs qid must be"),
+        ("jobs", {"qid": 42}, "jobs qid must be"),
+        ("jobs", {"qid": "slurm:cluster-a:42:x"}, "jobs qid must be"),
+        ("jobs", {"qid": "SLURM:cluster-a:42"}, "jobs qid must be"),  # another backend's namespace
+        ("nodes", {"qid": "slurm:cluster-a:42"}, "nodes qid must be"),
+        ("queues", {"qid": "slurm:cluster-a:other"}, "queues qid must be"),
+        ("jobs+", {}, "not unique among jobs"),
+        ("queues+", {}, "not unique among queues"),
+        ("jobs", {"kind": "container"}, "kind"),
+        ("nodes", {"kind": "vm"}, "kind"),
+        ("jobs", {"parent_qid": "slurm:cluster-a:parent"}, "version 3"),
+    ],
+    3: [
+        ("", {"schema_revision": "beta2"}, "schema_revision"),
+        ("", {"allocations": []}, "unknown in schema_version 3: allocations"),
+        ("jobs", {"parent_qid": None}, "parent_qid"),
+        ("jobs", {"parent_qid": "slurm:other:parent"}, "parent_qid"),
+        ("jobs", {"parent_qid": "slurm:cluster-a:"}, "parent_qid"),
+        ("jobs", {"parent_qid": "slurm:cluster-a:42"}, "cycle"),
+    ],
+}
+
+
+@pytest.mark.parametrize("version, where, fields, error", [(version,) + change for version, changes in CHANGES.items() for change in changes])
+def test_a_changed_state_is_refused_for_the_reason_given(version, where, fields, error):
     state = sample_state() if version == 1 else observation()
-    state["schema_version"] = version
-    if version == 3:
-        state["schema_revision"] = revision
-    state["jobs"][0]["parent_qid"] = "slurm:cluster-a:parent"
-    with pytest.raises(ValueError):
-        validate_cluster_state(state)
+    state.update(BETA1 if version == 3 else {})
+    if where.endswith("+"):
+        state[where[:-1]].append(dict(state[where[:-1]][0], **fields))
+    else:
+        target = state.setdefault(where, {}) if where else state
+        (target[0] if isinstance(target, list) else target).update(fields)
+    if error is None:
+        assert validate_cluster_state(state) is state
+    else:
+        with pytest.raises((TypeError, ValueError), match=error):
+            validate_cluster_state(state)
 
 
 @pytest.mark.parametrize("case", json.loads((Path(__file__).parent / "schema_cases.json").read_text()), ids=lambda case: case["name"])

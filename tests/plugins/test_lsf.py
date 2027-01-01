@@ -25,20 +25,6 @@ def backend(tmp_path=None, bhosts=None, bqueues=None, bjobs=None):
     return sample_backend(LSFBatchSystem, SAMPLE, TRACES, tmp_path, bhosts_file=bhosts, bqueues_file=bqueues, bjobs_file=bjobs)
 
 
-@pytest.mark.parametrize(
-    "value, expected",
-    (
-        ("4*hostA:2*hostB", {"hostA": 4, "hostB": 2}),
-        ("hostA:hostA:hostB", {"hostA": 2, "hostB": 1}),
-        ("2*hostA:hostA", {"hostA": 3}),
-        ("-", {}),
-        ("", {}),
-    ),
-)
-def test_exec_host_accepts_compact_and_repeated_forms(value, expected):
-    assert dict(parse_exec_host(value)) == expected
-
-
 @pytest.mark.parametrize("value", ("4*", "*hostA", "hostA::hostB", "4*host A"))
 def test_exec_host_rejects_malformed_values(value):
     with pytest.raises(ValueError, match="EXEC_HOST"):
@@ -110,11 +96,6 @@ def test_tables_need_their_header_and_full_rows(tmp_path):
         nodes_by_name(backend(tmp_path, bhosts="hosta01 ok - 4 0 0 0 0 0\n"))
     with pytest.raises(ValueError, match="Cannot parse LSF row"):
         backend(tmp_path, bqueues=BQUEUES + "short 40 Open:Active\n").get_queues_info()
-
-
-@pytest.mark.parametrize("state, blocked", (("Open:Active", False), ("Closed:Active", True), ("Open:Inact", True), ("Closed:Inact", True)))
-def test_closed_or_inactive_queues_are_blocked(state, blocked):
-    assert LSFBatchSystem.queue_is_blocked(state) is blocked
 
 
 def test_anonymize_maps_hosts_users_and_queues_consistently():
