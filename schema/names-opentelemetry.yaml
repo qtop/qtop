@@ -6,7 +6,9 @@
 # In --metrics-out, "." and "-" become "_", as Prometheus names want it.
 # Names under "qtop." are a proposal; docs/cluster-state-model.md, "OpenTelemetry names", explains them.
 
+cluster_name: qtop.cluster.name
 job.id: qtop.job.id
+job.name: qtop.job.name
 job.user: user.name
 job.queue: qtop.queue.name
 job.accounting_state: qtop.job.state

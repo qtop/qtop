@@ -165,10 +165,9 @@ or a release is prepared.
     with Python regressions and the shared Python/CUE fixture corpus.
   - [ ] Define concrete timestamps and generic quantities/units when a backend
     and consumer require them; current observations contain no usage history.
-  - [ ] Reliable UTC times. PBS, SGE, OAR and LSF print dates without a zone, which qtop reads in the
-    zone of its own host (`qtop_py/schedulers/details.py`): wrong for a trace saved in another zone and
-    up to an hour off when clocks go back; LSF also leaves out the year. Options: save the zone with a
-    trace, or ask for epoch seconds where the scheduler can give them, as `SLURM_TIME_FORMAT=%s` does.
+  - [x] UTC times from PBS, SGE, OAR and LSF, which print dates without a zone: saved traces carry the UTC
+    offsets of their host since 0.9.20270101 (`qtop_py/schedulers/details.py`). Left: the hour that
+    repeats when clocks go back, which only a scheduler that prints epoch seconds can tell apart.
   - [x] [CI] Check scheduler exports and normalized-state round trips in `tests/test_runtime.py` and `tests/test_cluster_state.py`.
   - [ ] Open a separate proposal if live streaming has a demonstrated use case.
 
@@ -256,7 +255,7 @@ Open items here are proposals, not 1.0 release requirements.
     ([table](cluster-state-model.md#opentelemetry-names)), with `--name-map` to use those or your own.
   - [x] Reuse the normalized state; user names stay out of the metrics unless `--metrics-users` asks.
   - [x] Keep it free of dependencies: a collector example is in `contrib/otel`.
-  - [ ] Collect what has no source yet: job name, cluster name, requested resources, queue limits.
+  - [ ] Collect what has no source yet: requested resources, queue limits, the cluster name from `slurm` and `sge`.
 
 ## Delivered Foundations
 

@@ -19,9 +19,9 @@ def main(argv):
 """
 
 
-def qtop(tmp_path, *args):
+def qtop(tmp_path, *args, module="qtop_py.qtop"):
     env = dict(os.environ, HOME=str(tmp_path), PYTHONPATH=os.pathsep.join([str(ROOT), str(tmp_path)]))
-    done = subprocess.run([sys.executable, "-m", "qtop_py.qtop"] + list(args), cwd=str(tmp_path), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+    done = subprocess.run([sys.executable, "-m", module] + list(args), cwd=str(tmp_path), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
     return done.returncode, done.stdout, done.stderr
 
 
@@ -57,3 +57,16 @@ def test_only_known_names_are_commands(tmp_path):
     assert (code, output, errors) == (2, "", "qtop mcp: no installed package provides this command\n")
     code, _, errors = qtop(tmp_path, "other")
     assert code == 2 and "unrecognized arguments: other" in errors
+
+
+@pytest.mark.skipif(sys.version_info < (3, 8), reason="importlib.metadata")
+def test_the_former_mcp_server_hands_its_options_to_the_installed_package(tmp_path):
+    install(tmp_path, "mcp")
+    status, output, errors = qtop(tmp_path, "--max-age=60", "--state", "s.json", "--timeout", "9", "--", "-b", "slurm", "-A", module="qtop_py.mcp")
+    assert (status, output) == (3, "plugin ['serve', '--cache-ttl', '60', '--input', 's.json', '--timeout', '9', '--', '-b', 'slurm', '-A']\n")
+    assert "qtop mcp serve" in errors
+
+
+def test_the_former_mcp_server_says_what_to_install(tmp_path):
+    status, output, errors = qtop(tmp_path, "--", "-b", "demo", module="qtop_py.mcp")
+    assert (status, output) == (2, "") and "https://github.com/qtop/qtop-mcp" in errors

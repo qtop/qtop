@@ -36,6 +36,7 @@ mode, out = sys.argv[1], sys.argv[2]
 if mode == "export":
     from qtop_py import configuration, core_api
     from qtop_py.schedulers import registry
+    from qtop_py.snapshot import Snapshot
     from validate_scheduler_samples import discover_cases
     backends = registry.discover_qtop_batch_systems()
     config = configuration.with_backend_defaults({})
@@ -45,7 +46,7 @@ if mode == "export":
             continue
         with tempfile.TemporaryDirectory() as workdir:
             state = core_api.collect(backends[case["scheduler"]], workdir, core_api.BackendOptions(SOURCEDIR=str(case["source"])), config=config).state
-        written[case["name"]] = state
+        written[case["name"]] = Snapshot.from_cluster_state(state).to_cluster_state()  # as qtop saves it
     json.dump(written, open(out, "w"))
 else:
     from qtop_py.core_cluster_state import validate_cluster_state

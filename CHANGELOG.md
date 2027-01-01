@@ -3,6 +3,17 @@
 Notable changes by version, newest first. See the
 [roadmap](docs/ROADMAP.md#now-validate-and-deliver-10) for 1.0 release gates.
 
+## 0.9.20270101
+
+- Bugfix: a saved state with a wrong type in a Slurm resource field is refused, not a traceback
+- Feature: saved traces carry the UTC offsets of their cluster, so `-s` gives right times anywhere
+- Feature: `--json` names jobs, and the cluster where `Slurm` JSON or `PBS` says it; `-A` hides both
+- Feature: the audit finds jobs whose `GPU` model differs between the samples and `sacct`
+- Feature: the audit gives `reconciliation` verdicts, `not_compared` and a portable `evidence_id`
+- Removed: the MCP server is now the package `qtop-mcp`; `python -m qtop_py.mcp` hands over to it
+- Tests: rules over the whole schema, recorded `PBS` output and worked examples replace 48 tests
+- Release: update version metadata to `0.9.20270101`
+
 ## 0.9.20261227
 
 - Bugfix: broken PBS and OAR lines (long blanks, odd job lists) can no longer keep qtop busy

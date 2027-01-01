@@ -118,6 +118,8 @@ def anonymize_state(state: object, mappings: "Optional[IdentifierMaps]" = None) 
         resources.mask_node(original, cast("Dict[str, object]", node), job_id)
         cast("Dict[str, object]", node).update(details.mask(original))
         mask_node_extensions(original, node, job_id, mask)
+    if "cluster_name" in state:
+        state["cluster_name"] = mask(state["cluster_name"], "cluster")
     if "source" in state:  # schema 2: qids are rebuilt from the masked cluster ID and masked native IDs
         _mask_qids(state, state["source"], (original_jobs, original_nodes, original_queues), mask, job_id)
     return state, mask.mappings
@@ -215,7 +217,7 @@ def save_snapshot(
     version: str,
     omitted: List[str],
 ) -> None:
-    """Write the cluster state, options and environment as the archive's replayable snapshot."""
+    """Write the cluster state, options and environment as the archive's replayable snapshot, for older releases too: without cluster_name."""
     add_json(
         archive,
         SNAPSHOT_NAME,
@@ -225,7 +227,7 @@ def save_snapshot(
             "python_version": platform.python_version(),
             "qtop_version": version,
             "scheduler": scheduler,
-            "state": state,
+            "state": {key: value for key, value in state.items() if key != "cluster_name"},
             "config": config,
             "options": {key: getattr(options, key) if key == "COLOR" else bool(getattr(options, key)) for key in DISPLAY_OPTIONS if hasattr(options, key)},
             "omitted_config": omitted,

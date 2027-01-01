@@ -15,37 +15,6 @@ from qtop_py.ui.viewport import Viewport
 
 
 @pytest.mark.parametrize(
-    ("query", "rules"),
-    (
-        ("", []),
-        ("gpu", [{"include_name_patterns": ["gpu"]}]),
-        ("state:d,o", [{"include_node_states": ["d", "o"]}]),
-        (
-            "node:^gpu !state:d !login queue:short",
-            [{"exclude_node_states": ["d"]}, {"exclude_name_patterns": ["login"]}, {"include_name_patterns": ["^gpu"]}, {"include_queues": ["short"]}],
-        ),
-        ("num:1,4-6,8-8", [{"include_numbers": ["1", "4", "5", "6", "8"]}]),
-        ("node:a:b", [{"include_name_patterns": ["a:b"]}]),
-    ),
-)
-def test_filter_queries_become_filtering_rules_with_exclusions_first(query, rules):
-    assert parse_filter(query) == rules
-
-
-@pytest.mark.parametrize(
-    ("query", "rules"),
-    (
-        ("alice", [{"or_include_user_pat": ["alice"]}]),
-        ("user:alice,bob", [{"or_include_user_pat": ["alice", "bob"]}]),
-        ("id:3,a", [{"or_include_user_id": ["3", "a"]}]),
-        ("user:alice,bob queue:gpu", [{"include_user_pat": ["(?:alice|bob)"]}, {"include_queue": ["gpu"]}]),
-    ),
-)
-def test_highlight_queries_match_any_value_of_one_term_and_all_of_several(query, rules):
-    assert parse_highlight(query) == rules
-
-
-@pytest.mark.parametrize(
     ("parse", "query", "message"),
     (
         (parse_filter, "colour:red", "unknown filter field colour:"),

@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any, Mapping, Optional, Set, Type
 
 from qtop_py import configuration
 from qtop_py.core_api import BackendOptions, GenericBatchSystem, collect, command_lines, validate_cluster_state
+from qtop_py.core_cluster_state import CLUSTER_KEY
 from qtop_py.core_sample import anonymize_state
 from qtop_py.schedulers import metadata
 from qtop_py.snapshot import Snapshot
@@ -61,7 +62,8 @@ def check_sample(backend: Type[GenericBatchSystem], trace_dir: str, workdir: str
     """
     config = configuration.with_backend_defaults(dict(config or {}))
     state = collect(backend, workdir, BackendOptions(SOURCEDIR=trace_dir), config=config).state
-    _require(Snapshot.from_cluster_state(state).to_cluster_state() == state, "the %s state does not survive a snapshot round trip" % trace_dir)
+    saved = {key: value for key, value in state.items() if key != CLUSTER_KEY}
+    _require(Snapshot.from_cluster_state(state).to_cluster_state() == saved, "the %s state does not survive a snapshot round trip" % trace_dir)
     masked = validate_cluster_state(anonymize_state(state)[0])
     text = json.dumps(masked)
     users: Set[str] = {job["user"] for job in state["jobs"] if not _ANONYMIZED_USER.fullmatch(job["user"])}

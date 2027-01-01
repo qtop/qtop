@@ -24,11 +24,6 @@ def items(*records):
     return {"apiVersion": "v1", "kind": "List", "items": list(records)}
 
 
-@pytest.mark.parametrize(("quantity", "millicores"), (("4", 4000), ("3500m", 3500), ("0.5", 500), ("15900m", 15900), (2, 2000)))
-def test_cpu_quantities(quantity, millicores):
-    assert cpu_millicores(quantity) == millicores
-
-
 @pytest.mark.parametrize("quantity", ("4Gi", "-1", "1e3", "", "m"))
 def test_malformed_cpu_quantities_are_scheduler_input_errors(quantity):
     with pytest.raises(SchedulerInputError, match="CPU quantity"):

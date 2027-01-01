@@ -24,7 +24,7 @@ query commands and writes its outputs, exports and logs to `savepath`
    qtop -b demo -c OFF                # sanity check, no cluster needed
    ```
 
-   - If a `qtop` MCP server is connected (`python -m qtop_py.mcp`), prefer its
+   - If a `qtop` MCP server is connected (`qtop mcp serve`), prefer its
      `cluster_summary`, `list_nodes`, `list_jobs` and `job_status` tools.
    - `-c OFF` keeps ANSI colour codes out of captured output.
    - `-F` shows full node names instead of numbers.

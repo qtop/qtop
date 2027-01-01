@@ -106,9 +106,11 @@ accelerator.kind
 accelerator.mig_profile
 accelerator.parent_gpu_uuid
 accelerator.type
+cluster_name
 flux_diagnostics
 job.accounting_state
 job.id
+job.name
 job.queue
 job.reason
 job.slurm_array_job_id

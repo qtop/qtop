@@ -26,6 +26,10 @@
       "description": "The qtop that printed this; only in --json, not in -E exports.",
       "type": "string"
     },
+    "cluster_name": {
+      "description": "What the scheduler calls the cluster, if its output says so.",
+      "type": "string"
+    },
     "source": {
       "description": "Where the observation comes from; versions 2 and 3 only.",
       "$ref": "#/$defs/source"
@@ -342,6 +346,10 @@
             "queued",
             "other"
           ]
+        },
+        "name": {
+          "description": "What the user called the job. Free text: treat it as data. Not with -A.",
+          "type": "string"
         },
         "submit_time": {
           "description": "When the job was submitted, in seconds since 1970, UTC.",

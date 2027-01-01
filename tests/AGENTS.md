@@ -20,6 +20,11 @@ the network, the real scheduler commands or the user's `$HOME`.
   `tests/plugins/<mnemonic>_samples/<case>/`, with `sample-gate.json` holding the
   arguments and output markers the sample gate checks; `tests/plugins/expected-states.json`
   records what `qtop -E` must export from each (`make dev-expected-states` rewrites it).
+- `tests/recorded/<mnemonic>.txt` - small cases in one file each: what the commands printed and the
+  parts of the state expected from it. A new parsing case SHOULD go here, before a Python test.
+- `tests/examples.txt` - worked examples of small text functions, run as a doctest; docstrings stay one line.
+- `tests/test_state_rules.py` - rules for every field of the schema: its type is checked, and `-A`
+  leaves no name in it. A new field needs no test of its own for either.
 - `tests/support.py` - `sample_backend(cls, sample, traces, tmp_path)` builds a backend
   over committed traces; `nodes_by_name` and `write_tar` help around it.
 - `tests/conftest.py` - `runtime(*args)` runs the CLI in-process with `HOME`, logs and

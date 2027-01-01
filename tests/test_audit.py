@@ -29,6 +29,7 @@ AGREES = (
     "303|carol|gpu|RUNNING|2026-12-22T09:00:00|Unknown|cpu=72,gres/gpu=4|nvl[023-024]",
     "304|dave|gpu|PENDING|Unknown|Unknown||None assigned",
 )
+UNKNOWN_GPUS = AGREES[0].replace("cpu=576,gres/gpu=32", "")
 
 
 @pytest.fixture(scope="module")
@@ -100,7 +101,7 @@ def test_a_disagreement_about_the_user_is_masked_too(tmp_path, capsys, nvl72):
     assert (found["problem"], found["sampled"], found["sacct"]) == ("user", "user1", "user4")  # alice, bob, carol, mallory
 
 
-@pytest.mark.parametrize("tres, gpus", (("cpu=8", None), ("gres/gpu=4,gres/gpu:a=3,gres/gpu:b=1", 4), ("cpu=8,gres/gpu:a=3,gres/gpu:b=2", 5)))
+@pytest.mark.parametrize("tres, gpus", (("", None), ("N/A", None), ("cpu=8", 0), ("gres/gpu=4,gres/gpu:a=3,gres/gpu:b=1", 4), ("cpu=8,gres/gpu:a=3,gres/gpu:b=2", 5)))
 def test_the_gpus_of_a_job_come_from_its_devices_and_else_from_its_tres(tres, gpus):
     assert audit.tres_gpus(tres) == gpus
     node = {"domainname": "n1", "core_job_map": {"0": "1"}, "slurm_job_ids": ["2"], "gpu_bindings": [{"job_id": "3", "count": 2}, {"job_id": "3", "kind": "npu", "count": 4}]}
@@ -109,10 +110,20 @@ def test_the_gpus_of_a_job_come_from_its_devices_and_else_from_its_tres(tres, gp
     assert [(sorted(job.nodes), job.gpus) for job in sampled.values()] == [(["n1"], gpus), (["n1"], gpus), (["n1"], 2), ([], gpus)]
 
 
+def test_the_models_of_a_job_are_known_only_if_each_gpu_has_one():
+    assert [audit.tres_models(tres) for tres in ("cpu=8", "gres/gpu=4", "gres/gpu=4,gres/gpu:b=1,gres/gpu:a=3", "gres/gpu=4,gres/gpu:a=3")] == ["", "", "a x3, b x1", ""]
+    gpu = {"type": "a100", "count": 2, "mig_profile": None}
+    bindings = [dict(gpu, job_id="1"), dict(gpu, job_id="1", type="h100"), dict(gpu, job_id="1", type=None, kind="npu")]
+    bindings += [dict(gpu, job_id="2"), dict(gpu, job_id="2", type=None), dict(gpu, job_id="3"), dict(gpu, job_id="3", mig_profile="1g.10gb")]
+    jobs = [{"id": number, "user": "a", "queue": "q", "state": "R"} for number in "123"]
+    sampled = audit._sampled_jobs({"nodes": [{"domainname": "n1", "core_job_map": {}, "gpu_bindings": bindings}], "jobs": jobs})
+    assert [(job.gpus, job.models) for job in sampled.values()] == [(4, "a100 x2, h100 x2"), (4, ""), (4, "")]
+
+
 def test_devices_in_use_without_a_known_job_are_reported():
     gpu = {"type": "a100", "count": 3, "mig_profile": None}
     node = {"gpu_used": [gpu, gpu], "gpu_bindings": [dict(gpu, count=1, job_id="1"), dict(gpu, count=2, job_id="gone")]}
-    job = audit.SampledJob("alice", "batch", "R", frozenset(["n1"]), 1)
+    job = audit.SampledJob("alice", "batch", "R", frozenset(["n1"]), 1, "")
     held = {("alice", "batch", "gpu", "a100", ""): 2, ("?", "?", "gpu", "a100", ""): 4, ("?", "?", "gpu", "", ""): 6}
     assert audit._held({"nodes": [node, node]}, {"1": job}) == held
 
@@ -129,6 +140,9 @@ def test_sacct_that_agrees_has_no_findings(tmp_path, capsys, nvl72):
         (0, AGREES[0].replace("alice", "mallory"), ("user", "alice", "mallory")),
         (0, AGREES[0].replace("|gpu|", "|debug|"), ("partition", "gpu", "debug")),
         (0, AGREES[0].replace("=32", "=8"), ("gpus", 32, 8)),
+        (0, AGREES[0].replace("=32", "=32,gres/gpu:h100=32"), ("gpu models", "gb200 x32", "h100 x32")),
+        (0, AGREES[0].replace("=32", "=32,gres/gpu:GB200=32"), None),
+        (0, AGREES[0].replace("=32", "=32,gres/gpu:h100=30"), None),  # two of them unnamed
         (0, AGREES[0].replace("015-022", "015-021,001"), ("nodes", "nvl022", "nvl001")),
         (0, AGREES[0].replace("Unknown", "2026-12-22T11:00:00"), ("sacct says not running", "running", "RUNNING, 2026-12-22T09:00:00Z to 2026-12-22T11:00:00Z")),
         (0, AGREES[0].replace("Unknown", "2026-12-22T11:59:57"), None),  # within the tolerance
@@ -254,3 +268,61 @@ def test_the_report_matches_its_published_schema(tmp_path, nvl72):
     assert list(report) == list(SCHEMA["properties"]) == SCHEMA["required"] and report["report_version"] == SCHEMA["properties"]["report_version"]["const"]
     jsonschema = pytest.importorskip("jsonschema")  # optional: pip install jsonschema
     jsonschema.validate(report, SCHEMA, cls=jsonschema.Draft202012Validator)
+
+
+@pytest.mark.parametrize(
+    "records, lost, verdict",
+    (
+        (AGREES, {}, "unverified"),  # one origin: agreement proves nothing
+        ((AGREES[0].replace("=32", "=8"),) + AGREES[1:], {}, "discrepancy"),
+        ((AGREES[0].replace(",gres/gpu=32", ""),) + AGREES[1:], {}, "discrepancy"),  # Slurm leaves out a zero
+        ((UNKNOWN_GPUS,) + AGREES[1:], {}, "partial"),  # unknown, not zero
+        (AGREES, {"slurm_diagnostics": {"rejected_squeue_rows": 2}}, "partial"),
+        (None, {}, "unverified"),
+    ),
+)
+def test_each_question_has_a_verdict_and_none_is_verified(tmp_path, nvl72, records, lost, verdict):
+    _record(tmp_path, dict(nvl72, **lost))
+    if records:
+        (tmp_path / "sacct.txt").write_text("\n".join((HEADER,) + records))
+    report = json.loads(json.dumps(audit.report([str(tmp_path)], SACCT=str(tmp_path / "sacct.txt") if records else None)))
+    assert {name: found["verdict"] for name, found in report["reconciliation"].items()} == {"delivery": "unverified", "utilisation": "unverified", "accounting": verdict}
+    if records:
+        left_out = [(32, None)] if UNKNOWN_GPUS in records else []
+        assert [(found["sampled"], found["sacct"]) for found in report["sacct"]["not_compared"]] == left_out
+    jsonschema = pytest.importorskip("jsonschema")
+    validator = jsonschema.Draft202012Validator(SCHEMA)
+    validator.validate(report)
+    report["reconciliation"]["delivery"]["verdict"] = "verified"
+    assert not validator.is_valid(report)
+
+
+@pytest.mark.parametrize("tres, key, sampled", (("cpu=8", "findings", 0), ("", "not_compared", None)))
+def test_a_sampled_job_without_gpus_has_none_but_without_resources_is_unknown(tmp_path, tres, key, sampled):
+    job = {"id": "1", "user": "alice", "queue": "gpu", "state": "R", "slurm_tres_alloc": tres}
+    _record(tmp_path, {"nodes": [], "queues": [], "jobs": [job]})
+    (tmp_path / "sacct.txt").write_text(HEADER + "\n1|alice|gpu|RUNNING|2026-12-22T09:00:00|Unknown|cpu=8,gres/gpu=4|n1\n")
+    found = audit.report([str(tmp_path)], SACCT=str(tmp_path / "sacct.txt"))["sacct"]
+    assert [(entry["problem"], entry["sampled"], entry["sacct"]) for entry in found[key]] == [("gpus", sampled, 4)]
+    assert len(found["findings"] + found["not_compared"]) == 1
+
+
+@pytest.mark.parametrize("tres", ("cpu=8", "cpu=8,gres/gpu=0", ""))
+def test_sacct_that_names_no_gpu_at_all_does_not_agree_with_sampled_gpus(tmp_path, tres):
+    _record(tmp_path, {"nodes": [], "queues": [], "jobs": [{"id": "1", "user": "alice", "queue": "gpu", "state": "R", "slurm_tres_alloc": "cpu=8,gres/gpu=4"}]})
+    (tmp_path / "sacct.txt").write_text(HEADER + "\n1|alice|gpu|RUNNING|2026-12-22T09:00:00|Unknown|%s|n1\n" % tres)
+    report = audit.report([str(tmp_path)], SACCT=str(tmp_path / "sacct.txt"))
+    assert report["sacct"]["findings"] == [] and report["reconciliation"]["accounting"]["verdict"] == "partial"
+    assert [(entry["problem"], entry["sampled"], entry["sacct"]) for entry in report["sacct"]["not_compared"]] == [("gpus", 4, None)]
+
+
+def test_the_evidence_id_survives_a_move_but_no_change(tmp_path, nvl72):
+    for name in ("here", "there"):
+        (tmp_path / name).mkdir()
+    sample = _record(tmp_path / "here", nvl72)
+    (tmp_path / "there" / sample.name).write_bytes(sample.read_bytes())
+    here, there = (audit.report([str(tmp_path / name)]) for name in ("here", "there"))
+    assert here["evidence_id"] == there["evidence_id"] == audit.evidence_id(json.loads(json.dumps(here)))
+    assert audit.report([str(tmp_path / "here")], MAX_GAP=60)["evidence_id"] != here["evidence_id"]
+    sample.write_bytes(sample.read_bytes() + b"\0")  # the same state in another file
+    assert audit.report([str(tmp_path / "here")])["evidence_id"] != here["evidence_id"]

@@ -17,6 +17,7 @@ if TYPE_CHECKING:
         """Optional neutral job fields; a backend types its own next to its ExtensionSpec."""
 
         accounting_state: str
+        name: str  # as the user called it
         submit_time: int  # seconds since 1970, UTC
         reason: str  # why the job waits, in the scheduler's words
         qid: str  # schema 2 qualified ID "<backend>:<cluster_id>:<id>", unique in the observation
@@ -100,7 +101,9 @@ if TYPE_CHECKING:
         cluster_id: str
 
     class Observation(TypedDict, total=False):
-        """The schema 2 envelope; a state without it is schema 1."""
+        """The schema 2 envelope; a state without it is schema 1, which may still have a cluster_name."""
+
+        cluster_name: str  # what the scheduler calls the cluster, if it says so; the source's cluster_id is the operator's choice
 
         schema_version: int
         schema_revision: str  # required beta1 marker for experimental schema 3

@@ -34,12 +34,15 @@ def upgrade_node(record: Dict[str, object]) -> None:
 
 
 def validate_node(record: Mapping[str, object]) -> None:
-    """Raise SchedulerInputError if a node's accelerator lists or CPU-placement source are malformed."""
+    """Raise SchedulerInputError if a node's accelerator lists, CPU-placement source or busy-core count are malformed."""
     for field in GPU_FIELDS:
         if field in record:
             validate_gpu_resources(record[field], binding=field == "gpu_bindings")
     if "cpu_allocation_source" in record and record["cpu_allocation_source"] not in CPU_ALLOCATION_SOURCES:
         raise SchedulerInputError("node cpu_allocation_source must be one of %s" % ", ".join(CPU_ALLOCATION_SOURCES))
+    busy = record.get("existing_busy_cores", 0)
+    if not isinstance(busy, int) or isinstance(busy, bool) or busy < 0:
+        raise SchedulerInputError("node existing_busy_cores must be a nonnegative integer")
 
 
 def mask_node(original: Mapping[str, Any], node: Dict[str, Any], mask_job_id: Callable[[str], str]) -> None:

@@ -25,20 +25,6 @@ def backend(tmp_path=None, bhosts=None, bqueues=None, bjobs=None):
     return sample_backend(LSFBatchSystem, SAMPLE, TRACES, tmp_path, bhosts_file=bhosts, bqueues_file=bqueues, bjobs_file=bjobs)
 
 
-@pytest.mark.parametrize(
-    "value, expected",
-    (
-        ("4*hostA:2*hostB", {"hostA": 4, "hostB": 2}),
-        ("hostA:hostA:hostB", {"hostA": 2, "hostB": 1}),
-        ("2*hostA:hostA", {"hostA": 3}),
-        ("-", {}),
-        ("", {}),
-    ),
-)
-def test_exec_host_accepts_compact_and_repeated_forms(value, expected):
-    assert dict(parse_exec_host(value)) == expected
-
-
 @pytest.mark.parametrize("value", ("4*", "*hostA", "hostA::hostB", "4*host A"))
 def test_exec_host_rejects_malformed_values(value):
     with pytest.raises(ValueError, match="EXEC_HOST"):
@@ -112,11 +98,6 @@ def test_tables_need_their_header_and_full_rows(tmp_path):
         backend(tmp_path, bqueues=BQUEUES + "short 40 Open:Active\n").get_queues_info()
 
 
-@pytest.mark.parametrize("state, blocked", (("Open:Active", False), ("Closed:Active", True), ("Open:Inact", True), ("Closed:Inact", True)))
-def test_closed_or_inactive_queues_are_blocked(state, blocked):
-    assert LSFBatchSystem.queue_is_blocked(state) is blocked
-
-
 def test_anonymize_maps_hosts_users_and_queues_consistently():
     """-A masks the built state once; the host bjobs places a job on is the same bhosts host."""
     state = anonymize_state(backend().get_cluster_state(BackendOptions()))[0]
@@ -139,7 +120,7 @@ def test_every_mapped_state_is_a_known_symbol():
         pytest.param("bhosts_file", "lsfmaster01: LSF is down\n", "field_trace_0 field_trace_1 field_trace_2 field_trace_3\n", id="message-for-header"),
         pytest.param(
             "bjobs_file",
-            "JOBID|STAT|USER|USER|QUEUE|EXEC_HOST|JOB_NAME\n7|RUN|jdoe|jdoe|secret|2*node9|merger plan\n",
+            "JOBID|STAT|USER|USER|QUEUE|EXEC_HOST|PROJ_NAME\n7|RUN|jdoe|jdoe|secret|2*node9|merger plan\n",
             "JOBID|STAT|USER|USER|QUEUE|EXEC_HOST|field_trace_0\n100000|RUN|user_trace_0|user_trace_0|queue_trace_0|2*node_trace_0|text_trace_0\n",
             id="extra-and-repeated-columns",
         ),

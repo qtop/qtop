@@ -150,14 +150,6 @@ def test_inactive_jobs_and_an_empty_instance_list_nothing(tmp_path):
     assert backend(tmp_path, jobs_json={"jobs": []}).get_queues_info()[:2] == (0, 0)
 
 
-@pytest.mark.parametrize(
-    "text, expected",
-    [("0", [0]), ("0-3", [0, 1, 2, 3]), ("[3-4]", [3, 4]), ("0,2-3,7", [0, 2, 3, 7])],
-)
-def test_idsets_expand_in_order(text, expected):
-    assert idset(text, 100) == expected
-
-
 @pytest.mark.parametrize("text", ["", "x", "3-1", "1,,2", "[0-200]", "0-100"])
 def test_malformed_or_oversized_idsets_are_input_errors(text):
     with pytest.raises(SchedulerInputError, match="idset"):

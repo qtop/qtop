@@ -13,6 +13,8 @@ from collections import defaultdict
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, DefaultDict, Dict, Iterable, List, Mapping, Optional, Tuple
 
+from qtop_py.schedulers.details import REFERENCE_LIMIT, TIME_REFERENCE
+
 if TYPE_CHECKING:  # typing.Final is Python 3.8+; the quoted annotations keep 3.6 working
     from typing import Final
 
@@ -105,6 +107,25 @@ def _best_match(name: str, patterns: Mapping[str, "re.Pattern[str]"], specificit
     return max(matches, default=None)
 
 
+def _is_plain_file(member: tarfile.TarInfo, path: PurePosixPath) -> bool:
+    """Whether member is a regular file whose path stays inside the archive on every system."""
+    safe = not path.is_absolute() and ".." not in path.parts and "\\" not in member.name and not any(":" in part for part in path.parts)
+    return member.isfile() and member.sparse is None and safe
+
+
+def _copy_member(archive: tarfile.TarFile, member: tarfile.TarInfo, directory: str, workspace: Optional[int], name: str) -> str:
+    """Write member as a new private file called name into the workspace; return its path."""
+    source = archive.extractfile(member)
+    if source is None:
+        raise ValueError("selected trace data is missing")
+    target = os.path.join(directory, name)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | FILE_FLAGS
+    with source, os.fdopen(os.open(target if workspace is None else name, flags, 0o600, dir_fd=workspace), "wb") as output:
+        shutil.copyfileobj(source, output, length=64 * 1024)
+    logger.debug("Trace archive member: %s -> %s", member.name, target)
+    return target
+
+
 def _extract_selected(
     archive: tarfile.TarFile,
     directory: str,
@@ -115,20 +136,16 @@ def _extract_selected(
     required: "set[str]",
 ) -> Dict[str, str]:
     """Pick the most complete unambiguous capture in archive and write it into the workspace descriptor."""
+    references: Dict[str, tarfile.TarInfo] = {}  # by directory: one may hold several captures of the same host
     cohorts: DefaultDict[Tuple[str, str], DefaultDict[str, List[tarfile.TarInfo]]] = defaultdict(lambda: defaultdict(list))
     for index, member in enumerate(archive):
         if index >= MAX_MEMBERS or member.offset_data + member.size > MAX_ARCHIVE_BYTES:
             raise ValueError("trace archive exceeds member or size limits")
         member_path = PurePosixPath(member.name)
-        if (
-            not member.isfile()
-            or member.sparse is not None
-            or member_path.is_absolute()
-            or ".." in member_path.parts
-            or "\\" in member.name
-            or any(":" in part for part in member_path.parts)
-        ):
+        if not _is_plain_file(member, member_path):
             continue
+        if member_path.name == TIME_REFERENCE and member.size <= REFERENCE_LIMIT:
+            references[str(member_path.parent)] = member
         best = _best_match(member_path.name, patterns, specificity)
         if best:
             _, key, suffix = best
@@ -141,17 +158,12 @@ def _extract_selected(
     if any(member.size > MAX_TRACE_BYTES for member in members.values()) or sum(member.size for member in members.values()) > MAX_SET_BYTES:
         raise ValueError("selected trace set exceeds size limits")
     logger.debug("Trace archive set: directory=%r capture suffix=%r", *cohort)
+    if cohort[0] in references:
+        members[TIME_REFERENCE] = references[cohort[0]]
     paths = {}
     for key in sorted(members):
         member = members[key]
-        name = destinations[key]
-        source = archive.extractfile(member)
-        if source is None:
-            raise ValueError("selected trace data is missing")
-        target = os.path.join(directory, name)
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | FILE_FLAGS
-        with source, os.fdopen(os.open(target if workspace is None else name, flags, 0o600, dir_fd=workspace), "wb") as output:
-            shutil.copyfileobj(source, output, length=64 * 1024)
-        logger.debug("Trace archive member: %s -> %s", member.name, target)
-        paths[key] = target
+        name = destinations.get(key, key)
+        paths[key] = _copy_member(archive, member, directory, workspace, name)
+    paths.pop(TIME_REFERENCE, None)  # read from the directory, not as a trace
     return paths

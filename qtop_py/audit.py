@@ -41,7 +41,7 @@ REPORT_VERSION: "Final" = 1  # raised when a field changes meaning or goes away;
 RESOURCE_STATES: "Final" = ("requested", "allocated", "observed", "consumed", "accounted", "billed")
 UNKNOWN: "Final" = "?"  # devices in use whose job the scheduler did not name
 
-SampledJob = NamedTuple("SampledJob", [("user", str), ("queue", str), ("state", str), ("nodes", FrozenSet[str]), ("gpus", Optional[int])])
+SampledJob = NamedTuple("SampledJob", [("user", str), ("queue", str), ("state", str), ("nodes", FrozenSet[str]), ("gpus", Optional[int]), ("models", str)])
 Sample = NamedTuple(
     "Sample",
     [
@@ -57,33 +57,68 @@ Sample = NamedTuple(
         ("diagnostics", Dict[str, Any]),
     ],
 )
-Record = NamedTuple("Record", [("user", str), ("queue", str), ("state", str), ("start", int), ("end", Optional[int]), ("gpus", Optional[int]), ("nodes", FrozenSet[str])])
+Record = NamedTuple(
+    "Record",
+    [
+        ("user", str),
+        ("queue", str),
+        ("state", str),
+        ("start", int),
+        ("end", Optional[int]),
+        ("gpus", Optional[int]),
+        ("models", str),
+        ("nodes", FrozenSet[str]),
+    ],
+)
 
 
 def _utc(text: str, layout: str = UTC_FORMAT) -> int:
     return calendar.timegm(time.strptime(text, layout))
 
 
+def _models(counts: Mapping[str, int], total: Optional[int]) -> str:
+    """Return "a100 x4, h100 x1", or "" unless the model of every one of total GPUs is known."""
+    return ", ".join("%s x%d" % (model.lower(), count) for model, count in sorted(counts.items()) if count) if "" not in counts and sum(counts.values()) == total else ""
+
+
+def _tres_counts(tres: str) -> List[Tuple[str, str]]:
+    return re.findall(r"(?:^|,)gres/gpu(?::([^=,]+))?=([0-9]+)", tres)
+
+
+def tres_models(tres: str) -> str:
+    """Return the GPU models of a Slurm TRES list, or "" if it does not name them all."""
+    return _models({kind: int(count) for kind, count in _tres_counts(tres) if kind}, tres_gpus(tres))
+
+
 def tres_gpus(tres: str) -> Optional[int]:
-    """Return the GPU count of a Slurm TRES list, its total or the sum of its types; None if it names no GPU."""
-    counts = re.findall(r"(?:^|,)gres/gpu(:[^=,]+)?=([0-9]+)", tres)
+    """Return the GPU count of a Slurm TRES list, its total or the sum of its types; 0 if it names none, None if there is no list."""
+    counts = _tres_counts(tres)
     totals = [int(count) for kind, count in counts if not kind]
-    return totals[0] if totals else sum(int(count) for _, count in counts) if counts else None
+    return totals[0] if totals else sum(int(count) for _, count in counts) if "=" in tres else None
 
 
 def _sampled_jobs(state: Mapping[str, Any]) -> Dict[str, SampledJob]:
     nodes: Dict[str, Set[str]] = defaultdict(set)
     gpus: "Counter[str]" = Counter()
+    models: Dict[str, "Counter[str]"] = defaultdict(Counter)
     for node in state["nodes"]:
         bindings = node.get("gpu_bindings") or []
         for job_id in set(node.get("slurm_job_ids") or []) | set(node["core_job_map"].values()) | {binding["job_id"] for binding in bindings}:
             nodes[job_id].add(node["domainname"])
         gpus.update(Counter({binding["job_id"]: 0 for binding in bindings}))
         for binding in bindings:
-            gpus[binding["job_id"]] += binding["count"] if resource_kind(binding) == "gpu" else 0
+            count = binding["count"] if resource_kind(binding) == "gpu" else 0
+            gpus[binding["job_id"]] += count
+            # a MIG slice goes by its profile in some records and by its GPU in others: its model counts as unknown
+            models[binding["job_id"]]["" if count and binding.get("mig_profile") else binding.get("type") or ""] += count
     return {
         job["id"]: SampledJob(
-            job["user"], job["queue"], job["state"], frozenset(nodes[job["id"]]), gpus[job["id"]] if job["id"] in gpus else tres_gpus(job.get("slurm_tres_alloc") or "")
+            job["user"],
+            job["queue"],
+            job["state"],
+            frozenset(nodes[job["id"]]),
+            gpus[job["id"]] if job["id"] in gpus else tres_gpus(job.get("slurm_tres_alloc") or ""),
+            _models(+models[job["id"]], gpus[job["id"]]) if job["id"] in gpus else tres_models(job.get("slurm_tres_alloc") or ""),
         )
         for job in state["jobs"]
     }
@@ -160,7 +195,16 @@ def _record(row: Mapping[str, str]) -> Optional[Record]:
     start = _utc(row["Start"], "%Y-%m-%dT%H:%M:%S")
     end = None if row["End"] in ("", "None", "Unknown") else _utc(row["End"], "%Y-%m-%dT%H:%M:%S")
     nodes = "" if row["NodeList"] == "None assigned" else row["NodeList"]
-    return Record(row["User"], row["Partition"], row["State"], start, end, tres_gpus(row["AllocTRES"]), frozenset(HostlistParser.expand_nodelist(nodes)))
+    return Record(
+        row["User"],
+        row["Partition"],
+        row["State"],
+        start,
+        end,
+        tres_gpus(row["AllocTRES"]),
+        tres_models(row["AllocTRES"]),
+        frozenset(HostlistParser.expand_nodelist(nodes)),
+    )
 
 
 def read_sacct(text: str) -> "OrderedDict[str, List[Record]]":
@@ -187,8 +231,10 @@ def _differences(job: SampledJob, record: Record, known: FrozenSet[str], tracks_
         yield "partition", job.queue, record.queue
     if job.nodes and job.nodes != record.nodes & known:
         yield "nodes", " ".join(sorted(job.nodes - record.nodes)), " ".join(sorted((record.nodes & known) - job.nodes))
-    if tracks_gpus and (job.gpus or 0) != (record.gpus or 0):
-        yield "gpus", job.gpus or 0, record.gpus or 0
+    if (job.gpus or 0) != (record.gpus or 0):
+        yield "gpus", job.gpus, record.gpus if tracks_gpus else None
+    elif tracks_gpus and job.models and record.models and job.models != record.models:
+        yield "gpu models", job.models, record.models
 
 
 def _check_sampled(sample: Sample, records: Mapping[str, List[Record]], TOLERANCE: int, tracks_gpus: bool) -> Iterable[Tuple[str, str, Any, Any]]:
@@ -210,7 +256,7 @@ def _check_sampled(sample: Sample, records: Mapping[str, List[Record]], TOLERANC
 
 def cross_check(samples: Sequence[Sample], records: Mapping[str, List[Record]], TOLERANCE: int) -> List[Dict[str, Any]]:
     """Compare samples with sacct both ways; return one finding per job and disagreement, with when it was seen."""
-    tracks_gpus = any(record.gpus is not None for known in records.values() for record in known)
+    tracks_gpus = any(record.gpus for known in records.values() for record in known)
     seen: "OrderedDict[Tuple[Any, ...], List[Sample]]" = OrderedDict()
     for sample in samples:
         for finding in _check_sampled(sample, records, TOLERANCE, tracks_gpus):
@@ -259,6 +305,10 @@ def _require_slurm(samples: Sequence[Sample]) -> None:
         raise ValueError("sacct is Slurm's; these samples are from %s" % samples[0].scheduler)
 
 
+def _is_compared(finding: Mapping[str, Any]) -> bool:
+    return finding["problem"] != "gpus" or None not in (finding["sampled"], finding["sacct"])
+
+
 def _sacct_section(path: str, samples: Sequence[Sample], TOLERANCE: int) -> Dict[str, Any]:
     _require_slurm(samples)
     if any(sample.anonymized for sample in samples):
@@ -266,6 +316,7 @@ def _sacct_section(path: str, samples: Sequence[Sample], TOLERANCE: int) -> Dict
     with open(path, "rb") as stream:
         content = stream.read()
     records = read_sacct(content.decode("utf-8", "replace"))
+    found = cross_check(samples, records, TOLERANCE)
     return {
         "file": path,
         "sha256": hashlib.sha256(content).hexdigest(),
@@ -273,7 +324,8 @@ def _sacct_section(path: str, samples: Sequence[Sample], TOLERANCE: int) -> Dict
         "tolerance_seconds": TOLERANCE,
         "started_jobs": len(records),
         "running_jobs_checked": len({job_id for sample in samples for job_id, job in sample.jobs.items() if job.state == "R"}),
-        "findings": cross_check(samples, records, TOLERANCE),
+        "findings": [finding for finding in found if _is_compared(finding)],
+        "not_compared": [finding for finding in found if not _is_compared(finding)],
     }
 
 
@@ -287,6 +339,31 @@ def _evidence(accounting: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
             ("independently_verified", False),  # sacct repeats what Slurm's controller said, so agreement proves nothing about the hardware
         ]
     )
+
+
+def _reconciliation(report: Mapping[str, Any]) -> Dict[str, Dict[str, str]]:
+    """Return a verdict and its reason for each question; agreement within one origin is never "verified"."""
+    accounting = report["sacct"]
+    lost = [name for name in ("gaps", "skipped") if report[name]] + ["diagnostics"] * any("diagnostics" in sample for sample in report["samples"])
+    if not accounting:
+        verdict, reason = "unverified", "no accounting was given"
+    elif accounting["findings"]:
+        verdict, reason = "discrepancy", "accounting disagrees with the samples; see findings"
+    elif lost or accounting["not_compared"]:
+        verdict, reason = "partial", "no disagreement, but not all could be compared: " + ", ".join(lost + ["not_compared"] * bool(accounting["not_compared"]))
+    else:
+        verdict, reason = "unverified", "accounting agrees, but it has the same origin as the samples: the scheduler"
+    unseen = {"verdict": "unverified", "reason": "nothing in this report was measured on the nodes"}
+    return OrderedDict([("delivery", unseen), ("utilisation", dict(unseen)), ("accounting", {"verdict": verdict, "reason": reason})])
+
+
+def evidence_id(report: Mapping[str, Any]) -> str:
+    """Return the SHA-256 of the report as canonical JSON, without what changes when the files move or qtop is updated."""
+    content = {key: value for key, value in report.items() if key not in ("qtop_version", "evidence_id")}
+    content["samples"] = [{key: value for key, value in sample.items() if key != "file"} for sample in report["samples"]]
+    content["skipped"] = len(report["skipped"])
+    content["sacct"] = report["sacct"] and {key: value for key, value in report["sacct"].items() if key != "file"}
+    return hashlib.sha256(json.dumps(content, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
 
 
 def _sample_entry(sample: Sample) -> Dict[str, Any]:
@@ -304,6 +381,9 @@ def _report(samples: Sequence[Sample], skipped: List[str], SACCT: Optional[str],
     made["evidence"] = _evidence(accounting)
     made["usage"], made["gaps"], made["sacct"], made["skipped"] = rows, gaps, accounting, skipped
     made["samples"] = [_sample_entry(sample) for sample in samples]
+    made["max_gap_seconds"] = MAX_GAP
+    made["reconciliation"] = _reconciliation(made)
+    made["evidence_id"] = evidence_id(made)
     return made
 
 

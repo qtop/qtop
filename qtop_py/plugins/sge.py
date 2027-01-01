@@ -18,7 +18,7 @@ from xml.etree import ElementTree as etree  # nosec B405 # nosemgrep - NoDTDTree
 
 from qtop_py import core_safety as safety
 from qtop_py.core_api import GenericBatchSystem, OperationalError, SchedulerInputError, StatExtractor, check_empty_file, open_input
-from qtop_py.schedulers.details import details, node_load, pick, utc_seconds
+from qtop_py.schedulers.details import details, job_name, node_load, pick, utc_seconds
 from qtop_py.schedulers.resources import mark_estimated_placement
 
 if TYPE_CHECKING:
@@ -189,8 +189,7 @@ class SGEStatExtractor(StatExtractor):
         for subelem in elem.findall(elem_text):
             owner = _required_text(subelem, "./JB_owner")
             job_num = _job_id(subelem)
-            _required_text(subelem, "./JB_name")
-            qstat_values: Dict[str, Any] = dict()
+            qstat_values: Dict[str, Any] = job_name(_required_text(subelem, "./JB_name"))
             qstat_values["JobId"] = job_num
             qstat_values["UnixAccount"] = owner
             qstat_values["S"] = _required_text(subelem, "./state")

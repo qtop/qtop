@@ -388,7 +388,7 @@ not an audit of the settings.
    authenticating reverse proxy; it is not a protected remote dashboard.
 - [x] Keep the integrations listener-free. ``--metrics-out`` writes a file for
    node_exporter's textfile collector, and the MCP server
-   ([mcp.py](../../qtop_py/mcp.py)) speaks over the stdio of the assistant that
+   ([qtop-mcp](https://github.com/qtop/qtop-mcp), a separate package) speaks over the stdio of the assistant that
    started it. Neither opens a socket, so PySCG-0040 and PySCG-0055 stay
    scoped to the web view. MCP tool arguments are checked against an allow
    list (PySCG-0047) and never reach a command line: collection reruns qtop

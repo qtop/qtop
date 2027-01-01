@@ -1238,8 +1238,8 @@ snapshot in ``savepath`` (default ``/tmp/qtop_results_$USER``). The terminal
 view remains on stdout; ``-O`` suppresses that view. Watch mode can produce
 multiple JSON files.
 
-``--json`` prints the same JSON to stdout instead of the terminal view, once. It adds two things that ``-E``
-exports leave out, so that older releases still read those: ``qtop_version``, and the ``tier`` of each node
+``--json`` prints the same JSON to stdout instead of the terminal view, once. It adds three things that ``-E``
+exports leave out, so that older releases still read those: ``qtop_version``, ``cluster_name`` and the ``tier`` of each node
 (``free``, ``partial``, ``full``, ``reserved`` or ``unavailable``), which means the same for every scheduler:
 
 ```sh
@@ -1318,7 +1318,7 @@ no schema-version or capture-timestamp field; the filename supplies a local
 capture time. Empty collections are arrays. Keep backend-specific fields when
 processing exports rather than assuming all backends have identical records.
 
-A job may also carry `submit_time` and `reason` (why it waits), a node `reason` (why it is out of use)
+A job may also carry its `name`, `submit_time` and `reason` (why it waits), a node `reason` (why it is out of use)
 and `reason_time`. Times are seconds since 1970 in UTC. What each scheduler gives:
 
 | Backend | `submit_time` | Job `reason` | Node `reason`, `reason_time` |
@@ -1329,13 +1329,24 @@ and `reason_time`. Times are seconds since 1970 in UTC. What each scheduler give
 | `oar` | yes | no, as plain `oarstat` has none | `maintenance`, without a time |
 | `lsf` | yes, to the minute; the year is worked out | add `pend_reason` before `delimiter` in `bjobs_file` (LSF 10.1) | no |
 
+Job names come from `slurm` (its `scontrol` details, so not with `--slurm-summary`), `slurm_json`, `pbs`
+(`qstat -f` or JSON), `sge` and `flux`, and from `lsf` if you add `job_name` before `delimiter` in
+`bjobs_file`, instead of `pend_reason`: only the last column may hold any text. The tables of `qstat` and `oarstat`
+cut names short, so qtop leaves those out. `cluster_name`, only in `--json`, is what the scheduler calls the cluster:
+`slurm_json` and `pbs` (its server) say so; the `slurm` backend's commands do not.
+
 A node of `pbs` (Torque) or `sge` may also carry `load`, the load average it reported itself; Torque adds
 `load_time`, when it did. It is a second opinion beside the scheduler's: a load far below the busy cores
 means that jobs hold them without using them. `--node-fields load` shows it on the screen.
 
 PBS, SGE, OAR and LSF print dates without a time zone; qtop reads them in the zone of the host it
-runs on, so read saved traces on a host in the cluster's zone (or set `TZ`). `-A` keeps the times, and
-a reason only if it is one word, such as `Priority`, as free text may hold names.
+runs on. Archives of `-L` and `--raw-companion` carry `qtop-time-reference.json`: when they were saved, and
+the host's offsets from UTC in the three years before. With it beside the traces, `-s` gives the same times
+on a host in any zone. Without it, as in older archives, read the traces on a
+host in the cluster's zone (or set `TZ`); `masked-traces/` hold no real dates. In the hour that repeats when clocks go back, a date
+counts as after the change. `-A` keeps the times, and
+a reason only if it is one word, such as `Priority`, as free text may hold names; it drops job names and masks
+`cluster_name`.
 
 The first record of each array in that export (`slurm_` fields are the backend's own):
 
@@ -1519,23 +1530,24 @@ the idle-allocated GPU table.
 Setup for each client, SSH to a login node, examples and troubleshooting:
 [mcp.md](mcp.md), written as questions and answers.
 
-``python -m qtop_py.mcp`` is a read-only
+``qtop mcp serve``, from the package [qtop-mcp](https://github.com/qtop/qtop-mcp), is a read-only
 [Model Context Protocol](https://modelcontextprotocol.io) server over stdio.
+``python -m qtop_py.mcp``, the server inside qtop until 0.9.20261227, hands over to it.
 The assistant starts it as a child process and it exits with the session: it
 opens no port and needs no daemon. Arguments after ``--`` go to qtop and are
-fixed for the session; each refresh runs ``qtop ARGS -E -O`` in a subprocess,
-at most once per ``--max-age`` seconds (default 30). Tool calls only select
+fixed for the session; each refresh runs ``qtop ARGS --record -O`` in a subprocess,
+at most once per ``--cache-ttl`` seconds (default 30). Tool calls only select
 and filter records of the latest state; nothing a tool call sends reaches a
 command line. Add ``-A`` to mask user, job and node names before they reach
 a model.
 
 ```sh
-claude mcp add qtop -- python3 -m qtop_py.mcp -- -b slurm -A    # Claude Code
-python3 -m qtop_py.mcp --state qtop_json_20261201T120000_x1y2.json  # a saved export, no scheduler access
+claude mcp add qtop -- qtop mcp serve -- -b slurm -A    # Claude Code
+qtop-mcp serve --input qtop_json_20261201T120000_x1y2.json  # a saved export, no scheduler access
 ```
 
 Other clients take the same command in their server configuration, e.g.
-``{"mcpServers": {"qtop": {"command": "python3", "args": ["-m", "qtop_py.mcp", "--", "-b", "slurm"]}}}``.
+``{"mcpServers": {"qtop": {"command": "qtop", "args": ["mcp", "serve", "--", "-b", "slurm"]}}}``.
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
@@ -1547,15 +1559,15 @@ Other clients take the same command in their server configuration, e.g.
 Every result carries ``collected_at`` (``null`` for an ``-E`` export, which
 records no time) and ``max_age_seconds``. A waiting job's
 position is the order in which the scheduler lists the queue's unplaced jobs,
-not its priority. The server uses only the standard library, so it runs on
-every Python that qtop supports. Arguments are checked against each tool's
+not its priority. The server uses only the standard library and runs on
+Python 3.8 or newer. Arguments are checked against each tool's
 schema (names, types, 1-256 printable characters, ``limit`` 1-1000); protocol
 messages over 1 MiB are refused.
 
-``qtop mcp ARGS`` is reserved for a separately installed package: qtop calls the
+``qtop mcp ARGS`` runs a separately installed package: qtop calls the
 function registered as ``mcp`` in the ``qtop.commands`` entry-point group with
-``ARGS`` and exits with the status it returns (Python 3.8+). No such package is
-published yet; until then the command says so and exits with 2.
+``ARGS`` and exits with the status it returns (Python 3.8+). If none is
+installed, the command says so and exits with 2.
 ``qtop mcp --mcp-path PROGRAM ARGS`` runs that program instead, or that Python
 file with qtop's own Python, for example to try another implementation. The path is
 read from the command line only, never from a configuration file or the environment.
@@ -1564,7 +1576,7 @@ read from the command line only, never from a configuration file or the environm
 
 ``-L`` writes ``qtop_sample_${USER}.tar`` in ``savepath`` by default. A normal
 completed one-shot run includes the rendered ``qtop_fullview_*.out``,
-``qtop.log`` and scheduler trace files. ``-LL`` additionally includes the
+``qtop.log``, scheduler trace files and the UTC offsets their dates need. ``-LL`` additionally includes the
 bundled ``qtopconf.yaml``, effective configuration in ``qtop-effective-config.json``,
 Python sources under ``qtop_py/``, help text, web assets, a launcher and license.
 Source subdirectories such as ``plugins/`` and ``ui/`` are preserved.
@@ -1670,7 +1682,7 @@ For parser investigations, opt into one or both additional outputs:
 ``--raw-companion`` writes a separate ``qtop_raw_traces_*.tar`` in the private
 save directory **before parsing**. It contains exact unmasked scheduler input
 bytes, including malformed records, with members named by scheduler input key
-(for example, ``squeue_file``). The path is printed on stderr. This archive is
+(for example, ``squeue_file``), and the UTC offsets their dates need. The path is printed on stderr. This archive is
 private evidence, separate from the anonymous archive; review it before sharing.
 It does not include logs or configuration. It remains available if parsing fails.
 

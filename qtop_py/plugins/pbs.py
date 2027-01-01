@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterable, Iterator, List, Mapping, 
 
 from qtop_py.core_api import FileEmptyError, GenericBatchSystem, SchedulerInputError, check_empty_file, open_input, resolve_job_id
 from qtop_py.core_safety import load_json
-from qtop_py.schedulers.details import details, node_load, pick, utc_seconds
+from qtop_py.schedulers.details import details, job_name, node_load, pick, utc_seconds
 from qtop_py.schedulers.tabular import TabularStatExtractor
 
 if TYPE_CHECKING:
@@ -49,6 +49,7 @@ class PBSStatExtractor(TabularStatExtractor):
 
     def __init__(self, config: "Config", options: "Options") -> None:
         super().__init__(config, options)
+        self.server = ""  # what qstat calls the PBS server, set while reading the queues
         self.user_q_search = (
             r"^(?P<host_name>(?P<job_id>[0-9\[\]-]+)\.(?P<domain>[\w.*-]+))\s+"
             r"(?:(?P<name>\S+(?:\s+\S+)*?)\s+)?"  # words, not ".+?": a long run of spaces took cubic time
@@ -78,7 +79,7 @@ class PBSStatExtractor(TabularStatExtractor):
     def extract_qstat(self, orig_file: str) -> List[Dict[str, Any]]:
         """Parse qstat output into job records of this form.
 
-        [{"JobId": "1234", "JobName": "My Job", "Queue": "workq", "UnixAccount": "user1", "S": "Q"}]
+        [{"JobId": "1234", "name": "My Job", "Queue": "workq", "UnixAccount": "user1", "S": "Q"}]
         """
         try:
             check_empty_file(orig_file)
@@ -174,7 +175,8 @@ class PBSStatExtractor(TabularStatExtractor):
         arrays = {_array_id(job_id) for job_id in jobs if not job_id.split(".")[0].endswith("[]")}
         return [
             dict(
-                {"JobId": job_id.split(".")[0], "Queue": job["queue"], "JobName": job["Job_Name"], "UnixAccount": job["Job_Owner"].split("@")[0], "S": job["job_state"]},
+                {"JobId": job_id.split(".")[0], "Queue": job["queue"], "UnixAccount": job["Job_Owner"].split("@")[0], "S": job["job_state"]},
+                **job_name(job["Job_Name"]),
                 # A running job's comment says when and where it started, not why it waits.
                 **details(job.get("comment") if job["job_state"] in "HQSTW" else None, submit_time=utc_seconds(job.get("ctime"), "%a %b %d %H:%M:%S %Y")),
             )
@@ -223,7 +225,7 @@ class PBSStatExtractor(TabularStatExtractor):
         total_queued_jobs: Union[int, str] = 0
         with open_input(qstatq_file, "r", encoding="utf-8", errors="replace", options=self.options) as fin:
             fin.readline()
-            fin.readline()
+            self.server = fin.readline().partition("server:")[2].strip()
             fin.readline()
             fin.readline()  # .strip()  # the headers line should later define the keys in temp_dict, should they be different
             fin.readline()
@@ -246,6 +248,7 @@ class PBSStatExtractor(TabularStatExtractor):
         with open_input(qstatq_file, "r", encoding="utf-8", errors="replace", options=self.options) as fin:
             data = load_json(fin)
             queues = data["Queue"]
+            self.server = str(data.get("pbs_server") or "")
             for queue_name, queue in queues.items():
                 qstatq_values = dict()
                 qstatq_values["queue_name"] = queue_name
@@ -517,6 +520,7 @@ class PBSBatchSystem(GenericBatchSystem):
     def get_queues_info(self) -> "QueuesInfo":
         """Return the running and queued totals and per-queue records from qstat -q."""
         qstatqs_total = self.qstat_maker.extract_qstatq(self.qstatq_file)
+        self.cluster_name = self.qstat_maker.server
         qstatq_list = qstatqs_total[:-1]
         for _total in qstatqs_total[-1:]:  # this is at most one item
             total_running_jobs, total_queued_jobs = _total["Total_running"], _total["Total_queued"]

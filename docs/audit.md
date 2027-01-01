@@ -63,13 +63,20 @@ status is 0 if the records agree, 1 if there are findings and 2 on an error.
 | `not in sample` | accounting says the job was running; the sample does not list it. An `End` of `Unknown` here may be a "runaway" job, whose end Slurm never recorded |
 | `user`, `partition` | the two name a different user or partition |
 | `nodes` | the nodes that only the sample, and only accounting, give the job |
-| `gpus` | the GPU counts differ. Not checked if no record names GPUs (`AccountingStorageTRES` needs `gres/gpu`) |
+| `gpus` | the GPU counts differ. If no record names GPUs (`AccountingStorageTRES` needs `gres/gpu`), such jobs are under `not_compared` |
+| `gpu models` | as many GPUs, but of other models, such as `a100 x4` and `h100 x4`. Only where both name the model of every GPU (`AccountingStorageTRES` needs each `gres/gpu:<type>`), and not for MIG slices |
 
 Each finding says in how many samples it was seen, first and last. Times may differ by
 `--tolerance` seconds (default 5) before they count as a disagreement. Only jobs in state `R`
 are checked against accounting, since a completing job may already be closed there.
 
+`not_compared` lists jobs whose GPU count only one side gives: unknown, so no finding. A list of
+resources without GPUs is not unknown: it counts as 0.
+
 ## 4. Keep the evidence
+
+`evidence_id` is the SHA-256 of the whole report except file paths and the qtop version: two reports with
+the same ID rest on the same files and say the same. `qtop_py.audit.evidence_id(report)` computes it again.
 
 The report names every sample, and the `sacct` output, by SHA-256, with the qtop version and the
 time covered. Keep those files with it: anyone can then compare the hashes (`sha256sum`) and run the
@@ -91,6 +98,15 @@ lists the others under `not_observed`: unknown, not zero.
 | consumed | what the job really used | no |
 | accounted | what `sacct` recorded | with `--sacct` |
 | billed | what was charged | no |
+
+`reconciliation` answers three questions, each with a `verdict` and its `reason`. `delivery` and
+`utilisation` are always `unverified`, as nothing was measured on the nodes. `accounting` is:
+
+| Verdict | Meaning |
+|---|---|
+| `discrepancy` | `sacct` disagrees with the samples |
+| `partial` | no disagreement, but samples are missing or some facts could not be compared |
+| `unverified` | no `sacct` output was given, or it agrees, which one origin cannot prove |
 
 `independently_verified` is always `false` today. The samples and `sacct` share one origin, so their
 agreement does not show that the hardware was delivered. A sample whose backend could not read or

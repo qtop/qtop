@@ -18,10 +18,11 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Generator, Iterable, List
 from qtop_py import core_sample as sample
 from qtop_py import fileutils
 from qtop_py.constants import QTOPCONF_YAML
-from qtop_py.core_errors import OperationalError
+from qtop_py.core_errors import OperationalError, SchedulerInputError
 from qtop_py.core_warnings import first_time
 from qtop_py.input_parsing import get_date_obj_from_str
 from qtop_py.replay import STATE_NAME, TIME_FORMAT
+from qtop_py.schedulers.details import TIME_REFERENCE, time_reference
 from qtop_py.snapshot import Snapshot
 from qtop_py.ui.viewport import terminal_rows
 
@@ -46,6 +47,7 @@ class RunResources(object):
         self.archive: Optional[tarfile.TarFile] = None
         self.frame_path: Optional[str] = None
         self.trace_paths: Dict[str, str] = {}
+        self.time_reference: Optional[Dict[str, Any]] = None  # of trace_paths, for the archive
         self.capture_paths: Dict[str, str] = OrderedDict()
         self.closed = False
         self.exit_status = 0
@@ -115,6 +117,8 @@ class RunResources(object):
             raise RuntimeError("Run options must be bound before capture")
         if not options.SAMPLE:
             return
+        with contextlib.suppress(SchedulerInputError):  # a malformed one stops the collection right after this
+            self.time_reference = time_reference(getattr(options, "SOURCEDIR", None)) if trace_paths else None
         archive = fileutils.init_sample_file(options, savepath, filename, trace_paths, QTOPCONF_YAML, package_dir)
         if archive is None:  # only when SAMPLE < 1, excluded above
             return
@@ -123,7 +127,7 @@ class RunResources(object):
         if options.SAMPLE >= 2 and not options.ANONYMIZE:
             sample.add_json(archive, "qtop-effective-config.json", config)
         if options.raw_companion:
-            companion = fileutils.save_raw_companion(savepath, trace_paths)
+            companion = fileutils.save_raw_companion(savepath, trace_paths, self.time_reference)
             self.capture_paths[companion] = "PRIVATE unmasked scheduler traces:"
 
     def close_capture(self) -> None:
@@ -139,6 +143,8 @@ class RunResources(object):
                 if self.logfile is not None:
                     fileutils.add_to_sample([self.logfile], archive)
                 fileutils.add_to_sample([path for path in self.trace_paths.values() if os.path.isfile(path)], archive)
+                if self.time_reference is not None:
+                    sample.add_json(archive, TIME_REFERENCE, self.time_reference)
         finally:
             archive.close()
 

@@ -116,86 +116,10 @@ def test_large_slurm_cluster_samples_exceed_256_cores(sample_name, expected_node
     assert expected_cores > 256
 
 
-@pytest.mark.parametrize(
-    "nodelist, expected",
-    (
-        ("node001", ["node001"]),
-        ("node[001-003]", ["node001", "node002", "node003"]),
-        ("gpu[01-02,04]", ["gpu01", "gpu02", "gpu04"]),
-        ("rack[01-02]node[001-002]", ["rack01node001", "rack01node002", "rack02node001", "rack02node002"]),
-        ("(Priority)", []),
-        ("", []),
-    ),
-)
-def test_expand_nodelist(nodelist, expected):
-    assert SlurmBatchSystem.expand_nodelist(nodelist) == expected
-
-
-@pytest.mark.parametrize(
-    "raw_state, mapped",
-    (
-        ("idle", "-"),
-        ("alloc*", "?"),  # * = not responding: ?, as -b slurm_json maps NOT_RESPONDING
-        ("unk*", "?"),
-        ("idle*", "?"),
-        ("idle?", "-"),  # Slurm 26.11 ? = degraded, still schedulable
-        ("unk", "?"),
-        ("mix+", "b"),
-        ("drain", "d"),
-        ("down#", "d"),
-        ("resv", "r"),
-        ("future", "?"),
-    ),
-)
-def test_map_node_state(raw_state, mapped):
-    assert SlurmStatExtractor._map_node_state(raw_state) == mapped
-
-
 @pytest.mark.parametrize("long_state, compact_state", sorted(SLURM_JOB_STATES.items()))
 def test_map_all_documented_slurm_job_states(long_state, compact_state):
     assert SlurmStatExtractor._map_job_state(long_state) == compact_state
     assert SlurmStatExtractor._map_job_state(compact_state) == compact_state
-
-
-@pytest.mark.parametrize(
-    "raw_state, mapped",
-    (
-        ("allocated", "b"),
-        ("blocked", "d"),
-        ("completing", "c"),
-        ("down*", "?"),
-        ("drained", "d"),
-        ("draining@", "d"),
-        ("fail", "d"),
-        ("failing^", "d"),
-        ("future", "?"),
-        ("idle", "-"),
-        ("maint$", "d"),
-        ("mixed", "b"),
-        ("planned-", "-"),
-        ("power_down~", "d"),
-        ("power_up#", "c"),
-        ("reserved", "r"),
-        ("unknown", "?"),
-    ),
-)
-def test_map_all_documented_slurm_node_states(raw_state, mapped):
-    assert SlurmStatExtractor._map_node_state(raw_state) == mapped
-
-
-@pytest.mark.parametrize(
-    "nodelist, expected",
-    (
-        ("node001,node003", ["node001", "node003"]),
-        ("node[001-002],gpu[01,03-04],login", ["node001", "node002", "gpu01", "gpu03", "gpu04", "login"]),
-        ("rack[1-2]node[01-02],other", ["rack1node01", "rack1node02", "rack2node01", "rack2node02", "other"]),
-        ("node[01-02],node02,node[02-03]", ["node01", "node02", "node03"]),
-        ("  node[01-02]  ", ["node01", "node02"]),
-        (None, []),
-    ),
-)
-def test_expand_host_groups(nodelist, expected):
-    assert SlurmBatchSystem.expand_nodelist(nodelist) == expected
 
 
 def test_malformed_host_lists_terminate_without_partial_results():
@@ -434,20 +358,6 @@ def test_anonymized_details_preserve_provenance_and_mask_resource_text(detailed_
 
 
 @pytest.mark.parametrize(
-    "job_id, expected",
-    [
-        ("101_2", ["101_2"]),
-        ("201+1", ["201+1"]),
-        ("101_[3]", ["101_3"]),
-        ("101_[1-5:2,7,9%2]", ["101_1", "101_3", "101_5", "101_7", "101_9"]),
-        ("101_[1-3,2-4]", ["101_1", "101_2", "101_3", "101_4"]),
-    ],
-)
-def test_slurm_expands_complete_grouped_array_ids(job_id, expected):
-    assert SlurmStatExtractor.expand_job_id(job_id) == expected
-
-
-@pytest.mark.parametrize(
     "job_id",
     [
         "101_[1-...]",
@@ -484,26 +394,6 @@ def test_duplicate_array_records_do_not_inflate_or_shift_accounting(tmp_path, co
             extractor.extract_squeue(str(queue))
     else:
         assert [job["JobId"] for job in extractor.extract_squeue(str(queue))] == ["101_1", "101_2", "101_3"]
-
-
-@pytest.mark.parametrize(
-    "header, expected",
-    [
-        ("JobId=501 ArrayTaskId=3  ArrayJobId=101 JobName=job", "101_3"),
-        ("JobId=501 HetJobOffset=0\tHetJobId=201 JobName=job", "201+0"),
-        ("JobId=501 ArrayJobId=101 ArrayTaskId=3-7 JobName=job", None),
-        ("JobId=501 ArrayJobId=101 ArrayTaskId=3%2 JobName=job", None),
-        ("JobId=501 ArrayJobId=101 ArrayTaskId=3junk JobName=job", None),
-        ("JobId=501 HetJobId=201 HetJobOffset=1-2 JobName=job", None),
-        ("JobId=501 ArrayJobId=101 JobName=job", None),
-        ("JobId=501 HetJobOffset=1 JobName=job", None),
-        ("JobId=501 ArrayJobId=101 ArrayTaskId=3 HetJobId=201 HetJobOffset=1", None),
-        ("JobId=501 JobName=ArrayJobId=101 ArrayTaskId=3", "501"),
-        ("JobId=501 ArrayJobId=101 ArrayTaskId=3 ArrayTaskId=4", None),
-    ],
-)
-def test_slurm_requires_complete_unambiguous_allocation_identity(header, expected):
-    assert SlurmBatchSystem._allocation_job_id(header) == expected
 
 
 def test_grouped_scontrol_identity_cannot_supply_a_single_tasks_cpu_map(detailed_slurm):
