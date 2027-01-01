@@ -206,7 +206,8 @@
                       "user",
                       "partition",
                       "nodes",
-                      "gpus"
+                      "gpus",
+                      "gpu models"
                     ]
                   },
                   "sampled": {

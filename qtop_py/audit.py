@@ -41,7 +41,7 @@ REPORT_VERSION: "Final" = 1  # raised when a field changes meaning or goes away;
 RESOURCE_STATES: "Final" = ("requested", "allocated", "observed", "consumed", "accounted", "billed")
 UNKNOWN: "Final" = "?"  # devices in use whose job the scheduler did not name
 
-SampledJob = NamedTuple("SampledJob", [("user", str), ("queue", str), ("state", str), ("nodes", FrozenSet[str]), ("gpus", Optional[int])])
+SampledJob = NamedTuple("SampledJob", [("user", str), ("queue", str), ("state", str), ("nodes", FrozenSet[str]), ("gpus", Optional[int]), ("models", str)])
 Sample = NamedTuple(
     "Sample",
     [
@@ -57,16 +57,33 @@ Sample = NamedTuple(
         ("diagnostics", Dict[str, Any]),
     ],
 )
-Record = NamedTuple("Record", [("user", str), ("queue", str), ("state", str), ("start", int), ("end", Optional[int]), ("gpus", Optional[int]), ("nodes", FrozenSet[str])])
+Record = NamedTuple(
+    "Record",
+    [("user", str), ("queue", str), ("state", str), ("start", int), ("end", Optional[int]), ("gpus", Optional[int]), ("models", str), ("nodes", FrozenSet[str])],
+)
 
 
 def _utc(text: str, layout: str = UTC_FORMAT) -> int:
     return calendar.timegm(time.strptime(text, layout))
 
 
+def _models(counts: Mapping[str, int], total: Optional[int]) -> str:
+    """Return "a100 x4, h100 x1", or "" unless the model of every one of total GPUs is known."""
+    return ", ".join("%s x%d" % (model.lower(), count) for model, count in sorted(counts.items()) if count) if "" not in counts and sum(counts.values()) == total else ""
+
+
+def _tres_counts(tres: str) -> List[Tuple[str, str]]:
+    return re.findall(r"(?:^|,)gres/gpu(?::([^=,]+))?=([0-9]+)", tres)
+
+
+def tres_models(tres: str) -> str:
+    """Return the GPU models of a Slurm TRES list, or "" if it does not name them all."""
+    return _models({kind: int(count) for kind, count in _tres_counts(tres) if kind}, tres_gpus(tres))
+
+
 def tres_gpus(tres: str) -> Optional[int]:
     """Return the GPU count of a Slurm TRES list, its total or the sum of its types; None if it names no GPU."""
-    counts = re.findall(r"(?:^|,)gres/gpu(:[^=,]+)?=([0-9]+)", tres)
+    counts = _tres_counts(tres)
     totals = [int(count) for kind, count in counts if not kind]
     return totals[0] if totals else sum(int(count) for _, count in counts) if counts else None
 
@@ -74,16 +91,25 @@ def tres_gpus(tres: str) -> Optional[int]:
 def _sampled_jobs(state: Mapping[str, Any]) -> Dict[str, SampledJob]:
     nodes: Dict[str, Set[str]] = defaultdict(set)
     gpus: "Counter[str]" = Counter()
+    models: Dict[str, "Counter[str]"] = defaultdict(Counter)
     for node in state["nodes"]:
         bindings = node.get("gpu_bindings") or []
         for job_id in set(node.get("slurm_job_ids") or []) | set(node["core_job_map"].values()) | {binding["job_id"] for binding in bindings}:
             nodes[job_id].add(node["domainname"])
         gpus.update(Counter({binding["job_id"]: 0 for binding in bindings}))
         for binding in bindings:
-            gpus[binding["job_id"]] += binding["count"] if resource_kind(binding) == "gpu" else 0
+            count = binding["count"] if resource_kind(binding) == "gpu" else 0
+            gpus[binding["job_id"]] += count
+            # a MIG slice goes by its profile in some records and by its GPU in others: its model counts as unknown
+            models[binding["job_id"]]["" if count and binding.get("mig_profile") else binding.get("type") or ""] += count
     return {
         job["id"]: SampledJob(
-            job["user"], job["queue"], job["state"], frozenset(nodes[job["id"]]), gpus[job["id"]] if job["id"] in gpus else tres_gpus(job.get("slurm_tres_alloc") or "")
+            job["user"],
+            job["queue"],
+            job["state"],
+            frozenset(nodes[job["id"]]),
+            gpus[job["id"]] if job["id"] in gpus else tres_gpus(job.get("slurm_tres_alloc") or ""),
+            _models(+models[job["id"]], gpus[job["id"]]) if job["id"] in gpus else tres_models(job.get("slurm_tres_alloc") or ""),
         )
         for job in state["jobs"]
     }
@@ -160,7 +186,9 @@ def _record(row: Mapping[str, str]) -> Optional[Record]:
     start = _utc(row["Start"], "%Y-%m-%dT%H:%M:%S")
     end = None if row["End"] in ("", "None", "Unknown") else _utc(row["End"], "%Y-%m-%dT%H:%M:%S")
     nodes = "" if row["NodeList"] == "None assigned" else row["NodeList"]
-    return Record(row["User"], row["Partition"], row["State"], start, end, tres_gpus(row["AllocTRES"]), frozenset(HostlistParser.expand_nodelist(nodes)))
+    return Record(
+        row["User"], row["Partition"], row["State"], start, end, tres_gpus(row["AllocTRES"]), tres_models(row["AllocTRES"]), frozenset(HostlistParser.expand_nodelist(nodes))
+    )
 
 
 def read_sacct(text: str) -> "OrderedDict[str, List[Record]]":
@@ -189,6 +217,8 @@ def _differences(job: SampledJob, record: Record, known: FrozenSet[str], tracks_
         yield "nodes", " ".join(sorted(job.nodes - record.nodes)), " ".join(sorted((record.nodes & known) - job.nodes))
     if tracks_gpus and (job.gpus or 0) != (record.gpus or 0):
         yield "gpus", job.gpus or 0, record.gpus or 0
+    elif tracks_gpus and job.models and record.models and job.models != record.models:
+        yield "gpu models", job.models, record.models
 
 
 def _check_sampled(sample: Sample, records: Mapping[str, List[Record]], TOLERANCE: int, tracks_gpus: bool) -> Iterable[Tuple[str, str, Any, Any]]:

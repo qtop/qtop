@@ -109,10 +109,20 @@ def test_the_gpus_of_a_job_come_from_its_devices_and_else_from_its_tres(tres, gp
     assert [(sorted(job.nodes), job.gpus) for job in sampled.values()] == [(["n1"], gpus), (["n1"], gpus), (["n1"], 2), ([], gpus)]
 
 
+def test_the_models_of_a_job_are_known_only_if_each_gpu_has_one():
+    assert [audit.tres_models(tres) for tres in ("cpu=8", "gres/gpu=4", "gres/gpu=4,gres/gpu:b=1,gres/gpu:a=3", "gres/gpu=4,gres/gpu:a=3")] == ["", "", "a x3, b x1", ""]
+    gpu = {"type": "a100", "count": 2, "mig_profile": None}
+    bindings = [dict(gpu, job_id="1"), dict(gpu, job_id="1", type="h100"), dict(gpu, job_id="1", type=None, kind="npu")]
+    bindings += [dict(gpu, job_id="2"), dict(gpu, job_id="2", type=None), dict(gpu, job_id="3"), dict(gpu, job_id="3", mig_profile="1g.10gb")]
+    jobs = [{"id": number, "user": "a", "queue": "q", "state": "R"} for number in "123"]
+    sampled = audit._sampled_jobs({"nodes": [{"domainname": "n1", "core_job_map": {}, "gpu_bindings": bindings}], "jobs": jobs})
+    assert [(job.gpus, job.models) for job in sampled.values()] == [(4, "a100 x2, h100 x2"), (4, ""), (4, "")]
+
+
 def test_devices_in_use_without_a_known_job_are_reported():
     gpu = {"type": "a100", "count": 3, "mig_profile": None}
     node = {"gpu_used": [gpu, gpu], "gpu_bindings": [dict(gpu, count=1, job_id="1"), dict(gpu, count=2, job_id="gone")]}
-    job = audit.SampledJob("alice", "batch", "R", frozenset(["n1"]), 1)
+    job = audit.SampledJob("alice", "batch", "R", frozenset(["n1"]), 1, "")
     held = {("alice", "batch", "gpu", "a100", ""): 2, ("?", "?", "gpu", "a100", ""): 4, ("?", "?", "gpu", "", ""): 6}
     assert audit._held({"nodes": [node, node]}, {"1": job}) == held
 
@@ -129,6 +139,9 @@ def test_sacct_that_agrees_has_no_findings(tmp_path, capsys, nvl72):
         (0, AGREES[0].replace("alice", "mallory"), ("user", "alice", "mallory")),
         (0, AGREES[0].replace("|gpu|", "|debug|"), ("partition", "gpu", "debug")),
         (0, AGREES[0].replace("=32", "=8"), ("gpus", 32, 8)),
+        (0, AGREES[0].replace("=32", "=32,gres/gpu:h100=32"), ("gpu models", "gb200 x32", "h100 x32")),
+        (0, AGREES[0].replace("=32", "=32,gres/gpu:GB200=32"), None),
+        (0, AGREES[0].replace("=32", "=32,gres/gpu:h100=30"), None),  # two of them unnamed
         (0, AGREES[0].replace("015-022", "015-021,001"), ("nodes", "nvl022", "nvl001")),
         (0, AGREES[0].replace("Unknown", "2026-12-22T11:00:00"), ("sacct says not running", "running", "RUNNING, 2026-12-22T09:00:00Z to 2026-12-22T11:00:00Z")),
         (0, AGREES[0].replace("Unknown", "2026-12-22T11:59:57"), None),  # within the tolerance
